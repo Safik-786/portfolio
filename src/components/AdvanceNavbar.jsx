@@ -12,7 +12,7 @@ const AdvanceNavbar = () => {
     const handleScroll = () => {
       setIsScrolling(true);
       const sections = ['home', 'about', 'experience', 'projects', 'contact', 'roadmap'];
-      
+
       for (const section of sections) {
         const element = document.getElementById(section);
         if (element) {
@@ -23,7 +23,7 @@ const AdvanceNavbar = () => {
           }
         }
       }
-      
+
       setTimeout(() => setIsScrolling(false), 100);
     };
 
@@ -34,7 +34,7 @@ const AdvanceNavbar = () => {
   // Smooth scroll to section
   const scrollToSection = (sectionId) => {
     if (isScrolling) return;
-    
+
     const element = document.getElementById(sectionId);
     if (element) {
       setIsMobileMenuOpen(false);
@@ -64,11 +64,10 @@ const AdvanceNavbar = () => {
               <li key={item.id}>
                 <button
                   onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center cursor-pointer px-3 py-2 text-sm font-medium rounded-md transition-all duration-300 ${
-                    activeSection === item.id
+                  className={`flex items-center cursor-pointer px-3 py-2 text-sm font-medium rounded-md transition-all duration-300 ${activeSection === item.id
                       ? 'text-indigo-400 bg-indigo-900/20 border border-indigo-800/50'
                       : 'text-gray-300 hover:text-indigo-300 hover:bg-gray-800'
-                  }`}
+                    }`}
                 >
                   <span className="mr-2">{item.icon}</span>
                   {item.label}
@@ -89,16 +88,14 @@ const AdvanceNavbar = () => {
 
       {/* Mobile Sidebar */}
       <div
-        className={`md:hidden fixed inset-0 z-40 bg-gray-900/80 backdrop-blur-sm transition-opacity duration-300 ${
-          isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
-        }`}
+        className={`md:hidden fixed inset-0 z-40 bg-gray-900/80 backdrop-blur-sm transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
+          }`}
         onClick={() => setIsMobileMenuOpen(false)}
       ></div>
 
       <aside
-        className={`md:hidden fixed top-0 left-0 z-40 w-64 h-screen bg-gray-900  transition-transform duration-300 ${
-          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`md:hidden fixed top-0 left-0 z-40 w-64 h-screen bg-gray-900  transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="flex flex-col h-full pt-20 px-4">
           <ul className="space-y-2">
@@ -106,11 +103,10 @@ const AdvanceNavbar = () => {
               <li key={item.id}>
                 <button
                   onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center w-full px-4 py-3 text-sm font-medium rounded-md transition-all duration-300 ${
-                    activeSection === item.id
+                  className={`flex items-center w-full px-4 py-3 text-sm font-medium rounded-md transition-all duration-300 ${activeSection === item.id
                       ? 'text-indigo-400 bg-indigo-900/20 border border-indigo-800/50'
                       : 'text-gray-300 hover:text-indigo-300 hover:bg-gray-800'
-                  }`}
+                    }`}
                 >
                   <span className="mr-3">{item.icon}</span>
                   {item.label}

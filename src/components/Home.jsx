@@ -107,7 +107,7 @@ export default function ProfilePage() {
   const handleResumeDownload = () => {
     const link = document.createElement("a");
     link.href = "/resume.pdf";     // file in public folder
-    link.download = "My_Resume.pdf";
+    link.download = "Safik_Mahammad_CV.pdf";
     link.click();
   };
 
@@ -212,7 +212,7 @@ export default function ProfilePage() {
 
         {/* Main Content */}
         <div className="relative z-10 flex items-center justify-center min-h-screen px-4 py-10 md:px-10 " ref={containerRef}>
-          <div className=" mx-auto w-full">
+          <div className="max-w-7xl mx-auto w-full">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               {/* Left Side - Text Content */}
               <div className="space-y-8 text-left order-2 lg:order-1">

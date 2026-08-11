@@ -94,7 +94,7 @@ const About = () => {
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-600 rounded-full filter blur-[200px] opacity-10 animate-pulse animation-delay-4000" />
       </div>
 
-      <div className=" w-full relative  z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Header - Always visible */}
         <motion.div
           className="text-center mb-16 "

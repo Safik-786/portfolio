@@ -1,8 +1,9 @@
 
 import castackLogo from '../assets/castack.jpg'
 import maskImage from '../assets/mask.png'
-import React, { useState, useRef } from 'react';
-import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ExternalLink,
   Github,
@@ -19,175 +20,203 @@ import Roadmap from './RoadMap';
 
 const Projects = () => {
   const [selectedProject, setSelectedProject] = useState(null);
-  const containerRef = useRef(null);
+  const [offset, setOffset] = useState(0);
 
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start end", "end start"]
-  });
-
-  const y = useTransform(scrollYProgress, [0, 1], [10, -10]);
-  const opacity = useTransform(scrollYProgress, [0, 0.2, 0.8, 1], [0, 1, 1, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.5, 1], [0.9, 1, 0.9]);
-  // const scale = useTransform(scrollYProgress, [0, 0.5, 1], [0.95, 1, 0.95]); // Reduced scaling
+  // Rotate clockwise every 4 seconds
+  useEffect(() => {
+    const timer = setInterval(() => setOffset(p => (p + 1) % 8), 4000);
+    return () => clearInterval(timer);
+  }, []);
 
   const projects = [
     {
       id: 1,
-      title: "E-Commerce Platform",
-      subtitle: "MERN Stack",
-      description: "Full-featured e-commerce platform built with MongoDB, Express, React, and Node.js",
-      longDescription: "A comprehensive e-commerce solution featuring user authentication, product management, shopping cart functionality, payment integration, and admin dashboard. Built with modern web technologies ensuring scalability and performance.",
-      tech: ["MongoDB", "Express", "React", "Node.js", "Stripe", "Redux"],
-      gradient: "from-purple-600 via-pink-600 to-red-600",
-      icon: "🛍️",
-      image: "https://images.unsplash.com/photo-1557821552-17105176677c?w=800&q=80",
+      title: "DDocs",
+      subtitle: "AI-Powered Collaborative Document Editor",
+      description: "Offline-first document editor with real-time collaboration, AI content editing, and intelligent task generation.",
+      longDescription: "Built an AI-powered document editor with offline-first support, seamless online synchronization, and real-time collaboration using Dexie, Socket.IO, and TipTap. Integrated AI-assisted content editing, contextual document chat, and intelligent task generation using LangChain and LLM APIs — boosting document productivity by 30% and enhancing team collaboration.",
+      tech: ["Next.js", "React", "TipTap", "LangChain", "Socket.IO", "Dexie", "Prisma", "NextAuth"],
+      gradient: "from-violet-600 via-purple-600 to-indigo-600",
+      icon: "📝",
+      image: "https://images.unsplash.com/photo-1555421689-491a97ff2040?w=800&q=80",
+      links: { code: true },
       features: [
-        "Secure user authentication & authorization",
-        "Product catalog with search & filters",
-        "Shopping cart & wishlist functionality",
-        "Payment gateway integration",
-        "Order tracking & management",
-        "Admin dashboard for inventory"
+        "Offline-first with seamless online sync via Dexie",
+        "Real-time collaboration powered by Socket.IO",
+        "Rich text editing with TipTap editor",
+        "AI-assisted content editing & rewriting",
+        "Contextual document chat with LLM APIs",
+        "Intelligent task generation via LangChain"
       ]
     },
     {
       id: 2,
-      title: "Hospital Management System",
-      subtitle: "Healthcare Solution",
-      description: "Comprehensive hospital management system for patient care and administrative operations",
-      longDescription: "An integrated healthcare management platform that streamlines hospital operations, patient records, appointment scheduling, and billing. Designed with healthcare professionals in mind for maximum efficiency.",
-      tech: ["React", "Node.js", "PostgreSQL", "Socket.io", "Material-UI"],
-      gradient: "from-blue-600 via-cyan-600 to-teal-600",
-      icon: "🏥",
-      image: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&q=80",
+      title: "Jobil",
+      subtitle: "Automated Job Discovery & Email Outreach",
+      description: "Intelligent job discovery platform with CRM-style email campaigns, engagement tracking, and automated career-page monitoring.",
+      longDescription: "Built an intelligent job discovery and outreach platform with CRM-style email campaigns and engagement tracking including open rates and follow-up sequences. Implemented automated career-page monitoring via cron jobs to detect real-time job postings, significantly improving job discovery efficiency and outreach effectiveness.",
+      tech: ["MongoDB", "Express", "React", "Node.js", "Node-Cron", "Nodemailer", "CRM"],
+      gradient: "from-emerald-600 via-teal-600 to-cyan-600",
+      icon: "💼",
+      image: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=800&q=80",
+      links: {},
       features: [
-        "Patient registration & records management",
-        "Appointment scheduling system",
-        "Doctor & staff management",
-        "Billing & insurance processing",
-        "Medicine inventory tracking",
-        "Real-time notifications"
+        "Automated career-page monitoring via cron jobs",
+        "Real-time job posting detection",
+        "CRM-style email campaign management",
+        "Engagement tracking (open rates, clicks)",
+        "Automated follow-up email sequences",
+        "Job discovery analytics dashboard"
       ]
     },
     {
       id: 3,
-      title: "Exam Management System",
-      subtitle: "Educational Platform",
-      description: "Complete examination and assessment management system for educational institutions",
-      longDescription: "A robust platform for creating, conducting, and evaluating examinations. Features automated grading, analytics, and comprehensive reporting tools for educators and administrators.",
-      tech: ["Angular", "Spring Boot", "MySQL", "Redis", "AWS"],
-      gradient: "from-green-600 via-emerald-600 to-teal-600",
-      icon: "📝",
-      image: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&q=80",
+      title: "Arogyam GridTech",
+      subtitle: "Elder-Care SaaS Platform",
+      description: "HIPAA-compliant elder-care SaaS platform with RBAC, scalable architecture, and a three-layered API structure.",
+      longDescription: "Led a cross-functional team of 3 interns to design and deliver a fully functional SaaS-based elder care platform in the healthcare domain, ensuring HIPAA-compliant data handling and secure patient workflows. Engineered a scalable architecture using Next.js, Tailwind CSS, and TanStack Query with a three-layered API structure, improving UI responsiveness by 40%. Implemented RBAC, FBAC, and NextAuth-based authentication, reducing unauthorized access risks by 60%.",
+      tech: ["Next.js", "Tailwind CSS", "TanStack Query", "NextAuth", "RBAC", "Jira"],
+      gradient: "from-blue-600 via-sky-500 to-cyan-500",
+      icon: "🏥",
+      image: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&q=80",
+      links: { live: true },
       features: [
-        "Online exam creation & scheduling",
-        "Multiple question types support",
-        "Automated grading system",
-        "Anti-cheating mechanisms",
-        "Performance analytics & reports",
-        "Student progress tracking"
+        "HIPAA-compliant data handling & patient workflows",
+        "RBAC & FBAC for secure access control",
+        "Three-layered API structure for scalability",
+        "NextAuth-based authentication (60% risk reduction)",
+        "TanStack Query for optimized data fetching",
+        "Team leadership of 3 interns via Git & Jira"
       ]
     },
     {
       id: 4,
-      title: "MonoScrum",
-      subtitle: "AI-Powered Task Management",
-      description: "Intelligent task management system powered by AI for enhanced productivity",
-      longDescription: "MonoScrum revolutionizes project management with AI-powered task prioritization, smart scheduling, and predictive analytics. Perfect for agile teams looking to maximize efficiency.",
-      tech: ["React", "Python", "TensorFlow", "MongoDB", "OpenAI"],
-      gradient: "from-violet-600 via-purple-600 to-indigo-600",
-      icon: "🤖",
-      image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&q=80",
+      title: "Willow Sports",
+      subtitle: "Cricket E-Commerce Platform",
+      description: "End-to-end Australia-based cricket e-commerce with Docker CI/CD, Stripe, Afterpay, Twilio, and GA4 integrations.",
+      longDescription: "Owned end-to-end development and deployment of an Australia-based e-commerce platform, managing production infrastructure using Docker and Linux environments with full release ownership. Designed and implemented CI/CD pipelines reducing manual deployment effort by 70%. Integrated Stripe, Afterpay, Twilio, Brevo, Google Analytics (GA4), and Microsoft Clarity for payments, SMS notifications, and SEO performance.",
+      tech: ["MongoDB", "Express", "React", "Node.js", "Docker", "Nginx", "Stripe", "Afterpay", "Twilio", "GA4"],
+      gradient: "from-orange-500 via-amber-500 to-yellow-500",
+      icon: "🏏",
+      image: "https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=800&q=80",
+      links: { live: true },
       features: [
-        "AI-powered task prioritization",
-        "Smart sprint planning",
-        "Automated standup reports",
-        "Predictive timeline estimation",
-        "Team productivity insights",
-        "Integration with popular tools"
+        "End-to-end production deployment with Docker & Nginx",
+        "CI/CD pipelines reducing deployment effort by 70%",
+        "Stripe & Afterpay payment gateway integration",
+        "Twilio SMS notifications & Brevo email marketing",
+        "Google Analytics GA4 & Microsoft Clarity tracking",
+        "Full Linux production infrastructure ownership"
       ]
     },
     {
       id: 5,
-      title: "FullStack TMS",
-      subtitle: "Transportation Management",
-      description: "Complete transportation and logistics management solution",
-      longDescription: "An end-to-end transportation management system designed to optimize logistics operations, track shipments in real-time, and manage fleet efficiently.",
-      tech: ["Vue.js", "Django", "PostgreSQL", "Google Maps API"],
-      gradient: "from-orange-600 via-red-600 to-pink-600",
-      icon: "🚚",
-      image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&q=80",
+      title: "Monoscrum",
+      subtitle: "AI-Powered Task Management System",
+      description: "High-performance MERN task management platform with Redis caching, WebSockets, Kanban, and AI features.",
+      longDescription: "Built a high-performance AI-powered task management platform using the MERN stack; leveraged TanStack Query and Redis caching to improve API response times and data efficiency by 35%. Implemented scalable modules including Kanban Scrum boards, rich-text editing, and real-time collaboration features using WebSockets, improving team productivity and workflow visibility by 25%.",
+      tech: ["MongoDB", "Express", "React", "Node.js", "TanStack Query", "Redis", "WebSockets", "Kanban"],
+      gradient: "from-purple-600 via-fuchsia-600 to-pink-600",
+      icon: "🤖",
+      image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&q=80",
+      links: {},
       features: [
-        "Real-time shipment tracking",
-        "Route optimization",
-        "Fleet management dashboard",
-        "Driver assignment & scheduling",
-        "Automated invoicing",
-        "Analytics & reporting"
+        "AI-powered task management & automation",
+        "Redis caching for 35% faster API response times",
+        "Kanban Scrum boards with drag-and-drop",
+        "Real-time collaboration via WebSockets",
+        "Rich-text task editing",
+        "Team productivity analytics (25% improvement)"
       ]
     },
     {
       id: 6,
-      title: "YouTube Clone",
-      subtitle: "Video Streaming Platform",
-      description: "Feature-rich video streaming platform with modern UI/UX",
-      longDescription: "A fully functional video streaming platform inspired by YouTube, featuring video uploads, comments, likes, subscriptions, and a recommendation algorithm.",
-      tech: ["React", "Firebase", "Node.js", "FFmpeg", "AWS S3"],
-      gradient: "from-red-600 via-rose-600 to-pink-600",
-      icon: "📺",
-      image: "https://images.unsplash.com/photo-1611162616475-46b635cb6868?w=800&q=80",
+      title: "QuickDesk",
+      subtitle: "AI-Powered Ticket Management System",
+      description: "Intelligent ticket management with semantic search, AI classification, and automated response generation.",
+      longDescription: "Built an AI-powered ticket management platform with intelligent ticket classification, semantic search, and automated response generation using LangChain, LLM APIs, and local embeddings via @xenova/transformers. Developed a scalable React + NestJS architecture with AI-assisted workflow automation, reducing ticket resolution time by approximately 30% and improving support team productivity.",
+      tech: ["React", "NestJS", "LangChain", "LLM APIs", "@xenova/transformers", "Generative AI"],
+      gradient: "from-rose-600 via-red-600 to-orange-600",
+      icon: "🎫",
+      image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=80",
+      links: { code: true },
       features: [
-        "Video upload & processing",
-        "User subscriptions & notifications",
-        "Comment system & likes",
-        "Search & recommendations",
-        "Channel customization",
-        "Analytics dashboard"
+        "Intelligent ticket classification via LangChain",
+        "Semantic search with local embeddings (@xenova/transformers)",
+        "Automated AI response generation",
+        "Scalable React + NestJS architecture",
+        "AI-assisted workflow automation",
+        "30% reduction in ticket resolution time"
+      ]
+    },
+    {
+      id: 7,
+      title: "Mental Load",
+      subtitle: "AI-Powered Family Management Platform",
+      description: "US-based AI platform that manages family calendars, daily tasks, and schedules entirely via SMS — powered by Claude AI, Twilio, and Stripe.",
+      longDescription: "Mental Load is a US-based AI platform designed to eliminate the invisible cognitive burden of family organization. Families manage their entire calendar, daily tasks, and schedules through a natural SMS chatbot — no app required. Claude AI powers the intelligent planning engine, understanding family context and automating reminders, scheduling conflicts, and follow-ups. Twilio handles all SMS delivery and bidirectional chat, while Stripe manages subscription billing. The system proactively sends smart reminders, auto-resolves scheduling clashes, and keeps every family member in sync — all through a simple text message.",
+      tech: ["Next.js", "React", "Claude AI", "Twilio SMS", "Stripe", "Node.js", "PostgreSQL", "Prisma"],
+      gradient: "from-sky-500 via-blue-600 to-indigo-600",
+      icon: "🧠",
+      image: "https://images.unsplash.com/photo-1609557927087-f9cf8e88de18?w=800&q=80",
+      links: {},
+      features: [
+        "SMS-first interface — manage family life entirely via text, no app needed",
+        "Claude AI chatbot for intelligent family calendar & task planning",
+        "Automated calendar scheduling with conflict detection & resolution",
+        "Twilio-powered SMS reminders, follow-ups & bidirectional chat",
+        "Stripe subscription billing with family plan tiers",
+        "Multi-member family sync — each member gets personalized SMS updates",
+        "Proactive AI suggestions for meal planning, chores & appointments",
+        "US-market focused with timezone-aware smart notification engine"
+      ]
+    },
+    {
+      id: 8,
+      title: "Arogyam Call Agent",
+      subtitle: "AI Voice Calling System for Elder Care",
+      description: "Automated AI voice agent that calls elders & patients at medication time using Exotel + Sarvam AI, integrated with the Arogyam GridTech platform.",
+      longDescription: "Arogyam Call Agent is an intelligent voice automation system built to solve medication non-adherence in elder care. When a patient's medication time is reached, the system automatically triggers an outbound voice call via Exotel's telephony API. Sarvam AI powers the voice interaction — speaking in natural language (including regional Indian languages) to confirm medication intake, answer basic health queries, and escalate to caregivers if no response is received. Fully integrated with the Arogyam GridTech SaaS platform, it reads scheduled medication data in real-time and logs call outcomes back to the patient record. Containerized with Docker and deployed on AWS EC2 for high availability.",
+      tech: ["Python", "Flask", "Exotel", "Sarvam AI", "Docker", "AWS EC2", "REST APIs", "PostgreSQL"],
+      gradient: "from-green-500 via-emerald-600 to-teal-700",
+      icon: "📞",
+      image: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=800&q=80",
+      links: {},
+      features: [
+        "Automated outbound voice calls triggered on medication schedule",
+        "Sarvam AI voice agent with natural language & regional language support",
+        "Exotel telephony integration for reliable call delivery across India",
+        "Real-time sync with Arogyam GridTech patient & medication data",
+        "Caregiver escalation flow if patient is unreachable or unresponsive",
+        "Call outcome logging (answered, missed, confirmed) to patient records",
+        "Containerized Flask service deployed on AWS EC2 with Docker",
+        "High-availability architecture with retry logic & call scheduling queue"
       ]
     }
   ];
 
   return (
-    <div ref={containerRef} id='projects' className="min-h-screen   relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0  overflow-hidden pointer-events-none ">
-        <motion.div
-          style={{ y }}
-          className="absolute top-20 right-10 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl"
-        />
-        <motion.div
-          style={{ y: useTransform(y, (value) => -value) }}
-          className="absolute bottom-20 left-10 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"
-        />
+    <div id='projects' className="min-h-screen relative overflow-hidden">
+      {/* Static ambient background — no scroll listeners */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 right-10 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-20 left-10 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
       </div>
 
       <motion.div
-        style={{ opacity, scale }}
-        className=" mx-auto relative z-10  "
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 py-16"
       >
         {/* Header Section */}
         <motion.div
-          initial={{ opacity: 0, y: -50 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-16 border "
+          transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+          className="text-center mb-16"
         >
-          <motion.div
-            animate={{
-              rotate: [0, 360],
-              scale: [1, 1.2, 1]
-            }}
-            transition={{
-              duration: 3,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-            className="inline-block mb-4"
-          >
-            <Rocket className="w-33 h-12 text-purple-400" />
-          </motion.div>
+          <div className="inline-block mb-4">
+            <Rocket className="w-12 h-12 text-purple-400" />
+          </div>
           <h1 className="text-5xl md:text-7xl  pb-5 font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent mb-4">
             Featured Projects
           </h1>
@@ -196,17 +225,12 @@ const Projects = () => {
           </p>
         </motion.div>
 
-        {/* Projects Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-20">
-          {projects.map((project, index) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              index={index}
-              onClick={() => setSelectedProject(project)}
-            />
-          ))}
-        </div>
+        {/* Projects Grid — clockwise carousel */}
+        <AnimatedGrid
+          projects={projects}
+          offset={offset}
+          onCardClick={(p) => setSelectedProject(p)}
+        />
 
         {/* Co-Founder Section */}
         <motion.div
@@ -242,12 +266,8 @@ const Projects = () => {
                         WebkitMaskSize: 'cover',
                         maskSize: 'cover',
                         backgroundImage: `url(${castackLogo})`,
-                        backgroundSize: 'cover',
                         backgroundPosition: 'center',
-                        // backgroundPosition: 'center',
                         backgroundRepeat: 'no-repeat',
-
-                        // backgroundRepeat:"no-repeat",
                         backgroundSize: '60%', // ↓ reduce this (e.g. 60%, 50%) to shrink logo
 
                       }}
@@ -304,128 +324,158 @@ const Projects = () => {
   );
 };
 
-const ProjectCard = ({ project, index, onClick }) => {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"]
+/* ─── Clockwise carousel grid ─────────────────────────────── */
+// Border cells in clockwise order (inside a 3×3 grid indexed 0-8)
+const CW = [0, 1, 2, 5, 8, 7, 6, 3];
+const GAP = 20;
+
+const AnimatedGrid = ({ projects, offset, onCardClick }) => {
+  const containerRef = useRef(null);
+  const [cellW, setCellW] = useState(0);
+  const CELL_H = 370;
+
+  useEffect(() => {
+    const update = () => {
+      if (!containerRef.current) return;
+      setCellW(Math.floor((containerRef.current.offsetWidth - GAP * 2) / 3));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    if (containerRef.current) ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const pos = (gridIdx) => ({
+    x: (gridIdx % 3) * (cellW + GAP),
+    y: Math.floor(gridIdx / 3) * (CELL_H + GAP),
   });
 
-  const y = useTransform(scrollYProgress, [0, 1], [50, -50]);
+  const containerH = CELL_H * 3 + GAP * 2;
 
   return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 50 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.5, delay: index * 0.1 }}
-      style={{ y }}
-      whileHover={{ scale: 1.05, rotateY: 5 }}
-      className="group cursor-pointer"
-      onClick={onClick}
-    >
-      <div className="relative h-full">
-        {/* Glow Effect */}
-        <div className={`absolute inset-0 bg-gradient-to-r ${project.gradient} rounded-2xl blur-xl opacity-0 group-hover:opacity-30 transition-opacity duration-500`} />
+    <div ref={containerRef} className="relative w-full mb-20" style={{ height: containerH }}>
+      {/* 8 animated cards */}
+      {cellW > 0 && projects.map((project, i) => {
+        const gridIdx = CW[(i + offset) % 8];
+        const { x, y } = pos(gridIdx);
+        return (
+          <motion.div
+            key={project.id}
+            animate={{ x, y }}
+            initial={false}
+            transition={{ type: 'spring', stiffness: 220, damping: 30, mass: 0.8 }}
+            className="absolute group cursor-pointer"
+            style={{ width: cellW, height: CELL_H, willChange: 'transform' }}
+            whileHover={{ scale: 1.02, zIndex: 10 }}
+            onClick={() => onCardClick(project)}
+          >
+            <ProjectCard project={project} />
+          </motion.div>
+        );
+      })}
 
-        {/* Card */}
-        <div className={`relative bg-gradient-to-br ${project.gradient} p-0.5 rounded-2xl h-full`}>
-          <div className="bg-slate-900 rounded-2xl overflow-hidden h-full flex flex-col">
-            {/* Image */}
-            <div className="relative h-48 overflow-hidden">
-              <motion.img
-                src={project.image}
-                alt={project.title}
-                className="w-full h-full object-cover"
-                whileHover={{ scale: 1.1 }}
-                transition={{ duration: 0.6 }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/50 to-transparent" />
-
-              {/* Icon */}
-              <motion.div
-                className="absolute top-4 right-4 text-5xl"
-                animate={{
-                  rotate: [0, 10, 0, -10, 0],
-                  scale: [1, 1.1, 1]
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  repeatDelay: 1
-                }}
-              >
-                {project.icon}
-              </motion.div>
-            </div>
-
-            {/* Content */}
-            <div className="p-6 flex-1 flex flex-col">
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <h3 className="text-2xl font-bold text-white mb-1 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all">
-                    {project.title}
-                  </h3>
-                  <p className="text-sm text-purple-400 font-semibold">{project.subtitle}</p>
-                </div>
-              </div>
-
-              <p className="text-gray-400 text-sm mb-4 flex-1">
-                {project.description}
-              </p>
-
-              {/* Tech Stack */}
-              <div className="flex flex-wrap gap-2 mb-4">
-                {project.tech.slice(0, 3).map((tech, i) => (
-                  <span
-                    key={i}
-                    className="text-xs bg-slate-800 text-purple-300 px-3 py-1 rounded-full border border-purple-500/30"
-                  >
-                    {tech}
-                  </span>
-                ))}
-                {project.tech.length > 3 && (
-                  <span className="text-xs bg-slate-800 text-gray-400 px-3 py-1 rounded-full border border-gray-600/30">
-                    +{project.tech.length - 3}
-                  </span>
-                )}
-              </div>
-
-              {/* View Details Button */}
-              <motion.div
-                whileHover={{ x: 5 }}
-                className="flex items-center gap-2 text-purple-400 font-semibold text-sm"
-              >
-                <span>View Details</span>
-                <ArrowRight className="w-4 h-4" />
-              </motion.div>
-            </div>
+      {/* Center cell — decorative */}
+      {cellW > 0 && (
+        <div
+          className="absolute flex items-center justify-center rounded-2xl border border-dashed border-purple-500/20 bg-purple-500/[0.03]"
+          style={{ left: cellW + GAP, top: CELL_H + GAP, width: cellW, height: CELL_H }}
+        >
+          <div className="text-center px-4">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+              className="w-14 h-14 mx-auto mb-4 rounded-full border border-purple-500/30 flex items-center justify-center"
+            >
+              <Sparkles className="w-5 h-5 text-purple-400" />
+            </motion.div>
+            <div className="text-4xl font-extrabold text-white mb-1">8+</div>
+            <div className="text-xs text-gray-500 tracking-widest uppercase">Projects</div>
           </div>
         </div>
-      </div>
-    </motion.div>
+      )}
+    </div>
   );
 };
 
+/* ─── Project card (pure display) ───────────────────────────── */
+const ProjectCard = ({ project }) => (
+  <div className="relative h-full">
+    {/* Glow */}
+    <div className={`absolute inset-0 bg-gradient-to-r ${project.gradient} rounded-2xl blur-xl opacity-0 group-hover:opacity-25 transition-opacity duration-300 pointer-events-none`} />
+    {/* Border */}
+    <div className={`relative bg-gradient-to-br ${project.gradient} p-0.5 rounded-2xl h-full`}>
+      <div className="bg-slate-900 rounded-2xl overflow-hidden h-full flex flex-col">
+        {/* Image */}
+        <div className="relative h-40 overflow-hidden flex-shrink-0">
+          <img
+            src={project.image}
+            alt={project.title}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
+          <div className="absolute top-3 right-3 text-3xl select-none">{project.icon}</div>
+        </div>
+        {/* Content */}
+        <div className="p-4 flex-1 flex flex-col">
+          <h3 className="text-base font-bold text-white mb-0.5 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300 truncate">
+            {project.title}
+          </h3>
+          <p className="text-[11px] text-purple-400 font-semibold mb-2 truncate">{project.subtitle}</p>
+          <p className="text-gray-400 text-xs mb-3 flex-1 line-clamp-3 leading-relaxed">{project.description}</p>
+          {/* Tech badges */}
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {project.tech.slice(0, 3).map((tech, i) => (
+              <span key={i} className="text-[10px] bg-slate-800 text-purple-300 px-2 py-0.5 rounded-full border border-purple-500/30">{tech}</span>
+            ))}
+            {project.tech.length > 3 && (
+              <span className="text-[10px] bg-slate-800 text-gray-400 px-2 py-0.5 rounded-full border border-gray-600/30">+{project.tech.length - 3}</span>
+            )}
+          </div>
+          {/* CTA */}
+          <div className="flex items-center gap-1.5 text-purple-400 text-xs font-semibold group-hover:gap-2.5 transition-all duration-200">
+            <span>View Details</span>
+            <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
 const ProjectModal = ({ project, onClose }) => {
+  // Lock body scroll & close on Escape
+  useEffect(() => {
+    if (!project) return;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [project, onClose]);
+
   if (!project) return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
+        key="modal-backdrop"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        style={{ zIndex: 9999 }}
         onClick={onClose}
       >
         <motion.div
-          initial={{ scale: 0.9, opacity: 0, y: 50 }}
+          initial={{ scale: 0.92, opacity: 0, y: 30 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.9, opacity: 0, y: 50 }}
-          transition={{ type: "spring", damping: 25 }}
+          exit={{ scale: 0.92, opacity: 0, y: 30 }}
+          transition={{ type: 'spring', damping: 28, stiffness: 300 }}
           className="bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative"
+          style={{ zIndex: 10000 }}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close Button */}
@@ -517,7 +567,8 @@ const ProjectModal = ({ project, onClose }) => {
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
 
