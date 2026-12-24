@@ -1,0 +1,136 @@
+// Portfolio content is based on the existing repository. Unverified metrics are omitted.
+export const profile = {
+  name: 'Safik Mahammad',
+  title: 'Full-stack software developer',
+  email: 'ytsafik2@gmail.com',
+  github: 'https://github.com/safik-786',
+  linkedin: 'https://www.linkedin.com/in/mdsafik28/',
+  alternate: 'https://safik-self.vercel.app/',
+  resume: '/resume.pdf',
+  education: 'B.Tech in Computer Science & Engineering',
+  educationPeriod: '2020–2024',
+}
+
+export const projects = [
+  {
+    slug: 'monoscrum', name: 'MonoScrum', type: 'SaaS', label: 'Project & task management', featured: true,
+    summary: 'A collaborative workspace for managing projects, tasks and team workflows.',
+    problem: 'Teams need a single place for tracking work, coordinating changes and keeping project information in sync.',
+    solution: 'A MERN workspace combines Kanban boards, rich-text task editing, real-time collaboration and AI-assisted workflows.',
+    tech: ['React', 'Node.js', 'Express', 'MongoDB', 'TanStack Query', 'Redis', 'WebSockets'],
+    architecture: ['React workspace', 'Express API', 'MongoDB / Redis', 'WebSocket updates'],
+    decisions: [
+      ['Responsive task boards', 'Kanban stages and rich-text tasks provide a consistent workspace for project execution.'],
+      ['Efficient data retrieval', 'TanStack Query and Redis reduce redundant data retrieval and improve responsiveness.'],
+      ['Live collaboration', 'WebSocket events synchronize changes across connected users.'],
+    ],
+    outcome: 'A project workspace with task boards, rich-text editing and real-time collaboration.',
+  },
+  {
+    slug: 'arogyam-gridtech', name: 'Arogyam GridTech', type: 'SaaS', label: 'Elder-care platform', featured: true,
+    summary: 'A digital care platform for coordinating patient workflows and caregiver access.',
+    problem: 'Care teams need a structured way to manage information and coordinate patient care while controlling access.',
+    solution: 'A Next.js application with a layered API, TanStack Query and role-based access control.',
+    tech: ['Next.js', 'Tailwind CSS', 'TanStack Query', 'NextAuth', 'RBAC'],
+    architecture: ['Care dashboard', 'Layered API', 'Access control', 'Care records'],
+    decisions: [
+      ['Layered application design', 'Separate interface and API responsibilities to make workflows maintainable.'],
+      ['Access control', 'NextAuth and role-based permissions support controlled patient workflows.'],
+      ['Team delivery', 'Coordinated a cross-functional team using Git and Jira.'],
+    ],
+    outcome: 'A care platform with structured workflows, authentication and permission-controlled views.',
+  },
+  {
+    slug: 'ddocs', name: 'DDocs', type: 'SaaS', label: 'Collaborative document editor', featured: true,
+    summary: 'An offline-first document editor with live collaboration and AI-assisted writing.',
+    problem: 'Teams need to keep editing documents when connectivity changes while avoiding disconnected versions of the same work.',
+    solution: 'TipTap editing, Dexie local storage, Socket.IO collaboration and LangChain-powered document assistance.',
+    tech: ['Next.js', 'React', 'TipTap', 'Dexie', 'Socket.IO', 'LangChain', 'Prisma', 'NextAuth'],
+    architecture: ['TipTap editor', 'Dexie local store', 'Socket.IO sync', 'AI assistance'],
+    decisions: [
+      ['Offline-first editing', 'Store changes locally with Dexie and synchronize when connectivity returns.'],
+      ['Collaborative editor', 'Use Socket.IO for real-time collaboration and TipTap for rich text.'],
+      ['Contextual AI', 'LangChain enables document-aware editing, chat and task generation.'],
+    ],
+    outcome: 'A document editing experience with local persistence, synchronization and AI assistance.',
+  },
+  {
+    slug: 'arogyam-call-agent', name: 'Arogyam Call Agent', type: 'AI & automation', label: 'Voice automation for elder care', featured: true,
+    summary: 'A scheduled medication-reminder voice workflow integrated with the care platform.',
+    problem: 'Caregivers need timely reminders and visibility into whether scheduled medication reminders were acknowledged.',
+    solution: 'A Python service integrates telephony, regional-language voice AI and scheduled care records.',
+    tech: ['Python', 'Flask', 'Exotel', 'Sarvam AI', 'Docker', 'AWS EC2', 'PostgreSQL'],
+    architecture: ['Medication schedule', 'Python service', 'Exotel / Sarvam AI', 'Care outcome log'],
+    decisions: [
+      ['Scheduled triggers', 'Read scheduled medication information and start reminder calls when due.'],
+      ['Voice integration', 'Exotel handles telephony while Sarvam AI supports natural language interactions.'],
+      ['Outcome tracking', 'Record call outcomes and support caregiver escalation workflows.'],
+    ],
+    outcome: 'A containerized voice-reminder service integrated with care scheduling and outcome records.',
+  },
+  {
+    slug: 'jobil', name: 'Jobil', type: 'AI & automation', label: 'Job discovery & outreach',
+    summary: 'A job discovery workspace combining career monitoring and outreach campaigns.',
+    problem: 'Monitoring multiple career pages and organizing follow-ups can become repetitive.',
+    solution: 'A MERN application uses scheduled monitoring, email workflows and engagement tracking.',
+    tech: ['React', 'Node.js', 'Express', 'MongoDB', 'Node-Cron', 'Nodemailer'],
+    architecture: ['Career pages', 'Scheduled monitoring', 'Job records', 'Outreach workspace'],
+    decisions: [
+      ['Scheduled discovery', 'Monitor career pages using cron-based jobs.'],
+      ['Campaign management', 'Organize outreach and follow-up sequences in a CRM-style workflow.'],
+      ['Engagement visibility', 'Track campaign activity and engagement.'],
+    ],
+    outcome: 'A unified workflow for discovering jobs, managing campaigns and organizing follow-ups.',
+  },
+  {
+    slug: 'willow-sports', name: 'Willow Sports', type: 'E-commerce', label: 'Cricket commerce',
+    summary: 'An Australian cricket e-commerce platform with payments and production deployment.',
+    problem: 'A sports retailer needs a dependable storefront, checkout and operational integrations.',
+    solution: 'A MERN storefront connects payment providers, messaging, analytics and automated deployment.',
+    tech: ['React', 'Node.js', 'MongoDB', 'Docker', 'Nginx', 'Stripe', 'Afterpay', 'Twilio', 'GA4'],
+    architecture: ['Storefront', 'Commerce API', 'Payment providers', 'Notifications'],
+    decisions: [
+      ['Release ownership', 'Docker, Linux and Nginx support production deployment.'],
+      ['Payment integrations', 'Stripe and Afterpay provide checkout options.'],
+      ['Operational integrations', 'Twilio, Brevo and analytics support customer communication and insight.'],
+    ],
+    outcome: 'An e-commerce platform with integrated payments, notifications, analytics and CI/CD.',
+  },
+  {
+    slug: 'quickdesk', name: 'QuickDesk', type: 'AI & automation', label: 'AI support workspace',
+    summary: 'A support inbox with ticket classification, semantic search and AI response suggestions.',
+    problem: 'Support teams need to categorize requests and retrieve helpful context efficiently.',
+    solution: 'A React and NestJS application combines LangChain, model APIs and local embeddings.',
+    tech: ['React', 'NestJS', 'LangChain', 'LLM APIs', '@xenova/transformers'],
+    architecture: ['Ticket inbox', 'NestJS API', 'Local embeddings', 'Response suggestion'],
+    decisions: [
+      ['Ticket classification', 'Use AI-assisted classification to organize incoming requests.'],
+      ['Semantic retrieval', 'Local embeddings support finding semantically relevant ticket content.'],
+      ['Response assistance', 'Generate suggestions for the support workflow.'],
+    ],
+    outcome: 'A ticket management workspace with AI-assisted classification, retrieval and responses.',
+  },
+  {
+    slug: 'mental-load', name: 'Mental Load', type: 'AI & automation', label: 'Family planning via SMS',
+    summary: 'A family planning platform that coordinates calendars and tasks through text messages.',
+    problem: 'Families often coordinate reminders, calendars and tasks across separate tools.',
+    solution: 'An SMS-first interface connects Twilio, Claude AI, a scheduling backend and Stripe subscriptions.',
+    tech: ['Next.js', 'React', 'Claude AI', 'Twilio', 'Stripe', 'Node.js', 'PostgreSQL', 'Prisma'],
+    architecture: ['SMS conversation', 'Twilio webhook', 'AI planning', 'Calendar / reminders'],
+    decisions: [
+      ['SMS-first interaction', 'Use bidirectional messages instead of requiring families to install an app.'],
+      ['Contextual planning', 'The AI workflow interprets family context and supports calendar scheduling.'],
+      ['Subscription workflow', 'Stripe supports recurring plans and centralized billing.'],
+    ],
+    outcome: 'A text-based planning experience connecting family tasks, reminders and subscriptions.',
+  },
+]
+
+export const categories = ['All', 'SaaS', 'AI & automation', 'E-commerce']
+export const skillGroups = [
+  { label: 'Frontend', description: 'Interfaces & design systems', items: ['React', 'Next.js', 'TypeScript', 'JavaScript', 'HTML5', 'CSS3', 'Tailwind CSS', 'TanStack Query'] },
+  { label: 'Backend', description: 'Services & application logic', items: ['Node.js', 'Express', 'Python', 'NestJS', 'REST APIs', 'WebSockets'] },
+  { label: 'Data', description: 'Persistence & performance', items: ['MongoDB', 'PostgreSQL', 'Redis', 'Prisma', 'Dexie'] },
+  { label: 'Infrastructure', description: 'Reliable software delivery', items: ['Docker', 'Nginx', 'AWS', 'CI/CD', 'Git'] },
+  { label: 'AI applications', description: 'Intelligent product experiences', items: ['LangChain', 'LLM APIs', 'Embeddings', 'AI agents'] },
+]
