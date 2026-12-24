@@ -89,7 +89,7 @@ const TechnicalArsenal = () => {
   );
 };
 
-const FloatingLogo = ({ skill, index, viewportSize, totalLogos }) => {
+const FloatingLogo = ({ skill, index, viewportSize }) => {
   const IconComponent = skill.icon;
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [velocity, setVelocity] = useState({ x: 0, y: 0 });
@@ -178,14 +178,14 @@ const FloatingLogo = ({ skill, index, viewportSize, totalLogos }) => {
     };
   }, [viewportSize, velocity, isDragging]);
 
-  const handleDragStart = (event, info) => {
+  const handleDragStart = () => {
     setIsDragging(true);
     if (animationRef.current) {
       cancelAnimationFrame(animationRef.current);
     }
   };
 
-  const handleDragEnd = (event, info) => {
+  const handleDragEnd = (_event, info) => {
     setIsDragging(false);
     
     // Ensure the logo stays within container bounds after drag

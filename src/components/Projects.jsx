@@ -215,12 +215,12 @@ const Projects = () => {
           className="text-center mb-16"
         >
           <div className="inline-block mb-4">
-            <Rocket className="w-12 h-12 text-purple-400" />
+            <Rocket className="w-12 h-12 text-[#0a3d2e]" />
           </div>
-          <h1 className="text-5xl md:text-7xl  pb-5 font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent mb-4">
+          <h1 className="text-5xl md:text-7xl pb-5 font-bold bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
             Featured Projects
           </h1>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto">
+          <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
             Crafting innovative solutions that make a difference
           </p>
         </motion.div>
@@ -240,8 +240,8 @@ const Projects = () => {
           transition={{ duration: 0.8 }}
           className="relative"
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 via-pink-600/20 to-cyan-600/20 rounded-3xl blur-2xl" />
-          <div className="relative bg-gray-500/10 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-purple-500/10">
+          <div className="absolute inset-0 bg-gradient-to-r from-emerald-600/10 via-[#0a3d2e]/10 to-teal-600/10 rounded-3xl blur-2xl" />
+          <div className="relative bg-[#F8E7C9]/90 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-[#0a3d2e]/20 shadow-md">
             <div className="flex flex-col md:flex-row items-center gap-8">
               <motion.div
                 whileHover={{ scale: 1.02 }}
@@ -250,26 +250,25 @@ const Projects = () => {
               >
                 <div className="relative flex items-center justify-center">
                   {/* Glowing outer gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-green-500 to-cyan-500 rounded-full blur-3xl opacity-40 animate-pulse" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-emerald-600 to-[#0a3d2e] rounded-full blur-2xl opacity-30 animate-pulse" />
 
                   {/* Circular gradient border */}
-                  <div className="relative h-[250px] w-[250px]    ">
+                  <div className="relative h-[250px] w-[250px]">
                     {/* Masked logo */}
                     <div
-                      className="h-full w-full rounded-full bg-center bg-cover transition-transform duration-700 hover:scale-105 border"
+                      className="h-full w-full rounded-full bg-center bg-cover transition-transform duration-700 hover:scale-105 border border-[#0a3d2e]/20"
                       style={{
                         WebkitMaskImage: `url(${maskImage})`,
                         maskImage: `url(${maskImage})`,
                         WebkitMaskRepeat: 'no-repeat',
                         maskRepeat: 'no-repeat',
-                        backgroundColor: "black",
+                        backgroundColor: "#0a3d2e",
                         WebkitMaskSize: 'cover',
                         maskSize: 'cover',
                         backgroundImage: `url(${castackLogo})`,
                         backgroundPosition: 'center',
                         backgroundRepeat: 'no-repeat',
-                        backgroundSize: '60%', // ↓ reduce this (e.g. 60%, 50%) to shrink logo
-
+                        backgroundSize: '60%',
                       }}
                     />
                   </div>
@@ -284,14 +283,10 @@ const Projects = () => {
                   viewport={{ once: true }}
                   transition={{ delay: 0.2 }}
                 >
-                  {/* <div className="inline-flex items-center gap-2 bg-purple-500/20 px-4 py-2 rounded-full mb-4">
-                    <Sparkles className="w-4 h-4 text-purple-400" />
-                    <span className="text-purple-400 text-sm font-semibold">Co-Founder</span>
-                  </div> */}
-                  <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">
+                  <h2 className="text-3xl md:text-4xl font-bold text-[#0a3d2e] mb-3">
                     Building the Future at Castack
                   </h2>
-                  <p className="text-gray-300 text-lg mb-6">
+                  <p className="text-[#2a453c] text-lg mb-6 leading-relaxed">
                     As a part of Castack.in, I'm passionate about creating innovative solutions
                     that empower businesses and individuals to achieve their goals.
                   </p>
@@ -301,7 +296,7 @@ const Projects = () => {
                     rel="noopener noreferrer"
                     whileHover={{ scale: 1.05, x: 5 }}
                     whileTap={{ scale: 0.95 }}
-                    className="inline-flex  items-center gap-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 transition-shadow"
+                    className="inline-flex items-center gap-2 bg-[#0a3d2e] text-[#F8E7C9] px-6 py-3 rounded-xl font-bold shadow-md hover:shadow-lg transition-all"
                   >
                     <Globe className="w-5 h-5" />
                     Visit Castack.in
@@ -377,19 +372,19 @@ const AnimatedGrid = ({ projects, offset, onCardClick }) => {
       {/* Center cell — decorative */}
       {cellW > 0 && (
         <div
-          className="absolute flex items-center justify-center rounded-2xl border border-dashed border-purple-500/20 bg-purple-500/[0.03]"
+          className="absolute flex items-center justify-center rounded-2xl border border-dashed border-[#0a3d2e]/30 bg-[#0a3d2e]/[0.05]"
           style={{ left: cellW + GAP, top: CELL_H + GAP, width: cellW, height: CELL_H }}
         >
           <div className="text-center px-4">
             <motion.div
               animate={{ rotate: 360 }}
               transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
-              className="w-14 h-14 mx-auto mb-4 rounded-full border border-purple-500/30 flex items-center justify-center"
+              className="w-14 h-14 mx-auto mb-4 rounded-full border border-[#0a3d2e]/30 flex items-center justify-center"
             >
-              <Sparkles className="w-5 h-5 text-purple-400" />
+              <Sparkles className="w-5 h-5 text-[#0a3d2e]" />
             </motion.div>
-            <div className="text-4xl font-extrabold text-white mb-1">8+</div>
-            <div className="text-xs text-gray-500 tracking-widest uppercase">Projects</div>
+            <div className="text-4xl font-extrabold text-[#0a3d2e] mb-1">8+</div>
+            <div className="text-xs text-[#3d5a50] tracking-widest uppercase font-semibold">Projects</div>
           </div>
         </div>
       )}
@@ -401,10 +396,10 @@ const AnimatedGrid = ({ projects, offset, onCardClick }) => {
 const ProjectCard = ({ project }) => (
   <div className="relative h-full">
     {/* Glow */}
-    <div className={`absolute inset-0 bg-gradient-to-r ${project.gradient} rounded-2xl blur-xl opacity-0 group-hover:opacity-25 transition-opacity duration-300 pointer-events-none`} />
+    <div className={`absolute inset-0 bg-gradient-to-r ${project.gradient} rounded-2xl blur-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300 pointer-events-none`} />
     {/* Border */}
-    <div className={`relative bg-gradient-to-br ${project.gradient} p-0.5 rounded-2xl h-full`}>
-      <div className="bg-slate-900 rounded-2xl overflow-hidden h-full flex flex-col">
+    <div className={`relative bg-gradient-to-br ${project.gradient} p-0.5 rounded-2xl h-full shadow-sm`}>
+      <div className="bg-[#F8E7C9] rounded-2xl overflow-hidden h-full flex flex-col border border-[#0a3d2e]/10">
         {/* Image */}
         <div className="relative h-40 overflow-hidden flex-shrink-0">
           <img
@@ -412,27 +407,27 @@ const ProjectCard = ({ project }) => (
             alt={project.title}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#F8E7C9] via-transparent to-transparent" />
           <div className="absolute top-3 right-3 text-3xl select-none">{project.icon}</div>
         </div>
         {/* Content */}
         <div className="p-4 flex-1 flex flex-col">
-          <h3 className="text-base font-bold text-white mb-0.5 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300 truncate">
+          <h3 className="text-base font-bold text-[#0a3d2e] mb-0.5 group-hover:text-emerald-700 transition-all duration-300 truncate">
             {project.title}
           </h3>
-          <p className="text-[11px] text-purple-400 font-semibold mb-2 truncate">{project.subtitle}</p>
-          <p className="text-gray-400 text-xs mb-3 flex-1 line-clamp-3 leading-relaxed">{project.description}</p>
+          <p className="text-[11px] text-emerald-800 font-semibold mb-2 truncate">{project.subtitle}</p>
+          <p className="text-[#2a453c] text-xs mb-3 flex-1 line-clamp-3 leading-relaxed">{project.description}</p>
           {/* Tech badges */}
           <div className="flex flex-wrap gap-1.5 mb-3">
             {project.tech.slice(0, 3).map((tech, i) => (
-              <span key={i} className="text-[10px] bg-slate-800 text-purple-300 px-2 py-0.5 rounded-full border border-purple-500/30">{tech}</span>
+              <span key={i} className="text-[10px] bg-[#0a3d2e]/10 text-[#0a3d2e] px-2 py-0.5 rounded-full border border-[#0a3d2e]/20 font-medium">{tech}</span>
             ))}
             {project.tech.length > 3 && (
-              <span className="text-[10px] bg-slate-800 text-gray-400 px-2 py-0.5 rounded-full border border-gray-600/30">+{project.tech.length - 3}</span>
+              <span className="text-[10px] bg-[#0a3d2e]/5 text-[#3d5a50] px-2 py-0.5 rounded-full border border-[#0a3d2e]/15">+{project.tech.length - 3}</span>
             )}
           </div>
           {/* CTA */}
-          <div className="flex items-center gap-1.5 text-purple-400 text-xs font-semibold group-hover:gap-2.5 transition-all duration-200">
+          <div className="flex items-center gap-1.5 text-[#0a3d2e] text-xs font-bold group-hover:gap-2.5 transition-all duration-200">
             <span>View Details</span>
             <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
           </div>
@@ -465,7 +460,7 @@ const ProjectModal = ({ project, onClose }) => {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        className="fixed inset-0 bg-[#0a3d2e]/60 backdrop-blur-sm flex items-center justify-center p-4"
         style={{ zIndex: 9999 }}
         onClick={onClose}
       >
@@ -474,14 +469,14 @@ const ProjectModal = ({ project, onClose }) => {
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.92, opacity: 0, y: 30 }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative"
+          className="bg-[#F8E7C9] rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative border border-[#0a3d2e]/20 shadow-2xl"
           style={{ zIndex: 10000 }}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 z-10 bg-slate-800 hover:bg-slate-700 text-white p-2 rounded-full transition-colors"
+            className="absolute top-4 right-4 z-10 bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] p-2 rounded-full transition-colors shadow-md"
           >
             <X className="w-6 h-6" />
           </button>
@@ -493,7 +488,7 @@ const ProjectModal = ({ project, onClose }) => {
               alt={project.title}
               className="w-full h-full object-cover"
             />
-            <div className={`absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-transparent`} />
+            <div className={`absolute inset-0 bg-gradient-to-t from-[#F8E7C9] via-[#F8E7C9]/60 to-transparent`} />
 
             <div className="absolute bottom-6 left-6 right-6">
               <div className="flex items-center gap-4 mb-3">
@@ -509,8 +504,8 @@ const ProjectModal = ({ project, onClose }) => {
                   {project.icon}
                 </motion.div>
                 <div>
-                  <h2 className="text-4xl font-bold text-white mb-1">{project.title}</h2>
-                  <p className="text-purple-300 font-semibold">{project.subtitle}</p>
+                  <h2 className="text-4xl font-bold text-[#0a3d2e] mb-1">{project.title}</h2>
+                  <p className="text-emerald-800 font-semibold">{project.subtitle}</p>
                 </div>
               </div>
             </div>
@@ -518,14 +513,14 @@ const ProjectModal = ({ project, onClose }) => {
 
           {/* Content */}
           <div className="p-8">
-            <p className="text-gray-300 text-lg mb-6 leading-relaxed">
+            <p className="text-[#2a453c] text-lg mb-6 leading-relaxed">
               {project.longDescription}
             </p>
 
             {/* Tech Stack */}
             <div className="mb-8">
-              <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <Code2 className="w-5 h-5 text-purple-400" />
+              <h3 className="text-xl font-bold text-[#0a3d2e] mb-4 flex items-center gap-2">
+                <Code2 className="w-5 h-5 text-[#0a3d2e]" />
                 Tech Stack
               </h3>
               <div className="flex flex-wrap gap-3">
@@ -535,7 +530,7 @@ const ProjectModal = ({ project, onClose }) => {
                     initial={{ opacity: 0, scale: 0 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: i * 0.05 }}
-                    className={`bg-gradient-to-r ${project.gradient} text-white px-4 py-2 rounded-lg font-semibold text-sm shadow-lg`}
+                    className={`bg-gradient-to-r ${project.gradient} text-white px-4 py-2 rounded-lg font-semibold text-sm shadow-md`}
                   >
                     {tech}
                   </motion.span>
@@ -545,8 +540,8 @@ const ProjectModal = ({ project, onClose }) => {
 
             {/* Features */}
             <div>
-              <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-purple-400" />
+              <h3 className="text-xl font-bold text-[#0a3d2e] mb-4 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[#0a3d2e]" />
                 Key Features
               </h3>
               <div className="grid md:grid-cols-2 gap-4">
@@ -556,10 +551,10 @@ const ProjectModal = ({ project, onClose }) => {
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.1 }}
-                    className="flex items-start gap-3 bg-slate-800/50 p-4 rounded-lg border border-purple-500/20"
+                    className="flex items-start gap-3 bg-[#0a3d2e]/10 p-4 rounded-lg border border-[#0a3d2e]/20"
                   >
-                    <div className="w-2 h-2 rounded-full bg-purple-400 mt-1.5 flex-shrink-0" />
-                    <span className="text-gray-300">{feature}</span>
+                    <div className="w-2 h-2 rounded-full bg-[#0a3d2e] mt-1.5 flex-shrink-0" />
+                    <span className="text-[#132a22] font-medium">{feature}</span>
                   </motion.div>
                 ))}
               </div>

@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-champagne: #F8E7C9;
+    --primary-dark-green: #0a3d2e;
+    --primary-dark-green-deep: #06261d;
+    --text-dark: #132a22;
+    --text-muted: #3d5a50;
+  }
+
+  body {
+    background-color: #F8E7C9;
+    color: #132a22;
+    font-family: inherit;
+    min-height: 100vh;
+  }
+}
+

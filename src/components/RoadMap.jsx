@@ -160,12 +160,12 @@ const Roadmap = () => {
             }}
             className="inline-block mb-6"
           >
-            <MapPin className="w-12 h-12 text-purple-400" />
+            <MapPin className="w-12 h-12 text-[#0a3d2e]" />
           </motion.div>
-          <h2 className="text-5xl md:text-7xl font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent mb-4">
+          <h2 className="text-5xl md:text-7xl font-bold bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
             My Journey
           </h2>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto">
+          <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
             From curiosity to career - A timeline of growth, learning, and achievements
           </p>
         </motion.div>
@@ -196,9 +196,9 @@ const Roadmap = () => {
           transition={{ duration: 0.8 }}
           className="mt-20"
         >
-          <div className="relative ">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 via-pink-600/20 to-cyan-600/20 rounded-3xl blur-2xl" />
-            <div className="relative bg-gradient-to-br from-slate-900/90 to-slate-800/90 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-purple-500/20">
+          <div className="relative">
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-600/10 via-[#0a3d2e]/10 to-teal-600/10 rounded-3xl blur-2xl" />
+            <div className="relative bg-[#F8E7C9]/90 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-[#0a3d2e]/20 shadow-md">
               <div className="flex flex-col md:flex-row items-center gap-8">
                 <motion.div
                   animate={{
@@ -213,18 +213,18 @@ const Roadmap = () => {
                   className="flex-shrink-0"
                 >
                   <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-cyan-600 rounded-2xl blur-xl opacity-50" />
-                    <div className="relative bg-gradient-to-br from-purple-600 to-cyan-600 p-6 rounded-2xl">
-                      <Target className="w-16 h-16 text-white" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-emerald-600 to-[#0a3d2e] rounded-2xl blur-xl opacity-30" />
+                    <div className="relative bg-[#0a3d2e] p-6 rounded-2xl">
+                      <Target className="w-16 h-16 text-[#F8E7C9]" />
                     </div>
                   </div>
                 </motion.div>
 
                 <div className="flex-1 text-center md:text-left">
-                  <h3 className="text-3xl md:text-4xl font-bold text-white mb-3">
+                  <h3 className="text-3xl md:text-4xl font-bold text-[#0a3d2e] mb-3">
                     What's Next?
                   </h3>
-                  <p className="text-gray-300 text-lg mb-4">
+                  <p className="text-[#2a453c] text-lg mb-4 leading-relaxed">
                     Continuously learning and growing, aiming to become a full-stack architect
                     and contribute to impactful projects that make a difference.
                   </p>
@@ -236,7 +236,7 @@ const Roadmap = () => {
                         whileInView={{ opacity: 1, scale: 1 }}
                         viewport={{ once: true }}
                         transition={{ delay: i * 0.1 }}
-                        className="bg-gradient-to-r from-purple-600 to-pink-600 text-white px-4 py-2 rounded-lg font-semibold text-sm"
+                        className="bg-[#0a3d2e] text-[#F8E7C9] px-4 py-2 rounded-lg font-semibold text-sm shadow-sm"
                       >
                         {goal}
                       </motion.span>
@@ -292,24 +292,24 @@ const TimelineItem = ({ milestone, index, isEven }) => {
           <div className={`absolute inset-0 bg-gradient-to-r ${milestone.gradient} rounded-2xl blur-xl opacity-0 group-hover:opacity-20 transition-opacity duration-500`} />
 
           {/* Card */}
-          <div className={`relative bg-gradient-to-br ${milestone.gradient} p-0.5 rounded-2xl`}>
-            <div className="bg-slate-900 rounded-2xl p-6">
+          <div className={`relative bg-gradient-to-br ${milestone.gradient} p-0.5 rounded-2xl shadow-sm`}>
+            <div className="bg-[#F8E7C9] rounded-2xl p-6 border border-[#0a3d2e]/10">
               {/* Year Badge */}
-              <div className={`inline-flex items-center gap-2 bg-gradient-to-r ${milestone.bgGradient} px-4 py-2 rounded-full mb-4 border border-current/20`}>
+              <div className={`inline-flex items-center gap-2 bg-[#0a3d2e]/10 text-[#0a3d2e] px-4 py-2 rounded-full mb-4 border border-[#0a3d2e]/20`}>
                 <Calendar className="w-4 h-4" />
                 <span className="font-semibold text-sm">{milestone.year}</span>
               </div>
 
               {/* Title */}
-              <h3 className="text-2xl md:text-3xl font-bold text-white mb-2">
+              <h3 className="text-2xl md:text-3xl font-bold text-[#0a3d2e] mb-2">
                 {milestone.title}
               </h3>
-              <p className={`text-transparent bg-gradient-to-r ${milestone.gradient} bg-clip-text font-semibold mb-4`}>
+              <p className={`text-transparent bg-gradient-to-r ${milestone.gradient} bg-clip-text font-bold mb-4`}>
                 {milestone.subtitle}
               </p>
 
               {/* Description */}
-              <p className="text-gray-300 mb-4 leading-relaxed">
+              <p className="text-[#2a453c] mb-4 leading-relaxed font-normal">
                 {milestone.description}
               </p>
 
@@ -323,8 +323,8 @@ const TimelineItem = ({ milestone, index, isEven }) => {
                     transition={{ delay: 0.3 + i * 0.1 }}
                     className={`flex items-center gap-2 ${isEven ? 'md:flex-row-reverse' : ''}`}
                   >
-                    <div className={`w-1.5 h-1.5 rounded-full bg-gradient-to-r ${milestone.gradient}`} />
-                    <span className="text-gray-400 text-sm">{achievement}</span>
+                    <div className={`w-1.5 h-1.5 rounded-full bg-[#0a3d2e]`} />
+                    <span className="text-[#3d5a50] text-sm font-medium">{achievement}</span>
                   </motion.div>
                 ))}
               </div>

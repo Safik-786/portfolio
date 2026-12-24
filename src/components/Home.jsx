@@ -1,67 +1,28 @@
+import React, { useState, useEffect } from "react";
+import { FaLinkedin, FaGithub, FaInstagram, FaFacebook } from "react-icons/fa";
+import { ArrowRight, Sparkles, Download, MessageSquareCode, CheckCircle2 } from "lucide-react";
+import { motion } from "framer-motion";
+import heroCharacter from "../assets/hero_character.png";
 
-import React, { useState, useEffect, useRef } from "react";
-import { FaInstagram, FaFacebook, FaLinkedin, FaTwitter, FaGithub } from "react-icons/fa";
-import { Camera, Code, Palette, Sparkles, Zap, Rocket, Star, Download } from "lucide-react";
-import myavatar from "../assets/safik.jpg";
-// import About from "../About/About";
-
-const socialMedia = [
-  {
-    icon: <FaLinkedin />,
-    link: "https://www.linkedin.com/in/mdsafik28/",
-    color: "from-blue-600 to-blue-700",
-    glow: "shadow-blue-500/50",
-    name: "LinkedIn"
-  },
-  {
-    icon: <FaFacebook />,
-    link: "https://www.facebook.com/safikmahammad.mahammad.3/",
-    color: "from-blue-500 to-blue-600",
-    glow: "shadow-blue-400/50",
-    name: "Facebook"
-  },
-  {
-    icon: <FaTwitter />,
-    link: "https://twitter.com",
-    color: "from-sky-400 to-blue-500",
-    glow: "shadow-sky-400/50",
-    name: "Twitter"
-  },
-  {
-    icon: <FaInstagram />,
-    link: "https://www.instagram.com/saffix_28/",
-    color: "from-pink-500 via-purple-500 to-orange-500",
-    glow: "shadow-pink-500/50",
-    name: "Instagram"
-  },
+const socialLinks = [
+  { icon: <FaLinkedin className="w-5 h-5" />, href: "https://www.linkedin.com/in/mdsafik28/", label: "LinkedIn" },
+  { icon: <FaGithub className="w-5 h-5" />, href: "https://github.com/safik-786", label: "GitHub" },
+  { icon: <FaInstagram className="w-5 h-5" />, href: "https://www.instagram.com/saffix_28/", label: "Instagram" },
+  { icon: <FaFacebook className="w-5 h-5" />, href: "https://www.facebook.com/safikmahammad.mahammad.3/", label: "Facebook" },
 ];
 
-const floatingElements = [
-  { Icon: Code, delay: 0, duration: 15, size: "w-16 h-16" },
-  { Icon: Palette, delay: 3, duration: 18, size: "w-20 h-20" },
-  { Icon: Rocket, delay: 6, duration: 20, size: "w-14 h-14" },
-  { Icon: Sparkles, delay: 9, duration: 16, size: "w-18 h-18" },
-  { Icon: Zap, delay: 12, duration: 22, size: "w-12 h-12" },
-  { Icon: Star, delay: 15, duration: 19, size: "w-16 h-16" }
+const phrases = [
+  "Full Stack Developer",
+  "React & Node.js Specialist",
+  "UI/UX Architect",
+  "Generative AI Integrator"
 ];
 
-const skills = [
-  "React", "Node.js", "TypeScript", "UI/UX", "Next.js", "MongoDB"
-];
-
-// Typing Effect Component
 function TypingEffect() {
   const [text, setText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [loopNum, setLoopNum] = useState(0);
-  const [typingSpeed, setTypingSpeed] = useState(150);
-
-  const phrases = [
-    "Full Stack Developer",
-    "UI/UX Designer",
-    "Creative Thinker",
-    "Problem Solver"
-  ];
+  const [typingSpeed, setTypingSpeed] = useState(130);
 
   useEffect(() => {
     const handleTyping = () => {
@@ -69,14 +30,14 @@ function TypingEffect() {
 
       if (isDeleting) {
         setText(currentPhrase.substring(0, text.length - 1));
-        setTypingSpeed(50);
+        setTypingSpeed(45);
       } else {
         setText(currentPhrase.substring(0, text.length + 1));
-        setTypingSpeed(150);
+        setTypingSpeed(130);
       }
 
       if (!isDeleting && text === currentPhrase) {
-        setTimeout(() => setIsDeleting(true), 2000);
+        setTimeout(() => setIsDeleting(true), 1800);
       } else if (isDeleting && text === "") {
         setIsDeleting(false);
         setLoopNum(loopNum + 1);
@@ -88,371 +49,201 @@ function TypingEffect() {
   }, [text, isDeleting, loopNum, typingSpeed]);
 
   return (
-    <span className="text-2xl md:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 font-light">
+    <span className="font-bold text-[#0a3d2e] tracking-tight">
       {text}
-      <span className="animate-pulse">|</span>
+      <span className="animate-pulse text-amber-600 font-normal ml-0.5">|</span>
     </span>
   );
 }
 
 export default function ProfilePage() {
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
-  const [cursorVariant, setCursorVariant] = useState("default");
-  const [scrollY, setScrollY] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const containerRef = useRef(null);
-
   const handleResumeDownload = () => {
     const link = document.createElement("a");
-    link.href = "/resume.pdf";     // file in public folder
-    link.download = "Safik_Mahammad_CV.pdf";
+    link.href = "/resume.pdf";
+    link.download = "MD_Safik_CV.pdf";
     link.click();
   };
 
-
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      const x = e.clientX;
-      const y = e.clientY;
-      const centerX = window.innerWidth / 2;
-      const centerY = window.innerHeight / 2;
-
-      // Calculate offset based on distance from center (max 30px movement)
-      const offsetX = ((x - centerX) / centerX) * 30;
-      const offsetY = ((y - centerY) / centerY) * 30;
-
-      setMousePosition({ x, y });
-      setMouseOffset({ x: offsetX, y: offsetY });
-    };
-
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("scroll", handleScroll);
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
-
-  const parallaxOffset = scrollY * 0.5;
-
   return (
-    <>
-      <div id="home" className="relative py-[100px]  min-h-screen   overflow-hidden">
-        {/* Background Video */}
-        <div className="absolute inset-0 overflow-hidden">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="absolute w-full h-full object-cover opacity-20"
-            style={{ filter: "blur(2px)" }}
-          >
-            <source src="https://cdn.coverr.co/videos/coverr-abstract-wavy-particles-6419/1080p.mp4" type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black" />
-        </div>
+    <section id="home" className="relative min-h-[92vh] pt-24 pb-16 flex items-center justify-center overflow-hidden">
+      {/* Container simulating the reference hero card */}
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="relative rounded-3xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 shadow-[0_20px_50px_rgba(10,61,46,0.08)] overflow-hidden">
+          
+          {/* Top Yellow/Amber Accent Chevrons (Matching reference) */}
+          <div className="absolute top-6 left-12 hidden md:flex items-center gap-1.5 opacity-90 z-20">
+            <span className="text-amber-500 font-black text-xl tracking-tighter">‹‹‹‹</span>
+          </div>
 
-        {/* Custom Cursor */}
-        {/* <div
-          className="fixed pointer-events-none z-50 mix-blend-difference transition-all duration-300 ease-out"
-          style={{
-            left: `${mousePosition.x}px`,
-            top: `${mousePosition.y}px`,
-            transform: "translate(-50%, -50%)"
-          }}
-        >
-          <div
-            className={`rounded-full bg-white transition-all duration-200 ${cursorVariant === "hover" ? "w-16 h-16" : "w-8 h-8"
-              }`}
-            style={{ opacity: 0.7 }}
-          />
-        </div> */}
-
-        {/* Animated Background Effects */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {/* Gradient Orbs */}
-          <div
-            className="absolute -top-40 -left-40 w-96 h-96 bg-purple-600 rounded-full filter blur-3xl opacity-20 animate-blob"
-            style={{ transform: `translate(${parallaxOffset * 0.5}px, ${parallaxOffset}px)` }}
-          />
-          <div
-            className="absolute top-1/4 -right-40 w-96 h-96 bg-cyan-600 rounded-full filter blur-3xl opacity-15 animate-blob animation-delay-2000"
-            style={{ transform: `translate(${-parallaxOffset * 0.3}px, ${-parallaxOffset * 0.8}px)` }}
-          />
-          {/* <div
-            className="absolute -bottom-40 left-1/4 w-96 h-96 bg-pink-600 rounded-full filter blur-3xl opacity-15 animate-blob animation-delay-4000"
-            style={{ transform: `translate(${parallaxOffset * 0.4}px, ${parallaxOffset * 0.6}px)` }}
-          /> */}
-        </div>
-
-        {/* Floating Elements */}
-        {/* {floatingElements.map(({ Icon, delay, duration, size }, idx) => (
-        <div
-          key={idx}
-          className={`absolute opacity-10 ${size}`}
-          style={{
-            left: `${15 + idx * 15}%`,
-            top: `${20 + idx * 12}%`,
-            animation: `float ${duration}s ease-in-out infinite`,
-            animationDelay: `${delay}s`,
-            transform: `translate(${parallaxOffset * (0.2 + idx * 0.1)}px, ${parallaxOffset * (0.3 + idx * 0.1)}px)`
-          }}
-        >
-          <Icon className="w-full h-full text-white" />
-        </div>
-      ))} */}
-
-        {/* Main Content */}
-        <div className="relative z-10 flex items-center justify-center min-h-screen px-4 py-10 md:px-10 " ref={containerRef}>
-          <div className="max-w-7xl mx-auto w-full">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              {/* Left Side - Text Content */}
-              <div className="space-y-8 text-left order-2 lg:order-1">
-                <div className="space-y-4">
-                  <div className="inline-block">
-                    <span className="px-4 py-2 bg-gradient-to-r from-purple-600/20 to-pink-600/20 border border-purple-500/30 rounded-full text-purple-400 text-sm font-medium backdrop-blur-sm">
-                      👋 Welcome to my portfolio
-                    </span>
-                  </div>
-
-                  <h1 className="text-6xl md:text-7xl lg:text-5xl font-bold text-white tracking-tight leading-tight">
-                    I'm{" "}
-                    <span className="relative inline-block">
-                      <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                        MD Safik
-                      </span>
-                      <div className="absolute -bottom-2 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 rounded-full" />
-                    </span>
-                  </h1>
-
-                  <div className="h-16 flex items-center">
-                    <TypingEffect />
-                  </div>
-
-                  <p className="text-xl text-gray-400 font-light leading-relaxed max-w-xl">
-                    Crafting exceptional digital experiences through elegant code and innovative design.
-                    Let's build something amazing together.
-                  </p>
-                </div>
-
-                {/* Skills Pills */}
-                <div className="flex flex-wrap gap-3">
-                  {skills.map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="px-4 py-2 bg-gray-900/50 backdrop-blur-sm border border-gray-800 rounded-full text-gray-300 text-sm hover:border-purple-500/50 hover:bg-purple-500/10 transition-all duration-300 cursor-default"
-                      style={{
-                        animation: `fadeIn 0.5s ease-out ${idx * 0.1}s both`
-                      }}
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-
-                {/* CTA Buttons */}
-                <div className="flex flex-wrap gap-4 pt-4">
-                  <button
-                    onClick={handleResumeDownload}
-                    className="group relative px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white cursor-pointer font-semibold rounded-full overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/50"
-                    onMouseEnter={() => setCursorVariant("hover")}
-                    onMouseLeave={() => setCursorVariant("default")}
-                  >
-                    <span className="relative z-10 flex items-center gap-2">
-                      <Download className="w-5 h-5" />
-                      Get My Resume
-                    </span>
-                    <div className="absolute inset-0 bg-gradient-to-r from-pink-600 to-purple-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  </button>
-
-                  <button
-                    className="group relative px-8 py-4 bg-transparent backdrop-blur-sm border-2 border-gray-700 text-gray-300 font-semibold rounded-full overflow-hidden transition-all duration-300 hover:scale-105 hover:border-purple-500 hover:text-white"
-                    
-                    onMouseEnter={() => setCursorVariant("hover")}
-                    onMouseLeave={() => setCursorVariant("default")}
-                  >
-                    <span className="relative z-10">Get In Touch</span>
-                    <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  </button>
-                </div>
-
-                {/* Status */}
-                <div className="flex items-center gap-3 text-gray-500 text-sm pt-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                    <span>Available for freelance projects</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Side - Image with Mouse Follow */}
-              <div
-                className="relative order-1    lg:order-2 flex justify-center items-start lg:justify-center"
-                style={{
-                  transform: `translate(${mouseOffset.x}px, ${mouseOffset.y}px)`,
-                  transition: "transform 0.3s ease-out"
-                }}
-              >
-                <div
-                  className="relative "
-                  onMouseEnter={() => {
-                    setIsHovered(true);
-                    setCursorVariant("hover");
-                  }}
-                  onMouseLeave={() => {
-                    setIsHovered(false);
-                    setCursorVariant("default");
-                  }}
-                >
-                  {/* Animated Ring */}
-                  <div className="absolute  -inset-4 bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500 rounded-full opacity-75 blur-2xl animate-pulse" />
-
-                  {/* Rotating Border */}
-                  <div
-                    className={`absolute -inset-2 rounded-full transition-all duration-700 ${isHovered ? "opacity-100" : "opacity-0"
-                      }`}
-                  >
-                    <div className="absolute inset-0 rounded-full border-4 border-transparent bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500 animate-spin-slow" style={{ padding: "4px", borderRadius: "50%" }}>
-                      <div className="w-full h-full rounded-full bg-black" />
-                    </div>
-                  </div>
-
-                  {/* Profile Image Container */}
-                  <div className="relative w-80 h-80 lg:w-96 lg:h-96">
-                    <div className="w-full h-full rounded-full overflow-hidden border-4 border-gray-800 shadow-2xl shadow-purple-500/30 backdrop-blur-sm relative group">
-                      {!imageLoaded && (
-                        <div className="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
-                          <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-                        </div>
-                      )}
-
-                      <img
-                        src={myavatar}
-                        alt="MD Safik - Portfolio"
-                        className={`w-full h-full object-cover transition-all duration-700 ${imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-                          } group-hover:scale-110`}
-                        onLoad={() => setImageLoaded(true)}
-                        onError={(e) => {
-                          e.target.style.display = 'none';
-                          setImageLoaded(true);
-                        }}
-                      />
-
-                      <div className="absolute inset-0 bg-gradient-to-t from-purple-900/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                    </div>
-
-                    {/* Social Media Icons */}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      {socialMedia.map((media, index) => {
-                        const angle = (index * 90) + 45;
-                        const radius = 180;
-                        const x = isHovered ? radius * Math.cos((angle * Math.PI) / 180) : 0;
-                        const y = isHovered ? radius * Math.sin((angle * Math.PI) / 180) : 0;
-
-                        return (
-                          <a
-                            key={index}
-                            href={media.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`absolute w-16 h-16 rounded-full bg-gradient-to-br ${media.color} flex items-center justify-center text-white text-2xl shadow-lg ${media.glow} hover:scale-125 transition-all duration-300 backdrop-blur-sm border-2 border-white/20 group`}
-                            style={{
-                              transform: `translate(${x}px, ${y}px) scale(${isHovered ? 1 : 0})`,
-                              opacity: isHovered ? 1 : 0,
-                              transition: `all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) ${index * 0.1}s`
-                            }}
-                            onMouseEnter={() => setCursorVariant("hover")}
-                            onMouseLeave={() => setCursorVariant("default")}
-                          >
-                            {media.icon}
-                            <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                              {media.name}
-                            </span>
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Decorative Elements */}
-                  <div className="absolute -top-8 -right-8 w-20 h-20 bg-purple-500/20 rounded-full blur-xl animate-pulse" />
-                  <div className="absolute -bottom-8 -left-8 w-16 h-16 bg-pink-500/20 rounded-full blur-xl animate-pulse animation-delay-2000" />
-                </div>
-              </div>
+          {/* Left Vertical Chevron Decor */}
+          <div className="absolute left-6 top-1/2 -translate-y-1/2 hidden lg:flex flex-col items-center gap-1 opacity-70 z-20">
+            <div className="flex flex-col text-amber-600 font-extrabold text-sm leading-none rotate-90 tracking-tighter">
+              <span>‹‹‹</span>
             </div>
           </div>
-        </div>
 
-        {/* Scroll Indicator */}
-        <div
-          className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce"
-          style={{ opacity: Math.max(0, 1 - scrollY / 200) }}
-        >
-          <div className="w-6 h-10 border-2 border-gray-600 rounded-full flex items-start justify-center p-2">
-            <div className="w-1 h-3 bg-gray-400 rounded-full animate-scroll" />
+          {/* Diagonal Corner Brand Accent (Matching reference orange wedge, in premium dark green) */}
+          <div
+            className="absolute -bottom-24 -right-24 w-96 h-96 pointer-events-none z-0 hidden md:block"
+            style={{
+              background: "linear-gradient(135deg, transparent 45%, #0a3d2e 45%)",
+              opacity: 0.95
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[620px] p-6 sm:p-10 lg:p-14 relative z-10">
+            
+            {/* Left 7 Columns: Text Content matching the reference layout */}
+            <motion.div
+              initial={{ opacity: 0, x: -30 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
+              className="lg:col-span-7 flex flex-col justify-center space-y-6 text-left"
+            >
+              {/* Top Subtitle */}
+              <div className="space-y-1">
+                <span className="text-sm font-extrabold tracking-[0.25em] uppercase text-[#0a3d2e]">
+                  Great Ideas To
+                </span>
+
+                {/* Big Headline with highlighted yellow/amber tag */}
+                <h1 className="text-5xl sm:text-6xl md:text-7xl font-black text-[#132a22] tracking-tighter leading-[0.95] uppercase">
+                  <span className="inline-block bg-amber-400 text-[#132a22] px-3 py-0.5 rounded-lg mr-3 shadow-xs">
+                    GROW
+                  </span>
+                  <span className="inline-block text-[#0a3d2e]">
+                    YOUR
+                  </span>
+                  <br />
+                  <span className="inline-block text-[#132a22] mt-1">
+                    PROJECTS<span className="text-amber-500">!</span>
+                  </span>
+                </h1>
+              </div>
+
+              {/* Dynamic Subheading with Typing Effect */}
+              <div className="text-xl sm:text-2xl text-[#1e4537] flex items-center gap-2 font-medium">
+                <span>I'm MD Safik —</span>
+                <TypingEffect />
+              </div>
+
+              {/* Paragraph (Styled cleanly like the reference's 2-line intro) */}
+              <p className="text-[#3d5a50] text-base sm:text-lg max-w-xl leading-relaxed font-normal">
+                Crafting robust web applications, high-converting digital interfaces, and modern scalable solutions that transform ambitious ideas into reality.
+              </p>
+
+              {/* Feature Highlights Pills */}
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {["MERN Stack", "Next.js", "AI Integrations", "Clean Architecture"].map((item, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                    {item}
+                  </span>
+                ))}
+              </div>
+
+              {/* CTA Buttons - Matching reference pill button style */}
+              <div className="flex flex-wrap items-center gap-4 pt-3">
+                <a
+                  href="#contact"
+                  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-extrabold text-sm uppercase tracking-wider text-[#132a22] bg-amber-400 hover:bg-amber-300 transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
+                >
+                  <span>Contact Us</span>
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+
+                <button
+                  onClick={handleResumeDownload}
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full font-bold text-sm text-[#0a3d2e] bg-[#0a3d2e]/10 hover:bg-[#0a3d2e] hover:text-[#F8E7C9] border border-[#0a3d2e]/30 transition-all duration-300 shadow-xs cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Resume</span>
+                </button>
+              </div>
+
+              {/* Social Links Footer Strip */}
+              <div className="flex items-center gap-4 pt-4 border-t border-[#0a3d2e]/15">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#3d5a50]">Follow Me:</span>
+                <div className="flex items-center gap-3">
+                  {socialLinks.map((item, index) => (
+                    <a
+                      key={index}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 rounded-full text-[#0a3d2e] hover:bg-[#0a3d2e] hover:text-[#F8E7C9] transition-all duration-200"
+                      aria-label={item.label}
+                    >
+                      {item.icon}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Right 5 Columns: 3D Character lounging with macbook on flexible bean bag */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
+              className="lg:col-span-5 relative flex items-center justify-center"
+            >
+              {/* "Have an Idea or Project?" Speech Bubble - Exactly like the reference */}
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.5 }}
+                className="absolute -top-4 right-8 sm:right-16 z-30"
+              >
+                <div className="relative bg-white/90 backdrop-blur-md px-5 py-3 rounded-2xl border-2 border-[#0a3d2e] shadow-md text-center">
+                  <div className="flex items-center gap-1.5 justify-center mb-0.5">
+                    <MessageSquareCode className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="text-xs font-black text-[#0a3d2e] tracking-tight">Have an Idea</span>
+                  </div>
+                  <span className="text-[11px] font-bold text-[#132a22]">or Project?</span>
+                  
+                  {/* Little speech tail */}
+                  <div className="absolute -bottom-2 right-8 w-3 h-3 bg-white border-r-2 border-b-2 border-[#0a3d2e] rotate-45" />
+                </div>
+              </motion.div>
+
+              {/* Character Cutout Container */}
+              <div className="relative w-full max-w-[460px] flex items-center justify-center">
+                {/* Subtle soft grounding shadow */}
+                <div className="absolute -bottom-2 w-3/4 h-8 bg-[#0a3d2e]/15 rounded-full blur-xl pointer-events-none" />
+
+                <motion.img
+                  src={heroCharacter}
+                  alt="MD Safik working on Macbook lounging on bean bag"
+                  className="w-full h-auto object-contain drop-shadow-xl relative z-10 select-none"
+                  whileHover={{ scale: 1.02 }}
+                  transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                />
+
+                {/* Floating Micro Badge */}
+                <motion.div
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.7 }}
+                  className="absolute bottom-6 left-2 sm:-left-4 z-20 bg-white/95 backdrop-blur-sm border border-[#0a3d2e]/20 px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#0a3d2e] flex items-center justify-center text-[#F8E7C9]">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-extrabold text-[#0a3d2e]">Available for Work</div>
+                    <div className="text-[10px] text-[#3d5a50] font-medium">Remote / Freelance</div>
+                  </div>
+                </motion.div>
+              </div>
+            </motion.div>
+
           </div>
         </div>
-
-        {/* <About/> */}
-
-
-        <style jsx>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        
-        @keyframes float {
-          0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-20px) rotate(5deg); }
-        }
-        
-        @keyframes spin-slow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        
-        @keyframes scroll {
-          0% { transform: translateY(0); opacity: 0; }
-          50% { opacity: 1; }
-          100% { transform: translateY(12px); opacity: 0; }
-        }
-        
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        
-        .animate-blob {
-          animation: blob 7s infinite;
-        }
-        
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-        
-        .animate-spin-slow {
-          animation: spin-slow 3s linear infinite;
-        }
-        
-        .animate-scroll {
-          animation: scroll 2s ease-in-out infinite;
-        }
-      `}</style>
       </div>
-    </>
+    </section>
   );
 }

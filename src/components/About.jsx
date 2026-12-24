@@ -1,267 +1,395 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Download, Sparkles, Briefcase, Code2, Globe, Mail, MapPin, Monitor, Paintbrush, Laptop, Layout, ArrowUpRight } from 'lucide-react';
+import { FaReact, FaNodeJs, FaPython, FaDocker } from 'react-icons/fa';
+import { SiMongodb, SiTypescript, SiNextdotjs, SiTailwindcss } from 'react-icons/si';
+import safikImage from '../assets/safik_portrait.png';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, useInView } from 'framer-motion';
-import { Code2, Palette, Database, Rocket, Zap, Users, Lightbulb, Target } from 'lucide-react';
-import Experience from './Experience';
+const serviceCards = [
+  {
+    title: "GRAPHIC DESIGN",
+    subtitle: "Brand identity, vector graphics, logos and visual art that capture imagination.",
+    icon: <Paintbrush className="w-10 h-10" />,
+    accentColor: "border-[#d97706]", // warm amber/orange
+    textColor: "text-[#d97706]",
+    tag: "UI/UX & Branding"
+  },
+  {
+    title: "WEB DESIGN",
+    subtitle: "Modern, high-converting responsive interfaces tailored for optimal user experience.",
+    icon: <Monitor className="w-10 h-10" />,
+    accentColor: "border-[#0d9488]", // teal/cyan
+    textColor: "text-[#0d9488]",
+    tag: "Design Systems"
+  },
+  {
+    title: "SOFTWARE",
+    subtitle: "Scalable backend APIs, microservices, databases, and clean modular architectures.",
+    icon: <Laptop className="w-10 h-10" />,
+    accentColor: "border-[#0a3d2e]", // premium dark green / royal
+    textColor: "text-[#0a3d2e]",
+    tag: "Engineering"
+  },
+  {
+    title: "APPLICATION",
+    subtitle: "Dynamic full-stack web applications, SaaS dashboards, and AI-powered platforms.",
+    icon: <Layout className="w-10 h-10" />,
+    accentColor: "border-[#eab308]", // gold/yellow
+    textColor: "text-[#ca8a04]",
+    tag: "Production"
+  }
+];
 
-const About = () => {
-  const [activeCard, setActiveCard] = useState(0);
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: false, threshold: 0.1 });
+const latestRoles = [
+  {
+    role: "Junior Web Developer",
+    company: "StackDot Inc.",
+    period: "Feb 2025 - Present",
+    type: "Full-Time",
+    icon: "💼",
+    iconBg: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20",
+    description: "Developing scalable React & Node.js web platforms, client dashboards, and responsive frontends."
+  },
+  {
+    role: "Full-Stack Intern",
+    company: "Edunet Foundation",
+    period: "Dec 2023 - Feb 2024",
+    type: "Internship",
+    icon: "🚀",
+    iconBg: "bg-teal-500/10 text-teal-700 border-teal-500/20",
+    description: "Built end-to-end full-stack web applications following agile methodologies and best practices."
+  }
+];
 
-  const aboutData = [
-    {
-      icon: <Code2 className="w-8 h-8" />,
-      title: "MERN Stack Developer",
-      description: "Full-stack development with MongoDB, Express.js, React, and Node.js. Building scalable, performant web applications with modern architecture.",
-      skills: ["React", "Node.js", "MongoDB", "Express", "REST APIs"],
-      gradient: "from-purple-500/10 to-pink-500/10",
-      image: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=400&h=250&fit=crop"
-    },
-    {
-      icon: <Palette className="w-8 h-8" />,
-      title: "React Developer",
-      description: "Creating dynamic, responsive user interfaces with React ecosystem. Expertise in hooks, context, state management, and component-driven architecture.",
-      skills: ["React Hooks", "Context API", "Redux", "Next.js", "TypeScript"],
-      gradient: "from-cyan-500/10 to-blue-500/10",
-      image: "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=400&h=250&fit=crop"
-    },
-    {
-      icon: <Users className="w-8 h-8" />,
-      title: "Pipedrive Specialist",
-      description: "CRM implementation and customization with Pipedrive. Streamlining sales processes, automation workflows, and integration with business systems.",
-      skills: ["CRM Setup", "Automation", "API Integration", "Sales Pipeline"],
-      gradient: "from-green-500/10 to-emerald-500/10",
-      image: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=250&fit=crop"
-    },
-    {
-      icon: <Database className="w-8 h-8" />,
-      title: "Django Developer",
-      description: "Backend development with Django and Python. Building robust, secure web applications with Django REST Framework and PostgreSQL.",
-      skills: ["Django", "Python", "DRF", "PostgreSQL", "Authentication"],
-      gradient: "from-orange-500/10 to-red-500/10",
-      image: "https://images.unsplash.com/photo-1556075798-4825dfaaf498?w=400&h=250&fit=crop"
-    }
-  ];
+const mainStack = [
+  { name: "React", icon: <FaReact className="w-5 h-5 text-sky-600" /> },
+  { name: "Next.js", icon: <SiNextdotjs className="w-5 h-5 text-gray-900" /> },
+  { name: "Node.js", icon: <FaNodeJs className="w-5 h-5 text-emerald-600" /> },
+  { name: "TypeScript", icon: <SiTypescript className="w-5 h-5 text-blue-600" /> },
+  { name: "MongoDB", icon: <SiMongodb className="w-5 h-5 text-green-700" /> },
+  { name: "Python", icon: <FaPython className="w-5 h-5 text-amber-600" /> },
+  { name: "Tailwind", icon: <SiTailwindcss className="w-5 h-5 text-cyan-600" /> },
+  { name: "Docker", icon: <FaDocker className="w-5 h-5 text-blue-500" /> },
+];
 
-  const stats = [
-    { number: "8+", label: "Projects Completed", icon: <Rocket className="w-6 h-6" /> },
-    { number: "1.5+", label: "Years Experience", icon: <Zap className="w-6 h-6" /> },
-    { number: "100%", label: "Client Satisfaction", icon: <Target className="w-6 h-6" /> },
-    { number: "∞", label: "Creative Solutions", icon: <Lightbulb className="w-6 h-6" /> }
-  ];
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.2
-      }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { y: 50, opacity: 0 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: {
-        duration: 0.6,
-        ease: "easeOut"
-      }
-    }
-  };
-
-  const cardVariants = {
-    hidden: { scale: 0.8, opacity: 0 },
-    visible: {
-      scale: 1,
-      opacity: 1,
-      transition: {
-        duration: 0.5,
-        ease: "easeOut"
-      }
-    }
+export default function About() {
+  const handleDownloadCV = () => {
+    const link = document.createElement("a");
+    link.href = "/resume.pdf";
+    link.download = "MD_Safik_CV.pdf";
+    link.click();
   };
 
   return (
-    <div className="min-h-screen  py-10 pb-30 relative " id="about">
-      {/* Animated Background */}
-      <div className="absolute inset-0 ">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-600 rounded-full filter blur-[200px]  opacity-20 animate-pulse" />
-        <div className="absolute top-[650px] -left-40 w-80 h-80 bg-cyan-600 rounded-full filter blur-[200px]  animate-pulse animation-delay-2000" />
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-600 rounded-full filter blur-[200px] opacity-10 animate-pulse animation-delay-4000" />
-      </div>
+    <section id="about" className="py-20 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="max-w-6xl mx-auto">
+        
+        {/* Section Heading Label */}
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a3d2e]/10 border border-[#0a3d2e]/25 text-[#0a3d2e] text-xs font-bold uppercase tracking-widest shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+            Discover My Story
+          </div>
+        </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Header - Always visible */}
-        <motion.div
-          className="text-center mb-16 "
-          initial={{ y: -50, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.6 }}
-        >
-          <h2 className="text-5xl md:text-7xl font-bold text-white mb-6">
-            About <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400">Me</span>
-          </h2>
-          <p className="text-xl text-gray-400 max-w-2xl mx-auto">
-            Passionate developer crafting digital experiences that blend innovation with functionality
-          </p>
-        </motion.div>
-
-        {/* Stats - Always visible */}
-        <motion.div
-          className="grid grid-cols-2 md:grid-cols-4 gap-6 px-4 mb-20"
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {stats.map((stat, index) => (
-            <motion.div
-              key={index}
-              variants={itemVariants}
-              className="text-center p-6 rounded-2xl bg-gray-900/50 backdrop-blur-sm border border-gray-800 hover:border-cyan-500/50 transition-all duration-300 group"
-            >
-              <div className="flex justify-center mb-3">
-                <div className="p-3 rounded-full bg-gradient-to-r from-cyan-500 to-purple-500 text-white group-hover:scale-110 transition-transform duration-300">
-                  {stat.icon}
-                </div>
-              </div>
-              <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400 mb-2">
-                {stat.number}
-              </div>
-              <div className="text-gray-400 text-sm">{stat.label}</div>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Main Content - Now always visible */}
-        <div ref={ref} className="grid lg:grid-cols-1 px-4 gap-12 items-start">
+        {/* 2-Column Bento Grid Exactly Like Reference */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          
+          {/* ────── Left Profile Card (Col 5) ────── */}
           <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 gap-6"
-            initial={{ x: 100, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="lg:col-span-5 rounded-3xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 p-8 flex flex-col items-center justify-between text-center shadow-[0_15px_35px_rgba(10,61,46,0.06)] relative overflow-hidden"
           >
-            {aboutData.map((item, index) => (
-              <motion.div
-                key={index}
-                variants={cardVariants}
-                initial="hidden"
-                animate="visible"
-                transition={{ delay: index * 0.1 + 0.6 }}
-                className={`relative rounded-2xl overflow-hidden backdrop-blur-sm border-2 transition-all duration-500 cursor-pointer group ${
-                  activeCard === index 
-                    ? `border-transparent bg-gradient-to-r ${item.gradient} shadow-2xl scale-105`
-                    : 'border-gray-800 bg-gray-900/50 hover:border-gray-700 hover:scale-102'
-                }`}
-                onMouseEnter={() => setActiveCard(index)}
-                onClick={() => setActiveCard(index)}
+            {/* Top Badge: Open to Work */}
+            <div className="w-full flex justify-between items-center mb-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                Open to work
+              </span>
+              <span className="text-xs text-[#3d5a50] font-semibold flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-[#0a3d2e]" />
+                India
+              </span>
+            </div>
+
+            {/* Blob Image Frame Container — Organic Blob Behind + Pop-out Transparent Cutout */}
+            <div className="relative w-[280px] h-[300px] sm:w-[320px] sm:h-[340px] my-1 flex items-center justify-center">
+              <svg
+                viewBox="0 0 340 360"
+                className="w-full h-full overflow-visible drop-shadow-[0_12px_28px_rgba(10,61,46,0.12)]"
+                aria-label="MD Safik portrait"
               >
-                {/* Background Image */}
-                <div className="absolute inset-0">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-full h-full object-cover opacity-20 group-hover:opacity-30 transition-opacity duration-500"
-                  />
-                  <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} opacity-10 group-hover:opacity-20 transition-opacity duration-500`} />
-                </div>
+                <defs>
+                  {/* Soft Sage/Dark-Green Theme Gradient for the Organic Blob */}
+                  <linearGradient id="aboutBlobGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#145a43" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#0a3d2e" stopOpacity="0.34" />
+                  </linearGradient>
 
-                {/* Content */}
-                <div className="relative p-6 h-full min-h-[280px] flex flex-col">
-                  {/* Icon and Title Row */}
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className={`p-3 rounded-xl ${
-                      activeCard === index 
-                        ? 'bg-white text-gray-900' 
-                        : `bg-gradient-to-r ${item.gradient} text-white`
-                    } transition-all duration-300 group-hover:scale-110 z-10`}>
-                      {item.icon}
+                  {/* ClipPath: Top half unclipped (head pops out above blob), bottom half clipped to blob contour */}
+                  <clipPath id="portraitPopoutClip">
+                    <rect x="0" y="-20" width="340" height="225" />
+                    <path d="M 185 82 C 254 84, 308 140, 304 212 C 300 284, 240 336, 166 336 C 90 336, 34 278, 36 204 C 38 130, 116 80, 185 82 Z" />
+                  </clipPath>
+                </defs>
+
+                {/* Subtle Offset Outer Organic Accent Shape */}
+                <path
+                  d="M 188 76 C 260 80, 314 138, 310 212 C 306 286, 244 340, 168 340 C 88 340, 28 280, 30 202 C 32 124, 114 72, 188 76 Z"
+                  fill="#0a3d2e"
+                  fillOpacity="0.07"
+                />
+
+                {/* Primary Solid Organic Blob Behind Cutout */}
+                <path
+                  d="M 185 82 C 254 84, 308 140, 304 212 C 300 284, 240 336, 166 336 C 90 336, 34 278, 36 204 C 38 130, 116 80, 185 82 Z"
+                  fill="url(#aboutBlobGrad)"
+                />
+
+                {/* Transparent PNG Cutout Placed IN FRONT of Blob */}
+                <image
+                  href={safikImage}
+                  x="28"
+                  y="18"
+                  width="284"
+                  height="357"
+                  preserveAspectRatio="xMidYMin slice"
+                  clipPath="url(#portraitPopoutClip)"
+                />
+              </svg>
+            </div>
+
+            {/* User Identity Details */}
+            <div className="mt-6 space-y-1">
+              <h3 className="text-2xl font-black text-[#132a22] tracking-tight">
+                MD Safik
+              </h3>
+              <p className="text-sm font-semibold text-[#0a3d2e]">
+                Full Stack Developer & SDE
+              </p>
+              <div className="flex items-center justify-center gap-1.5 text-xs text-[#3d5a50] pt-1">
+                <Mail className="w-3.5 h-3.5 text-[#0a3d2e]" />
+                <a href="mailto:ytsafik2@gmail.com" className="hover:underline">
+                  ytsafik2@gmail.com
+                </a>
+              </div>
+            </div>
+
+            {/* Download CV Button - Exactly like reference pill button */}
+            <div className="w-full pt-8">
+              <button
+                onClick={handleDownloadCV}
+                className="w-full py-3.5 px-6 rounded-2xl bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download CV</span>
+              </button>
+            </div>
+          </motion.div>
+
+          {/* ────── Right Column: 2 Stacked Cards (Col 7) ────── */}
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            
+            {/* Top Right Card: About Story & Rotating Stamp */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: 0.15 }}
+              className="rounded-3xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 p-8 shadow-[0_15px_35px_rgba(10,61,46,0.06)] relative overflow-hidden"
+            >
+              {/* Circular Rotating "BASED IN INDIA • DEVELOPER •" Stamp (Top Right) */}
+              <div className="absolute top-6 right-6 hidden sm:block pointer-events-none">
+                <div className="relative w-24 h-24 flex items-center justify-center">
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 16, repeat: Infinity, ease: "linear" }}
+                    className="w-full h-full"
+                  >
+                    <svg viewBox="0 0 100 100" className="w-full h-full fill-[#0a3d2e]/70">
+                      <path
+                        id="stampPath"
+                        d="M 50, 50 m -36, 0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"
+                        fill="none"
+                      />
+                      <text className="text-[10px] uppercase font-bold tracking-[0.2em]">
+                        <textPath href="#stampPath">
+                          • FULL STACK • BASED IN INDIA •
+                        </textPath>
+                      </text>
+                    </svg>
+                  </motion.div>
+                  <Globe className="w-5 h-5 text-[#0a3d2e] absolute inset-auto" />
+                </div>
+              </div>
+
+              {/* Title & Open to Work Tag */}
+              <div className="mb-4">
+                <h2 className="text-3xl sm:text-4xl font-black text-[#132a22] tracking-tight">
+                  About Me
+                </h2>
+                <div className="flex items-center gap-2 mt-1 text-emerald-800 text-xs font-bold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
+                  Available for new opportunities & collaborations
+                </div>
+              </div>
+
+              {/* Bio Paragraphs */}
+              <div className="space-y-4 text-[#2a453c] text-sm sm:text-base leading-relaxed pr-0 sm:pr-20">
+                <p>
+                  Full Stack Developer with a passion for designing scalable architectures and crafting user-centric digital products that are functional, robust, and visually compelling.
+                </p>
+                <p>
+                  Specialized in modern JavaScript/TypeScript ecosystems (React, Next.js, Node.js) and cloud-ready backends. When I’m not shipping clean code, you’ll find me exploring GenAI automations, diving into system design, or collaborating on innovative open-source ideas.
+                </p>
+              </div>
+
+              {/* Quick Key Metrics */}
+              <div className="grid grid-cols-3 gap-3 pt-6 mt-6 border-t border-[#0a3d2e]/15 text-center">
+                <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
+                  <div className="text-2xl font-black text-[#0a3d2e]">2+</div>
+                  <div className="text-[11px] font-semibold text-[#3d5a50]">Years Exp.</div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
+                  <div className="text-2xl font-black text-[#0a3d2e]">8+</div>
+                  <div className="text-[11px] font-semibold text-[#3d5a50]">Projects Built</div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
+                  <div className="text-2xl font-black text-[#0a3d2e]">100%</div>
+                  <div className="text-[11px] font-semibold text-[#3d5a50]">Client Dedication</div>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bottom Right Card: Latest Roles & Main Apps / Stack */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: 0.25 }}
+              className="rounded-3xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 p-8 shadow-[0_15px_35px_rgba(10,61,46,0.06)] space-y-6"
+            >
+              {/* Latest Roles Sub-section */}
+              <div>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0a3d2e] mb-4 flex items-center gap-2">
+                  <Briefcase className="w-4 h-4" />
+                  Latest Roles
+                </h4>
+
+                <div className="space-y-3">
+                  {latestRoles.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3.5 rounded-2xl bg-white/60 border border-[#0a3d2e]/15 flex items-start gap-3.5 hover:bg-white/80 transition-colors"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-[#0a3d2e] flex items-center justify-center text-lg shadow-xs flex-shrink-0">
+                        <span>{item.icon}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <h5 className="text-sm font-bold text-[#132a22] truncate">
+                            {item.role}
+                          </h5>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20">
+                            {item.period}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-[#0a3d2e]">
+                          {item.company}
+                        </p>
+                        <p className="text-xs text-[#3d5a50] mt-1 line-clamp-1">
+                          {item.description}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className={`text-xl font-bold transition-all duration-300 ${
-                      activeCard === index ? 'text-white' : 'text-white'
-                    }`}>
-                      {item.title}
-                    </h3>
-                  </div>
+                  ))}
+                </div>
+              </div>
 
-                  {/* Description */}
-                  <p className="text-gray-300 mb-4 leading-relaxed flex-1 text-sm">
-                    {item.description}
-                  </p>
+              {/* Main Apps / Tech Stack Sub-section */}
+              <div className="pt-4 border-t border-[#0a3d2e]/15">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0a3d2e] mb-3 flex items-center gap-2">
+                  <Code2 className="w-4 h-4" />
+                  Main Technologies & Tools
+                </h4>
 
-                  {/* Skills */}
-                  <div className="flex flex-wrap gap-2">
-                    {item.skills.map((skill, skillIndex) => (
-                      <span
-                        key={skillIndex}
-                        className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 ${
-                          activeCard === index
-                            ? 'bg-white/30 text-white backdrop-blur-sm'
-                            : 'bg-gray-800/80 text-gray-300 backdrop-blur-sm'
-                        }`}
-                      >
-                        {skill}
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+                  {mainStack.map((tech, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-2xl bg-white/70 border border-[#0a3d2e]/15 flex flex-col items-center justify-center gap-1.5 hover:scale-105 hover:bg-white transition-all shadow-xs group"
+                      title={tech.name}
+                    >
+                      <div className="transition-transform group-hover:scale-110">
+                        {tech.icon}
+                      </div>
+                      <span className="text-[10px] font-bold text-[#132a22] truncate">
+                        {tech.name}
                       </span>
-                    ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+
+          </div>
+        </div>
+
+        {/* ────── 4 Cards In One Row (Matching Reference) ────── */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6, delay: 0.3 }}
+          className="mt-14"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {serviceCards.map((card, idx) => (
+              <motion.div
+                key={idx}
+                whileHover={{ y: -6 }}
+                transition={{ duration: 0.25 }}
+                className={`group relative rounded-2xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 p-7 flex flex-col justify-between shadow-[0_10px_25px_rgba(10,61,46,0.06)] hover:shadow-xl transition-all duration-300 overflow-hidden border-b-4 ${card.accentColor}`}
+              >
+                {/* Top: Icon in colored line art style */}
+                <div>
+                  <div className={`${card.textColor} mb-6 transition-transform duration-300 group-hover:scale-110`}>
+                    {card.icon}
                   </div>
 
-                  {/* Hover Overlay */}
-                  <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} opacity-0 group-hover:opacity-5 transition-opacity duration-500 rounded-2xl`} />
+                  {/* Title in bold uppercase */}
+                  <h3 className="text-xl font-black text-[#132a22] tracking-tight leading-snug mb-2 uppercase">
+                    {card.title}
+                  </h3>
+
+                  <p className="text-xs text-[#3d5a50] leading-relaxed mb-6 font-medium">
+                    {card.subtitle}
+                  </p>
                 </div>
 
-                {/* Gradient Border Effect */}
-                <div className={`absolute inset-0 rounded-2xl bg-gradient-to-r ${item.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10`}>
-                  <div className="absolute inset-[2px] rounded-2xl bg-gray-900" />
+                {/* Bottom: "MORE" link with underline & arrow exactly like reference */}
+                <div className="pt-4 border-t border-[#0a3d2e]/10 flex items-center justify-between">
+                  <a
+                    href="#projects"
+                    className="inline-flex items-center gap-1 text-xs font-black tracking-widest uppercase text-[#132a22] group-hover:text-[#0a3d2e] transition-colors relative"
+                  >
+                    <span className="underline underline-offset-4 decoration-2 decoration-current">MORE</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                  </a>
+
+                  <span className="text-[10px] font-bold text-[#0a3d2e]/60 uppercase tracking-wider">
+                    {card.tag}
+                  </span>
                 </div>
               </motion.div>
             ))}
-          </motion.div>
-        </div>
-
-        {/* Additional Info Section - Always visible */}
-        <motion.div
-          className="mt-20 text-center px-4"
-          initial={{ y: 50, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.8 }}
-        >
-          <div className="max-w-4xl mx-auto">
-            <h3 className="text-3xl font-bold text-white mb-6">Why Work With Me?</h3>
-            <p className="text-lg text-gray-400 leading-relaxed">
-              I combine technical expertise with creative problem-solving to deliver solutions that not only meet 
-              but exceed expectations. Every project is an opportunity to create something remarkable, and I approach 
-              each one with passion, precision, and a commitment to excellence.
-            </p>
           </div>
         </motion.div>
 
-
-        {/* <Experience/> */}
       </div>
-
-      <style jsx>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
-        }
-        
-        .animate-float {
-          animation: float 3s ease-in-out infinite;
-        }
-        
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
-    </div>
+    </section>
   );
-};
-
-export default About;
+}
