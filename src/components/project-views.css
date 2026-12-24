@@ -1,0 +1,38 @@
+/* Scoped to the optional project SVG view. The rest of the portfolio keeps its theme. */
+.project-view-switch { display:inline-flex; align-items:center; gap:4px; padding:4px; border:1px solid rgba(10,61,46,.22); border-radius:10px; background:#f5e9d3; }
+.project-view-switch button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:7px 13px; font-size:13px; font-weight:500; color:#3d5a50; border:1px solid transparent; border-radius:7px; transition:background .18s,color .18s; cursor:pointer; }
+.project-view-switch button[aria-pressed=true] { color:#0a3d2e; background:#fff9ed; border-color:rgba(10,61,46,.22); box-shadow:0 1px 2px rgba(10,61,46,.08); }
+.project-view-switch button:hover { background:#fff9ed; color:#0a3d2e; }
+.project-view-switch button:focus-visible,.project-svg-card:focus-visible { outline:2px solid #0a3d2e; outline-offset:3px; }
+.project-svg-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-bottom:80px; }
+.project-svg-card { display:flex; flex-direction:column; text-align:left; min-width:0; width:100%; border:1px solid rgba(10,61,46,.20); border-radius:12px; overflow:hidden; background:#fcf4e4; color:#0a3d2e; cursor:pointer; transition:border-color .18s,box-shadow .18s; }
+.project-svg-card:hover { border-color:#0a3d2e; box-shadow:0 5px 16px rgba(10,61,46,.10); }
+.project-svg-card .project-svg-details { display:flex; flex-direction:column; gap:7px; padding:18px 20px; flex:1; width:100%; }
+.project-svg-card .project-svg-heading { font-size:21px; font-weight:400; line-height:1.3; }
+.project-svg-card .project-svg-subtitle { color:#3d5a50; font-size:12px; line-height:1.4; }
+.project-svg-card .project-svg-description { font-size:14px; color:#2a453c; line-height:1.6; margin-bottom:6px; }
+.project-svg-stack { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; }
+.project-svg-stack span { font-size:11px; line-height:1.3; padding:4px 8px; border:1px solid rgba(10,61,46,.18); border-radius:5px; color:#0a3d2e; background:#0a3d2e08; }
+.project-svg-cta { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; margin-top:6px; }
+.project-svg-preview { position:relative; width:100%; aspect-ratio:16/10; display:grid; place-items:center; isolation:isolate; overflow:hidden; background:#080b0a!important; }
+.project-svg-preview>svg { display:block; width:100%; max-height:100%; height:auto; }
+.project-svg-preview svg text { font-family:Inter,"Segoe UI",Arial,sans-serif; }
+.project-svg-caption { position:absolute; right:10px; bottom:6px; font-size:9px; color:#d7e3da; letter-spacing:.025em; }
+.project-svg-preview.is-animating .move-card { animation:portfolio-task-slide 5s cubic-bezier(.22,1,.36,1) infinite; }
+.project-svg-preview.is-animating .signal-dot { animation:portfolio-signal 2.7s ease-in-out infinite; }
+.project-svg-preview.is-animating .cursor-mark { animation:portfolio-cursor 4.4s ease-in-out infinite; }
+.project-svg-preview.is-animating .selection-glow { animation:portfolio-selection 4s ease-in-out infinite; }
+.project-svg-preview.is-animating .wave-bar { transform-box:fill-box; transform-origin:center; animation:portfolio-wave 1.8s ease-in-out infinite alternate; animation-delay:var(--delay); }
+.project-svg-preview.is-animating .chart-bar { transform-box:fill-box; transform-origin:bottom; animation:portfolio-chart 3.5s ease-in-out infinite; }
+@keyframes portfolio-task-slide { 0%,18%,100%{transform:translate(0)}43%,78%{transform:translate(149px,0)} }
+@keyframes portfolio-signal { 0%,100%{opacity:.45}50%{opacity:1} }
+@keyframes portfolio-cursor { 0%,100%{transform:translate(0,0)}45%,75%{transform:translate(37px,15px)} }
+@keyframes portfolio-selection { 0%,100%{opacity:.45}40%,75%{opacity:1} }
+@keyframes portfolio-wave { 0%{transform:scaleY(.45)}100%{transform:scaleY(1)} }
+@keyframes portfolio-chart { 0%,100%{transform:scaleY(.75)}45%,70%{transform:scaleY(1)} }
+.project-svg-modal .project-svg-preview { aspect-ratio:16/9; max-height:440px; }
+.project-svg-modal .project-svg-preview>svg { height:100%;width:100%; }
+.project-rounded-mobile { display:none; }
+@media(max-width:767px) { .project-svg-grid{grid-template-columns:1fr;gap:14px;margin-bottom:42px} .project-svg-card .project-svg-details{padding:14px} .project-svg-card .project-svg-heading{font-size:19px} .project-rounded-mobile{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:42px} .project-rounded-desktop{display:none} }
+@media(max-width:520px) { .project-rounded-mobile{grid-template-columns:1fr} }
+@media(prefers-reduced-motion:reduce) { .project-svg-preview * { animation:none!important; } .project-svg-card,.project-view-switch button{transition:none} }

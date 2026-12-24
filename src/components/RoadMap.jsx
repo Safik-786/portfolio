@@ -162,7 +162,7 @@ const Roadmap = () => {
           >
             <MapPin className="w-12 h-12 text-[#0a3d2e]" />
           </motion.div>
-          <h2 className="text-5xl md:text-7xl font-bold bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
+          <h2 className="text-5xl md:text-7xl font-medium bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
             My Journey
           </h2>
           <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
@@ -221,7 +221,7 @@ const Roadmap = () => {
                 </motion.div>
 
                 <div className="flex-1 text-center md:text-left">
-                  <h3 className="text-3xl md:text-4xl font-bold text-[#0a3d2e] mb-3">
+                  <h3 className="text-3xl md:text-4xl font-medium text-[#0a3d2e] mb-3">
                     What's Next?
                   </h3>
                   <p className="text-[#2a453c] text-lg mb-4 leading-relaxed">
@@ -281,7 +281,7 @@ const TimelineItem = ({ milestone, index, isEven }) => {
               transition={{ duration: 2, repeat: Infinity }}
               className={`absolute -top-4 ${isEven ? 'md:right-4' : 'md:left-4'} right-4 z-10`}
             >
-              <div className="bg-gradient-to-r from-green-400 to-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
+              <div className="bg-gradient-to-r from-green-400 to-emerald-500 text-white text-xs font-medium px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 Current
               </div>
@@ -301,10 +301,10 @@ const TimelineItem = ({ milestone, index, isEven }) => {
               </div>
 
               {/* Title */}
-              <h3 className="text-2xl md:text-3xl font-bold text-[#0a3d2e] mb-2">
+              <h3 className="text-2xl md:text-3xl font-medium text-[#0a3d2e] mb-2">
                 {milestone.title}
               </h3>
-              <p className={`text-transparent bg-gradient-to-r ${milestone.gradient} bg-clip-text font-bold mb-4`}>
+              <p className={`text-transparent bg-gradient-to-r ${milestone.gradient} bg-clip-text font-medium mb-4`}>
                 {milestone.subtitle}
               </p>
 

@@ -1,11 +1,14 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion';
 import { Award } from 'lucide-react';
 import maskImage from '../assets/mask.png';
 import { skills } from '../constants/experience';
 
 const TechnicalArsenal = () => {
   const containerRef = useRef(null);
+  const inView = useInView(containerRef, { amount: .05 });
+  const reduced = useReducedMotion();
+  const active = inView && !reduced;
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -39,7 +42,7 @@ const TechnicalArsenal = () => {
           }}
           transition={{
             duration: 8,
-            repeat: Infinity,
+            repeat: active ? Infinity : 0,
             ease: "easeInOut"
           }}
         />
@@ -51,7 +54,7 @@ const TechnicalArsenal = () => {
           }}
           transition={{
             duration: 10,
-            repeat: Infinity,
+            repeat: active ? Infinity : 0,
             ease: "easeInOut"
           }}
         />
@@ -65,13 +68,13 @@ const TechnicalArsenal = () => {
         transition={{ duration: 0.6 }}
         className="mb-12 text-center relative z-10"
       >
-        <h3 className="text-4xl font-bold text-white mb-3">Technical Arsenal</h3>
+        <h3 className="text-4xl font-medium text-white mb-3">Technical Arsenal</h3>
         <div className="w-24 h-1 bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full mx-auto"></div>
         <p className="text-gray-400 mt-4">Watch the tech logos float and interact within their container</p>
       </motion.div>
 
       {/* Floating Logos Container with Fixed Boundaries */}
-      <div 
+      <div
         ref={containerRef}
         className="relative w-full h-[600px] rounded-2xl border-2 border-slate-700/50   overflow-hidden"
       >
@@ -81,7 +84,7 @@ const TechnicalArsenal = () => {
             skill={skill}
             index={index}
             viewportSize={viewportSize}
-            totalLogos={skills.length}
+            active={active}
           />
         ))}
       </div>
@@ -89,138 +92,54 @@ const TechnicalArsenal = () => {
   );
 };
 
-const FloatingLogo = ({ skill, index, viewportSize }) => {
+const FloatingLogo = ({ skill, index, viewportSize, active }) => {
   const IconComponent = skill.icon;
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [velocity, setVelocity] = useState({ x: 0, y: 0 });
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const velocity = useRef({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const logoRef = useRef(null);
-  const animationRef = useRef(null);
-
-  const LOGO_SIZE = 60; // Size of the logo element
-
-  // Initialize random positions and velocities within container
+  const LOGO_SIZE = 60;
   useEffect(() => {
-    if (viewportSize.width > 0 && viewportSize.height > 0) {
-      const maxX = viewportSize.width - LOGO_SIZE;
-      const maxY = viewportSize.height - LOGO_SIZE;
-      
-      // Ensure logos start within container boundaries
-      const startX = Math.max(0, Math.min(maxX, Math.random() * maxX));
-      const startY = Math.max(0, Math.min(maxY, Math.random() * maxY));
-      
-      setPosition({
-        x: startX,
-        y: startY
-      });
-
-      // Random initial velocity (slower speed)
-      const speed = 0.5 + Math.random() * 1;
-      const angle = Math.random() * Math.PI * 2;
-      setVelocity({
-        x: Math.cos(angle) * speed,
-        y: Math.sin(angle) * speed
-      });
-    }
-  }, [viewportSize]);
-
-  // Animation loop with proper boundary checking
+    if (viewportSize.width <= 0 || viewportSize.height <= 0) return;
+    x.set(Math.random() * Math.max(0, viewportSize.width - LOGO_SIZE));
+    y.set(Math.random() * Math.max(0, viewportSize.height - LOGO_SIZE));
+    const angle = Math.random() * Math.PI * 2;
+    velocity.current = { x: Math.cos(angle) * .65, y: Math.sin(angle) * .65 };
+  }, [viewportSize, x, y]);
+  // Motion values update transforms without triggering 12 React renders each frame.
+  // Offscreen and reduced-motion states stop the physics completely.
   useEffect(() => {
-    if (!viewportSize.width || !viewportSize.height || isDragging) return;
-
-    const animate = () => {
-      setPosition(prev => {
-        let newX = prev.x + velocity.x;
-        let newY = prev.y + velocity.y;
-        let newVx = velocity.x;
-        let newVy = velocity.y;
-
-        // Boundary collision - bounce off container walls
-        // Left boundary
-        if (newX <= 0) {
-          newVx = Math.abs(velocity.x) * 0.95; // Bounce right
-          newX = 0;
-        }
-        // Right boundary
-        else if (newX >= viewportSize.width - LOGO_SIZE) {
-          newVx = -Math.abs(velocity.x) * 0.95; // Bounce left
-          newX = viewportSize.width - LOGO_SIZE;
-        }
-
-        // Top boundary
-        if (newY <= 0) {
-          newVy = Math.abs(velocity.y) * 0.95; // Bounce down
-          newY = 0;
-        }
-        // Bottom boundary
-        else if (newY >= viewportSize.height - LOGO_SIZE) {
-          newVy = -Math.abs(velocity.y) * 0.95; // Bounce up
-          newY = viewportSize.height - LOGO_SIZE;
-        }
-
-        // Update velocity if it changed due to boundary collision
-        if (newVx !== velocity.x || newVy !== velocity.y) {
-          setVelocity({ x: newVx, y: newVy });
-        }
-
-        return { x: newX, y: newY };
-      });
-
-      animationRef.current = requestAnimationFrame(animate);
-    };
-
-    animationRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    };
-  }, [viewportSize, velocity, isDragging]);
-
-  const handleDragStart = () => {
-    setIsDragging(true);
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
+    if (!active || isDragging || !viewportSize.width || !viewportSize.height) return;
+    let id;
+    const maxX = Math.max(0, viewportSize.width - LOGO_SIZE);
+    const maxY = Math.max(0, viewportSize.height - LOGO_SIZE);
+    function tick() {
+      let nx = x.get() + velocity.current.x;
+      let ny = y.get() + velocity.current.y;
+      if (nx <= 0 || nx >= maxX) velocity.current.x *= -1;
+      if (ny <= 0 || ny >= maxY) velocity.current.y *= -1;
+      x.set(Math.max(0, Math.min(maxX, nx)));
+      y.set(Math.max(0, Math.min(maxY, ny)));
+      id = requestAnimationFrame(tick);
     }
-  };
-
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [active, isDragging, viewportSize, x, y]);
+  const handleDragStart = () => setIsDragging(true);
   const handleDragEnd = (_event, info) => {
+    x.set(Math.max(0, Math.min(Math.max(0, viewportSize.width - LOGO_SIZE), x.get())));
+    y.set(Math.max(0, Math.min(Math.max(0, viewportSize.height - LOGO_SIZE), y.get())));
+    velocity.current = { x: Math.max(-4, Math.min(4, info.velocity.x * .075)), y: Math.max(-4, Math.min(4, info.velocity.y * .075)) };
     setIsDragging(false);
-    
-    // Ensure the logo stays within container bounds after drag
-    const newX = position.x;
-    const newY = position.y;
-    const maxX = viewportSize.width - LOGO_SIZE;
-    const maxY = viewportSize.height - LOGO_SIZE;
-    
-    // Clamp position to container boundaries
-    const clampedX = Math.max(0, Math.min(maxX, newX));
-    const clampedY = Math.max(0, Math.min(maxY, newY));
-    
-    if (clampedX !== newX || clampedY !== newY) {
-      setPosition({ x: clampedX, y: clampedY });
-    }
-    
-    // Set new velocity based on drag throw, but limit maximum speed
-    const throwStrength = 0.1;
-    const maxSpeed = 5;
-    const newVx = Math.max(-maxSpeed, Math.min(maxSpeed, info.velocity.x * throwStrength));
-    const newVy = Math.max(-maxSpeed, Math.min(maxSpeed, info.velocity.y * throwStrength));
-    
-    setVelocity({
-      x: newVx,
-      y: newVy
-    });
   };
-
   return (
     <motion.div
       ref={logoRef}
       className="absolute cursor-grab active:cursor-grabbing z-20"
       style={{
-        x: position.x,
-        y: position.y,
+        x,
+        y,
         width: LOGO_SIZE,
         height: LOGO_SIZE
       }}
@@ -232,6 +151,7 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
         bottom: viewportSize.height - LOGO_SIZE,
       }}
       dragElastic={0}
+      dragMomentum={false}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       whileHover={{ scale: 1.2, zIndex: 30 }}
@@ -245,7 +165,7 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
       {/* Logo Container with Glass Effect */}
       <div className="relative group w-full h-full">
         {/* Glow Effect */}
-        <div 
+        <div
           className="absolute inset-0 rounded-2xl blur-xl opacity-0 group-hover:opacity-70 transition-opacity duration-300"
           style={{
             background: skill.color ? `linear-gradient(135deg, ${skill.color.split(' ')[1]}, ${skill.color.split(' ')[3]})` : 'linear-gradient(135deg, #6366f1, #8b5cf6)'
@@ -255,7 +175,7 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
         {/* Glass Container */}
         <div className={`relative bg-gradient-to-br ${skill.color} p-1 rounded-2xl backdrop-blur-sm w-full h-full`}>
           {/* Main Logo Area */}
-          <div 
+          <div
             className="relative bg-slate-900/90 backdrop-blur-md rounded-xl w-full h-full flex items-center justify-center border border-white/10 group-hover:border-white/30 transition-all duration-300"
             style={{
               backgroundImage: `url(${maskImage})`,
@@ -272,13 +192,13 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
               }}
               transition={{
                 duration: 4,
-                repeat: Infinity,
+                repeat: active ? Infinity : 0,
                 repeatType: "reverse",
                 ease: "easeInOut"
               }}
             >
-              <IconComponent 
-                className={`${skill.iconColor || 'text-white'} w-6 h-6 drop-shadow-2xl`} 
+              <IconComponent
+                className={`${skill.iconColor || 'text-white'} w-6 h-6 drop-shadow-2xl`}
               />
             </motion.div>
 
@@ -301,14 +221,14 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
           }}
           transition={{
             duration: 2,
-            repeat: Infinity,
+            repeat: active ? Infinity : 0,
             ease: "easeInOut"
           }}
         />
       </div>
 
       {/* Motion Trail Effect */}
-      {!isDragging && (
+      {active && !isDragging && (
         <motion.div
           className="absolute inset-0 rounded-xl pointer-events-none"
           style={{
@@ -320,7 +240,7 @@ const FloatingLogo = ({ skill, index, viewportSize }) => {
           }}
           transition={{
             duration: 2,
-            repeat: Infinity,
+            repeat: active ? Infinity : 0,
             delay: index * 0.2,
             ease: "easeOut"
           }}

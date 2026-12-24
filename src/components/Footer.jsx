@@ -39,7 +39,7 @@ const Footer = () => {
           whileInView={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6 }}
         >
-          <h2 className="text-2xl md:text-3xl font-bold text-[#0a3d2e] mb-3">
+          <h2 className="text-2xl md:text-3xl font-medium text-[#0a3d2e] mb-3">
             Let’s Connect
           </h2>
           <p className="text-sm text-[#3d5a50] mb-6 font-medium leading-relaxed">
@@ -58,7 +58,7 @@ const Footer = () => {
               </a>
             </li>
             <li className="flex items-center gap-3">
-              <CiLinkedin className="text-[#0a3d2e] text-lg font-bold" />
+              <CiLinkedin className="text-[#0a3d2e] text-lg font-medium" />
               <a
                 href="https://linkedin.com/in/mdsafik28/"
                 target="_blank"
@@ -90,7 +90,7 @@ const Footer = () => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="bg-[#F8E7C9]/90 backdrop-blur-lg rounded-2xl p-6 border border-[#0a3d2e]/20 shadow-sm"
         >
-          <h3 className="text-[#0a3d2e] text-lg font-bold mb-4">
+          <h3 className="text-[#0a3d2e] text-lg font-medium mb-4">
             Quick Message
           </h3>
 
@@ -128,7 +128,7 @@ const Footer = () => {
             type="submit"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            className="w-full mt-4 bg-[#0a3d2e] text-[#F8E7C9] text-sm font-bold py-2 rounded-md hover:bg-[#06261d] transition-all duration-200 flex items-center justify-center gap-2 shadow-md cursor-pointer"
+            className="w-full mt-4 bg-[#0a3d2e] text-[#F8E7C9] text-sm font-medium py-2 rounded-md hover:bg-[#06261d] transition-all duration-200 flex items-center justify-center gap-2 shadow-md cursor-pointer"
           >
             Send Message <FaPaperPlane className="w-3 h-3" />
           </motion.button>
@@ -161,7 +161,7 @@ const Footer = () => {
         transition={{ duration: 0.6, delay: 0.3 }}
         className="relative z-10 text-center mt-12 text-xs text-[#3d5a50] border-t border-[#0a3d2e]/20 pt-6"
       >
-        © {new Date().getFullYear()} <span className="text-[#0a3d2e] font-bold">Safik</span>. All rights reserved.
+        © {new Date().getFullYear()} <span className="text-[#0a3d2e] font-medium">Safik</span>. All rights reserved.
       </motion.div>
     </footer>
   );

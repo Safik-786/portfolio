@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { FaLinkedin, FaGithub, FaInstagram, FaFacebook } from "react-icons/fa";
-import { ArrowRight, Sparkles, Download, MessageSquareCode, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Sparkles, Download, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
-import heroCharacter from "../assets/hero_character.png";
+import heroCharacter from "../assets/hero-transparent.png";
 
 const socialLinks = [
   { icon: <FaLinkedin className="w-5 h-5" />, href: "https://www.linkedin.com/in/mdsafik28/", label: "LinkedIn" },
@@ -13,9 +13,11 @@ const socialLinks = [
 
 const phrases = [
   "Full Stack Developer",
+  "Mobile App Developer",
   "React & Node.js Specialist",
   "UI/UX Architect",
-  "Generative AI Integrator"
+  "Generative AI Integrator",
+  "Product Architect",
 ];
 
 function TypingEffect() {
@@ -49,7 +51,7 @@ function TypingEffect() {
   }, [text, isDeleting, loopNum, typingSpeed]);
 
   return (
-    <span className="font-bold text-[#0a3d2e] tracking-tight">
+    <span className="font-medium text-[#0a3d2e] tracking-tight">
       {text}
       <span className="animate-pulse text-amber-600 font-normal ml-0.5">|</span>
     </span>
@@ -68,31 +70,24 @@ export default function ProfilePage() {
     <section id="home" className="relative min-h-[92vh] pt-24 pb-16 flex items-center justify-center overflow-hidden">
       {/* Container simulating the reference hero card */}
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="relative rounded-3xl bg-[#F8E7C9]/95 border-2 border-[#0a3d2e]/15 shadow-[0_20px_50px_rgba(10,61,46,0.08)] overflow-hidden">
-          
+        <div className="relative rounded-3xl bg-[#F8E7C9]/95  overflow-hidden">
+
           {/* Top Yellow/Amber Accent Chevrons (Matching reference) */}
           <div className="absolute top-6 left-12 hidden md:flex items-center gap-1.5 opacity-90 z-20">
-            <span className="text-amber-500 font-black text-xl tracking-tighter">‹‹‹‹</span>
+            <span className="text-amber-500 font-medium text-xl tracking-tighter">‹‹‹‹</span>
           </div>
 
           {/* Left Vertical Chevron Decor */}
           <div className="absolute left-6 top-1/2 -translate-y-1/2 hidden lg:flex flex-col items-center gap-1 opacity-70 z-20">
-            <div className="flex flex-col text-amber-600 font-extrabold text-sm leading-none rotate-90 tracking-tighter">
+            <div className="flex flex-col text-amber-600 font-medium text-sm leading-none rotate-90 tracking-tighter">
               <span>‹‹‹</span>
             </div>
           </div>
 
-          {/* Diagonal Corner Brand Accent (Matching reference orange wedge, in premium dark green) */}
-          <div
-            className="absolute -bottom-24 -right-24 w-96 h-96 pointer-events-none z-0 hidden md:block"
-            style={{
-              background: "linear-gradient(135deg, transparent 45%, #0a3d2e 45%)",
-              opacity: 0.95
-            }}
-          />
+          
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[620px] p-6 sm:p-10 lg:p-14 relative z-10">
-            
+
             {/* Left 7 Columns: Text Content matching the reference layout */}
             <motion.div
               initial={{ opacity: 0, x: -30 }}
@@ -102,12 +97,12 @@ export default function ProfilePage() {
             >
               {/* Top Subtitle */}
               <div className="space-y-1">
-                <span className="text-sm font-extrabold tracking-[0.25em] uppercase text-[#0a3d2e]">
+                <span className="text-sm font-medium tracking-[0.25em] uppercase text-[#0a3d2e]">
                   Great Ideas To
                 </span>
 
                 {/* Big Headline with highlighted yellow/amber tag */}
-                <h1 className="text-5xl sm:text-6xl md:text-7xl font-black text-[#132a22] tracking-tighter leading-[0.95] uppercase">
+                <h1 className="text-5xl sm:text-6xl  font-medium text-[#132a22] tracking-tighter leading-[0.95] uppercase">
                   <span className="inline-block bg-amber-400 text-[#132a22] px-3 py-0.5 rounded-lg mr-3 shadow-xs">
                     GROW
                   </span>
@@ -137,7 +132,7 @@ export default function ProfilePage() {
                 {["MERN Stack", "Next.js", "AI Integrations", "Clean Architecture"].map((item, idx) => (
                   <span
                     key={idx}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                     {item}
@@ -149,7 +144,7 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-center gap-4 pt-3">
                 <a
                   href="#contact"
-                  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-extrabold text-sm uppercase tracking-wider text-[#132a22] bg-amber-400 hover:bg-amber-300 transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-medium text-sm uppercase tracking-wider text-[#132a22] bg-amber-400 hover:bg-amber-300 transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
                 >
                   <span>Contact Us</span>
                   <ArrowRight className="w-4 h-4" />
@@ -157,7 +152,7 @@ export default function ProfilePage() {
 
                 <button
                   onClick={handleResumeDownload}
-                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full font-bold text-sm text-[#0a3d2e] bg-[#0a3d2e]/10 hover:bg-[#0a3d2e] hover:text-[#F8E7C9] border border-[#0a3d2e]/30 transition-all duration-300 shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full font-medium text-sm text-[#0a3d2e] bg-[#0a3d2e]/10 hover:bg-[#0a3d2e] hover:text-[#F8E7C9] border border-[#0a3d2e]/30 transition-all duration-300 shadow-xs cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Resume</span>
@@ -166,7 +161,7 @@ export default function ProfilePage() {
 
               {/* Social Links Footer Strip */}
               <div className="flex items-center gap-4 pt-4 border-t border-[#0a3d2e]/15">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#3d5a50]">Follow Me:</span>
+                <span className="text-xs font-medium uppercase tracking-wider text-[#3d5a50]">Follow Me:</span>
                 <div className="flex items-center gap-3">
                   {socialLinks.map((item, index) => (
                     <a
@@ -184,57 +179,29 @@ export default function ProfilePage() {
               </div>
             </motion.div>
 
-            {/* Right 5 Columns: 3D Character lounging with macbook on flexible bean bag */}
+            {/* Right 5 Columns: Selected character artwork */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
               className="lg:col-span-5 relative flex items-center justify-center"
             >
-              {/* "Have an Idea or Project?" Speech Bubble - Exactly like the reference */}
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.5 }}
-                className="absolute -top-4 right-8 sm:right-16 z-30"
-              >
-                <div className="relative bg-white/90 backdrop-blur-md px-5 py-3 rounded-2xl border-2 border-[#0a3d2e] shadow-md text-center">
-                  <div className="flex items-center gap-1.5 justify-center mb-0.5">
-                    <MessageSquareCode className="w-3.5 h-3.5 text-amber-600" />
-                    <span className="text-xs font-black text-[#0a3d2e] tracking-tight">Have an Idea</span>
-                  </div>
-                  <span className="text-[11px] font-bold text-[#132a22]">or Project?</span>
-                  
-                  {/* Little speech tail */}
-                  <div className="absolute -bottom-2 right-8 w-3 h-3 bg-white border-r-2 border-b-2 border-[#0a3d2e] rotate-45" />
-                </div>
-              </motion.div>
-
-              {/* Character Cutout Container */}
-              <div className="relative w-full max-w-[460px] flex items-center justify-center">
-                {/* Subtle soft grounding shadow */}
-                <div className="absolute -bottom-2 w-3/4 h-8 bg-[#0a3d2e]/15 rounded-full blur-xl pointer-events-none" />
-
-                <motion.img
-                  src={heroCharacter}
-                  alt="MD Safik working on Macbook lounging on bean bag"
-                  className="w-full h-auto object-contain drop-shadow-xl relative z-10 select-none"
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ type: "spring", stiffness: 200, damping: 20 }}
-                />
+              {/* Static hero artwork */}
+              <div className="relative w-full max-w-[500px] flex flex-col items-center justify-center">
+                <img src={heroCharacter} alt="Safik-inspired avatar working on a laptop, seated in an orange beanbag" width={780} height={780} loading="eager" fetchPriority="high" decoding="async" className="w-full h-auto object-contain block select-none" />
 
                 {/* Floating Micro Badge */}
                 <motion.div
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.7 }}
-                  className="absolute bottom-6 left-2 sm:-left-4 z-20 bg-white/95 backdrop-blur-sm border border-[#0a3d2e]/20 px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2"
+                  className="mt-3 z-20 bg-white/95 backdrop-blur-sm border border-[#0a3d2e]/20 px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2"
                 >
                   <div className="w-8 h-8 rounded-lg bg-[#0a3d2e] flex items-center justify-center text-[#F8E7C9]">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-[11px] font-extrabold text-[#0a3d2e]">Available for Work</div>
+                    <div className="text-[11px] font-medium text-[#0a3d2e]">Available for Work</div>
                     <div className="text-[10px] text-[#3d5a50] font-medium">Remote / Freelance</div>
                   </div>
                 </motion.div>

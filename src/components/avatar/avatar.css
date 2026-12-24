@@ -1,0 +1,20 @@
+.hero-avatar3d{position:relative;width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;isolation:isolate}
+.avatar3d-stage{width:100%;aspect-ratio:1 / 1.04;position:relative;min-height:250px;max-height:490px}
+.avatar3d-canvas{position:absolute;inset:0;opacity:0;transition:opacity .3s ease;cursor:grab}
+.avatar3d-canvas.avatar3d-visible{opacity:1}
+.avatar3d-canvas canvas{display:block;width:100%;height:100%;touch-action:pan-y!important}
+.avatar3d-canvas:active{cursor:grabbing}
+.avatar3d-fallback{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;pointer-events:none}
+.avatar3d-label{position:absolute;left:10px;top:12px;display:inline-flex;gap:5px;align-items:center;color:#315847;font-size:10px;font-weight:500;letter-spacing:.04em;background:#fff9edbb;border:1px solid #0a3d2e26;border-radius:5px;padding:4px 7px;pointer-events:none}
+.avatar3d-controls{min-height:44px;display:flex;justify-content:center;gap:4px;align-items:center;flex-wrap:wrap;border:1px solid #0a3d2e2e;background:#fdf5e4e8;border-radius:9px;padding:4px;position:relative;margin-top:-7px;color:#0a3d2e}
+.avatar3d-controls button{min-width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:6px;cursor:pointer;font-size:12px;transition:background .15s}
+.avatar3d-controls button:hover,.avatar3d-controls button[aria-pressed=true]{background:#e8eadc;border-color:#0a3d2e20}
+.avatar3d-controls button:focus-visible,.avatar3d-fallback-note button:focus-visible{outline:2px solid #0a3d2e;outline-offset:2px}
+.avatar3d-controls .avatar3d-orbit{padding:0 9px}
+.avatar3d-hint{font-size:10px;color:#3d5a50;padding:0 7px;white-space:nowrap}
+.avatar3d-loading,.avatar3d-fallback-note{font-size:11px;color:#3d5a50;padding:8px 12px;min-height:36px;text-align:center}
+.avatar3d-fallback-note button{color:#0a3d2e;text-decoration:underline;cursor:pointer}
+@media(max-width:640px){.avatar3d-stage{min-height:0;aspect-ratio:1/1.03}.avatar3d-hint{display:none}.avatar3d-controls button{min-width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.avatar3d-canvas,.avatar3d-controls button{transition:none}}
+
+.avatar3d-canvas.is-grabbing{cursor:grabbing!important}.avatar3d-canvas canvas{cursor:inherit}.avatar3d-hint{opacity:.75;transition:opacity .15s}.hero-avatar3d:hover .avatar3d-hint{opacity:1}

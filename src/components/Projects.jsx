@@ -3,7 +3,9 @@ import castackLogo from '../assets/castack.jpg'
 import maskImage from '../assets/mask.png'
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { ProjectVisual } from './ProjectSvgPreview';
+import './project-views.css';
 import {
   ExternalLink,
   Github,
@@ -14,19 +16,22 @@ import {
   Sparkles,
   Building2,
   ArrowRight,
-  Globe
+  Globe,
+  LayoutGrid,
+  PanelsTopLeft
 } from 'lucide-react';
 import Roadmap from './RoadMap';
 
 const Projects = () => {
   const [selectedProject, setSelectedProject] = useState(null);
   const [offset, setOffset] = useState(0);
-
-  // Rotate clockwise every 4 seconds
+  const [view, setView] = useState('rounded');
+  const prefersReducedMotion = useReducedMotion();
   useEffect(() => {
+    if (view !== 'rounded' || selectedProject || prefersReducedMotion) return;
     const timer = setInterval(() => setOffset(p => (p + 1) % 8), 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [view, selectedProject, prefersReducedMotion]);
 
   const projects = [
     {
@@ -217,7 +222,7 @@ const Projects = () => {
           <div className="inline-block mb-4">
             <Rocket className="w-12 h-12 text-[#0a3d2e]" />
           </div>
-          <h1 className="text-5xl md:text-7xl pb-5 font-bold bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
+          <h1 className="text-2xl md:text-3xl pb-5 font-medium bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-4">
             Featured Projects
           </h1>
           <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
@@ -225,12 +230,22 @@ const Projects = () => {
           </p>
         </motion.div>
 
-        {/* Projects Grid — clockwise carousel */}
-        <AnimatedGrid
-          projects={projects}
-          offset={offset}
-          onCardClick={(p) => setSelectedProject(p)}
-        />
+        {/* Project view switch */}
+        <div className="flex justify-center -mt-8 mb-8">
+          <div className="project-view-switch" role="group" aria-label="Project view">
+            <button type="button" aria-pressed={view === 'rounded'} onClick={() => setView('rounded')}><LayoutGrid size={16} strokeWidth={1.7}/> Rounded view</button>
+            <button type="button" aria-pressed={view === 'svg'} onClick={() => setView('svg')}><PanelsTopLeft size={16} strokeWidth={1.7}/> SVG view</button>
+          </div>
+        </div>
+        {view === 'rounded' ? (
+          <>
+            <AnimatedGrid projects={projects} offset={offset} onCardClick={setSelectedProject}/>
+            <div className="project-rounded-mobile">
+              {projects.map(project => <button type="button" key={project.id} onClick={() => setSelectedProject(project)} aria-label={'View details for ' + project.title} className="group text-left w-full h-[370px] focus-visible:outline-2 focus-visible:outline-[#0a3d2e] rounded-2xl"><ProjectCard project={project}/></button>)}
+            </div>
+          </>
+        ) : <SvgGrid projects={projects} onCardClick={setSelectedProject}/>}
+
 
         {/* Co-Founder Section */}
         <motion.div
@@ -283,7 +298,7 @@ const Projects = () => {
                   viewport={{ once: true }}
                   transition={{ delay: 0.2 }}
                 >
-                  <h2 className="text-3xl md:text-4xl font-bold text-[#0a3d2e] mb-3">
+                  <h2 className="text-3xl md:text-4xl font-medium text-[#0a3d2e] mb-3">
                     Building the Future at Castack
                   </h2>
                   <p className="text-[#2a453c] text-lg mb-6 leading-relaxed">
@@ -296,7 +311,7 @@ const Projects = () => {
                     rel="noopener noreferrer"
                     whileHover={{ scale: 1.05, x: 5 }}
                     whileTap={{ scale: 0.95 }}
-                    className="inline-flex items-center gap-2 bg-[#0a3d2e] text-[#F8E7C9] px-6 py-3 rounded-xl font-bold shadow-md hover:shadow-lg transition-all"
+                    className="inline-flex items-center gap-2 bg-[#0a3d2e] text-[#F8E7C9] px-6 py-3 rounded-xl font-medium shadow-md hover:shadow-lg transition-all"
                   >
                     <Globe className="w-5 h-5" />
                     Visit Castack.in
@@ -312,6 +327,7 @@ const Projects = () => {
       {/* Project Detail Modal */}
       <ProjectModal
         project={selectedProject}
+        view={view}
         onClose={() => setSelectedProject(null)}
       />
       {/* <Roadmap /> */}
@@ -348,24 +364,26 @@ const AnimatedGrid = ({ projects, offset, onCardClick }) => {
   const containerH = CELL_H * 3 + GAP * 2;
 
   return (
-    <div ref={containerRef} className="relative w-full mb-20" style={{ height: containerH }}>
+    <div ref={containerRef} className="project-rounded-desktop relative w-full mb-20" style={{ height: containerH }}>
       {/* 8 animated cards */}
       {cellW > 0 && projects.map((project, i) => {
         const gridIdx = CW[(i + offset) % 8];
         const { x, y } = pos(gridIdx);
         return (
-          <motion.div
+          <motion.button
+            type="button"
+            aria-label={'View details for ' + project.title}
             key={project.id}
             animate={{ x, y }}
             initial={false}
             transition={{ type: 'spring', stiffness: 220, damping: 30, mass: 0.8 }}
-            className="absolute group cursor-pointer"
+            className="absolute group cursor-pointer text-left rounded-2xl focus-visible:outline-2 focus-visible:outline-[#0a3d2e]"
             style={{ width: cellW, height: CELL_H, willChange: 'transform' }}
             whileHover={{ scale: 1.02, zIndex: 10 }}
             onClick={() => onCardClick(project)}
           >
             <ProjectCard project={project} />
-          </motion.div>
+          </motion.button>
         );
       })}
 
@@ -383,7 +401,7 @@ const AnimatedGrid = ({ projects, offset, onCardClick }) => {
             >
               <Sparkles className="w-5 h-5 text-[#0a3d2e]" />
             </motion.div>
-            <div className="text-4xl font-extrabold text-[#0a3d2e] mb-1">8+</div>
+            <div className="text-4xl font-medium text-[#0a3d2e] mb-1">8+</div>
             <div className="text-xs text-[#3d5a50] tracking-widest uppercase font-semibold">Projects</div>
           </div>
         </div>
@@ -412,7 +430,7 @@ const ProjectCard = ({ project }) => (
         </div>
         {/* Content */}
         <div className="p-4 flex-1 flex flex-col">
-          <h3 className="text-base font-bold text-[#0a3d2e] mb-0.5 group-hover:text-emerald-700 transition-all duration-300 truncate">
+          <h3 className="text-base font-medium text-[#0a3d2e] mb-0.5 group-hover:text-emerald-700 transition-all duration-300 truncate">
             {project.title}
           </h3>
           <p className="text-[11px] text-emerald-800 font-semibold mb-2 truncate">{project.subtitle}</p>
@@ -427,7 +445,7 @@ const ProjectCard = ({ project }) => (
             )}
           </div>
           {/* CTA */}
-          <div className="flex items-center gap-1.5 text-[#0a3d2e] text-xs font-bold group-hover:gap-2.5 transition-all duration-200">
+          <div className="flex items-center gap-1.5 text-[#0a3d2e] text-xs font-medium group-hover:gap-2.5 transition-all duration-200">
             <span>View Details</span>
             <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
           </div>
@@ -437,16 +455,48 @@ const ProjectCard = ({ project }) => (
   </div>
 );
 
-const ProjectModal = ({ project, onClose }) => {
-  // Lock body scroll & close on Escape
+const SvgGrid = ({ projects, onCardClick }) => (
+  <div className="project-svg-grid" aria-label="Illustrated project gallery">
+    {projects.map(project => (
+      <button key={project.id} type="button" className="project-svg-card" aria-label={'View details for ' + project.title} onClick={() => onCardClick(project)}>
+        <ProjectVisual project={project} />
+        <div className="project-svg-details">
+          <h3 className="project-svg-heading">{project.title}</h3>
+          <p className="project-svg-subtitle">{project.subtitle}</p>
+          <p className="project-svg-description">{project.description}</p>
+          <div className="project-svg-stack">{project.tech.slice(0, 4).map(tech => <span key={tech}>{tech}</span>)}{project.tech.length > 4 && <span>+{project.tech.length - 4}</span>}</div>
+          <span className="project-svg-cta">View Details <ArrowRight size={14}/></span>
+        </div>
+      </button>
+    ))}
+  </div>
+);
+
+const ProjectModal = ({ project, view, onClose }) => {
+  const dialogRef = useRef(null);
+  // Preserve the user's previous focus and body scrolling state.
   useEffect(() => {
     if (!project) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const focusable = () => [...(dialogRef.current?.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') || [])];
+    focusable()[0]?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'Tab') {
+        const targets = focusable();
+        const first = targets[0];
+        const last = targets[targets.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [project, onClose]);
 
@@ -472,17 +522,22 @@ const ProjectModal = ({ project, onClose }) => {
           className="bg-[#F8E7C9] rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative border border-[#0a3d2e]/20 shadow-2xl"
           style={{ zIndex: 10000 }}
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef} role="dialog"
+          aria-modal="true"
+          aria-labelledby="project-detail-heading"
         >
           {/* Close Button */}
           <button
             onClick={onClose}
+            type="button"
+            aria-label="Close project details"
             className="absolute top-4 right-4 z-10 bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] p-2 rounded-full transition-colors shadow-md"
           >
             <X className="w-6 h-6" />
           </button>
 
-          {/* Header Image */}
-          <div className="relative h-64 md:h-80 overflow-hidden rounded-t-3xl">
+          {/* Use the selected preview style in the existing details modal. */}
+          {view === 'svg' ? <div className="project-svg-modal"><ProjectVisual project={project}/><div className="px-8 pt-6"><h2 id="project-detail-heading" className="text-3xl font-medium text-[#0a3d2e]">{project.title}</h2><p className="text-emerald-800 font-medium mt-1">{project.subtitle}</p></div></div> : <div className="relative h-64 md:h-80 overflow-hidden rounded-t-3xl">
             <img
               src={project.image}
               alt={project.title}
@@ -504,12 +559,12 @@ const ProjectModal = ({ project, onClose }) => {
                   {project.icon}
                 </motion.div>
                 <div>
-                  <h2 className="text-4xl font-bold text-[#0a3d2e] mb-1">{project.title}</h2>
+                  <h2 id="project-detail-heading" className="text-4xl font-medium text-[#0a3d2e] mb-1">{project.title}</h2>
                   <p className="text-emerald-800 font-semibold">{project.subtitle}</p>
                 </div>
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* Content */}
           <div className="p-8">
@@ -519,7 +574,7 @@ const ProjectModal = ({ project, onClose }) => {
 
             {/* Tech Stack */}
             <div className="mb-8">
-              <h3 className="text-xl font-bold text-[#0a3d2e] mb-4 flex items-center gap-2">
+              <h3 className="text-xl font-medium text-[#0a3d2e] mb-4 flex items-center gap-2">
                 <Code2 className="w-5 h-5 text-[#0a3d2e]" />
                 Tech Stack
               </h3>
@@ -540,7 +595,7 @@ const ProjectModal = ({ project, onClose }) => {
 
             {/* Features */}
             <div>
-              <h3 className="text-xl font-bold text-[#0a3d2e] mb-4 flex items-center gap-2">
+              <h3 className="text-xl font-medium text-[#0a3d2e] mb-4 flex items-center gap-2">
                 <Layers className="w-5 h-5 text-[#0a3d2e]" />
                 Key Features
               </h3>

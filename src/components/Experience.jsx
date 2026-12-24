@@ -32,8 +32,8 @@ const ExperienceCard = ({ experience, index }) => {
   const accentMap = {
     'from-violet-500 to-purple-600': { glow: 'rgba(139,92,246,0.25)', bar: 'from-violet-500 to-purple-600', dot: 'bg-violet-500' },
     'from-emerald-500 to-teal-600': { glow: 'rgba(16,185,129,0.25)', bar: 'from-emerald-500 to-teal-500', dot: 'bg-emerald-500' },
-    'from-blue-500 to-cyan-600':    { glow: 'rgba(59,130,246,0.25)',  bar: 'from-blue-500 to-cyan-500',    dot: 'bg-blue-500'   },
-    'from-orange-500 to-amber-600': { glow: 'rgba(245,158,11,0.25)',  bar: 'from-orange-500 to-amber-500', dot: 'bg-amber-500'  },
+    'from-blue-500 to-cyan-600': { glow: 'rgba(59,130,246,0.25)', bar: 'from-blue-500 to-cyan-500', dot: 'bg-blue-500' },
+    'from-orange-500 to-amber-600': { glow: 'rgba(245,158,11,0.25)', bar: 'from-orange-500 to-amber-500', dot: 'bg-amber-500' },
   };
   const accent = accentMap[experience.color] || accentMap['from-violet-500 to-purple-600'];
 
@@ -99,7 +99,7 @@ const ExperienceCard = ({ experience, index }) => {
             <div className="flex items-start justify-between gap-4 mb-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2.5 flex-wrap mb-1">
-                  <h4 className="text-[1.15rem] font-bold text-[#0a3d2e] leading-tight tracking-tight">
+                  <h4 className="text-[1.15rem] font-medium text-[#0a3d2e] leading-tight tracking-tight">
                     {experience.role}
                   </h4>
                   {/* Role tag */}
@@ -108,7 +108,7 @@ const ExperienceCard = ({ experience, index }) => {
                   </span>
                   {/* Current badge */}
                   {experience.current && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-600/30 text-emerald-700">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-600/30 text-emerald-700">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse inline-block" />
                       Live
                     </span>
@@ -261,7 +261,7 @@ const Experience = () => {
           >
             <Zap className="w-12 h-12 text-[#0a3d2e] mx-auto" />
           </motion.div>
-          <h2 className="text-5xl md:text-6xl font-extrabold bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-3 tracking-tight">
+          <h2 className="text-5xl md:text-6xl font-medium bg-gradient-to-r from-[#0a3d2e] via-emerald-800 to-[#145a43] bg-clip-text text-transparent mb-3 tracking-tight">
             Experience & Skills
           </h2>
           <p className="text-[#3d5a50] text-base font-medium">Building the future, one line of code at a time</p>
@@ -319,9 +319,9 @@ const Experience = () => {
           >
             {[
               { value: '12+', label: 'Technologies', color: 'text-[#0a3d2e]' },
-              { value: '4+',  label: 'Roles',         color: 'text-emerald-700' },
-              { value: '2+',  label: 'Years',          color: 'text-[#145a43]' },
-              { value: '8+',  label: 'Projects',       color: 'text-teal-700' },
+              { value: '4+', label: 'Roles', color: 'text-emerald-700' },
+              { value: '2+', label: 'Years', color: 'text-[#145a43]' },
+              { value: '8+', label: 'Projects', color: 'text-teal-700' },
             ].map((stat, i) => (
               <motion.div
                 key={stat.label}
@@ -331,7 +331,7 @@ const Experience = () => {
                 transition={{ delay: i * 0.07 }}
                 className="text-center"
               >
-                <div className={`text-2xl font-extrabold tracking-tight ${stat.color}`}>{stat.value}</div>
+                <div className={`text-2xl font-medium tracking-tight ${stat.color}`}>{stat.value}</div>
                 <div className="text-[11px] text-[#3d5a50] font-medium mt-0.5">{stat.label}</div>
               </motion.div>
             ))}

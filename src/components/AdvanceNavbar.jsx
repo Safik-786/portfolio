@@ -65,8 +65,8 @@ const AdvanceNavbar = () => {
                 <button
                   onClick={() => scrollToSection(item.id)}
                   className={`flex items-center cursor-pointer px-3 py-2 text-sm font-semibold rounded-md transition-all duration-300 ${activeSection === item.id
-                      ? 'text-[#0a3d2e] bg-[#0a3d2e]/10 border border-[#0a3d2e]/30 shadow-xs'
-                      : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/5'
+                    ? 'text-[#0a3d2e] bg-[#0a3d2e]/10 border border-[#0a3d2e]/30 shadow-xs'
+                    : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/5'
                     }`}
                 >
                   <span className="mr-2">{item.icon}</span>
@@ -87,12 +87,12 @@ const AdvanceNavbar = () => {
                 </div>
               </div>
             </div>
-            
+
             <a
               href="https://safik-self.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="relative group flex items-center px-6 py-2 text-sm font-bold text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:-translate-y-1 hover:scale-105 shadow-[0px_4px_0px_0px_#06261d,0px_4px_15px_rgba(10,61,46,0.3)] hover:shadow-[0px_6px_0px_0px_#06261d,0px_8px_20px_rgba(10,61,46,0.4)] active:translate-y-1 active:shadow-[0px_0px_0px_0px_#06261d]"
+              className="relative group flex items-center px-6 py-2 text-sm font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:-translate-y-1 hover:scale-105 shadow-[0px_4px_0px_0px_#06261d,0px_4px_15px_rgba(10,61,46,0.3)] hover:shadow-[0px_6px_0px_0px_#06261d,0px_8px_20px_rgba(10,61,46,0.4)] active:translate-y-1 active:shadow-[0px_0px_0px_0px_#06261d]"
               style={{ transform: 'translateZ(1px)' }}
             >
               <span className="text-[#F8E7C9] group-hover:text-white transition-all duration-300 font-semibold">3D Website</span>
@@ -115,7 +115,7 @@ const AdvanceNavbar = () => {
           href="https://safik-self.vercel.app/"
           target="_blank"
           rel="noopener noreferrer"
-          className="relative group flex items-center px-4 py-2 text-xs font-bold text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-[0px_3px_0px_0px_#06261d]"
+          className="relative group flex items-center px-4 py-2 text-xs font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-[0px_3px_0px_0px_#06261d]"
         >
           <span>3D Website</span>
         </a>
@@ -139,8 +139,8 @@ const AdvanceNavbar = () => {
                 <button
                   onClick={() => scrollToSection(item.id)}
                   className={`flex items-center w-full px-4 py-3 text-sm font-semibold rounded-md transition-all duration-300 ${activeSection === item.id
-                      ? 'text-[#0a3d2e] bg-[#0a3d2e]/15 border border-[#0a3d2e]/30'
-                      : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/10'
+                    ? 'text-[#0a3d2e] bg-[#0a3d2e]/15 border border-[#0a3d2e]/30'
+                    : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/10'
                     }`}
                 >
                   <span className="mr-3">{item.icon}</span>
@@ -154,7 +154,7 @@ const AdvanceNavbar = () => {
               href="https://safik-self.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="relative group flex items-center justify-center w-full px-4 py-3 text-sm font-bold text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-md"
+              className="relative group flex items-center justify-center w-full px-4 py-3 text-sm font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-md"
             >
               <span className="mr-2">🌍</span>
               <span>3D Website</span>

@@ -83,10 +83,10 @@ export default function About() {
   return (
     <section id="about" className="py-20 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       <div className="max-w-6xl mx-auto">
-        
+
         {/* Section Heading Label */}
         <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a3d2e]/10 border border-[#0a3d2e]/25 text-[#0a3d2e] text-xs font-bold uppercase tracking-widest shadow-xs">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a3d2e]/10 border border-[#0a3d2e]/25 text-[#0a3d2e] text-xs font-medium uppercase tracking-widest shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
             Discover My Story
           </div>
@@ -94,7 +94,7 @@ export default function About() {
 
         {/* 2-Column Bento Grid Exactly Like Reference */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          
+
           {/* ────── Left Profile Card (Col 5) ────── */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -105,7 +105,7 @@ export default function About() {
           >
             {/* Top Badge: Open to Work */}
             <div className="w-full flex justify-between items-center mb-6">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 text-xs font-medium">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
                 Open to work
               </span>
@@ -164,7 +164,7 @@ export default function About() {
 
             {/* User Identity Details */}
             <div className="mt-6 space-y-1">
-              <h3 className="text-2xl font-black text-[#132a22] tracking-tight">
+              <h3 className="text-2xl font-medium text-[#132a22] tracking-tight">
                 MD Safik
               </h3>
               <p className="text-sm font-semibold text-[#0a3d2e]">
@@ -182,7 +182,7 @@ export default function About() {
             <div className="w-full pt-8">
               <button
                 onClick={handleDownloadCV}
-                className="w-full py-3.5 px-6 rounded-2xl bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] text-sm font-medium uppercase tracking-wider flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Download CV</span>
@@ -192,7 +192,7 @@ export default function About() {
 
           {/* ────── Right Column: 2 Stacked Cards (Col 7) ────── */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            
+
             {/* Top Right Card: About Story & Rotating Stamp */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
@@ -215,7 +215,7 @@ export default function About() {
                         d="M 50, 50 m -36, 0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"
                         fill="none"
                       />
-                      <text className="text-[10px] uppercase font-bold tracking-[0.2em]">
+                      <text className="text-[10px] uppercase font-medium tracking-[0.2em]">
                         <textPath href="#stampPath">
                           • FULL STACK • BASED IN INDIA •
                         </textPath>
@@ -228,10 +228,10 @@ export default function About() {
 
               {/* Title & Open to Work Tag */}
               <div className="mb-4">
-                <h2 className="text-3xl sm:text-4xl font-black text-[#132a22] tracking-tight">
+                <h2 className="text-3xl sm:text-4xl font-medium text-[#132a22] tracking-tight">
                   About Me
                 </h2>
-                <div className="flex items-center gap-2 mt-1 text-emerald-800 text-xs font-bold">
+                <div className="flex items-center gap-2 mt-1 text-emerald-800 text-xs font-medium">
                   <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
                   Available for new opportunities & collaborations
                 </div>
@@ -250,15 +250,15 @@ export default function About() {
               {/* Quick Key Metrics */}
               <div className="grid grid-cols-3 gap-3 pt-6 mt-6 border-t border-[#0a3d2e]/15 text-center">
                 <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
-                  <div className="text-2xl font-black text-[#0a3d2e]">2+</div>
+                  <div className="text-2xl font-medium text-[#0a3d2e]">2+</div>
                   <div className="text-[11px] font-semibold text-[#3d5a50]">Years Exp.</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
-                  <div className="text-2xl font-black text-[#0a3d2e]">8+</div>
+                  <div className="text-2xl font-medium text-[#0a3d2e]">8+</div>
                   <div className="text-[11px] font-semibold text-[#3d5a50]">Projects Built</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#0a3d2e]/5 border border-[#0a3d2e]/15">
-                  <div className="text-2xl font-black text-[#0a3d2e]">100%</div>
+                  <div className="text-2xl font-medium text-[#0a3d2e]">100%</div>
                   <div className="text-[11px] font-semibold text-[#3d5a50]">Client Dedication</div>
                 </div>
               </div>
@@ -274,7 +274,7 @@ export default function About() {
             >
               {/* Latest Roles Sub-section */}
               <div>
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0a3d2e] mb-4 flex items-center gap-2">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-[#0a3d2e] mb-4 flex items-center gap-2">
                   <Briefcase className="w-4 h-4" />
                   Latest Roles
                 </h4>
@@ -290,10 +290,10 @@ export default function About() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <h5 className="text-sm font-bold text-[#132a22] truncate">
+                          <h5 className="text-sm font-medium text-[#132a22] truncate">
                             {item.role}
                           </h5>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#0a3d2e]/10 text-[#0a3d2e] border border-[#0a3d2e]/20">
                             {item.period}
                           </span>
                         </div>
@@ -311,7 +311,7 @@ export default function About() {
 
               {/* Main Apps / Tech Stack Sub-section */}
               <div className="pt-4 border-t border-[#0a3d2e]/15">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0a3d2e] mb-3 flex items-center gap-2">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-[#0a3d2e] mb-3 flex items-center gap-2">
                   <Code2 className="w-4 h-4" />
                   Main Technologies & Tools
                 </h4>
@@ -326,7 +326,7 @@ export default function About() {
                       <div className="transition-transform group-hover:scale-110">
                         {tech.icon}
                       </div>
-                      <span className="text-[10px] font-bold text-[#132a22] truncate">
+                      <span className="text-[10px] font-medium text-[#132a22] truncate">
                         {tech.name}
                       </span>
                     </div>
@@ -361,7 +361,7 @@ export default function About() {
                   </div>
 
                   {/* Title in bold uppercase */}
-                  <h3 className="text-xl font-black text-[#132a22] tracking-tight leading-snug mb-2 uppercase">
+                  <h3 className="text-xl font-medium text-[#132a22] tracking-tight leading-snug mb-2 uppercase">
                     {card.title}
                   </h3>
 
@@ -374,13 +374,13 @@ export default function About() {
                 <div className="pt-4 border-t border-[#0a3d2e]/10 flex items-center justify-between">
                   <a
                     href="#projects"
-                    className="inline-flex items-center gap-1 text-xs font-black tracking-widest uppercase text-[#132a22] group-hover:text-[#0a3d2e] transition-colors relative"
+                    className="inline-flex items-center gap-1 text-xs font-medium tracking-widest uppercase text-[#132a22] group-hover:text-[#0a3d2e] transition-colors relative"
                   >
                     <span className="underline underline-offset-4 decoration-2 decoration-current">MORE</span>
                     <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </a>
 
-                  <span className="text-[10px] font-bold text-[#0a3d2e]/60 uppercase tracking-wider">
+                  <span className="text-[10px] font-medium text-[#0a3d2e]/60 uppercase tracking-wider">
                     {card.tag}
                   </span>
                 </div>
