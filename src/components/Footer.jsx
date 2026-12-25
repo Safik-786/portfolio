@@ -4,9 +4,11 @@ import { CiLinkedin } from "react-icons/ci";
 import { FaGithub, FaPaperPlane } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { toast } from "react-toastify";
 
-const Footer = () => {
+const Footer = ({ embedded = false }) => {
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
 
   const handleChange = (e) => {
@@ -23,16 +25,9 @@ const Footer = () => {
   return (
     <footer
       id="contact"
-      className="relative border-t border-gray-700 text-gray-300 pt-16 pb-8 overflow-hidden"
+      className={`relative ${embedded ? 'pt-16 pb-10' : 'min-h-screen pt-28 pb-10'} text-[#132a22] overflow-hidden flex flex-col justify-between`}
     >
-      {/* Subtle Motion Blur Background */}
-      <motion.div
-        className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(88,28,135,0.15),transparent_70%)] blur-3xl"
-        animate={{ opacity: [0.5, 0.7, 0.5], scale: [1, 1.05, 1] }}
-        transition={{ duration: 8, repeat: Infinity }}
-      />
-
-      <div className="relative z-10 max-w-6xl mx-auto px-6 grid md:grid-cols-3 gap-10">
+      <div className="relative z-10 max-w-6xl w-full mx-auto px-6 my-auto grid md:grid-cols-3 gap-10 items-center">
         {/* -------- Left: Contact Info -------- */}
         <motion.div
           initial={{ opacity: 0, x: -30 }}
@@ -46,6 +41,15 @@ const Footer = () => {
             I’m always open to new opportunities and collaborations. Drop me a
             message — I’ll get back to you soon.
           </p>
+          {embedded && (
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-1.5 mb-5 px-4 py-1.5 rounded-full bg-[#0a3d2e] text-[#F8E7C9] text-xs font-medium hover:bg-[#06261d] transition-colors"
+            >
+              <span>Open Project Inquiry Studio</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
 
           <ul className="space-y-3 text-sm">
             <li className="flex items-center gap-3">

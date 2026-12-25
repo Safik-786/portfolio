@@ -2,6 +2,7 @@
 
 
 import React, { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform, useInView } from 'framer-motion';
 import {
   GraduationCap,
@@ -14,10 +15,11 @@ import {
   Calendar,
   TrendingUp,
   Sparkles,
-  Target
+  Target,
+  ArrowRight
 } from 'lucide-react';
 
-const Roadmap = () => {
+const Roadmap = ({ embedded = false }) => {
   const containerRef = useRef(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -126,7 +128,7 @@ const Roadmap = () => {
   ];
 
   return (
-    <div ref={containerRef} id='roadmap' className="min-h-screen  py-20 relative ">
+    <div ref={containerRef} id='roadmap' className={`${embedded ? 'py-16' : 'min-h-screen pt-28 pb-20'} px-4 relative`}>
       {/* Animated Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
@@ -168,6 +170,15 @@ const Roadmap = () => {
           <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
             From curiosity to career - A timeline of growth, learning, and achievements
           </p>
+          {embedded && (
+            <Link
+              to="/roadmap"
+              className="inline-flex items-center gap-1.5 mt-4 px-4 py-1.5 rounded-full bg-[#0a3d2e] text-[#F8E7C9] text-xs font-medium hover:bg-[#06261d] transition-colors"
+            >
+              <span>Explore Interactive Era Scrubber</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </motion.div>
 
         {/* Timeline */}

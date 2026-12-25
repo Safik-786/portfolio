@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { FaLinkedin, FaGithub, FaInstagram, FaFacebook } from "react-icons/fa";
-import { ArrowRight, Sparkles, Download, CheckCircle2 } from "lucide-react";
-import { motion } from "framer-motion";
-import heroCharacter from "../assets/hero-transparent.png";
+import { ArrowRight, Sparkles, Download, CheckCircle2, ArrowUpRight } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import heroCharacter from "../assets/hero-safik-cutout.png";
+import About from "./About";
+import SkillSection from "./Skills";
+import Experience from "./Experience";
+import Projects from "./Projects";
+import Roadmap from "./RoadMap";
+import Footer from "./Footer";
 
 const socialLinks = [
   { icon: <FaLinkedin className="w-5 h-5" />, href: "https://www.linkedin.com/in/mdsafik28/", label: "LinkedIn" },
@@ -59,6 +66,8 @@ function TypingEffect() {
 }
 
 export default function ProfilePage() {
+  const prefersReducedMotion = useReducedMotion();
+
   const handleResumeDownload = () => {
     const link = document.createElement("a");
     link.href = "/resume.pdf";
@@ -67,13 +76,14 @@ export default function ProfilePage() {
   };
 
   return (
-    <section id="home" className="relative min-h-[92vh] pt-24 pb-16 flex items-center justify-center overflow-hidden">
+    <>
+    <section id="home" className="relative pt-20 pb-8 flex items-center justify-center overflow-hidden">
       {/* Container simulating the reference hero card */}
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="relative rounded-3xl bg-[#F8E7C9]/95  overflow-hidden">
+      <div className="w-full max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-10 relative z-10">
+        <div className="relative rounded-3xl bg-[#F8E7C9]/95 overflow-hidden">
 
           {/* Top Yellow/Amber Accent Chevrons (Matching reference) */}
-          <div className="absolute top-6 left-12 hidden md:flex items-center gap-1.5 opacity-90 z-20">
+          <div className="absolute top-4 left-12 hidden md:flex items-center gap-1.5 opacity-90 z-20">
             <span className="text-amber-500 font-medium text-xl tracking-tighter">‹‹‹‹</span>
           </div>
 
@@ -84,37 +94,21 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center min-h-[500px] px-6 py-8 sm:px-10 sm:py-8 lg:px-14 lg:py-6 relative z-10">
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[620px] p-6 sm:p-10 lg:p-14 relative z-10">
-
-            {/* Left 7 Columns: Text Content matching the reference layout */}
+            {/* Left 6 Columns: Text Content matching the reference layout */}
             <motion.div
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="lg:col-span-7 flex flex-col justify-center space-y-6 text-left"
+              className="lg:col-span-6 flex flex-col justify-center space-y-6 text-left"
             >
-              {/* Top Subtitle */}
-              <div className="space-y-1">
-                <span className="text-sm font-medium tracking-[0.25em] uppercase text-[#0a3d2e]">
-                  Great Ideas To
-                </span>
-
-                {/* Big Headline with highlighted yellow/amber tag */}
-                <h1 className="text-5xl sm:text-6xl  font-medium text-[#132a22] tracking-tighter leading-[0.95] uppercase">
-                  <span className="inline-block bg-amber-400 text-[#132a22] px-3 py-0.5 rounded-lg mr-3 shadow-xs">
-                    GROW
-                  </span>
-                  <span className="inline-block text-[#0a3d2e]">
-                    YOUR
-                  </span>
-                  <br />
-                  <span className="inline-block text-[#132a22] mt-1">
-                    PROJECTS<span className="text-amber-500">!</span>
-                  </span>
-                </h1>
-              </div>
+              {/* Clean One-Liner Hero Title */}
+              <h1 className="text-2xl sm:text-3xl font-medium text-[#132a22] tracking-tight leading-snug">
+                Great Ideas to{' '}
+                <span className="text-[#0a3d2e]">Grow Your Projects</span>
+                <span className="text-amber-500">!</span>
+              </h1>
 
               {/* Dynamic Subheading with Typing Effect */}
               <div className="text-xl sm:text-2xl text-[#1e4537] flex items-center gap-2 font-medium">
@@ -142,13 +136,13 @@ export default function ProfilePage() {
 
               {/* CTA Buttons - Matching reference pill button style */}
               <div className="flex flex-wrap items-center gap-4 pt-3">
-                <a
-                  href="#contact"
+                <Link
+                  to="/contact"
                   className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-medium text-sm uppercase tracking-wider text-[#132a22] bg-amber-400 hover:bg-amber-300 transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
                 >
                   <span>Contact Us</span>
                   <ArrowRight className="w-4 h-4" />
-                </a>
+                </Link>
 
                 <button
                   onClick={handleResumeDownload}
@@ -179,16 +173,135 @@ export default function ProfilePage() {
               </div>
             </motion.div>
 
-            {/* Right 5 Columns: Selected character artwork */}
+            {/* Right 6 Columns: Cropped transparent PNG character artwork */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="lg:col-span-5 relative flex items-center justify-center"
+              className="lg:col-span-6 relative flex items-center justify-center"
             >
               {/* Static hero artwork */}
-              <div className="relative w-full max-w-[500px] flex flex-col items-center justify-center">
-                <img src={heroCharacter} alt="Safik-inspired avatar working on a laptop, seated in an orange beanbag" width={780} height={780} loading="eager" fetchPriority="high" decoding="async" className="w-full h-auto object-contain block select-none" />
+              <div className="relative w-full max-w-[620px] flex flex-col items-center justify-center">
+                {/* Animated Scalloped Cloud Thought Bubble (positioned top-right without adding vertical space) */}
+                <motion.div
+                  initial={{ opacity: 0, y: -10, scale: 0.92 }}
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1, y: 0, scale: 1 }
+                      : { opacity: 1, y: [0, -6, 0], scale: 1 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.4 }
+                      : {
+                          opacity: { duration: 0.5, delay: 0.35 },
+                          scale: { duration: 0.5, delay: 0.35 },
+                          y: { duration: 3.6, repeat: Infinity, ease: "easeInOut", delay: 0.6 },
+                        }
+                  }
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.04, y: -4 }}
+                  className="relative self-end -mb-4 sm:-mb-8 lg:mb-0 lg:absolute lg:top-0 lg:-right-12 z-20 w-[220px] sm:w-[250px]"
+                >
+                  <Link
+                    to="/contact"
+                    aria-label="Have any idea? Just drop me a message."
+                    className="group block relative focus-visible:outline-2 focus-visible:outline-[#0a3d2e] rounded-3xl"
+                  >
+                    <svg
+                      viewBox="0 0 360 250"
+                      className="w-full h-auto overflow-visible drop-shadow-[0_14px_24px_rgba(10,61,46,0.14)]"
+                      aria-hidden="true"
+                    >
+                      {/* Warm ambient glow behind cloud */}
+                      <ellipse cx="188" cy="96" rx="145" ry="74" fill="#fbbf24" opacity="0.14" />
+
+                      {/* Main Cloud Fill + Inner Rim Depth + Bold Forest Outline */}
+                      <path
+                        d="M 102 152 C 56 154, 24 124, 38 92 C 26 58, 64 28, 104 42 C 122 14, 174 12, 196 36 C 228 12, 284 24, 290 60 C 330 66, 342 106, 316 132 C 324 160, 286 178, 250 166 C 226 184, 178 182, 160 164 C 134 178, 104 168, 102 152 Z"
+                        fill="#fffdf8"
+                        stroke="#0a3d2e"
+                        strokeWidth="6.5"
+                        strokeLinejoin="round"
+                      />
+                      {/* Subtle inner shadow rim matching reference cloud */}
+                      <path
+                        d="M 104 147 C 62 149, 32 122, 45 92 C 34 62, 69 34, 106 47 C 123 21, 171 19, 194 42 C 224 19, 277 30, 283 63 C 320 69, 331 104, 308 128 C 315 153, 281 170, 248 159 C 225 176, 180 174, 162 157 C 137 170, 108 162, 104 147 Z"
+                        fill="none"
+                        stroke="#0a3d2e"
+                        strokeOpacity="0.14"
+                        strokeWidth="4"
+                        strokeLinejoin="round"
+                      />
+
+                      {/* Descending Oval Thought Trail Dots (angled down-left toward character) */}
+                      <motion.g
+                        animate={prefersReducedMotion ? undefined : { y: [0, -3, 0] }}
+                        transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", delay: 0.2 }}
+                      >
+                        <ellipse
+                          cx="148"
+                          cy="196"
+                          rx="20"
+                          ry="13"
+                          fill="#fffdf8"
+                          stroke="#0a3d2e"
+                          strokeWidth="5.5"
+                        />
+                        <ellipse
+                          cx="148"
+                          cy="196"
+                          rx="16"
+                          ry="9.5"
+                          fill="none"
+                          stroke="#0a3d2e"
+                          strokeOpacity="0.15"
+                          strokeWidth="2.5"
+                        />
+                      </motion.g>
+
+                      <motion.g
+                        animate={prefersReducedMotion ? undefined : { y: [0, -2, 0] }}
+                        transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", delay: 0.45 }}
+                      >
+                        <ellipse
+                          cx="112"
+                          cy="227"
+                          rx="12.5"
+                          ry="8"
+                          fill="#fffdf8"
+                          stroke="#0a3d2e"
+                          strokeWidth="5"
+                        />
+                      </motion.g>
+                    </svg>
+
+                    {/* Crisp Copy Centered Inside Cloud */}
+                    <div className="absolute inset-x-0 top-0 h-[72%] flex flex-col items-center justify-center text-center px-8 pointer-events-none">
+                      
+                      <div className="text-sm sm:text-base font-semibold text-[#132a22] leading-tight">
+                        Have any idea?
+                      </div>
+                      <div className="text-[11px] sm:text-xs font-medium text-[#3d5a50] mt-0.5 inline-flex items-center gap-0.5 group-hover:text-[#0a3d2e] transition-colors">
+                        <span>Just drop me a message.</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#0a3d2e] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+
+                <div className="relative w-full flex items-center justify-center">
+                  <div className="absolute -bottom-2 w-4/5 h-8 bg-[#0a3d2e]/15 rounded-full blur-xl pointer-events-none" />
+                  <img
+                    src={heroCharacter}
+                    alt="MD Safik working on a MacBook, seated in an orange beanbag with coffee mug and plant"
+                    width={880}
+                    height={874}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="relative z-10 w-full h-auto object-contain block select-none drop-shadow-xl"
+                  />
+                </div>
 
                 {/* Floating Micro Badge */}
                 <motion.div
@@ -212,5 +325,14 @@ export default function ProfilePage() {
         </div>
       </div>
     </section>
+
+    {/* Full Portfolio Overview Sections on Home Page */}
+    <About embedded />
+    <SkillSection embedded />
+    <Experience embedded />
+    <Projects embedded />
+    <Roadmap embedded />
+    <Footer embedded />
+    </>
   );
 }

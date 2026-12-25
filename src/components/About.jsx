@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Download, Sparkles, Briefcase, Code2, Globe, Mail, MapPin, Monitor, Paintbrush, Laptop, Layout, ArrowUpRight } from 'lucide-react';
 import { FaReact, FaNodeJs, FaPython, FaDocker } from 'react-icons/fa';
@@ -72,7 +73,7 @@ const mainStack = [
   { name: "Docker", icon: <FaDocker className="w-5 h-5 text-blue-500" /> },
 ];
 
-export default function About() {
+export default function About({ embedded = false }) {
   const handleDownloadCV = () => {
     const link = document.createElement("a");
     link.href = "/resume.pdf";
@@ -81,15 +82,24 @@ export default function About() {
   };
 
   return (
-    <section id="about" className="py-20 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+    <section id="about" className={`${embedded ? 'py-16' : 'pt-28 pb-20'} px-4 sm:px-6 lg:px-8 relative overflow-hidden`}>
       <div className="max-w-6xl mx-auto">
 
         {/* Section Heading Label */}
-        <div className="text-center mb-12">
+        <div className="text-center mb-12 flex flex-col items-center gap-3">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a3d2e]/10 border border-[#0a3d2e]/25 text-[#0a3d2e] text-xs font-medium uppercase tracking-widest shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
             Discover My Story
           </div>
+          {embedded && (
+            <Link
+              to="/about"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0a3d2e] hover:text-emerald-800 underline underline-offset-4"
+            >
+              <span>Open Detailed About Dossier</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </div>
 
         {/* 2-Column Bento Grid Exactly Like Reference */}
@@ -372,13 +382,13 @@ export default function About() {
 
                 {/* Bottom: "MORE" link with underline & arrow exactly like reference */}
                 <div className="pt-4 border-t border-[#0a3d2e]/10 flex items-center justify-between">
-                  <a
-                    href="#projects"
+                  <Link
+                    to="/projects"
                     className="inline-flex items-center gap-1 text-xs font-medium tracking-widest uppercase text-[#132a22] group-hover:text-[#0a3d2e] transition-colors relative"
                   >
                     <span className="underline underline-offset-4 decoration-2 decoration-current">MORE</span>
                     <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                  </a>
+                  </Link>
 
                   <span className="text-[10px] font-medium text-[#0a3d2e]/60 uppercase tracking-wider">
                     {card.tag}

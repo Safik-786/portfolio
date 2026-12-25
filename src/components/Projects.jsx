@@ -3,6 +3,7 @@ import castackLogo from '../assets/castack.jpg'
 import maskImage from '../assets/mask.png'
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ProjectVisual } from './ProjectSvgPreview';
 import './project-views.css';
@@ -22,7 +23,7 @@ import {
 } from 'lucide-react';
 import Roadmap from './RoadMap';
 
-const Projects = () => {
+const Projects = ({ embedded = false }) => {
   const [selectedProject, setSelectedProject] = useState(null);
   const [offset, setOffset] = useState(0);
   const [view, setView] = useState('rounded');
@@ -201,7 +202,7 @@ const Projects = () => {
   ];
 
   return (
-    <div id='projects' className="min-h-screen relative overflow-hidden">
+    <div id='projects' className={`${embedded ? 'py-16' : 'min-h-screen'} relative overflow-hidden`}>
       {/* Static ambient background — no scroll listeners */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-20 right-10 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
@@ -209,7 +210,7 @@ const Projects = () => {
       </div>
 
       <motion.div
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 py-16"
+        className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 ${embedded ? 'py-4' : 'pt-28 pb-16'}`}
       >
         {/* Header Section */}
         <motion.div
@@ -228,6 +229,15 @@ const Projects = () => {
           <p className="text-[#3d5a50] text-lg font-medium max-w-2xl mx-auto">
             Crafting innovative solutions that make a difference
           </p>
+          {embedded && (
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-1.5 mt-4 px-4 py-1.5 rounded-full bg-[#0a3d2e] text-[#F8E7C9] text-xs font-medium hover:bg-[#06261d] transition-colors"
+            >
+              <span>Open Full Case Studies & Architecture</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </motion.div>
 
         {/* Project view switch */}
@@ -271,15 +281,17 @@ const Projects = () => {
                   <div className="relative h-[250px] w-[250px]">
                     {/* Masked logo */}
                     <div
-                      className="h-full w-full rounded-full bg-center bg-cover transition-transform duration-700 hover:scale-105 border border-[#0a3d2e]/20"
+                      className="h-full w-full bg-center bg-cover transition-transform duration-700 hover:scale-105"
                       style={{
                         WebkitMaskImage: `url(${maskImage})`,
                         maskImage: `url(${maskImage})`,
                         WebkitMaskRepeat: 'no-repeat',
                         maskRepeat: 'no-repeat',
-                        backgroundColor: "#0a3d2e",
-                        WebkitMaskSize: 'cover',
-                        maskSize: 'cover',
+                        backgroundColor: '#000000',
+                        WebkitMaskSize: 'contain',
+                        maskSize: 'contain',
+                        WebkitMaskPosition: 'center',
+                        maskPosition: 'center',
                         backgroundImage: `url(${castackLogo})`,
                         backgroundPosition: 'center',
                         backgroundRepeat: 'no-repeat',

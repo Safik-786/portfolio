@@ -1,10 +1,11 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion';
-import { Award } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import maskImage from '../assets/mask.png';
 import { skills } from '../constants/experience';
 
-const TechnicalArsenal = () => {
+const TechnicalArsenal = ({ embedded = false }) => {
   const containerRef = useRef(null);
   const inView = useInView(containerRef, { amount: .05 });
   const reduced = useReducedMotion();
@@ -31,11 +32,11 @@ const TechnicalArsenal = () => {
   }, []);
 
   return (
-    <div className="relative w-full max-w-6xl mx-auto mt-10 p-6">
+    <div className={`relative w-full max-w-6xl mx-auto ${embedded ? 'py-16' : 'pt-28 pb-16'} px-6`}>
       {/* Background Effects */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
-          className="absolute top-1/4 left-1/4 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl"
+          className="absolute top-1/4 left-1/4 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl"
           animate={{
             scale: [1, 1.2, 1],
             opacity: [0.3, 0.5, 0.3],
@@ -47,7 +48,7 @@ const TechnicalArsenal = () => {
           }}
         />
         <motion.div
-          className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl"
+          className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-[#0a3d2e]/10 rounded-full blur-3xl"
           animate={{
             scale: [1.2, 1, 1.2],
             opacity: [0.3, 0.5, 0.3],
@@ -68,15 +69,24 @@ const TechnicalArsenal = () => {
         transition={{ duration: 0.6 }}
         className="mb-12 text-center relative z-10"
       >
-        <h3 className="text-4xl font-medium text-white mb-3">Technical Arsenal</h3>
-        <div className="w-24 h-1 bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full mx-auto"></div>
-        <p className="text-gray-400 mt-4">Watch the tech logos float and interact within their container</p>
+        <h3 className="text-4xl font-medium text-[#0a3d2e] mb-3">Technical Arsenal</h3>
+        <div className="w-24 h-1 bg-gradient-to-r from-[#0a3d2e] to-emerald-600 rounded-full mx-auto"></div>
+        <p className="text-[#2a453c] mt-4 font-medium">Watch the tech logos float and interact within their container</p>
+        {embedded && (
+          <Link
+            to="/experience#skills"
+            className="inline-flex items-center gap-1.5 mt-4 px-4 py-1.5 rounded-full bg-[#0a3d2e] text-[#F8E7C9] text-xs font-medium hover:bg-[#06261d] transition-colors"
+          >
+            <span>Explore Full Skills Matrix & Stack Blueprint</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
       </motion.div>
 
       {/* Floating Logos Container with Fixed Boundaries */}
       <div
         ref={containerRef}
-        className="relative w-full h-[600px] rounded-2xl border-2 border-slate-700/50   overflow-hidden"
+        className="relative w-full h-[600px] rounded-2xl border-2 border-[#0a3d2e]/30 bg-[#F8E7C9]/60 backdrop-blur-xs overflow-hidden shadow-sm"
       >
         {skills.map((skill, index) => (
           <FloatingLogo
@@ -173,10 +183,10 @@ const FloatingLogo = ({ skill, index, viewportSize, active }) => {
         />
 
         {/* Glass Container */}
-        <div className={`relative bg-gradient-to-br ${skill.color} p-1 rounded-2xl backdrop-blur-sm w-full h-full`}>
+        <div className={`relative bg-gradient-to-br ${skill.color} p-1 rounded-2xl backdrop-blur-sm w-full h-full shadow-sm`}>
           {/* Main Logo Area */}
           <div
-            className="relative bg-slate-900/90 backdrop-blur-md rounded-xl w-full h-full flex items-center justify-center border border-white/10 group-hover:border-white/30 transition-all duration-300"
+            className="relative bg-[#F8E7C9] rounded-xl w-full h-full flex items-center justify-center border border-[#0a3d2e]/20 group-hover:border-[#0a3d2e]/50 transition-all duration-300"
             style={{
               backgroundImage: `url(${maskImage})`,
               backgroundSize: 'cover',

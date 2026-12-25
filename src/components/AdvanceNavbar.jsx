@@ -1,57 +1,17 @@
-import { useState, useEffect } from 'react';
-import { FiHome, FiUser, FiBriefcase, FiFolder, FiMail, FiMap } from 'react-icons/fi';
-import { FiMenu, FiX } from 'react-icons/fi';
+import { useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import { FiHome, FiUser, FiBriefcase, FiFolder, FiMail, FiMap, FiMenu, FiX } from 'react-icons/fi';
 
 const AdvanceNavbar = () => {
-  const [activeSection, setActiveSection] = useState('home');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-
-  // Handle scroll to update active section
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolling(true);
-      const sections = ['home', 'about', 'experience', 'projects', 'contact', 'roadmap'];
-
-      for (const section of sections) {
-        const element = document.getElementById(section);
-        if (element) {
-          const rect = element.getBoundingClientRect();
-          if (rect.top <= 100 && rect.bottom >= 100) {
-            setActiveSection(section);
-            break;
-          }
-        }
-      }
-
-      setTimeout(() => setIsScrolling(false), 100);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // Smooth scroll to section
-  const scrollToSection = (sectionId) => {
-    if (isScrolling) return;
-
-    const element = document.getElementById(sectionId);
-    if (element) {
-      setIsMobileMenuOpen(false);
-      window.scrollTo({
-        top: element.offsetTop - 80,
-        behavior: 'smooth'
-      });
-    }
-  };
 
   const navItems = [
-    { id: 'home', icon: <FiHome />, label: 'Home' },
-    { id: 'about', icon: <FiUser />, label: 'About' },
-    { id: 'experience', icon: <FiBriefcase />, label: 'Experience' },
-    { id: 'projects', icon: <FiFolder />, label: 'Projects' },
-    { id: 'roadmap', icon: <FiMap />, label: 'Roadmap' },
-    { id: 'contact', icon: <FiMail />, label: 'Contact' },
+    { path: '/', icon: <FiHome />, label: 'Home' },
+    { path: '/about', icon: <FiUser />, label: 'About' },
+    { path: '/experience', icon: <FiBriefcase />, label: 'Experience & Skills' },
+    { path: '/projects', icon: <FiFolder />, label: 'Projects' },
+    { path: '/roadmap', icon: <FiMap />, label: 'Roadmap' },
+    { path: '/contact', icon: <FiMail />, label: 'Contact' },
   ];
 
   return (
@@ -59,19 +19,23 @@ const AdvanceNavbar = () => {
       {/* Desktop Navbar */}
       <nav className="hidden md:flex fixed top-0 left-0 right-0 z-50 bg-[#F8E7C9]/85 backdrop-blur-md border-b border-[#0a3d2e]/15 shadow-sm">
         <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-          <ul className="flex space-x-8">
+          <ul className="flex space-x-3 lg:space-x-6">
             {navItems.map((item) => (
-              <li key={item.id}>
-                <button
-                  onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center cursor-pointer px-3 py-2 text-sm font-semibold rounded-md transition-all duration-300 ${activeSection === item.id
-                    ? 'text-[#0a3d2e] bg-[#0a3d2e]/10 border border-[#0a3d2e]/30 shadow-xs'
-                    : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/5'
-                    }`}
+              <li key={item.path}>
+                <NavLink
+                  to={item.path}
+                  end={item.path === '/'}
+                  className={({ isActive }) =>
+                    `flex items-center cursor-pointer px-3 py-2 text-sm font-semibold rounded-md transition-all duration-300 ${
+                      isActive
+                        ? 'text-[#0a3d2e] bg-[#0a3d2e]/10 border border-[#0a3d2e]/30 shadow-xs'
+                        : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/5 border border-transparent'
+                    }`
+                  }
                 >
                   <span className="mr-2">{item.icon}</span>
                   {item.label}
-                </button>
+                </NavLink>
               </li>
             ))}
           </ul>
@@ -105,6 +69,7 @@ const AdvanceNavbar = () => {
       <button
         className="md:hidden fixed top-4 text-3xl left-4 z-50 p-2.5 rounded-lg text-[#0a3d2e] bg-[#F8E7C9]/90 border border-[#0a3d2e]/20 shadow-md backdrop-blur-md"
         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        aria-label="Toggle navigation menu"
       >
         {isMobileMenuOpen ? <FiX size={22} /> : <FiMenu size={22} />}
       </button>
@@ -123,29 +88,36 @@ const AdvanceNavbar = () => {
 
       {/* Mobile Sidebar */}
       <div
-        className={`md:hidden fixed inset-0 z-40 bg-[#0a3d2e]/30 backdrop-blur-xs transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
-          }`}
+        className={`md:hidden fixed inset-0 z-40 bg-[#0a3d2e]/30 backdrop-blur-xs transition-opacity duration-300 ${
+          isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
+        }`}
         onClick={() => setIsMobileMenuOpen(false)}
       ></div>
 
       <aside
-        className={`md:hidden fixed top-0 left-0 z-40 w-64 h-screen bg-[#F8E7C9] border-r border-[#0a3d2e]/20 shadow-2xl transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+        className={`md:hidden fixed top-0 left-0 z-40 w-64 h-screen bg-[#F8E7C9] border-r border-[#0a3d2e]/20 shadow-2xl transition-transform duration-300 ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
       >
         <div className="flex flex-col h-full pt-20 px-4">
           <ul className="space-y-2">
             {navItems.map((item) => (
-              <li key={item.id}>
-                <button
-                  onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center w-full px-4 py-3 text-sm font-semibold rounded-md transition-all duration-300 ${activeSection === item.id
-                    ? 'text-[#0a3d2e] bg-[#0a3d2e]/15 border border-[#0a3d2e]/30'
-                    : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/10'
-                    }`}
+              <li key={item.path}>
+                <NavLink
+                  to={item.path}
+                  end={item.path === '/'}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center w-full px-4 py-3 text-sm font-semibold rounded-md transition-all duration-300 ${
+                      isActive
+                        ? 'text-[#0a3d2e] bg-[#0a3d2e]/15 border border-[#0a3d2e]/30'
+                        : 'text-[#1c3a30] hover:text-[#0a3d2e] hover:bg-[#0a3d2e]/10'
+                    }`
+                  }
                 >
                   <span className="mr-3">{item.icon}</span>
                   {item.label}
-                </button>
+                </NavLink>
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useInView } from 'framer-motion';
-import { Calendar, ExternalLink, Zap, CheckCircle2, Sparkles } from 'lucide-react';
+import { Calendar, ExternalLink, Zap, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 import { experiences, skills } from '../constants/experience';
 import maskImage from '../assets/mask.png';
 import stackdotLogo from '../assets/stackdot.png';
@@ -189,7 +190,7 @@ const SkillCard = ({ skill, index }) => {
         style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.4)' }}>
 
         <div
-          className="relative bg-[#F8E7C9] rounded-[11px] p-3.5 flex flex-col items-center justify-center gap-2 border border-[#0a3d2e]/15 group-hover:bg-[#0a3d2e]/10 transition-colors duration-300 h-[80px] overflow-hidden shadow-xs"
+          className="relative bg-[#0a3d2e]/10 group-hover:bg-[#0a3d2e]/20 rounded-[11px] p-3.5 flex flex-col items-center justify-center gap-2 border border-white/15 transition-colors duration-300 h-[80px] overflow-hidden shadow-xs"
           style={{
             backgroundImage: `url(${maskImage}), radial-gradient(circle at 2px 2px, rgba(10,61,46,0.03) 1px, transparent 0)`,
             backgroundSize: 'cover, 16px 16px',
@@ -217,7 +218,7 @@ const SkillCard = ({ skill, index }) => {
           </motion.div>
 
           {/* Name */}
-          <span className="relative z-10 text-[10.5px] font-semibold text-[#0a3d2e] text-center leading-tight tracking-wide group-hover:text-[#06261d] transition-colors">
+          <span className="relative z-10 text-[10.5px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] text-center leading-tight tracking-wide transition-colors">
             {skill.name}
           </span>
 
@@ -231,9 +232,9 @@ const SkillCard = ({ skill, index }) => {
 };
 
 /* ─── Main ───────────────────────────────────────────────────── */
-const Experience = () => {
+const Experience = ({ embedded = false }) => {
   return (
-    <div id="experience" className="min-h-screen py-20 px-4 overflow-hidden relative">
+    <div id="experience" className={`${embedded ? 'py-16' : 'min-h-screen pt-28 pb-20'} px-4 overflow-hidden relative`}>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
@@ -265,6 +266,15 @@ const Experience = () => {
             Experience & Skills
           </h2>
           <p className="text-[#3d5a50] text-base font-medium">Building the future, one line of code at a time</p>
+          {embedded && (
+            <Link
+              to="/experience"
+              className="inline-flex items-center gap-1.5 mt-4 px-4 py-1.5 rounded-full bg-[#0a3d2e] text-[#F8E7C9] text-xs font-medium hover:bg-[#06261d] transition-colors"
+            >
+              <span>Inspect Role-by-Role Career Dossier</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </motion.div>
 
         {/* ── SECTION 1: Professional Journey ── */}
