@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
-import maskImage from '../assets/mask.png';
+import maskImage from '../assets/mask.webp';
 import { skills } from '../constants/experience';
 
 const TechnicalArsenal = ({ embedded = false }) => {

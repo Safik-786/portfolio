@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Download, Sparkles, Briefcase, Code2, Globe, Mail, MapPin, Monitor, Paintbrush, Laptop, Layout, ArrowUpRight } from 'lucide-react';
 import { FaReact, FaNodeJs, FaPython, FaDocker } from 'react-icons/fa';
 import { SiMongodb, SiTypescript, SiNextdotjs, SiTailwindcss } from 'react-icons/si';
-import safikImage from '../assets/safik_portrait.png';
+import safikImage from '../assets/safik_portrait.webp';
 
 const serviceCards = [
   {

@@ -1,6 +1,6 @@
 
-import castackLogo from '../assets/castack.jpg'
-import maskImage from '../assets/mask.png'
+import castackLogo from '../assets/castack.webp'
+import maskImage from '../assets/mask.webp'
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';

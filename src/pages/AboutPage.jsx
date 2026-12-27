@@ -19,8 +19,8 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import safikImage from '../assets/safik_portrait.png';
-import studioArt from '../assets/about-studio-art.jpg';
+import safikImage from '../assets/safik_portrait.webp';
+import studioArt from '../assets/about-studio-art.webp';
 
 const philosophyTabs = [
   {

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { FaLinkedin, FaGithub, FaInstagram, FaFacebook } from "react-icons/fa";
 import { ArrowRight, Sparkles, Download, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
-import heroCharacter from "../assets/hero-safik-cutout.png";
+import heroCharacter from "../assets/hero-safik-cutout.webp";
 import About from "./About";
 import SkillSection from "./Skills";
 import Experience from "./Experience";
@@ -104,10 +104,12 @@ export default function ProfilePage() {
               className="lg:col-span-6 flex flex-col justify-center space-y-6 text-left"
             >
               {/* Clean One-Liner Hero Title */}
-              <h1 className="text-2xl sm:text-3xl font-medium text-[#132a22] tracking-tight leading-snug">
+              <h1 className="font-cursive-lead text-3xl sm:text-4xl lg:text-[2.75rem] font-normal text-[#132a22] leading-[1.35]">
                 Great Ideas to{' '}
-                <span className="text-[#0a3d2e]">Grow Your Projects</span>
-                <span className="text-amber-500">!</span>
+                <span className="font-cursive-role text-3xl sm:text-4xl text-[#0a3d2e]">
+                  Grow Your Projects
+                </span>
+                <span className="font-cursive-role text-3xl sm:text-4xl text-amber-500">!</span>
               </h1>
 
               {/* Dynamic Subheading with Typing Effect */}

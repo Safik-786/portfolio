@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { motion, useInView } from 'framer-motion';
 import { Calendar, ExternalLink, Zap, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 import { experiences, skills } from '../constants/experience';
-import maskImage from '../assets/mask.png';
+import maskImage from '../assets/mask.webp';
 import stackdotLogo from '../assets/stackdot.png';
-import arogyamLogo from '../assets/logo/arogyamgridtech.png';
+import arogyamLogo from '../assets/logo/arogyamgridtech.webp';
 import edunetLogo from '../assets/edunet.png';
 
 /* ─── Helpers ───────────────────────────────────────────────── */

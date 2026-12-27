@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RotateCcw, RotateCw, RefreshCw, Play, Pause, Box, ScanFace } from 'lucide-react'
 import { buildAvatar } from './model'
-import fallback from '../../assets/hero_character.png'
+import fallback from '../../assets/hero_character.webp'
 import './avatar.css'
 
 const homePosition = new THREE.Vector3(3.55, 2.42, 5)

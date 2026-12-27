@@ -6,9 +6,9 @@ import { detailedProjects, getProjectSlug } from '../constants/portfolioData';
 import { ProjectVisual } from '../components/ProjectSvgPreview';
 import AnimatedCursiveTitle from '../components/AnimatedCursiveTitle';
 import '../components/project-views.css';
-import projectsHeroCutout from '../assets/projects-hero-cutout.png';
-import castackLogo from '../assets/castack.jpg';
-import maskImage from '../assets/mask.png';
+import projectsHeroCutout from '../assets/projects-hero-cutout.webp';
+import castackLogo from '../assets/castack.webp';
+import maskImage from '../assets/mask.webp';
 
 const cursiveRoles = [
   'Product Designer',

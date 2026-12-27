@@ -16,9 +16,9 @@ import {
 import { detailedExperiences } from '../constants/portfolioData';
 import SkillsPage from './SkillsPage';
 import AnimatedCursiveTitle from '../components/AnimatedCursiveTitle';
-import experienceHologram from '../assets/experience-hologram.png';
+import experienceHologram from '../assets/experience-hologram.webp';
 import stackdotLogo from '../assets/stackdot.png';
-import arogyamLogo from '../assets/logo/arogyamgridtech.png';
+import arogyamLogo from '../assets/logo/arogyamgridtech.webp';
 import edunetLogo from '../assets/edunet.png';
 
 const experienceRoles = [
