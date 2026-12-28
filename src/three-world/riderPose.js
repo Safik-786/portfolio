@@ -86,9 +86,9 @@ export function collectSoleContacts(model,root){
  const bins=new Map();for(const c of candidates){const key=(c.x<0?'R':'L')+':'+Math.floor(c.z/.045);const a=bins.get(key)||[];a.push(c);a.sort((x,y)=>x.y-y.y);if(a.length>3)a.pop();bins.set(key,a)}
  return [...bins.values()].flat().slice(0,72)
 }
-export function footGroundCorrection(model,surface,contacts=[]){
+export function footGroundCorrection(model,surface,contacts=[],flightAllowance=null){
  let correction=0
- if(contacts.length){const point=v();for(const {mesh,index} of contacts){mesh.getVertexPosition(index,point);mesh.localToWorld(point);correction=Math.max(correction,surface(point.x,point.z)-point.y)}return Math.min(.14,Math.max(0,correction-.002))}
+ if(contacts.length){if(flightAllowance!==null)correction=-Infinity;const point=v();for(const {mesh,index} of contacts){mesh.getVertexPosition(index,point);mesh.localToWorld(point);correction=Math.max(correction,surface(point.x,point.z)-point.y)}return Math.min(.14,Math.max(flightAllowance===null?0:-.10,correction+(correction<0?(flightAllowance??0):-.002)))}
  for(const side of ['L','R']){
   const foot=model.getObjectByName('Foot'+side)
   if(!foot)continue

@@ -126,7 +126,8 @@ neck=[]
 for t in [0,.16,.65,1]:
     rx=.079+.045*t;rz=.054+.047*t;front=np.maximum(0,np.cos(a));back=np.maximum(0,-np.cos(a));y=1.505-.046*front+.006*back-.037*t
     neck.append(np.column_stack((rx*np.sin(a),y,.023+rz*np.cos(a))))
-# The continuous mesh clip supplies the smooth crew edge without a second intersecting collar.
+# Bridge the shoulder-to-collar transition. The folded collar overlays this thin white fabric.
+band(neck,'neck')
 hem=[]
 for t in np.linspace(0,1,7):
     rx=.184+.005*t;rz=.135+.003*t;cy=.035-.012*t;y=1.137-.148*t+.004*np.cos(2*a)
@@ -135,7 +136,7 @@ band(hem,'hem')
 # Remove only the top waistband triangles that remain completely inside the
 # shirt. The visible denim starts below the hem; this prevents poke-through.
 for jeans in j['meshes'][0]['primitives']:
-    if j['materials'][jeans['material']]['name']!='Baggy jeans':continue
+    if j['materials'][jeans['material']]['name'] not in ('Baggy jeans','Trousers'):continue
     # All original denim primitives still reference the source buffer.
     vertices=read(jeans['attributes']['POSITION']);tris=read(jeans['indices']).reshape(-1,3)
     remaining=tris[vertices[tris,1].mean(axis=1)<=1.042]
@@ -145,7 +146,7 @@ for jeans in j['meshes'][0]['primitives']:
 for side in [-1,1]:
     e=elbow.copy();w=wrist.copy();e[0]*=side;w[0]*=side;axis=w-e;unit=axis/np.linalg.norm(axis);u=np.cross(unit,[0,1,0]);u/=np.linalg.norm(u);v=np.cross(unit,u);rows=[]
     for t in [.86,.93,.99]:
-        center=e+axis*t;r=.046-.007*(t-.86)/.13;rows.append(center+np.outer(np.cos(a),u)*r+np.outer(np.sin(a),v)*r*.88)
+        center=e+axis*t;r=.040-.006*(t-.86)/.13;rows.append(center+np.outer(np.cos(a),u)*r+np.outer(np.sin(a),v)*r*.88)
     band(rows,'cuff')
 # Recover the matching sculpted dress-shirt collar (not the truncated under-jacket
 # tie). The collar reference is the SAME character, with the same rig and body.

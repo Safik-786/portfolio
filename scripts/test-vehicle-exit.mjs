@@ -55,7 +55,7 @@ test('all vehicle exits restore the realistic GLB locomotion animation and forwa
    const facing=vector(0,0,1).applyQuaternion(p.root.quaternion)
    assert.ok(movement.dot(facing)>.99999,name+' forward direction not reversed')
    const sprint=movementInput(new Set(['w','shift']),{x:0,y:0},false,false)
-   assert.equal(sprint.speed,5.5)
+   assert.equal(sprint.speed,3.6)
    console.log('PASS',name,': normal idle, walk and sprint bones; upright heading; camera and controls reset')
   }
   p.release();baseline.release()

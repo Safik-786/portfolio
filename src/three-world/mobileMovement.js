@@ -8,7 +8,7 @@ export function radialStick(x,y,radius){
   const strength=(magnitude-.12)/.88
   return {x:x/distance*strength,y:y/distance*strength}
 }
-export const WALK_SPEED=1.7, SPRINT_SPEED=5.5
+export const WALK_SPEED=1.7, SPRINT_SPEED=3.6
 export function approachVelocity(current,target,dt,acceleration=5.2,braking=8.8){
  const delta=target-current,limit=(Math.abs(target)<Math.abs(current)||current*target<0?braking:acceleration)*Math.max(0,dt)
  return current+Math.max(-limit,Math.min(limit,delta))
