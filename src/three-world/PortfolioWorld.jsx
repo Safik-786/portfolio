@@ -5,6 +5,7 @@ import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
 import CoastalMap from './CoastalMap.jsx'
+import HelicopterControls from './HelicopterControls.jsx'
 import { rooms, roomById, roomItems } from './worldData.js'
 import { ROOF_HEIGHT, newJourney, liftLabel } from './towerJourney.js'
 
@@ -22,7 +23,7 @@ export default function PortfolioWorld() {
   const [seatInfo,setSeatInfo]=useState(null)
   const [doorInfo,setDoorInfo]=useState(null)
   const [beach,setBeach]=useState({outside:false,riding:false,driving:false,nearExit:false,available:null,dockDistance:0,speed:0})
-  const vehicleActive=beach.riding||beach.driving
+  const vehicleActive=beach.riding||beach.driving||beach.helicopter
   const [carMuted,setCarMuted]=useState(false)
   const toggleCarAudio=()=>{setCarMuted(v=>{commands.current?.muteCar(!v);return !v})}
   const roofFloor=journey.phase==='roof'
@@ -39,7 +40,7 @@ export default function PortfolioWorld() {
   const [quality,setQuality]=useState('auto'),[reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [full,setFull]=useState(false),[copyStatus,setCopyStatus]=useState(''),[welcome,setWelcome]=useState(initial.current==='entrance')
   useEffect(()=>{if(help||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,mobile,portrait,orientationDismissed])
-  const room=current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Coastal Resort',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
+  const room=current==='helicopter'?{name:'Emerald Helicopter',tagline:'Scenic coastal flight',description:'Fly around the city and land on the rooftop.'}:current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Coastal Resort',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
   const items=roomItems[current]||[]
   const item=selected&&roomItems[selected.room]?.[selected.index]
   const Icon=item?.icon
@@ -132,7 +133,7 @@ export default function PortfolioWorld() {
         {pullDistance>8&&<div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#122a24]/95 px-3 py-1.5 text-xs shadow-lg" style={{transform:'translate(-50%,'+Math.min(44,pullDistance*.6)+'px)'}}><RefreshCw size={14}/>{pullDistance>=52?'Release to reload':'Pull to reload'}</div>}
       </div>}
       <header className={mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5"}>
-        {!(mobile&&beach.outside)&&<div className={card+(mobile?' pointer-events-auto flex max-w-[34vw] items-center gap-1.5 px-2 py-1.5':' pointer-events-auto flex items-center gap-3 px-3 py-2 sm:px-5 sm:py-3')}>
+        {!(mobile&&(beach.outside||beach.helicopter))&&<div className={card+(mobile?' pointer-events-auto flex max-w-[34vw] items-center gap-1.5 px-2 py-1.5':' pointer-events-auto flex items-center gap-3 px-3 py-2 sm:px-5 sm:py-3')}>
           <Compass size={mobile?16:22} className="shrink-0 text-[#e9c78b]"/><div className="min-w-0"><p className={mobile?"hidden":"text-[9px] uppercase tracking-[.18em] text-[#e9c78b]"}>Safik Mahammad · 3D Studio</p><h1 className={mobile?"truncate font-serif text-xs":"font-serif text-sm sm:text-lg"}>{room.name}</h1></div>
         </div>}
         <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
@@ -198,7 +199,7 @@ export default function PortfolioWorld() {
         <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
         {topFloor&&<><button className={button+' mt-3'} onClick={startTour}>Start guided tour</button><button className={button+' ml-2 mt-3'} onClick={stopTour}>Stop tour</button></>}
       </aside>}
-      {!topFloor&&!beach.outside&&ready&&!error&&<div role="status" aria-live="polite" data-testid="lift-status" className={mobile?'pointer-events-none absolute left-1/2 top-[max(3.8rem,env(safe-area-inset-top))] z-10 w-[min(72vw,245px)] -translate-x-1/2 min-[700px]:landscape:top-[max(.75rem,env(safe-area-inset-top))]':'pointer-events-none absolute left-1/2 top-[76px] z-10 w-[min(88vw,380px)] -translate-x-1/2 sm:top-6'}>
+      {!topFloor&&!beach.outside&&!beach.helicopter&&ready&&!error&&<div role="status" aria-live="polite" data-testid="lift-status" className={mobile?'pointer-events-none absolute left-1/2 top-[max(3.8rem,env(safe-area-inset-top))] z-10 w-[min(72vw,245px)] -translate-x-1/2 min-[700px]:landscape:top-[max(.75rem,env(safe-area-inset-top))]':'pointer-events-none absolute left-1/2 top-[76px] z-10 w-[min(88vw,380px)] -translate-x-1/2 sm:top-6'}>
         <div className={mobile?'rounded-lg border border-white/20 bg-[#122a24]/92 px-2.5 py-1.5 text-center shadow-lg backdrop-blur-sm':'rounded-xl border border-white/20 bg-[#122a24]/90 px-4 py-3 text-center shadow-xl backdrop-blur-sm'}>
           <p className={mobile?"text-[8px] font-semibold uppercase tracking-[.12em] text-[#e9c78b]":"text-[9px] uppercase tracking-[.20em] text-[#e9c78b]"}>{!mobile&&"Coastal Observatory / "}{journey.floor==='G'?'Ground floor':journey.floor==='H'?'Rooftop / Helipad':'Floor '+journey.floor}</p>
           <p className={mobile?"font-serif text-[13px] leading-tight":"mt-1 font-serif text-lg"}>{journey.title}</p>
@@ -209,7 +210,7 @@ export default function PortfolioWorld() {
           </div>}
         </div>
       </div>}
-      {ready&&!error&&!beach.outside&&journey.action&&<div className="pointer-events-none absolute bottom-14 left-1/2 z-30 -translate-x-1/2 sm:bottom-16">
+      {ready&&!error&&!beach.outside&&!beach.helicopter&&journey.action&&<div className="pointer-events-none absolute bottom-14 left-1/2 z-30 -translate-x-1/2 sm:bottom-16">
         {journey.action==='choose'?<section aria-label="Select lift destination" className={card+' pointer-events-auto min-w-[240px] p-2 text-center'}>
           <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#e9c78b]">Choose destination</p>
           <div className="flex gap-2">{journey.destinations.map(f=><button key={f.id} type="button" className={accent+' flex flex-1 items-center justify-center gap-1.5 !px-3 !py-2 text-xs'} onClick={()=>commands.current?.liftAction(f.id)}><ArrowUp size={15} className={f.id==='G'?'rotate-180':''}/>{f.short}</button>)}</div>
@@ -224,8 +225,22 @@ export default function PortfolioWorld() {
         <p className="mb-2 rounded-full bg-[#122a24]/95 px-3 py-1.5 text-xs font-semibold text-white">{seatInfo.label}</p>
         <button type="button" className={accent+' pointer-events-auto flex min-w-[160px] items-center justify-center gap-2 rounded-full px-6 py-3 shadow-xl'} onClick={()=>commands.current?.seatAction()}><Armchair size={18}/>{seatInfo.seated?'Stand up':seatInfo.work?'Sit and work':'Sit down'}{!mobile&&<kbd className="rounded border border-black/20 px-1.5 py-0.5 text-[10px]">E</kbd>}</button>
       </div>}
+      {ready&&!error&&roofFloor&&beach.flightAvailable&&!beach.helicopter&&<button type="button" className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'} onClick={()=>commands.current?.mountHeli()}>Board helicopter {!mobile&&<kbd className="rounded border border-black/20 px-1.5 text-[10px]">E</kbd>}</button>}
+      {ready&&!error&&beach.helicopter&&<>
+        <section className={card+' pointer-events-none absolute left-1/2 top-[max(.75rem,env(safe-area-inset-top))] z-20 -translate-x-1/2 px-3 py-1.5 text-center'} aria-label="Flight instruments">
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">{beach.flightParking?'AUTOPILOT · '+(beach.flightStage==='climb'?'CLIMB':beach.flightStage==='return'?'RETURNING TO TOWER':'LANDING'):beach.flightLanded?'LANDED · HELIPAD':'EMERALD HELICOPTER'}</p>
+          <p className="flex items-center justify-center gap-3 text-sm font-semibold tabular-nums"><span>{beach.flightSpeed} <small className="text-[9px] text-white/65">km/h</small></span><span>{beach.flightHeight} <small className="text-[9px] text-white/65">m ALT</small></span></p>
+          <p className="text-[9px] text-white/75">{beach.flightParking?beach.flightDistance+' m to helipad':beach.flightLanded?'Hold Ascend to take off':!mobile?'W/S fly · A/D turn · R/F climb & descend':beach.flightDistance+' m from tower'}</p>
+        </section>
+        <div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5">
+          <button className={button} type="button" onClick={()=>commands.current?.switchPilotView()}>{beach.pilotView?'Chase view':'Cockpit'}</button>
+          <button className={accent+' !px-3 !py-2 text-xs'} type="button" onClick={()=>commands.current?.parkHeli()}>{beach.flightParking?'Cancel autopilot':'Park'}</button>
+          <button className={button} type="button" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}>Exit</button>
+        </div>
+        {mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
+      </>}
       {mobile&&!vehicleActive&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} disabled={!ready}/>}
-      {ready&&!error&&beach.outside&&!help&&<CoastalMap mobile={mobile} location={beach} returnToTower={()=>commands.current?.returnToTower()}/>}
+      {ready&&!error&&(beach.outside||beach.helicopter)&&!help&&<CoastalMap mobile={mobile} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()}/>}
       {ready&&!error&&beach.outside&&<section className={card+' pointer-events-none absolute left-1/2 top-[max(3.3rem,env(safe-area-inset-top))] z-10 -translate-x-1/2 px-3 py-1.5 text-center landscape:top-3'} aria-label="Beach adventure status">
         {vehicleActive?<><p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">{beach.ski}{beach.riding?' jet ski':''}</p><p className="text-lg font-semibold tabular-nums">{beach.speed} <span className="text-[10px] text-white/70">km/h</span>{beach.driving&&<span className="ml-2 rounded bg-white/15 px-2 py-0.5 text-xs">{beach.gear}</span>}</p>{beach.driving&&<p className="text-[10px] font-medium tabular-nums text-white/75">{beach.rpm??800} RPM</p>}{!mobile&&<p className="text-[10px] text-white/70">W / S throttle &amp; brake · A / D steer{beach.driving?' · Space handbrake':''}</p>}</>:<><p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">Coastal resort</p><p className="text-xs text-white/85">{beach.availableCar?beach.availableCar+' ready to drive':beach.available?beach.available+' jet ski ready':beach.dockDistance+' m to jet ski pier'}</p>{status&&<p className="max-w-52 truncate text-[10px] text-white/65">{status}</p>}</>}
         <button type="button" className="pointer-events-auto mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#e9c78b] hover:text-white" onClick={()=>commands.current?.lookAtTower()}><ArrowUp size={12}/>Look at tower</button>
@@ -235,7 +250,7 @@ export default function PortfolioWorld() {
       {ready&&!error&&beach.driving&&<div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2"><button type="button" aria-label={carMuted?"Unmute car engine":"Mute car engine"} aria-pressed={carMuted} onClick={toggleCarAudio} className={button+" !px-2.5 !py-2 text-xs"}>{carMuted?"Sound off":"Sound on"}</button><button type="button" disabled={beach.speed>2} onClick={()=>commands.current?.exitCar()} className={button+' flex items-center gap-1.5'}><LogOut size={14}/>Exit car</button><button type="button" onClick={()=>commands.current?.returnCar()} className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'}><CarFront size={15}/>Park</button></div>}
       {ready&&!error&&beach.riding&&<button type="button" onClick={()=>commands.current?.dockSki()} className={accent+' absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Anchor size={16}/>Return to dock</button>}
       {ready&&!error&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
-      {mobile&&ready&&!error&&vehicleActive&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.driving?'car':'jetski'}/>}
+      {mobile&&ready&&!error&&vehicleActive&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.driving?'car':'jetski'}/>}
       {mobile&&portrait&&!orientationDismissed&&!error&&<div className="absolute inset-0 z-40 grid place-items-center bg-[#071410]/85 p-5 backdrop-blur-sm">
         <section className="max-w-xs rounded-2xl border border-white/20 bg-[#122a24] p-6 text-center shadow-2xl">
           <Smartphone className="mx-auto rotate-90 text-[#e9c78b]" size={48}/>
@@ -251,6 +266,7 @@ export default function PortfolioWorld() {
         <button className={button+' sm:hidden'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={16}/></button>
         {topFloor&&!error&&<button className={button} onClick={()=>commands.current?.interact()}>Interact</button>}
         {(topFloor||roofFloor||current==='reception')&&!error&&<button className={button} onClick={returnToLift}>Lift</button>}
+        {roofFloor&&!error&&<button className={accent+" !px-3 !py-2 text-xs"} onClick={()=>commands.current?.goHelipad()}>Helicopter</button>}
         {(topFloor||error)&&<button className={button} onClick={()=>visit('entrance')}>Entrance</button>}
       </footer>}
       {(topFloor&&(status||(!error&&!mobile)))&&<div role="status" className={card+' pointer-events-none absolute bottom-24 left-1/2 max-w-[46vw] -translate-x-1/2 px-3 py-2 text-center text-[10px] text-[#e9c78b] sm:bottom-5 sm:text-xs'}>{status||'WASD · Drag to orbit · Click to explore'}</div>}

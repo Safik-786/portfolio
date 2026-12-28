@@ -50,7 +50,7 @@ export function stepHelicopter(h,forward,turn,vertical,dt,occupied=true){
  const vy=h.rotor>.62?clamp(vertical,-1,1)*(vertical>0?8:5):0
  h.verticalSpeed=approach(h.verticalSpeed,vy,dt*5.6)
  h.y=clamp(h.y+h.verticalSpeed*dt,Math.min(h.y,minAltitude),PAD_Y+150)
- if(h.y<=PAD_Y+.03&&d<2.3){h.y=PAD_Y;h.verticalSpeed=0;h.speed=0;h.landed=true;h.parking=false;h.stage='landed'}
+ if(h.y<=PAD_Y+.03&&d<2.3&&vertical<=0&&h.verticalSpeed<=0){h.y=PAD_Y;h.verticalSpeed=0;h.speed=0;h.landed=true;h.parking=false;h.stage='landed'}
  else if(h.y>PAD_Y+.12){h.landed=false}
  const nx=h.x+Math.sin(h.heading)*h.speed*dt,nz=h.z+Math.cos(h.heading)*h.speed*dt,nd=Math.hypot(nx-HELIPAD.x,nz-HELIPAD.z)
  const nextMin=nd<2.3?PAD_Y:PAD_Y+Math.min(28,4+nd*.5)
