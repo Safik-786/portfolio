@@ -3,35 +3,37 @@
   "version": 1,
   "preset": "The Gamer",
   "params": {
-    "name": "Safik Casual Avatar",
+    "name": "Safik Athletic Avatar",
     "seed": 17928,
     "gender": 1,
-    "age": 0.43,
-    "height": 0.58,
-    "muscle": 0.58,
-    "weight": 0.43,
-    "proportions": 0.75,
-    "attractiveness": 0.62,
-    "african": 0.25,
-    "asian": 0.55,
-    "caucasian": 0.2,
-    "skin": "auto",
-    "skinTint": "#e4c8af",
+    "age": 0.5,
+    "height": 0.64,
+    "muscle": 0.78,
+    "weight": 0.3,
+    "proportions": 0.9,
+    "attractiveness": 0.86,
+    "african": 0.03,
+    "asian": 0.62,
+    "caucasian": 0.35,
+    "skin": "young_caucasian_male2",
+    "skinTint": "#fff7ee",
     "eyes": "darkbrown",
-    "hair": "crop_taper",
-    "hairColor": "#08090a",
-    "hairTint": "#101010",
+    "hair": "culturalibre_hair_05",
+    "hairColor": "#08090c",
+    "hairTint": "#08090c",
     "hairSides": "taper",
     "hairline": "natural",
     "facialHair": "none",
     "beardColor": "#231c19",
     "expression": "neutral",
     "outfit": "none",
-    "top": "oversized_tee",
+    "top": "singlet",
     "bottom": "baggy_jeans",
     "shoes": "sneakers",
     "hat": "none",
-    "accessories": [],
+    "accessories": [
+      "sport_gloves"
+    ],
     "weapon": "none",
     "carry": "none",
     "vehicle": "none",
@@ -41,21 +43,50 @@
     "faceShapes": true,
     "speechShapes": false,
     "garmentStyles": {
-      "oversized_tee": {
-        "pattern": "jersey",
-        "color": "#f6f5f1",
-        "color2": "#f6f5f1"
+      "singlet": {
+        "pattern": "rib",
+        "color": "#f7f7f2",
+        "color2": "#f7f7f2"
       },
       "baggy_jeans": {
         "pattern": "denim",
-        "color": "#3b648f",
-        "color2": "#86a1bd"
+        "color": "#365982",
+        "color2": "#6288ae"
       },
       "sneakers": {
         "pattern": "workwear",
         "color": "#f5f4f1",
         "color2": "#f5f4f1"
+      },
+      "sport_gloves": {
+        "pattern": "nappa",
+        "color": "#101113",
+        "color2": "#202229"
       }
+    },
+    "modifiers": {
+      "head/head-fat": -0.45,
+      "chin/chin-bones": 0.62,
+      "chin/chin-jaw-drop": 0.21,
+      "chin/chin-prominent": 0.25,
+      "chin/chin-width": -0.1,
+      "chin/chin-height": 0.1,
+      "cheek/cheek-volume": -0.28,
+      "cheek/cheek-bones": 0.42,
+      "cheek/cheek-inner": -0.25,
+      "eyebrows/eyebrows-angle": 0.16,
+      "eyes/eye-scale": 0.1,
+      "nose/nose-scale-horiz": -0.13,
+      "neck/neck-scale-horiz": 0.1,
+      "torso/torso-vshape": 0.33,
+      "torso/torso-muscle-dorsi": 0.38,
+      "torso/torso-muscle-pectoral": 0.38,
+      "hip/hip-scale-horiz": -0.18,
+      "armslegs/upperarm-shoulder-muscle": 0.36,
+      "armslegs/upperarm-muscle": 0.38,
+      "armslegs/lowerarm-muscle": 0.36,
+      "armslegs/upperleg-muscle": 0.22,
+      "armslegs/lowerleg-muscle": 0.21
     }
   }
 }
