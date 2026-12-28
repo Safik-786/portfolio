@@ -101,7 +101,7 @@ export default function ProfilePage() {
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="lg:col-span-6 flex flex-col justify-center space-y-6 text-left"
+              className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-center space-y-4 sm:space-y-6 text-left"
             >
               {/* Clean One-Liner Hero Title */}
               <h1 className="font-cursive-lead text-3xl sm:text-4xl lg:text-[2.75rem] font-normal text-[#132a22] leading-[1.35]">
@@ -113,13 +113,13 @@ export default function ProfilePage() {
               </h1>
 
               {/* Dynamic Subheading with Typing Effect */}
-              <div className="text-xl sm:text-2xl text-[#1e4537] flex items-center gap-2 font-medium">
+              <div className="text-xl sm:text-2xl text-[#1e4537] flex flex-wrap sm:flex-nowrap items-center gap-2 font-medium">
                 <span>I'm MD Safik —</span>
                 <TypingEffect />
               </div>
 
               {/* Paragraph (Styled cleanly like the reference's 2-line intro) */}
-              <p className="text-[#3d5a50] text-base sm:text-lg max-w-xl leading-relaxed font-normal">
+              <p className="hidden md:block text-[#3d5a50] text-base sm:text-lg max-w-xl leading-relaxed font-normal">
                 Crafting robust web applications, high-converting digital interfaces, and modern scalable solutions that transform ambitious ideas into reality.
               </p>
 
@@ -180,7 +180,7 @@ export default function ProfilePage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="lg:col-span-6 relative flex items-center justify-center"
+              className="order-1 lg:order-2 lg:col-span-6 relative flex items-center justify-center"
             >
               {/* Static hero artwork */}
               <div className="relative w-full max-w-[620px] flex flex-col items-center justify-center">
