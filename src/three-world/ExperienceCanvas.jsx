@@ -1,0 +1,545 @@
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { makeWorld } from './geometry.js'
+import { createVegetation } from './vegetation.js'
+import { makeTower } from './towerGeometry.js'
+import { TOWER_HEIGHT, GROUND_HEIGHT, ROOF_HEIGHT, CALL_MARKER, RECEPTION_START, newJourney, beginLift, tickLift, liftAction, liftLabel, canWalkReception, inCab, inDoorway as liftDoorway, isCabOpen, isMovingLift, isGround, isTopLanding, isRoofLanding, finishLanding } from './towerJourney.js'
+import {canWalkRoof,HELIPAD} from './roofLayout.js'
+import { makePlayer } from './player.js'
+import { movementInput } from './mobileMovement.js'
+import {createEngineAudio} from './carAudio.js'
+import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive } from './roadLayout.js'
+import { EXIT_Z, EXIT_X, RAMP_END, DOCK_X, DOCK_END, atExit, exitPassage, canExploreBeach, beachHeight, nearestSki, skiApproach, resetSki, stepSki } from './beachNavigation.js'
+import { CHASE_ZOOM, CHASE_PITCH, CHASE_FOV, cameraLook, safeCameraDistance, chasePose, outdoorChasePose } from './cameraRig.js'
+import { nearbyOfficeDoor, toggleOfficeDoor, doorMoving, inDoorway } from './officeDoors.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { Sky } from 'three/addons/objects/Sky.js'
+import { roomAt, roomById, roomSpawn, roomHeading } from './worldData.js'
+import { canWalk, findPath, safePoint } from './navigation.js'
+
+const clamp = THREE.MathUtils.clamp
+function dispose(root) {
+  const geometries = new Set(), materials = new Set(), textures = new Set()
+  root.traverse(o => {
+    if(o.geometry) geometries.add(o.geometry)
+    for(const m of Array.isArray(o.material) ? o.material : [o.material]) if(m) {
+      materials.add(m)
+      for(const v of Object.values(m)) if(v?.isTexture) textures.add(v)
+    }
+  })
+  geometries.forEach(g => g.dispose())
+  textures.forEach(t => t.dispose())
+  materials.forEach(m => m.dispose())
+}
+const visible = o => {
+  for(let item=o; item; item=item.parent) if(!item.visible) return false
+  return true
+}
+
+export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,reducedMotion,quality}) {
+  const host=useRef(null), callbacks=useRef({onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach})
+  const prefs=useRef({reducedMotion,quality})
+  useEffect(()=>{callbacks.current={onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach}},[onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach])
+  useEffect(()=>{prefs.current={reducedMotion,quality}},[reducedMotion,quality])
+
+  useEffect(()=>{
+    const el=host.current
+    if(!el)return
+    let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,frame=0,resize,disposed=false
+    const cleanups=[],engineAudio=createEngineAudio();cleanups.push(()=>engineAudio.dispose())
+    try {
+      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+      renderer.outputColorSpace=THREE.SRGBColorSpace
+      renderer.toneMapping=THREE.ACESFilmicToneMapping
+      renderer.toneMappingExposure=1.28
+      renderer.shadowMap.enabled=true
+      renderer.shadowMap.type=THREE.PCFSoftShadowMap
+      renderer.domElement.className='w-full h-full block touch-none outline-none'
+      renderer.domElement.tabIndex=0
+      renderer.domElement.setAttribute('aria-label','Third-person 3D portfolio. Use WASD or arrows to walk, Shift to run, drag to orbit and scroll to zoom.')
+      el.appendChild(renderer.domElement)
+      scene=new THREE.Scene()
+      scene.background=new THREE.Color(0xb8d6e6)
+      scene.fog=new THREE.Fog(0xe2d8ca,28,75)
+      vegetation=createVegetation();world=makeWorld(vegetation)
+      world.root.position.y=TOWER_HEIGHT;scene.add(world.root)
+      tower=makeTower(vegetation);scene.add(tower.root)
+      // A neutral high-contrast reflection studio for the bronze and glass,
+      // rather than the warm interior HDR washing them into flat orange.
+      // It is rendered once into a small PMREM, not added to the world.
+      const refreshReflection=()=>{
+      try{
+        const reflectionScene=new THREE.Scene();reflectionScene.background=new THREE.Color(0x353b43)
+        const softbox=(x,y,z,w,h,intensity)=>{
+          const material=new THREE.MeshBasicMaterial({color:new THREE.Color(intensity,intensity,intensity),side:THREE.DoubleSide,toneMapped:false})
+          const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);mesh.position.set(x,y,z);mesh.lookAt(0,0,0);reflectionScene.add(mesh)
+        }
+        softbox(-4,1.8,2.5,1.6,6.0,2.35);softbox(4,1.2,2.0,.52,5.7,3.1);softbox(0,4.8,-.2,4.0,1.35,1.95);softbox(1,-1.7,-4,3.8,2.3,.75)
+        const pmrem=new THREE.PMREMGenerator(renderer)
+        try{bronzeReflection?.dispose();bronzeReflection=pmrem.fromScene(reflectionScene,.028,.1,25,{size:128});tower.setReflectionEnvironment(bronzeReflection.texture)}
+        finally{pmrem.dispose();dispose(reflectionScene)}
+      }catch{/* Standard scene reflections remain available on constrained devices. */}
+      };refreshReflection()
+            const ambient=new THREE.HemisphereLight(0xfff2db,0x8c7662,1.65);scene.add(ambient)
+      new HDRLoader().load(new URL('./assets/interior.hdr',import.meta.url).href,texture=>{
+        if(disposed){texture.dispose();return}
+        environment=texture;texture.mapping=THREE.EquirectangularReflectionMapping
+        scene.environment=texture;scene.environmentIntensity=.68;ambient.intensity=.85
+      },undefined,()=>{})
+            const sky=new Sky()
+      sky.name='Unobstructed atmospheric coastal sky';sky.scale.setScalar(10000);sky.frustumCulled=false
+      const atmosphere=sky.material.uniforms
+      atmosphere.turbidity.value=2.8;atmosphere.rayleigh.value=2.2;atmosphere.mieCoefficient.value=.005;atmosphere.mieDirectionalG.value=.82
+      atmosphere.sunPosition.value.set(-.48,.71,-.30).normalize().multiplyScalar(1000)
+      atmosphere.cloudCoverage.value=.23;atmosphere.cloudDensity.value=.25;atmosphere.cloudScale.value=.00025;atmosphere.cloudSpeed.value=.000006
+      // Compress the overly white atmospheric horizon without changing the
+      // lift or interior lighting exposure. Keep cloud detail and sun glow.
+      sky.material.fragmentShader=sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'vec3 coastalSky=mix(vec3(.43,.64,.76),vec3(.12,.38,.62),smoothstep(0.0,.65,direction.y)); texColor=texColor/(1.0+.65*max(texColor.r,max(texColor.g,texColor.b))); texColor=mix(texColor,coastalSky,.40); gl_FragColor = vec4( texColor, 1.0 );')
+      sky.renderOrder=-100;scene.add(sky)
+      const fill=new THREE.DirectionalLight(0xfff0d6,1.05)
+      fill.position.set(-3,3,4);scene.add(fill)
+      const light=new THREE.PointLight(0xffdfac,26,14,2);scene.add(light)
+      const sun=new THREE.SpotLight(0xffe4be,75,22,Math.PI/3,.8,2)
+      sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0004
+      scene.add(sun,sun.target)
+
+      const camera=new THREE.PerspectiveCamera(CHASE_FOV,1,.06,1450)
+      const entry=roomById[initialRoom]||roomById.entrance
+      const journey=newJourney(initialRoom!=='reception')
+      const initial=journey.phase==='complete'?(safePoint(roomSpawn(entry),world.colliders)||safePoint(roomSpawn(roomById.entrance),world.colliders)):RECEPTION_START
+      if(!initial)throw new Error('No unobstructed starting point.')
+            const player=new THREE.Vector3(initial[0],journey.phase==='complete'?TOWER_HEIGHT:GROUND_HEIGHT,initial[1])
+      avatar=makePlayer();scene.add(avatar.root);avatar.root.position.copy(player)
+      let boom=CHASE_ZOOM,zoom=CHASE_ZOOM
+      const focus=new THREE.Vector3()
+      let yaw=journey.phase==='complete'?roomHeading(entry):Math.PI,pitch=CHASE_PITCH,active=journey.phase==='complete'?entry.id:'reception',path=[],destination=null,lookAt=null,last=performance.now(),drag=null,moving=false,lastQuality=''
+      const velocity=new THREE.Vector2(),keys=new Set(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),ray=new THREE.Raycaster(),point=new THREE.Vector3()
+                  const getPosition=()=>[player.x,player.z]
+      let lastJourneyUi='',lastSeatUi='',lastDoorUi='',lastBeachUi='',seated=null,outdoors=false,ride=null,car=null,rideOrbit=0,ridePitch=CHASE_PITCH
+      const publishJourney=()=>{
+        const u=liftLabel(journey,player),signature=[u.phase,u.action,u.height,u.floor,u.target].join('|')
+        if(signature!==lastJourneyUi){lastJourneyUi=signature;callbacks.current.onJourney?.(u)}
+      }
+      const walkable=(x,z,r=.25)=>{
+        if(isGround(journey)){
+          if(tower.beachDoor.target===1&&exitPassage(x,z,r))return true
+          if(outdoors)return canExploreBeach(x,z,tower.coastalObstacles,r)&&!tower.drive.cars.some(c=>carContains(c,x,z,r))
+          return canWalkReception(x,z,journey,tower.colliders,r)
+        }
+        if(isTopLanding(journey)||isRoofLanding(journey)){
+          if(isCabOpen(journey)&&(liftDoorway(x,z,r)||inCab(x,z,r)))return true
+          if(isRoofLanding(journey))return canWalkRoof(x,z,r)
+          return canWalk(x,z,world.colliders,r)
+        }
+        return inCab(x,z,r)
+      }
+      const clearWalk=(a,end)=>{
+        const n=Math.max(1,Math.ceil(Math.hypot(end[0]-a[0],end[1]-a[1])/.20))
+        for(let i=1;i<=n;i++){const t=i/n;if(!walkable(a[0]+(end[0]-a[0])*t,a[1]+(end[1]-a[1])*t))return false}
+        return true
+      }
+      const straightRoute=end=>clearWalk(getPosition(),end)?[end]:[]
+      // Small collision-aware A* for the reception and coastal footpaths.
+      const groundRoute=(end,step=1.2)=>{
+        const start=getPosition();if(clearWalk(start,end))return [end]
+        const grid=p=>p.map(n=>Math.round(n/step)),key=(x,z)=>x+','+z
+        const near=p=>{const [x,z]=grid(p);for(let r=0;r<=4;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const q=[(x+dx)*step,(z+dz)*step];if(walkable(...q)&&clearWalk(p,q))return [x+dx,z+dz]}return null}
+        const a=near(start),b=near(end);if(!a||!b)return []
+        const origin=key(...a),goal=key(...b),parents=new Map(),best=new Map([[origin,0]]),open=[{x:a[0],z:a[1],k:origin,cost:0,f:0}]
+        let found=false
+        for(let count=0;open.length&&count<14000;count++){
+          open.sort((x,y)=>y.f-x.f);const v=open.pop();if(v.cost>best.get(v.k))continue
+          if(v.k===goal){found=true;break}
+          for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
+            if(!dx&&!dz)continue
+            const x=v.x+dx,z=v.z+dz,k=key(x,z),cost=v.cost+Math.hypot(dx,dz)
+            if(cost>=(best.get(k)??Infinity)||!walkable(x*step,z*step)||!clearWalk([v.x*step,v.z*step],[x*step,z*step]))continue
+            best.set(k,cost);parents.set(k,v.k);open.push({x,z,k,cost,f:cost+Math.hypot(x-b[0],z-b[1])})
+          }
+        }
+        if(!found)return []
+        const raw=[end];for(let k=goal;k!==origin;k=parents.get(k)){if(!k)return [];raw.push(k.split(',').map(n=>Number(n)*step))}raw.push(a.map(n=>n*step));raw.reverse()
+        const result=[];let at=start,i=0
+        while(i<raw.length){let j=raw.length-1;while(j>i&&!clearWalk(at,raw[j]))j--;if(!clearWalk(at,raw[j]))return [];result.push(raw[j]);at=raw[j];i=j+1}
+        return result
+      }
+      const stick={x:0,y:0}
+      let autoRunning=false,touchSprint=false,blockedTime=0
+      const setAutoRun=on=>{
+        if(autoRunning===on)return
+        autoRunning=on;callbacks.current.onAutoRun?.(on)
+        if(!on)blockedTime=0
+      }
+      const clearInput=()=>{keys.clear();stick.x=stick.y=0;touchSprint=false;setAutoRun(false)}
+      const stopPath=()=>{path=[];destination=null;lookAt=null;moving=false;velocity.set(0,0);callbacks.current.onStatus?.('')}
+            const stop=()=>{clearInput();stopPath();if(ride)ride.speed=0;if(car)car.speed=0}
+            const nearbySeat=()=>{
+        if(outdoors||ride)return null
+        if(seated)return seated
+        const currentRoom=roomAt(player.x,player.z)
+        const candidates=journey.phase==='complete'?(currentRoom==='agency'?world.agencySeats:currentRoom==='cafe'?world.cafeSeats:currentRoom==='entrance'?world.entranceSeats:[]):isGround(journey)&&player.z<34&&!isMovingLift(journey)?tower.seats:[]
+        let nearest=null,distance=1.13
+        for(const item of candidates){
+          const d=Math.hypot(player.x-item.approach[0],player.z-item.approach[1])
+          if(d<distance){distance=d;nearest=item}
+        }
+        return nearest
+      }
+      const publishSeat=()=>{
+        const seat=nearbySeat(),signature=seat?seat.id+(seated?':seated':':near'):'none'
+        if(lastSeatUi===signature)return
+        lastSeatUi=signature
+        callbacks.current.onSeat?.(seat?{label:seat.label,work:seat.work,seated:!!seated}:null)
+      }
+      const actSeat=()=>{
+        if(seated){
+          const chair=seated;seated=null;stop()
+          player.set(chair.approach[0],chair.floorY??GROUND_HEIGHT,chair.approach[1]);yaw=chair.heading+Math.PI;pitch=CHASE_PITCH;zoom=CHASE_ZOOM
+          publishSeat();return
+        }
+        const chair=nearbySeat();if(!chair)return
+        stop();seated=chair
+        // The rig's sitting hips are behind the root by roughly 20 cm.
+        player.set(chair.x+Math.sin(chair.heading)*.21,(chair.floorY??GROUND_HEIGHT)+chair.level,chair.z+Math.cos(chair.heading)*.21)
+        avatar.root.rotation.y=chair.heading;yaw=chair.heading+Math.PI
+        publishSeat()
+      }
+      const currentOfficeDoor=()=>journey.phase==='complete'&&roomAt(player.x,player.z)==='agency'&&!seated?nearbyOfficeDoor(world.agencyDoors,player):null
+      const publishDoor=()=>{
+        const door=currentOfficeDoor(),busy=door?doorMoving(door):false,blocked=door?.target===1&&inDoorway(door,player)
+        const signature=door?[door.id,door.target,busy,blocked].join(':'):'none'
+        if(signature===lastDoorUi)return
+        lastDoorUi=signature
+        callbacks.current.onDoor?.(door?{title:door.title,open:door.target===1,busy,blocked}:null)
+      }
+      const actDoor=()=>{
+        const door=currentOfficeDoor()
+        if(!door)return
+        if(!toggleOfficeDoor(door,player,world.colliders)){
+          if(!doorMoving(door))callbacks.current.onStatus?.('Step away from the doorway before closing.')
+          return
+        }
+        stop();publishDoor()
+      }
+      const publishBeach=()=>{
+        const vehicle=ride||car,ski=outdoors&&!vehicle?nearestSki(tower.beach.skis,player.x,player.z):null,nearCar=outdoors&&!vehicle?nearestCar(tower.drive.cars,player.x,player.z):null
+        const near=atExit(player.x,player.z),data={outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearCar?.label||null,riding:!!ride,driving:!!car,ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:outdoors?Math.round((vehicle?.x??player.x)/2)*2:0,z:outdoors?Math.round((vehicle?.z??player.z)/2)*2:30,heading:outdoors?Math.round((vehicle?.heading??avatar.root.rotation.y)*12)/12:0,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?'P':String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
+        const signature=JSON.stringify(data);if(signature!==lastBeachUi){lastBeachUi=signature;callbacks.current.onBeach?.(data)}
+      }
+      const startGroundWalk=(route,message)=>{if(!route.length){callbacks.current.onStatus?.('Path unavailable. Walk using the movement controls.');return false}stop();path=route;moving=true;lookAt=route.at(-1);callbacks.current.onStatus?.(message);return true}
+      const exitBeach=()=>{
+        if(seated)actSeat();if(!isGround(journey)||player.z>35.7||outdoors)return
+        tower.beachDoor.target=1;const route=groundRoute([RAMP_END-.25,EXIT_Z],.45);startGroundWalk(route,'Walking through the beach exit.');publishBeach()
+      }
+      const returnBeach=()=>{
+        if(!outdoors||ride||car)return;tower.beachDoor.target=1
+        const route=groundRoute([RAMP_END-.25,EXIT_Z],1.2);if(route.length)startGroundWalk([...route,[5.35,EXIT_Z]],'Walking back to reception.')
+      }
+      const goPier=()=>{if(outdoors&&!ride&&!car)startGroundWalk(groundRoute([DOCK_X,DOCK_END-1.0],1.2),'Walking to the jet ski pier.')}
+      const toggleBeachDoor=()=>{
+        if(!isGround(journey)||!atExit(player.x,player.z)||ride||car)return
+        if(tower.beachDoor.target===1&&Math.abs(player.x-EXIT_X)<.65)return
+        tower.beachDoor.target=1-tower.beachDoor.target;publishBeach()
+      }
+      const mountSki=()=>{const ski=outdoors&&!ride&&!car?nearestSki(tower.beach.skis,player.x,player.z):null;if(!ski)return;stop();resetSki(ski);ride=ski;rideOrbit=0;ridePitch=CHASE_PITCH;tower.beach.update(performance.now()*.001);ski.rig.updateMatrixWorld(true);ski.riderAnchor.getWorldPosition(player);yaw=ski.heading+Math.PI;zoom=4.8;publishBeach()}
+      const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);avatar.root.rotation.set(0,Math.PI,0);yaw=0;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;publishBeach()}
+      const goGarage=()=>{if(!outdoors||ride||car)return;const options=tower.drive.cars.flatMap(c=>[-1,1].map(side=>carApproach(c,side))).filter(p=>walkable(...p)).sort((a,b)=>Math.hypot(a[0]-player.x,a[1]-player.z)-Math.hypot(b[0]-player.x,b[1]-player.z));for(const p of options){const route=groundRoute(p,1.2);if(route.length){startGroundWalk(route,'Walking to the supercars.');return}}callbacks.current.onStatus?.('Walk towards the car park beside the coastal road.')}
+      const mountCar=()=>{const found=outdoors&&!ride&&!car?nearestCar(tower.drive.cars,player.x,player.z):null;if(!found)return;stop();car=found;engineAudio.start(car);rideOrbit=0;ridePitch=CHASE_PITCH;tower.drive.update();car.rig.updateMatrixWorld(true);car.riderAnchor.getWorldPosition(player);yaw=car.heading+Math.PI;zoom=4.8;publishBeach()}
+      const exitCar=()=>{if(!car)return;if(Math.abs(car.speed)>.55){callbacks.current.onStatus?.('Stop the car before exiting.');return}const vehicle=car;const candidates=[carApproach(vehicle,-1),carApproach(vehicle,1),[vehicle.x-Math.sin(vehicle.heading)*2.85,vehicle.z-Math.cos(vehicle.heading)*2.85]];const p=candidates.find(q=>walkable(...q));if(!p){callbacks.current.onStatus?.('No clear exit. Return to the parking bay.');return}stop();engineAudio.stop();car=null;player.set(p[0],beachHeight(...p,tower.coastalSurfaces),p[1]);avatar.root.rotation.set(0,vehicle.heading,0);yaw=vehicle.heading+Math.PI;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;publishBeach()}
+      const returnCar=()=>{if(!car)return;const bay=[car.home,...CAR_HOMES].find(h=>canDrive(h.x,h.z,h.heading,tower.drive.cars,car));if(!bay){callbacks.current.onStatus?.('All parking bays are occupied. Stop and exit here.');return}stop();resetCar(car);Object.assign(car,bay);tower.drive.update();exitCar()}
+      const returnToTower=()=>{
+       if(!outdoors)return
+       if(ride)dockSki()
+       if(car){returnCar();if(car)return}
+       stop();tower.beachDoor.target=1
+       // Explicit fast-travel control places the visitor at the safe ramp,
+       // then uses the normal reception doorway transition.
+       player.set(RAMP_END-.25,beachHeight(RAMP_END-.25,EXIT_Z,tower.coastalSurfaces),EXIT_Z)
+       avatar.root.rotation.set(0,-Math.PI/2,0);yaw=Math.PI/2;pitch=CHASE_PITCH;zoom=CHASE_ZOOM
+       startGroundWalk([[5.35,EXIT_Z]],'Returning to the tower reception.');publishBeach()
+      }
+      const lookAtTower=()=>{if(!outdoors)return;const targetYaw=Math.atan2(player.x,player.z-28),distance=Math.max(1,Math.hypot(player.x,player.z-28)),targetPitch=clamp((-Math.atan2(ROOF_HEIGHT+2-player.y,distance)-.1)/1.4,-1.1,.8);if(ride||car){rideOrbit=targetYaw-((ride||car).heading+Math.PI);ridePitch=targetPitch}else{yaw=targetYaw;pitch=targetPitch}}
+      const actLift=(target=null)=>{
+        if(outdoors||ride)return
+        const action=liftAction(journey,player)
+        if(!action){callbacks.current.onStatus?.(liftLabel(journey,player).instruction);return}
+        if(action==='choose'&&!target){callbacks.current.onStatus?.('Choose either destination.');return}
+        stop()
+        if(beginLift(journey,action,player,target)){
+          if(action==='choose'){yaw=Math.PI;pitch=CHASE_PITCH;avatar.root.rotation.y=0;zoom=2.2}
+          publishJourney()
+        }
+      }
+            const goToLift=()=>{
+        if(seated)actSeat()
+        if(!isTopLanding(journey)&&!isRoofLanding(journey)&&!isGround(journey)||outdoors)return
+        const end=[CALL_MARKER.x,CALL_MARKER.z],route=isTopLanding(journey)?findPath(getPosition(),end,world.colliders):groundRoute(end,isGround(journey)?.45:1)
+        if(!route.length){callbacks.current.onStatus?.('Walk toward the lift marker.');return}
+        stop();path=route;moving=true;lookAt=[0,38];callbacks.current.onStatus?.('Walking to the observation lift.')
+      }
+      const goTo=id=>{
+        if(seated)actSeat()
+        const room=roomById[id]
+        if(!room||journey.phase!=='complete')return
+        stop()
+        const end=safePoint(roomSpawn(room),world.colliders)
+        const route=end?findPath(getPosition(),end,world.colliders):[]
+        if(!route.length){callbacks.current.onStatus?.('Path unavailable. Walk toward the corridor.');return}
+        destination=room;lookAt=null;path=route;moving=true
+        callbacks.current.onStatus?.('Walking to '+room.name)
+      }
+      const inspect=(room,index)=>{
+        if(seated)actSeat()
+        if(journey.phase!=='complete')return
+        const office=room==='agency'?world.agencyDoors.find(d=>d.index===index):null
+        if(office&&office.target===0){
+          const goal=office.axis==='z'?[office.x,office.z+(player.z>office.z?1.18:-1.18)]:[office.x+(player.x>office.x?1.18:-1.18),office.z],end=safePoint(goal,world.colliders)
+          const route=end?findPath(getPosition(),end,world.colliders):[]
+          if(route.length){stop();path=route;moving=true;lookAt=[office.x,office.z];callbacks.current.onStatus?.('Walk to the cabin door, then open it.')}
+          return
+        }
+        const object=world.targets.find(o=>o.userData.hotspot?.room===room&&o.userData.hotspot?.index===index)
+        if(!object||prefs.current.reducedMotion)return
+        stop()
+        const v=object.getWorldPosition(new THREE.Vector3())
+        let best=null,bestCost=Infinity
+        for(const radius of [1.5,2,2.5,3])for(let i=0;i<12;i++){
+          const a=i*Math.PI/6,p=[v.x+Math.cos(a)*radius,v.z+Math.sin(a)*radius]
+          if(roomAt(...p)!==room||!canWalk(...p,world.colliders))continue
+          const dist=Math.hypot(p[0]-player.x,p[1]-player.z)
+          if(dist<bestCost){best=p;bestCost=dist}
+        }
+        if(!best)return
+        const route=findPath(getPosition(),best,world.colliders)
+        if(!route.length)return
+        path=route;moving=true;destination=null;lookAt=[v.x,v.z];callbacks.current.onStatus?.('Moving to exhibit')
+      }
+      const select=()=>{
+        if(ride){dockSki();return}
+        if(car){exitCar();return}
+        if(outdoors&&nearestCar(tower.drive.cars,player.x,player.z)){mountCar();return}
+        if(outdoors&&nearestSki(tower.beach.skis,player.x,player.z)){mountSki();return}
+        if(isGround(journey)&&atExit(player.x,player.z)){toggleBeachDoor();return}
+        if(outdoors)return
+        if(seated){actSeat();return}
+        if(liftAction(journey,player)){actLift();return}
+        if(currentOfficeDoor()){actDoor();return}
+        if(nearbySeat()){actSeat();return}
+        if(journey.phase!=='complete'){actLift();return}
+        focus.copy(player);focus.y=player.y+1.45
+        let best=null,d=3.3
+        for(const o of world.targets){
+          if(!visible(o)||o.userData.hotspot.room!==roomAt(player.x,player.z))continue
+          const n=o.getWorldPosition(point).distanceTo(focus)
+          if(n<d){d=n;best=o}
+        }
+        if(best){stop();callbacks.current.onSelect(best.userData.hotspot)}
+        else callbacks.current.onStatus?.('Move closer to an exhibit or use the room directory.')
+      }
+      commands.current={muteCar:value=>engineAudio.setMuted(value),goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,goGarage,returnToTower,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{touchSprint=on},autoRun:on=>{stopPath();stick.x=stick.y=0;setAutoRun(on)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
+      const listen=(t,e,fn,opts)=>{t.addEventListener(e,fn,opts);cleanups.push(()=>t.removeEventListener(e,fn,opts))}
+      listen(window,'keydown',e=>{
+        if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return
+        const k=e.key.toLowerCase()
+        if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','e','escape',' '].includes(k))return
+        if(k!=='escape'&&k!=='shift')e.preventDefault()
+        if(k==='e'){if(!e.repeat)select();return}
+        if(k==='escape'){if(seated)actSeat();else stop();keys.clear();renderer.domElement.blur();return}
+        if(k!=='shift')setAutoRun(false);keys.add(k)
+      })
+      listen(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
+      listen(window,'blur',()=>{stop();drag=null})
+      listen(window,'orientationchange',()=>{stop();drag=null})
+      listen(renderer.domElement,'pointerdown',e=>{
+        if(drag||(e.button!==0&&e.pointerType==='mouse'))return
+        renderer.domElement.focus({preventScroll:true})
+        drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,moved:false,touch:e.pointerType!=='mouse'}
+        try{renderer.domElement.setPointerCapture(e.pointerId)}catch{/* pointer already released */}
+      })
+      listen(renderer.domElement,'pointermove',e=>{
+        if(!drag||drag.id!==e.pointerId)return
+        const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+        if(drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5){
+          drag.moved=true
+          if(moving)stopPath();if(ride||car){const next=cameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,true);rideOrbit=next.yaw;ridePitch=next.pitch}else{const next=cameraLook(yaw,pitch,dx,dy,drag.touch,outdoors||isRoofLanding(journey)&&player.z<36);yaw=next.yaw;pitch=next.pitch}
+        }
+        drag.x=e.clientX;drag.y=e.clientY
+      })
+      listen(renderer.domElement,'pointerup',e=>{
+        if(!drag||drag.id!==e.pointerId)return
+        const click=!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6
+        drag=null;if(!click||seated||ride||car)return
+        const rect=renderer.domElement.getBoundingClientRect()
+        ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera)
+        const hit=journey.phase==='complete'?ray.intersectObjects(world.targets.filter(o=>visible(o)&&o.userData.hotspot.room===roomAt(player.x,player.z)),false)[0]:null
+        if(hit&&hit.distance<20){
+          stop();const target=hit.object.userData.hotspot
+          callbacks.current.onSelect(target);inspect(target.room,target.index);return
+        }
+        floor.constant=-player.y
+        if(ray.ray.intersectPlane(floor,point)&&walkable(point.x,point.z)){
+          const route=journey.phase==='complete'?findPath(getPosition(),[point.x,point.z],world.colliders):isRoofLanding(journey)?groundRoute([point.x,point.z],1):straightRoute([point.x,point.z])
+          if(route.length){stop();path=route;destination=null;lookAt=null;moving=true}
+        }
+      })
+            listen(renderer.domElement,'pointercancel',()=>drag=null)
+      listen(renderer.domElement,'wheel',e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,1.8,4.8)},{passive:false})
+      let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true
+      const pause=()=>{paused=true;engineAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
+      const waitForGraphics=()=>{
+        callbacks.current.onRecovering?.(true);clearTimeout(recoveryTimer)
+        if(!document.hidden)recoveryTimer=setTimeout(()=>{if(contextLost&&!disposed)callbacks.current.onError('The graphics context could not recover. Reload to try again.')},8000)
+      }
+      cleanups.push(()=>clearTimeout(recoveryTimer))
+      const size=()=>{
+        const w=el.clientWidth,h=el.clientHeight
+        if(!w||!h)return
+        const q=prefs.current.quality||'auto'
+        const touch=window.matchMedia('(pointer: coarse)').matches
+        renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'||(q==='auto'&&touch)?1:q==='high'?2:1.35))
+        renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+        renderer.shadowMap.enabled=q!=='low'&&!(q==='auto'&&(w<700||touch))
+        lastQuality=q
+      }
+      resize=new ResizeObserver(size);resize.observe(el);size()
+      const loop=time=>{
+        frame=0
+        if(disposed||paused||contextLost||document.hidden)return
+        const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
+        if(lastQuality!==prefs.current.quality)size()
+        const was=journey.phase;tickLift(journey,Math.min(elapsed,2),prefs.current.reducedMotion);tower.update(journey,time);tower.updateBeachDoor(dt)
+        if(isMovingLift(journey))player.y=journey.height
+        else if(isTopLanding(journey))player.y=TOWER_HEIGHT
+        else if(isRoofLanding(journey))player.y=ROOF_HEIGHT
+        if(seated){clearInput();velocity.set(0,0)}
+        if(was!=='exit'&&journey.phase==='exit'){yaw=0;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;avatar.root.rotation.y=Math.PI}
+        if(finishLanding(journey,player)){zoom=CHASE_ZOOM;publishJourney()}
+        publishJourney();publishSeat();world.updateOfficeDoors(dt,prefs.current.reducedMotion);publishDoor()
+        const oldX=player.x,oldZ=player.z
+        if(ride||car){
+          const vehicle=ride||car
+          const throttle=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)
+          const steer=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)
+          if(ride){stepSki(ride,throttle||-stick.y,steer||stick.x,dt,tower.beach.skis);tower.beach.update(time*.001)}else{stepCar(car,throttle||-stick.y,steer||stick.x,dt,tower.drive.cars,keys.has(' '));tower.drive.update();engineAudio.update(car,throttle||-stick.y,dt)}
+          vehicle.rig.updateMatrixWorld(true);vehicle.riderAnchor.getWorldPosition(player)
+          yaw=vehicle.heading+Math.PI;vehicle.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
+        }else{
+        const {forward:f,side:s,speed}=movementInput(keys,stick,autoRunning,touchSprint)
+        const manual=f!==0||s!==0
+        if(manual){
+          if(moving)stopPath()
+          velocity.x=THREE.MathUtils.lerp(velocity.x,(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed,Math.min(1,dt*12))
+          velocity.y=THREE.MathUtils.lerp(velocity.y,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed,Math.min(1,dt*12))
+        }else if(path.length){
+          const target=path[0],dx=target[0]-player.x,dz=target[1]-player.z,dist=Math.hypot(dx,dz)
+          if(dist<.12){
+            path.shift()
+            if(!path.length){
+              if(destination){yaw=roomHeading(destination);pitch=CHASE_PITCH}
+              if(lookAt){yaw=Math.atan2(player.x-lookAt[0],player.z-lookAt[1]);pitch=CHASE_PITCH}
+              stop()
+            }
+          }else{
+            const rate=destination?6:3.3
+            velocity.set(dx/dist*rate,dz/dist*rate)
+            if(dist<rate*dt)velocity.set(dx/dt,dz/dt)
+            if((destination||lookAt)&&!prefs.current.reducedMotion){
+              const desired=Math.atan2(-dx,-dz)
+              yaw+=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw))*Math.min(1,dt*4)
+            }
+          }
+        }else velocity.multiplyScalar(Math.max(0,1-dt*12))
+        const nx=oldX+velocity.x*dt,nz=oldZ+velocity.y*dt
+        if(walkable(nx,oldZ))player.x=nx
+        if(walkable(player.x,nz))player.z=nz
+                if(autoRunning&&dt>0){
+          blockedTime=Math.hypot(player.x-oldX,player.z-oldZ)<.001?blockedTime+dt:0
+          if(blockedTime>.4){setAutoRun(false);velocity.set(0,0);callbacks.current.onStatus?.('Auto run stopped at an obstacle.')}
+        }
+        if(moving&&dt>0&&Math.hypot(player.x-oldX,player.z-oldZ)<.0001&&velocity.length()>.1){
+          stop();callbacks.current.onStatus?.('Path blocked. Choose another point.')
+        }
+        if(isGround(journey)){
+          if(!outdoors&&player.x>EXIT_X+.1&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=true
+          else if(outdoors&&player.x<5.72&&player.x>4.8&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=false
+          if(outdoors||exitPassage(player.x,player.z,0)&&player.x>5.7)player.y=beachHeight(player.x,player.z,tower.coastalSurfaces)
+          else if(!seated)player.y=GROUND_HEIGHT
+        }
+        }
+        publishBeach()
+        const dx=player.x-oldX,dz=player.z-oldZ,actualSpeed=dt>0?Math.hypot(dx,dz)/dt:0
+        avatar.root.position.copy(player)
+        if(actualSpeed>.08&&!ride&&!car){
+          const desired=Math.atan2(dx,dz)
+          avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
+        }
+        const vehicle=ride||car,rideTargets=vehicle?{car:!!car,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
+        avatar.update(dt,actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle,rideTargets,outdoors&&!vehicle?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):null)
+        // A close, shoulder-level third-person camera with collision-aware boom.
+        // A swipe changes the viewing direction independently of the joystick.
+        const safe=safeCameraDistance(player.x,player.z,yaw,zoom,walkable)
+        boom=safe<boom?safe:THREE.MathUtils.lerp(boom,safe,1-Math.exp(-dt*9))
+        const pose=(outdoors||isRoofLanding(journey)&&player.z<36)?outdoorChasePose(player,yaw,pitch,boom,zoom):chasePose(player,yaw,pitch,boom,zoom,inCab(player.x,player.z,.05))
+        camera.position.set(...pose.position);focus.set(...pose.target);camera.lookAt(focus)
+        avatar.root.visible=boom>.55
+        if(seated){
+          camera.position.set(seated.camera[0],(seated.floorY??GROUND_HEIGHT)+2.08,seated.camera[1])
+          focus.set(player.x+Math.sin(seated.heading)*.7,(seated.floorY??GROUND_HEIGHT)+1.18,player.z+Math.cos(seated.heading)*.7)
+          camera.lookAt(focus);avatar.root.visible=true
+        }
+        if(vehicle){const distance=car?6.5:5.1,view=outdoorChasePose(player,vehicle.heading+Math.PI+rideOrbit,ridePitch,distance,distance);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus);avatar.root.visible=true}
+        const current=car?'driving':ride?'jetski':outdoors?'beach':
+          isRoofLanding(journey)&&player.z<36?'helipad':
+          isTopLanding(journey)&&player.z<36?roomAt(player.x,player.z):
+          isGround(journey)&&player.z<36?'reception':'lift'
+        if(current!==active){active=current;callbacks.current.onRoom(current)}
+        world.root.visible=!isRoofLanding(journey)&&(player.y>TOWER_HEIGHT-14||journey.phase==='complete')
+        tower.reception.visible=player.y<20;tower.exterior.visible=outdoors||isRoofLanding(journey)
+        tower.roof.root.visible=outdoors||player.y>TOWER_HEIGHT-14
+        tower.coast.visible=true
+        tower.shaft.visible=journey.phase!=='complete'||(current==='entrance'&&player.z>31)
+        sky.position.copy(camera.position);atmosphere.time.value=time*.001
+
+        scene.fog.color.setHex(0xa5c4d4);scene.fog.near=tower.coast.visible?120:28;scene.fog.far=tower.coast.visible?1320:75
+        for(const [id,g] of Object.entries(world.roomGroups)){
+          g.visible=id===current||Math.abs(roomById[id].position[1]-player.z)<19
+        }
+        light.position.set(player.x,player.y+3.6,player.z)
+        sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
+                if(!prefs.current.reducedMotion)for(const f of world.floating)f.o.position.y=f.y+Math.sin(time*.0015+f.phase)*.065
+        if(current==='skills')for(const h of world.hanging){
+          const angle=h.angle+(h.flipped?Math.PI:0)+(prefs.current.reducedMotion?0:Math.sin(time*.00053+h.phase)*.23)
+          h.o.rotation.y=prefs.current.reducedMotion?angle:THREE.MathUtils.lerp(h.o.rotation.y,angle,Math.min(1,dt*5))
+        }
+        try{renderer.render(scene,camera);if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}
+        frame=requestAnimationFrame(loop)
+      }
+      const resume=()=>{
+        if(disposed||document.hidden)return
+        if(renderer.getContext().isContextLost()){contextLost=true;pause();waitForGraphics();return}
+        if(contextLost) return // Wait for Three.js to finish its restoration handler.
+        if(!paused&&frame)return
+        clearTimeout(recoveryTimer);paused=false;engineAudio.resume();firstFrame=true;last=performance.now()
+        try{
+          renderer.resetState();size()
+          if(rebuildReflection){rebuildReflection=false;refreshReflection();if(environment)environment.needsUpdate=true}
+          frame=requestAnimationFrame(loop)
+        }catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.')}
+      }
+      listen(renderer.domElement,'webglcontextlost',e=>{e.preventDefault();contextLost=true;rebuildReflection=true;pause();waitForGraphics()})
+      listen(renderer.domElement,'webglcontextrestored',()=>{contextLost=false;clearTimeout(recoveryTimer);resume()})
+      listen(document,'visibilitychange',()=>{if(document.hidden)pause();else resume()})
+      listen(window,'pagehide',pause);listen(window,'pageshow',resume);listen(window,'focus',resume)
+      avatar.root.rotation.y=yaw+Math.PI;callbacks.current.onReady?.();callbacks.current.onRoom(active);publishJourney()
+      resume()
+    }catch(e){callbacks.current.onError(e?.message||'WebGL is unavailable.')}
+    return ()=>{
+      disposed=true;cancelAnimationFrame(frame);cleanups.forEach(fn=>fn());resize?.disconnect()
+      commands.current=null
+      avatar?.release();world?.release?.();tower?.release?.();vegetation?.release();environment?.dispose();if(scene)dispose(scene);bronzeReflection?.dispose()
+      renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove()
+    }
+  },[initialRoom,commands])
+  return <div ref={host} className="absolute inset-0 h-full w-full"/>
+}
+

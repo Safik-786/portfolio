@@ -52,15 +52,12 @@ const AdvanceNavbar = () => {
               </div>
             </div>
 
-            <a
-              href="https://safik-self.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
+            <NavLink to="/3d"
               className="relative group flex items-center px-6 py-2 text-sm font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:-translate-y-1 hover:scale-105 shadow-[0px_4px_0px_0px_#06261d,0px_4px_15px_rgba(10,61,46,0.3)] hover:shadow-[0px_6px_0px_0px_#06261d,0px_8px_20px_rgba(10,61,46,0.4)] active:translate-y-1 active:shadow-[0px_0px_0px_0px_#06261d]"
               style={{ transform: 'translateZ(1px)' }}
             >
               <span className="text-[#F8E7C9] group-hover:text-white transition-all duration-300 font-semibold">3D Website</span>
-            </a>
+            </NavLink>
           </div>
         </div>
       </nav>
@@ -76,14 +73,11 @@ const AdvanceNavbar = () => {
 
       {/* Mobile 3D Website Button */}
       <div className="md:hidden fixed top-4 right-4 z-50" style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}>
-        <a
-          href="https://safik-self.vercel.app/"
-          target="_blank"
-          rel="noopener noreferrer"
+        <NavLink to="/3d"
           className="relative group flex items-center px-4 py-2 text-xs font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-[0px_3px_0px_0px_#06261d]"
         >
           <span>3D Website</span>
-        </a>
+        </NavLink>
       </div>
 
       {/* Mobile Sidebar */}
@@ -122,15 +116,12 @@ const AdvanceNavbar = () => {
             ))}
           </ul>
           <div className="mt-8 relative" style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}>
-            <a
-              href="https://safik-self.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
+            <NavLink to="/3d"
               className="relative group flex items-center justify-center w-full px-4 py-3 text-sm font-medium text-[#F8E7C9] bg-[#0a3d2e] border border-[#06261d] rounded-xl transition-all duration-300 hover:scale-105 shadow-md"
             >
               <span className="mr-2">🌍</span>
               <span>3D Website</span>
-            </a>
+            </NavLink>
           </div>
         </div>
       </aside>

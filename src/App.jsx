@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import AdvanceNavbar from './components/AdvanceNavbar'
@@ -12,6 +12,17 @@ import RoadmapPage from './pages/RoadmapPage'
 import ContactPage from './pages/ContactPage'
 import GridLayoutWrapper from './components/layoutWrapper/LayoutWrapper'
 import bgWatermark from './assets/bg.png'
+
+const PortfolioWorld = lazy(() => import('./three-world/PortfolioWorld.jsx'))
+
+class WorldErrorBoundary extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (this.state.failed) return <main className="fixed inset-0 flex items-center justify-center bg-[#122a24] text-white"><div className="text-center p-6"><h1 className="text-2xl font-serif">3D studio unavailable</h1><p className="mt-2 text-sm">Your classic portfolio remains available.</p><a className="inline-block mt-4 rounded-lg bg-[#f8e7c9] px-4 py-2 text-[#122a24]" href="/">Return to classic portfolio</a></div></main>
+    return this.props.children
+  }
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -103,10 +114,13 @@ function AnimatedRoutes() {
   )
 }
 
-function App() {
+function PortfolioShell() {
+  const { pathname } = useLocation()
+  if (pathname === '/3d' || pathname.startsWith('/3d/')) {
+    return <WorldErrorBoundary><Suspense fallback={<div role="status" className="fixed inset-0 flex items-center justify-center bg-[#122a24] text-[#f8e7c9]">Preparing the 3D studio…</div>}><PortfolioWorld /></Suspense></WorldErrorBoundary>
+  }
   return (
-    <BrowserRouter>
-      <ScrollToTop />
+    <>
       <div className="relative min-h-screen w-full bg-[#F8E7C9] text-[#132a22] overflow-x-hidden selection:bg-[#0a3d2e] selection:text-[#F8E7C9]">
         {/* Clean Repeating Watermark Background */}
         <div
@@ -145,8 +159,12 @@ function App() {
           <AnimatedRoutes />
         </div>
       </div>
-    </BrowserRouter>
+    </>
   )
+}
+
+function App() {
+  return <BrowserRouter><ScrollToTop /><PortfolioShell /></BrowserRouter>
 }
 
 export default App
