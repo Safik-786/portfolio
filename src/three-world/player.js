@@ -130,10 +130,22 @@ export function makePlayer() {
     part(leg,jeans,0,-.35,0,.197,.71,.205);part(leg,shoes,0,-.75,.075,.20,.14,.31);part(leg,mat(0x1d3555),0,-.80,.075,.201,.035,.311);part(leg,mat(0xbc303b),side*.10,-.745,.025,.012,.025,.105)
     limbs.push({arm,leg,side})
   }
-  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null
+  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null
   const actions={}
   const releaseModel=obj=>{
     obj.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})
+  }
+  // Vehicle IK is a temporary override, never a source pose for locomotion.
+  const resetLocomotion=(state='Idle')=>{
+    ridePose=null;phase=0
+    fallback.position.y=0
+    for(const l of limbs){l.arm.rotation.set(0,0,0);l.leg.rotation.set(0,0,0)}
+    if(!mixer)return
+    mixer.stopAllAction()
+    if(restPose)restoreRidePose(restPose)
+    active=actions[state]||actions.Idle
+    if(active){active.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();mixer.update(0)}
+    model.updateMatrixWorld(true)
   }
   new GLTFLoader().load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>{
     if(released){releaseModel(gltf.scene);return}
@@ -146,26 +158,27 @@ export function makePlayer() {
     model.scale.multiplyScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}})
     root.add(model);fallback.visible=false
+    restPose=captureRidePose(model)
     mixer=new THREE.AnimationMixer(model)
     for(const state of ['Idle','Walk','Run','Sitting']){
       const clip=gltf.animations.find(a=>a.name==='Man_'+state)
       if(clip)actions[state]=mixer.clipAction(clip)
     }
-    active=actions.Idle;active?.play()
+    resetLocomotion()
   },undefined,()=>{/* fallback is already visible */})
-  return {root,update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
+  return {root,resetLocomotion,update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.1?'Run':'Walk'
     if(mixer){
       if(rideTargets&&actions.Sitting){
         if(!ridePose){
-          mixer.stopAllAction();active=actions.Sitting;active.reset().play();mixer.update(.4);model.updateMatrixWorld(true);ridePose=captureRidePose(model)
+          resetLocomotion('Sitting');mixer.update(.4);model.updateMatrixWorld(true);ridePose=captureRidePose(model)
         }
         applyRiderPose(model,root,ridePose,rideTargets)
         return
       }
-      if(ridePose){restoreRidePose(ridePose);ridePose=null;model.updateMatrixWorld(true)}
+      if(ridePose)resetLocomotion(state)
       const next=actions[state]||actions.Idle
-      if(next&&next!==active){active?.fadeOut(.18);next.reset().fadeIn(.18).play();active=next}
+      if(next&&next!==active){active?.fadeOut(.18);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.18).play();active=next}
       if(active)active.timeScale=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/(state==='Run'?5.5:3),.55,1.7)
       mixer.update(reduce&&state==='Idle'?0:dt)
       if(surface&&!seated){root.updateMatrixWorld(true);root.position.y+=footGroundCorrection(model,surface);root.updateMatrixWorld(true)}

@@ -242,11 +242,17 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(tower.beachDoor.target===1&&Math.abs(player.x-EXIT_X)<.65)return
         tower.beachDoor.target=1-tower.beachDoor.target;publishBeach()
       }
+      // Reset every vehicle-specific transform, input and animation before walking resumes.
+      const restoreWalking=heading=>{
+        clearInput();stopPath();blockedTime=0;drag=null;rideOrbit=0;ridePitch=CHASE_PITCH;pilotView=false
+        avatar.root.position.copy(player);avatar.root.rotation.set(0,heading,0);avatar.root.visible=true
+        avatar.resetLocomotion();yaw=heading+Math.PI;pitch=CHASE_PITCH;zoom=boom=CHASE_ZOOM
+      }
       const mountSki=()=>{const ski=outdoors&&!ride&&!car?nearestSki(tower.beach.skis,player.x,player.z):null;if(!ski)return;stop();resetSki(ski);ride=ski;rideOrbit=0;ridePitch=CHASE_PITCH;tower.beach.update(performance.now()*.001);ski.rig.updateMatrixWorld(true);ski.riderAnchor.getWorldPosition(player);yaw=ski.heading+Math.PI;zoom=4.8;publishBeach()}
-      const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);avatar.root.rotation.set(0,Math.PI,0);yaw=0;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;publishBeach()}
+      const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);restoreWalking(Math.PI);publishBeach()}
       const goGarage=()=>{if(!outdoors||ride||car)return;const options=tower.drive.cars.flatMap(c=>[-1,1].map(side=>carApproach(c,side))).filter(p=>walkable(...p)).sort((a,b)=>Math.hypot(a[0]-player.x,a[1]-player.z)-Math.hypot(b[0]-player.x,b[1]-player.z));for(const p of options){const route=groundRoute(p,1.2);if(route.length){startGroundWalk(route,'Walking to the supercars.');return}}callbacks.current.onStatus?.('Walk towards the car park beside the coastal road.')}
       const mountCar=()=>{const found=outdoors&&!ride&&!car?nearestCar(tower.drive.cars,player.x,player.z):null;if(!found)return;stop();car=found;engineAudio.start(car);rideOrbit=0;ridePitch=CHASE_PITCH;tower.drive.update();car.rig.updateMatrixWorld(true);car.riderAnchor.getWorldPosition(player);yaw=car.heading+Math.PI;zoom=4.8;publishBeach()}
-      const exitCar=()=>{if(!car)return;if(Math.abs(car.speed)>.55){callbacks.current.onStatus?.('Stop the car before exiting.');return}const vehicle=car;const candidates=[carApproach(vehicle,-1),carApproach(vehicle,1),[vehicle.x-Math.sin(vehicle.heading)*2.85,vehicle.z-Math.cos(vehicle.heading)*2.85]];const p=candidates.find(q=>walkable(...q));if(!p){callbacks.current.onStatus?.('No clear exit. Return to the parking bay.');return}stop();engineAudio.stop();car=null;player.set(p[0],beachHeight(...p,tower.coastalSurfaces),p[1]);avatar.root.rotation.set(0,vehicle.heading,0);yaw=vehicle.heading+Math.PI;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;publishBeach()}
+      const exitCar=()=>{if(!car)return;if(Math.abs(car.speed)>.55){callbacks.current.onStatus?.('Stop the car before exiting.');return}const vehicle=car;const candidates=[carApproach(vehicle,-1),carApproach(vehicle,1),[vehicle.x-Math.sin(vehicle.heading)*2.85,vehicle.z-Math.cos(vehicle.heading)*2.85]];const p=candidates.find(q=>walkable(...q));if(!p){callbacks.current.onStatus?.('No clear exit. Return to the parking bay.');return}stop();engineAudio.stop();car=null;player.set(p[0],beachHeight(...p,tower.coastalSurfaces),p[1]);restoreWalking(vehicle.heading);publishBeach()}
       const returnCar=()=>{if(!car)return;const bay=[car.home,...CAR_HOMES].find(h=>canDrive(h.x,h.z,h.heading,tower.drive.cars,car));if(!bay){callbacks.current.onStatus?.('All parking bays are occupied. Stop and exit here.');return}stop();resetCar(car);Object.assign(car,bay);tower.drive.update();exitCar()}
       const returnToTower=()=>{
        if(!outdoors)return
@@ -273,7 +279,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       }
       const dismountHeli=()=>{
         if(!heli||!canExitHelicopter(heli.flight)){callbacks.current.onStatus?.('Land on the rooftop helipad before exiting.');return}
-        const h=heli.flight,a=helicopterApproach(h);stop();heli=null;pilotView=false;player.set(a[0],ROOF_HEIGHT,a[1]);yaw=h.heading+Math.PI;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;publishBeach()
+        const h=heli.flight,a=helicopterApproach(h);stop();heli=null;pilotView=false;player.set(a[0],ROOF_HEIGHT,a[1]);restoreWalking(h.heading);publishBeach()
       }
       const parkHeli=()=>{if(!heli)return;clearInput();if(heli.flight.parking){heli.flight.parking=false;heli.flight.stage="flight"}else parkHelicopter(heli.flight);publishBeach()}
       const switchPilotView=()=>{if(!heli)return;pilotView=!pilotView;rideOrbit=0;ridePitch=pilotView?0:CHASE_PITCH;publishBeach()}
