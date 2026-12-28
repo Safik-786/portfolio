@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import {makeSoundBuffer,rotorSoundState,skiSoundState,createWorldAudio} from '../src/three-world/worldAudio.js'
+import {LIFT_FLOORS,newJourney,beginLift,tickLift,CALL_MARKER,CAB_MARKER,finishLanding} from '../src/three-world/towerJourney.js'
+let trips=0
+for(const origin of LIFT_FLOORS)for(const dest of LIFT_FLOORS){
+ if(origin===dest)continue
+ for(const reduced of [false,true]){
+  const j=newJourney(origin.id!=='G');Object.assign(j,{floor:origin.id,phase:origin.stable,height:origin.height})
+  const arrivals=[];assert(beginLift(j,'call',CALL_MARKER));tickLift(j,2,reduced,id=>arrivals.push(id));assert.equal(j.phase,'board');assert.equal(arrivals.length,0)
+  assert(beginLift(j,'choose',CAB_MARKER,dest.id));tickLift(j,60,reduced,id=>arrivals.push(id));assert.equal(j.phase,'exit');assert.deepEqual(arrivals,[dest.id]);tickLift(j,60,reduced,id=>arrivals.push(id));assert.deepEqual(arrivals,[dest.id]);assert(finishLanding(j,{z:35}));trips++
+ }
+}
+const empty=newJourney();const emptyArrivals=[];assert(beginLift(empty,'call',CALL_MARKER));tickLift(empty,60,false,id=>emptyArrivals.push(id));assert.deepEqual(emptyArrivals,['G']);assert.equal(empty.phase,'board')
+for(const kind of ['blades','turbine','marine','spray']){const data=makeSoundBuffer(kind,12000);assert.equal(data.length,24000);let peak=0,sum=0;for(const x of data){assert(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));sum+=x*x}assert(peak>.05&&peak<1);assert(sum/data.length>.0001);assert.equal(data[0],data.at(-1))}
+const idle=rotorSoundState({rotor:.28,speed:0,verticalSpeed:0}),flight=rotorSoundState({rotor:1,speed:27,verticalSpeed:6});assert(flight.rate>idle.rate&&flight.blade>idle.blade&&flight.wind>idle.wind)
+const slow=skiSoundState({speed:0},0),fast=skiSoundState({speed:19},1);assert(fast.rate>slow.rate&&fast.engine>slow.engine&&fast.hiss>slow.hiss)
+// Browser audio graph lifecycle without relying on real speaker access.
+let contexts=0,oscillators=0,stopped=0,closed=0,params=[]
+class Param{constructor(){this.value=0;params.push(this)}setTargetAtTime(v){assert(Number.isFinite(v));this.value=v}setValueAtTime(v){this.value=v}exponentialRampToValueAtTime(v){assert(v>0);this.value=v}}
+class Node{constructor(){for(const k of ['gain','threshold','knee','ratio','frequency','Q','playbackRate'])this[k]=new Param()}connect(){}disconnect(){}start(){}stop(){stopped++}}
+class MockAudioContext{constructor(){contexts++;this.state='running';this.currentTime=0;this.destination=new Node()}createGain(){return new Node()}createDynamicsCompressor(){return new Node()}createBiquadFilter(){return new Node()}createBufferSource(){return new Node()}createBuffer(ch,n){const a=new Float32Array(n);return {getChannelData:()=>a}}createOscillator(){oscillators++;return new Node()}resume(){this.state='running';return Promise.resolve()}suspend(){this.state='suspended';return Promise.resolve()}close(){closed++;this.state='closed';return Promise.resolve()}}
+globalThis.AudioContext=MockAudioContext
+const audio=createWorldAudio();audio.updateSki({speed:1},1);assert.equal(contexts,0);audio.unlock();assert.equal(contexts,1);audio.start('helicopter');audio.updateHelicopter({rotor:1,speed:20,verticalSpeed:5});audio.stop();audio.start('jetski');audio.updateSki({speed:14},1);audio.arrival();assert.equal(oscillators,6);audio.setMuted(true);audio.arrival();assert.equal(oscillators,6);audio.setMuted(false);audio.pause();audio.arrival();assert.equal(oscillators,6);audio.resume();audio.arrival();assert.equal(oscillators,12);audio.stop();audio.dispose();assert.equal(closed,1);assert(stopped>=12);delete globalThis.AudioContext
+assert.equal(JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../vercel.json',import.meta.url),'utf8')).trailingSlash,false)
+console.log(`PASS: ${trips} lift trips + empty pickup, single arrival, four seamless sound layers, vehicle sound dynamics, mute/pause/dispose, trailing slash config`)

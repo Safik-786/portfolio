@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, Anchor, LogOut, CarFront } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, Anchor, LogOut, CarFront, Volume2, VolumeX } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
@@ -24,8 +24,8 @@ export default function PortfolioWorld() {
   const [doorInfo,setDoorInfo]=useState(null)
   const [beach,setBeach]=useState({outside:false,riding:false,driving:false,nearExit:false,available:null,dockDistance:0,speed:0})
   const vehicleActive=beach.riding||beach.driving||beach.helicopter
-  const [carMuted,setCarMuted]=useState(false)
-  const toggleCarAudio=()=>{setCarMuted(v=>{commands.current?.muteCar(!v);return !v})}
+  const [soundMuted,setSoundMuted]=useState(false)
+  const toggleAudio=()=>{const next=!soundMuted;setSoundMuted(next);commands.current?.muteAudio(next)}
   const roofFloor=journey.phase==='roof'
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
   const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false)
@@ -137,6 +137,7 @@ export default function PortfolioWorld() {
           <Compass size={mobile?16:22} className="shrink-0 text-[#e9c78b]"/><div className="min-w-0"><p className={mobile?"hidden":"text-[9px] uppercase tracking-[.18em] text-[#e9c78b]"}>Safik Mahammad · 3D Studio</p><h1 className={mobile?"truncate font-serif text-xs":"font-serif text-sm sm:text-lg"}>{room.name}</h1></div>
         </div>}
         <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
+          <button type="button" className={button+' !px-2'} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted} title={soundMuted?"Sound off":"Sound on"}>{soundMuted?<VolumeX size={mobile?15:18}/>:<Volume2 size={mobile?15:18}/>}</button>
           {mobile&&<button type="button" className={button+' !px-2'} onClick={reload} aria-label="Reload 3D" title="Reload 3D"><RefreshCw size={15}/></button>}
           <button className={button+' hidden sm:inline-flex'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={18}/></button>
           <button className={button} onClick={mobile&&!full?landscape:fullscreen} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize size={17}/>:<Maximize size={17}/>}</button>
@@ -247,7 +248,7 @@ export default function PortfolioWorld() {
       </section>}
       {ready&&!error&&beach.outside&&!vehicleActive&&beach.available&&!beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountSki()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Waves size={17}/>Ride {beach.available} jet ski{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&beach.outside&&!vehicleActive&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
-      {ready&&!error&&beach.driving&&<div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2"><button type="button" aria-label={carMuted?"Unmute car engine":"Mute car engine"} aria-pressed={carMuted} onClick={toggleCarAudio} className={button+" !px-2.5 !py-2 text-xs"}>{carMuted?"Sound off":"Sound on"}</button><button type="button" disabled={beach.speed>2} onClick={()=>commands.current?.exitCar()} className={button+' flex items-center gap-1.5'}><LogOut size={14}/>Exit car</button><button type="button" onClick={()=>commands.current?.returnCar()} className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'}><CarFront size={15}/>Park</button></div>}
+      {ready&&!error&&beach.driving&&<div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2"><button type="button" disabled={beach.speed>2} onClick={()=>commands.current?.exitCar()} className={button+' flex items-center gap-1.5'}><LogOut size={14}/>Exit car</button><button type="button" onClick={()=>commands.current?.returnCar()} className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'}><CarFront size={15}/>Park</button></div>}
       {ready&&!error&&beach.riding&&<button type="button" onClick={()=>commands.current?.dockSki()} className={accent+' absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Anchor size={16}/>Return to dock</button>}
       {ready&&!error&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
       {mobile&&ready&&!error&&vehicleActive&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.driving?'car':'jetski'}/>}

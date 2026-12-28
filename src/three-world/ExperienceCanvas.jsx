@@ -9,6 +9,7 @@ import {canWalkRoof} from './roofLayout.js'
 import { makePlayer } from './player.js'
 import { movementInput } from './mobileMovement.js'
 import {createEngineAudio} from './carAudio.js'
+import {createWorldAudio} from './worldAudio.js'
 import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive } from './roadLayout.js'
 import { EXIT_Z, EXIT_X, RAMP_END, DOCK_X, DOCK_END, atExit, exitPassage, canExploreBeach, beachHeight, nearestSki, skiApproach, resetSki, stepSki } from './beachNavigation.js'
 import { CHASE_ZOOM, CHASE_PITCH, CHASE_FOV, cameraLook, safeCameraDistance, chasePose, outdoorChasePose } from './cameraRig.js'
@@ -47,7 +48,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
     const el=host.current
     if(!el)return
     let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,frame=0,resize,disposed=false
-    const cleanups=[],engineAudio=createEngineAudio();cleanups.push(()=>engineAudio.dispose())
+    const cleanups=[],engineAudio=createEngineAudio(),worldAudio=createWorldAudio();cleanups.push(()=>engineAudio.dispose(),()=>worldAudio.dispose())
     try {
       renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
       renderer.outputColorSpace=THREE.SRGBColorSpace
@@ -248,8 +249,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         avatar.root.position.copy(player);avatar.root.rotation.set(0,heading,0);avatar.root.visible=true
         avatar.resetLocomotion();yaw=heading+Math.PI;pitch=CHASE_PITCH;zoom=boom=CHASE_ZOOM
       }
-      const mountSki=()=>{const ski=outdoors&&!ride&&!car?nearestSki(tower.beach.skis,player.x,player.z):null;if(!ski)return;stop();resetSki(ski);ride=ski;rideOrbit=0;ridePitch=CHASE_PITCH;tower.beach.update(performance.now()*.001);ski.rig.updateMatrixWorld(true);ski.riderAnchor.getWorldPosition(player);yaw=ski.heading+Math.PI;zoom=4.8;publishBeach()}
-      const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);restoreWalking(Math.PI);publishBeach()}
+      const mountSki=()=>{const ski=outdoors&&!ride&&!car?nearestSki(tower.beach.skis,player.x,player.z):null;if(!ski)return;stop();resetSki(ski);ride=ski;worldAudio.start('jetski');rideOrbit=0;ridePitch=CHASE_PITCH;tower.beach.update(performance.now()*.001);ski.rig.updateMatrixWorld(true);ski.riderAnchor.getWorldPosition(player);yaw=ski.heading+Math.PI;zoom=4.8;publishBeach()}
+      const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;worldAudio.stop();const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);restoreWalking(Math.PI);publishBeach()}
       const goGarage=()=>{if(!outdoors||ride||car)return;const options=tower.drive.cars.flatMap(c=>[-1,1].map(side=>carApproach(c,side))).filter(p=>walkable(...p)).sort((a,b)=>Math.hypot(a[0]-player.x,a[1]-player.z)-Math.hypot(b[0]-player.x,b[1]-player.z));for(const p of options){const route=groundRoute(p,1.2);if(route.length){startGroundWalk(route,'Walking to the supercars.');return}}callbacks.current.onStatus?.('Walk towards the car park beside the coastal road.')}
       const mountCar=()=>{const found=outdoors&&!ride&&!car?nearestCar(tower.drive.cars,player.x,player.z):null;if(!found)return;stop();car=found;engineAudio.start(car);rideOrbit=0;ridePitch=CHASE_PITCH;tower.drive.update();car.rig.updateMatrixWorld(true);car.riderAnchor.getWorldPosition(player);yaw=car.heading+Math.PI;zoom=4.8;publishBeach()}
       const exitCar=()=>{if(!car)return;if(Math.abs(car.speed)>.55){callbacks.current.onStatus?.('Stop the car before exiting.');return}const vehicle=car;const candidates=[carApproach(vehicle,-1),carApproach(vehicle,1),[vehicle.x-Math.sin(vehicle.heading)*2.85,vehicle.z-Math.cos(vehicle.heading)*2.85]];const p=candidates.find(q=>walkable(...q));if(!p){callbacks.current.onStatus?.('No clear exit. Return to the parking bay.');return}stop();engineAudio.stop();car=null;player.set(p[0],beachHeight(...p,tower.coastalSurfaces),p[1]);restoreWalking(vehicle.heading);publishBeach()}
@@ -274,12 +275,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!isRoofLanding(journey)||heli)return
         const h=tower.roof.heli,a=helicopterApproach(h.flight)
         if(!h.flight.landed||Math.hypot(player.x-a[0],player.z-a[1])>2.2)return
-        stop();heli=h;pilotView=false;rideOrbit=0;ridePitch=CHASE_PITCH
+        stop();heli=h;worldAudio.start('helicopter');pilotView=false;rideOrbit=0;ridePitch=CHASE_PITCH
         h.update(performance.now()*.001);h.rig.updateMatrixWorld(true);h.anchor.getWorldPosition(player);yaw=h.flight.heading+Math.PI;publishBeach()
       }
       const dismountHeli=()=>{
         if(!heli||!canExitHelicopter(heli.flight)){callbacks.current.onStatus?.('Land on the rooftop helipad before exiting.');return}
-        const h=heli.flight,a=helicopterApproach(h);stop();heli=null;pilotView=false;player.set(a[0],ROOF_HEIGHT,a[1]);restoreWalking(h.heading);publishBeach()
+        const h=heli.flight,a=helicopterApproach(h);stop();heli=null;worldAudio.stop();pilotView=false;player.set(a[0],ROOF_HEIGHT,a[1]);restoreWalking(h.heading);publishBeach()
       }
       const parkHeli=()=>{if(!heli)return;clearInput();if(heli.flight.parking){heli.flight.parking=false;heli.flight.stage="flight"}else parkHelicopter(heli.flight);publishBeach()}
       const switchPilotView=()=>{if(!heli)return;pilotView=!pilotView;rideOrbit=0;ridePitch=pilotView?0:CHASE_PITCH;publishBeach()}
@@ -291,6 +292,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(action==='choose'&&!target){callbacks.current.onStatus?.('Choose either destination.');return}
         stop()
         if(beginLift(journey,action,player,target)){
+          worldAudio.unlock()
           if(action==='choose'){yaw=Math.PI;pitch=CHASE_PITCH;avatar.root.rotation.y=0;zoom=2.2}
           publishJourney()
         }
@@ -363,12 +365,14 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(best){stop();callbacks.current.onSelect(best.userData.hotspot)}
         else callbacks.current.onStatus?.('Move closer to an exhibit or use the room directory.')
       }
-      commands.current={muteCar:value=>engineAudio.setMuted(value),goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,goGarage,returnToTower,goHelipad,mountHeli,parkHeli,dismountHeli,switchPilotView,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{touchSprint=on},autoRun:on=>{stopPath();stick.x=stick.y=0;setAutoRun(on)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
+      commands.current={muteAudio:value=>{engineAudio.setMuted(value);worldAudio.setMuted(value)},goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,goGarage,returnToTower,goHelipad,mountHeli,parkHeli,dismountHeli,switchPilotView,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{touchSprint=on},autoRun:on=>{stopPath();stick.x=stick.y=0;setAutoRun(on)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
       const listen=(t,e,fn,opts)=>{t.addEventListener(e,fn,opts);cleanups.push(()=>t.removeEventListener(e,fn,opts))}
+      listen(window,'pointerdown',()=>worldAudio.unlock(),{passive:true})
       listen(window,'keydown',e=>{
         if(e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return
         const k=e.key.toLowerCase()
         if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','e','escape',' ','r','f'].includes(k))return
+        worldAudio.unlock()
         if(k!=='escape'&&k!=='shift')e.preventDefault()
         if(k==='e'){if(!e.repeat)select();return}
         if(k==='escape'){if(seated)actSeat();else stop();keys.clear();renderer.domElement.blur();return}
@@ -412,7 +416,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             listen(renderer.domElement,'pointercancel',()=>drag=null)
       listen(renderer.domElement,'wheel',e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,1.8,4.8)},{passive:false})
       let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true
-      const pause=()=>{paused=true;engineAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
+      const pause=()=>{paused=true;engineAudio.pause();worldAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
       const waitForGraphics=()=>{
         callbacks.current.onRecovering?.(true);clearTimeout(recoveryTimer)
         if(!document.hidden)recoveryTimer=setTimeout(()=>{if(contextLost&&!disposed)callbacks.current.onError('The graphics context could not recover. Reload to try again.')},8000)
@@ -434,7 +438,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(disposed||paused||contextLost||document.hidden)return
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
         if(lastQuality!==prefs.current.quality)size()
-        const was=journey.phase;tickLift(journey,Math.min(elapsed,2),prefs.current.reducedMotion);tower.update(journey,time);tower.updateBeachDoor(dt)
+        const was=journey.phase;tickLift(journey,Math.min(elapsed,2),prefs.current.reducedMotion,()=>worldAudio.arrival());tower.update(journey,time);tower.updateBeachDoor(dt)
         if(isMovingLift(journey))player.y=journey.height
         else if(isTopLanding(journey))player.y=TOWER_HEIGHT
         else if(isRoofLanding(journey))player.y=ROOF_HEIGHT
@@ -445,12 +449,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const oldX=player.x,oldZ=player.z
         if(heli){
           const h=heli.flight,forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),turn=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),vertical=(keys.has('r')||keys.has(' ')?1:0)-(keys.has('f')?1:0)
-          stepHelicopter(h,forward,turn,vertical,dt,true);heli.update(time*.001);heli.rig.updateMatrixWorld(true);heli.anchor.getWorldPosition(player);yaw=h.heading+Math.PI;heli.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
+          stepHelicopter(h,forward,turn,vertical,dt,true);worldAudio.updateHelicopter(h);heli.update(time*.001);heli.rig.updateMatrixWorld(true);heli.anchor.getWorldPosition(player);yaw=h.heading+Math.PI;heli.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
         }else if(ride||car){
           const vehicle=ride||car
           const throttle=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)
           const steer=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)
-          if(ride){stepSki(ride,throttle||-stick.y,steer||stick.x,dt,tower.beach.skis);tower.beach.update(time*.001)}else{stepCar(car,throttle||-stick.y,steer||stick.x,dt,tower.drive.cars,keys.has(' '));tower.drive.update();engineAudio.update(car,throttle||-stick.y,dt)}
+          if(ride){stepSki(ride,throttle||-stick.y,steer||stick.x,dt,tower.beach.skis);worldAudio.updateSki(ride,throttle||-stick.y);tower.beach.update(time*.001)}else{stepCar(car,throttle||-stick.y,steer||stick.x,dt,tower.drive.cars,keys.has(' '));tower.drive.update();engineAudio.update(car,throttle||-stick.y,dt)}
           vehicle.rig.updateMatrixWorld(true);vehicle.riderAnchor.getWorldPosition(player)
           yaw=vehicle.heading+Math.PI;vehicle.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
         }else{
@@ -553,7 +557,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(renderer.getContext().isContextLost()){contextLost=true;pause();waitForGraphics();return}
         if(contextLost) return // Wait for Three.js to finish its restoration handler.
         if(!paused&&frame)return
-        clearTimeout(recoveryTimer);paused=false;engineAudio.resume();firstFrame=true;last=performance.now()
+        clearTimeout(recoveryTimer);paused=false;engineAudio.resume();worldAudio.resume();firstFrame=true;last=performance.now()
         try{
           renderer.resetState();size()
           if(rebuildReflection){rebuildReflection=false;refreshReflection();if(environment)environment.needsUpdate=true}

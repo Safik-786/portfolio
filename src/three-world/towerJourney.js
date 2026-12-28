@@ -34,7 +34,7 @@ export function beginLift(j,action,p,target=null){
  j.elapsed=0;return true
 }
 const rideDuration=(distance,reduced,empty=false)=>empty?Math.max(1.5,distance/(reduced?42:27)):Math.max(reduced?1.25:2.3,distance/(reduced?24:6.5))
-export function tickLift(j,dt,reduced=false){
+export function tickLift(j,dt,reduced=false,onArrival=null){
  let remaining=Math.max(0,dt)
  while(remaining>0){
   const target=floorById[j.target]?.height??j.height
@@ -47,10 +47,10 @@ export function tickLift(j,dt,reduced=false){
   if(j.phase==='closing')j.doors=1-t
   if(j.elapsed<duration-1e-8)break
   const was=j.phase;j.elapsed=0
-  if(was==='calling'){j.height=target;j.phase='opening'}
+  if(was==='calling'){j.height=target;j.phase='opening';onArrival?.(j.floor)}
   else if(was==='opening'){j.doors=1;j.phase='board'}
   else if(was==='closing'){j.doors=0;j.phase='travel'}
-  else if(was==='travel'){j.height=target;j.floor=j.target;j.phase='arriving'}
+  else if(was==='travel'){j.height=target;j.floor=j.target;j.phase='arriving';onArrival?.(j.floor)}
   else if(was==='arriving'){j.doors=1;j.phase='exit'}
  }
 }
