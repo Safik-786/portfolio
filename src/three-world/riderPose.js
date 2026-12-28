@@ -33,7 +33,9 @@ export function captureRidePose(model){
 export function restoreRidePose(pose){for(const {o,p,q,s} of pose.values()){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s)}}
 export function applyRiderPose(model,root,pose,targets){
  restoreRidePose(pose);root.updateMatrixWorld(true)
- const bone=name=>pose.get(name)?.o
+ const humanoid=pose.has('LeftArm')
+ const aliases={Abdomen:'Spine1',UpperArmL:'LeftArm',LowerArmL:'LeftForeArm',PalmL:'LeftHand',MiddleHandL:'LeftHandMiddle1',UpperArmR:'RightArm',LowerArmR:'RightForeArm',PalmR:'RightHand',MiddleHandR:'RightHandMiddle1',UpperLegL:'LeftUpLeg',LowerLegL:'LeftLeg',FootL:'LeftFoot',UpperLegR:'RightUpLeg',LowerLegR:'RightLeg',FootR:'RightFoot'}
+ const bone=name=>pose.get(name)?.o??pose.get(aliases[name])?.o
  const heading=root.getWorldQuaternion(q()),worldAxis=X.clone().applyQuaternion(heading)
  // Lean from the abdomen toward the handlebars, keeping the hips seated
  // and lifting the head so the rider actually looks across the water.
@@ -48,21 +50,45 @@ export function applyRiderPose(model,root,pose,targets){
    twoBone(upper,lower,palm,wrist,elbowPole)
    pointBone(palm,middle,grip)
    // Curl fingers around the actual grip rather than pointing them straight.
-   for(const [name,angle] of [['MiddleHand',.57],['Fingers',.86],['Thumb1',.20],['Thumb2',.32]]){
+   if(humanoid){
+    // Curl each of the articulated fingers about its palm's own bend axis.
+    const prefix=side==='L'?'LeftHand':'RightHand'
+    for(const finger of ['Index','Middle','Ring','Pinky','Thumb'])for(let joint=1;joint<=3;joint++){
+     const o=pose.get(prefix+finger+joint)?.o;if(o)o.quaternion.multiply(q().setFromAxisAngle(X,(finger==='Thumb'?.22:.47)*sign))
+    }
+   }else for(const [name,angle] of [['MiddleHand',.57],['Fingers',.86],['Thumb1',.20],['Thumb2',.32]]){
     const o=bone(name+side);if(o)o.quaternion.multiply(q().setFromAxisAngle(X,angle*sign))
    }
   }
   const thigh=bone('UpperLeg'+side),shin=bone('LowerLeg'+side),foot=bone('Foot'+side)
   if(thigh&&shin&&foot){
    const pole=new THREE.Vector3(sign*.38,.12,1).applyQuaternion(heading)
-   twoBone(thigh,shin,null,ankle,pole,.305)
-   foot.position.copy(foot.parent.worldToLocal(ankle.clone()))
+   if(humanoid)twoBone(thigh,shin,foot,ankle,pole)
+   else{twoBone(thigh,shin,null,ankle,pole,.305);foot.position.copy(foot.parent.worldToLocal(ankle.clone()))}
   }
  }
  model.updateMatrixWorld(true)
 }
-export function footGroundCorrection(model,surface){
+// Sample the actual shoe sole geometry once, rather than assuming ankle height.
+// Skinning each selected point at runtime catches the heel/toe during stair and
+// sand movement without a costly full-mesh bounds calculation on every frame.
+export function collectSoleContacts(model,root){
+ const candidates=[];const local=v();model.updateMatrixWorld(true);root.updateMatrixWorld(true)
+ model.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh||!String(mesh.material?.name).includes('Sneaker'))return
+  const p=mesh.geometry.getAttribute('position');if(!p)return
+  for(let i=0;i<p.count;i++){
+   mesh.getVertexPosition(i,local);mesh.localToWorld(local);root.worldToLocal(local)
+   if(local.y<.065)candidates.push({mesh,index:i,y:local.y,x:local.x,z:local.z})
+  }
+ })
+ // Keep at most four lowest points in each foot's longitudinal bins.
+ const bins=new Map();for(const c of candidates){const key=(c.x<0?'R':'L')+':'+Math.floor(c.z/.045);const a=bins.get(key)||[];a.push(c);a.sort((x,y)=>x.y-y.y);if(a.length>3)a.pop();bins.set(key,a)}
+ return [...bins.values()].flat().slice(0,72)
+}
+export function footGroundCorrection(model,surface,contacts=[]){
  let correction=0
+ if(contacts.length){const point=v();for(const {mesh,index} of contacts){mesh.getVertexPosition(index,point);mesh.localToWorld(point);correction=Math.max(correction,surface(point.x,point.z)-point.y)}return Math.min(.14,Math.max(0,correction-.002))}
  for(const side of ['L','R']){
   const foot=model.getObjectByName('Foot'+side)
   if(!foot)continue

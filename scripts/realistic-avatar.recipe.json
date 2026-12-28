@@ -1,0 +1,61 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The Gamer",
+  "params": {
+    "name": "Safik Casual Avatar",
+    "seed": 17928,
+    "gender": 1,
+    "age": 0.43,
+    "height": 0.58,
+    "muscle": 0.58,
+    "weight": 0.43,
+    "proportions": 0.75,
+    "attractiveness": 0.62,
+    "african": 0.25,
+    "asian": 0.55,
+    "caucasian": 0.2,
+    "skin": "auto",
+    "skinTint": "#e4c8af",
+    "eyes": "darkbrown",
+    "hair": "crop_taper",
+    "hairColor": "#08090a",
+    "hairTint": "#101010",
+    "hairSides": "taper",
+    "hairline": "natural",
+    "facialHair": "none",
+    "beardColor": "#231c19",
+    "expression": "neutral",
+    "outfit": "none",
+    "top": "oversized_tee",
+    "bottom": "baggy_jeans",
+    "shoes": "sneakers",
+    "hat": "none",
+    "accessories": [],
+    "weapon": "none",
+    "carry": "none",
+    "vehicle": "none",
+    "rig": "game",
+    "detail": "medium",
+    "faceBones": true,
+    "faceShapes": true,
+    "speechShapes": false,
+    "garmentStyles": {
+      "oversized_tee": {
+        "pattern": "jersey",
+        "color": "#f6f5f1",
+        "color2": "#f6f5f1"
+      },
+      "baggy_jeans": {
+        "pattern": "denim",
+        "color": "#3b648f",
+        "color2": "#86a1bd"
+      },
+      "sneakers": {
+        "pattern": "workwear",
+        "color": "#f5f4f1",
+        "color2": "#f5f4f1"
+      }
+    }
+  }
+}

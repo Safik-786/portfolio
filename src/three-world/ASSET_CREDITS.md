@@ -16,3 +16,7 @@
 - [Kenney potted plant via OpenPlan3D](https://github.com/laanlabs/openPlan3D): CC0, original Kenney asset. Local tabletop plant.
 - [Coconut Palm Tree](https://mint.gg/free-3d-models/coconut-palm-tree), [Potted Kentia Palm](https://mint.gg/free-3d-models/potted-kentia-palm), [Oak Tree](https://mint.gg/free-3d-models/oak-tree), [Boxwood Hedge Section](https://mint.gg/free-3d-models/boxwood-hedge-section): Mint's published CC0 models. Downloaded as self-contained GLBs.
 - Research also reviewed [Shapespark's optimized CC0 plant kits](https://github.com/shapespark/shapespark-assets) and [StarKnightt/island](https://github.com/StarKnightt/island) (MIT). No code/assets copied from those two.
+
+## Realistic playable avatar
+- Generated specifically for this portfolio with [Ara 3D Gen](https://github.com/olatunde85/3d-gen), npm `ara3d@0.34.0` (MIT), using the CC0 MakeHuman body, skin, hair and clothing assets. Recipe: `scripts/realistic-avatar.recipe.json` (no proprietary person scan). Optimized with [meshoptimizer/gltfpack](https://github.com/zeux/meshoptimizer), preserving the 69-joint skin and facial morph targets.
+- Walk, run and chair sitting clips: CMU Graphics Lab Motion Capture Database. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Used as part of the playable portfolio, not sold as motion data. See [Ara's asset license](https://github.com/olatunde85/3d-gen/blob/main/scripts/ASSETS_LICENSE.txt). The old CC0 Quaternius model remains the fallback.

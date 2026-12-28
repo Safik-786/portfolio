@@ -7,7 +7,7 @@ import { TOWER_HEIGHT, GROUND_HEIGHT, ROOF_HEIGHT, CALL_MARKER, RECEPTION_START,
 import {stepHelicopter,parkHelicopter,canExitHelicopter,helicopterApproach,helicopterContains,padDistance} from './helicopterFlight.js'
 import {canWalkRoof} from './roofLayout.js'
 import { makePlayer } from './player.js'
-import { movementInput } from './mobileMovement.js'
+import { movementInput,approachVelocity,WALK_SPEED,SPRINT_SPEED } from './mobileMovement.js'
 import {createEngineAudio} from './carAudio.js'
 import {createWorldAudio} from './worldAudio.js'
 import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive } from './roadLayout.js'
@@ -462,8 +462,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const manual=f!==0||s!==0
         if(manual){
           if(moving)stopPath()
-          velocity.x=THREE.MathUtils.lerp(velocity.x,(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed,Math.min(1,dt*12))
-          velocity.y=THREE.MathUtils.lerp(velocity.y,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed,Math.min(1,dt*12))
+          velocity.x=approachVelocity(velocity.x,(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed,dt)
+          velocity.y=approachVelocity(velocity.y,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed,dt)
         }else if(path.length){
           const target=path[0],dx=target[0]-player.x,dz=target[1]-player.z,dist=Math.hypot(dx,dz)
           if(dist<.12){
@@ -474,15 +474,15 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
               stop()
             }
           }else{
-            const rate=destination?6:3.3
-            velocity.set(dx/dist*rate,dz/dist*rate)
+            const rate=destination?SPRINT_SPEED:WALK_SPEED
+            velocity.set(approachVelocity(velocity.x,dx/dist*rate,dt),approachVelocity(velocity.y,dz/dist*rate,dt))
             if(dist<rate*dt)velocity.set(dx/dt,dz/dt)
             if((destination||lookAt)&&!prefs.current.reducedMotion){
               const desired=Math.atan2(-dx,-dz)
               yaw+=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw))*Math.min(1,dt*4)
             }
           }
-        }else velocity.multiplyScalar(Math.max(0,1-dt*12))
+        }else velocity.set(approachVelocity(velocity.x,0,dt),approachVelocity(velocity.y,0,dt))
         const nx=oldX+velocity.x*dt,nz=oldZ+velocity.y*dt
         if(walkable(nx,oldZ))player.x=nx
         if(walkable(player.x,nz))player.z=nz
@@ -509,7 +509,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
         }
         const vehicle=ride||car||heli,rideTargets=vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
-        avatar.update(dt,actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle,rideTargets,outdoors&&!vehicle?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):null)
+        avatar.update(dt,actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle,rideTargets,!vehicle&&!seated?(outdoors?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
         const safe=safeCameraDistance(player.x,player.z,yaw,zoom,walkable)

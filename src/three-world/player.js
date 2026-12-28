@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {captureRidePose,restoreRidePose,applyRiderPose,footGroundCorrection} from './riderPose.js'
+import {captureRidePose,restoreRidePose,applyRiderPose,footGroundCorrection,collectSoleContacts} from './riderPose.js'
 
 // Re-style the original rigged CC0 mesh without changing its skeleton or clips.
 // The source has shorts: re-material the lower-leg triangles as denim, and
@@ -130,14 +131,14 @@ export function makePlayer() {
     part(leg,jeans,0,-.35,0,.197,.71,.205);part(leg,shoes,0,-.75,.075,.20,.14,.31);part(leg,mat(0x1d3555),0,-.80,.075,.201,.035,.311);part(leg,mat(0xbc303b),side*.10,-.745,.025,.012,.025,.105)
     limbs.push({arm,leg,side})
   }
-  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null
+  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],lastState='Idle',strideScale=1
   const actions={}
   const releaseModel=obj=>{
     obj.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})
   }
   // Vehicle IK is a temporary override, never a source pose for locomotion.
   const resetLocomotion=(state='Idle')=>{
-    ridePose=null;phase=0
+    ridePose=null;phase=0;lastState=state
     fallback.position.y=0
     for(const l of limbs){l.arm.rotation.set(0,0,0);l.leg.rotation.set(0,0,0)}
     if(!mixer)return
@@ -147,27 +148,34 @@ export function makePlayer() {
     if(active){active.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();mixer.update(0)}
     model.updateMatrixWorld(true)
   }
-  new GLTFLoader().load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>{
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  function installModel(gltf,detail){
     if(released){releaseModel(gltf.scene);return}
-    model=gltf.scene;styleOutfit(model)
+    model=gltf.scene;realistic=detail
+    if(!detail)styleOutfit(model)
     model.updateMatrixWorld(true)
-    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
-    if(!Number.isFinite(size.y)||size.y<.001){releaseModel(model);model=null;return}
-    const scale=1.78/size.y
-    attachCap(model)
+    const bounds=new THREE.Box3().setFromObject(model,true),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
+    if(!Number.isFinite(size.y)||size.y<.001){releaseModel(model);model=null;if(detail)loadLegacy();return}
+    const scale=1.78/size.y;strideScale=scale
+    if(!detail)attachCap(model)
     model.scale.multiplyScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}})
-    root.add(model);fallback.visible=false
+    root.add(model);model.updateMatrixWorld(true);fallback.visible=false
     restPose=captureRidePose(model)
+    soleContacts=detail?collectSoleContacts(model,root):[]
     mixer=new THREE.AnimationMixer(model)
-    for(const state of ['Idle','Walk','Run','Sitting']){
-      const clip=gltf.animations.find(a=>a.name==='Man_'+state)
+    const names=detail?{Idle:'Idle',Walk:'Walk',Run:'Run',Sitting:'Sit idle (chair)'}:{Idle:'Man_Idle',Walk:'Man_Walk',Run:'Man_Run',Sitting:'Man_Sitting'}
+    for(const [state,name] of Object.entries(names)){
+      const clip=gltf.animations.find(a=>a.name===name)
       if(clip)actions[state]=mixer.clipAction(clip)
     }
     resetLocomotion()
-  },undefined,()=>{/* fallback is already visible */})
+  }
+  function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
+  loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
   return {root,resetLocomotion,update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
-    const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.1?'Run':'Walk'
+    const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>(realistic?(lastState==='Run'?2.25:2.65):4.1)?'Run':'Walk'
+    lastState=state
     if(mixer){
       if(rideTargets&&actions.Sitting){
         if(!ridePose){
@@ -178,10 +186,10 @@ export function makePlayer() {
       }
       if(ridePose)resetLocomotion(state)
       const next=actions[state]||actions.Idle
-      if(next&&next!==active){active?.fadeOut(.18);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.18).play();active=next}
-      if(active)active.timeScale=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/(state==='Run'?5.5:3),.55,1.7)
+      if(next&&next!==active){const previous=active;const moving=state==='Walk'||state==='Run';const movingBefore=previous===actions.Walk||previous===actions.Run;const stride=realistic&&moving&&movingBefore?previous.time/previous.getClip().duration:0;previous?.fadeOut(.22);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.22).play();if(stride)next.time=(stride%1)*next.getClip().duration;active=next}
+      if(active){const nominal=realistic?(state==='Run'?3.62:1.48)*strideScale:(state==='Run'?5.5:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,1.7);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
       mixer.update(reduce&&state==='Idle'?0:dt)
-      if(surface&&!seated){root.updateMatrixWorld(true);root.position.y+=footGroundCorrection(model,surface);root.updateMatrixWorld(true)}
+      if(surface&&!seated){root.updateMatrixWorld(true);root.position.y+=footGroundCorrection(model,surface,soleContacts);root.updateMatrixWorld(true)}
     }else{
       phase+=dt*(speed>4.1?12:8)
       const amp=state==='Idle'||state==='Sitting'?0:Math.min(.8,speed*.19)
