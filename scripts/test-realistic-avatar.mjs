@@ -11,6 +11,9 @@ const asset=fs.readFileSync(new URL('../src/three-world/assets/realistic-man.glb
 const model=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(asset.buffer.slice(asset.byteOffset,asset.byteOffset+asset.byteLength),'')
 assert.deepEqual(model.animations.map(x=>x.name),['Idle','Walk','Run','Sit idle (chair)']);let joints=0,triangles=0,skinned=0,morphs=0
 model.scene.traverse(o=>{if(o.isBone)joints++;if(o.isSkinnedMesh){skinned++;triangles+=o.geometry.index.count/3;morphs=Math.max(morphs,Object.keys(o.morphTargetDictionary??{}).length)}})
+const materials=new Map();model.scene.traverse(o=>{if(o.isMesh&&o.material)materials.set(o.material.name,o.material)});
+for(const name of ['White cotton long sleeve','Defined by clarity printed chest','Matte black eyeglass frames','Clear eyeglass lenses','Hair'])assert(materials.has(name),'Expected developer styling: '+name);
+assert(materials.get('Clear eyeglass lenses').transparent&&materials.get('Clear eyeglass lenses').opacity<.15,'Glasses have clear lenses');assert(materials.get('Defined by clarity printed chest').map,'Print is textured');assert(materials.get('Hair').normalMap,'Hair has strand texture');
 assert.equal(joints,69);assert(triangles>65000&&triangles<100000);assert(morphs>=20);assert(skinned>=15)
 const original=GLTFLoader.prototype.load;GLTFLoader.prototype.load=function(_url,done){done(model)}
 try{

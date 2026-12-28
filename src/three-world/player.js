@@ -187,7 +187,7 @@ export function makePlayer() {
       if(ridePose)resetLocomotion(state)
       const next=actions[state]||actions.Idle
       if(next&&next!==active){const previous=active;const moving=state==='Walk'||state==='Run';const movingBefore=previous===actions.Walk||previous===actions.Run;const stride=realistic&&moving&&movingBefore?previous.time/previous.getClip().duration:0;previous?.fadeOut(.22);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.22).play();if(stride)next.time=(stride%1)*next.getClip().duration;active=next}
-      if(active){const nominal=realistic?(state==='Run'?3.943:1.609)*strideScale:(state==='Run'?5.5:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,1.7);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
+      if(active){const nominal=realistic?(state==='Run'?3.687:1.505)*strideScale:(state==='Run'?5.5:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,1.7);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
       mixer.update(reduce&&state==='Idle'?0:dt)
       if(surface&&!seated){root.updateMatrixWorld(true);root.position.y+=footGroundCorrection(model,surface,soleContacts);root.updateMatrixWorld(true)}
     }else{
