@@ -1,7 +1,7 @@
 // Each station is a locally rendered female Odia → English → Hindi recording.
 // No on-device speech voice, network TTS, or guess at the station name is
 // needed. All source phrases and model credits are in public/audio/metro.
-export const METRO_ANNOUNCEMENT_IDS=Object.freeze(['tower','coastal','heritage','mosque','innovation','entertainment','railway','airport'])
+export const METRO_ANNOUNCEMENT_IDS=Object.freeze(['tower','coastal','heritage','mosque','innovation','entertainment','railway','airport','esplanade','rasulgarh'])
 const stations=new Set(METRO_ANNOUNCEMENT_IDS)
 export function metroAnnouncementUrl(id){
  if(!stations.has(id))return null

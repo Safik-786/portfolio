@@ -15,6 +15,7 @@ import wave
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--model-root", required=True, type=Path)
+parser.add_argument("--station", action="append", help="Render only this ID; repeat to select multiple stations")
 args = parser.parse_args()
 target = Path(__file__).resolve().parents[1] / "public" / "audio" / "metro"
 manifest = json.loads((target / "announcements.json").read_text())
@@ -38,18 +39,22 @@ def voice(wav, rate):
     data[-n:] *= np.linspace(1, 0, n)
     return data
 
-parts = {station: [] for station in manifest["stations"]}
+selected = args.station or list(manifest["stations"])
+if not set(selected).issubset(manifest["stations"]):
+    parser.error("Unknown station ID")
+parts = {station: [] for station in selected}
 for li, language in enumerate(("odia", "english", "hindi")):
     model = TinyTTSOnnx.from_pretrained(str(args.model_root / language), threads=2)
     print(language, model.sample_rate, flush=True)
     if model.sample_rate != 24000: raise ValueError("Unexpected model sample rate")
-    for station, prompts in manifest["stations"].items():
+    for station in parts:
+        prompts = manifest["stations"][station]
         audio = voice(model.synthesize(prompts[li], voice="female", speed=1.10, seed=12), model.sample_rate)
         parts[station].append(audio)
         print(station, language, round(len(audio) / model.sample_rate, 2), flush=True)
     del model
 
-metadata = {}
+metadata = json.loads((target / "timing.json").read_text()) if args.station else {}
 for station, clips in parts.items():
     # ~250 ms inter-language break; seamless and consistent on every device.
     samples = np.concatenate([np.zeros(3600, np.float32), clips[0], np.zeros(6000,np.float32), clips[1],

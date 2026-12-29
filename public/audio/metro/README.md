@@ -27,3 +27,10 @@ frontend into odia/, english/, hindi/ under a model-root directory. Install
 numpy, onnxruntime and FFmpeg, then run the script with --model-root. No
 training data, executable model files, or third-party runtime are shipped in
 this web app.
+
+The simulated Nexus Esplanade One and Rasulgarh Chowk stations use the same
+pinned voices, language sequence and level normalization. To reproduce only
+these two new files and preserve all existing clips, supply
+`--station esplanade --station rasulgarh` to the render script.
+The station names refer to the game's fictional metro branch, not an
+existing real metro service.

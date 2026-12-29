@@ -62,5 +62,21 @@
       3.256
     ],
     "totalSeconds": 10.411
+  },
+  "esplanade": {
+    "segmentSeconds": [
+      3.281,
+      3.211,
+      3.132
+    ],
+    "totalSeconds": 10.424
+  },
+  "rasulgarh": {
+    "segmentSeconds": [
+      2.854,
+      2.72,
+      2.769
+    ],
+    "totalSeconds": 9.143
   }
 }
