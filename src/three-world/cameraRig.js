@@ -9,6 +9,13 @@ export function cameraLook(yaw,pitch,dx,dy,touch=false,outdoors=false){
  // Touch uses natural look direction; mouse retains its existing orbit mapping.
  return {yaw:yaw-dx*sensitivity,pitch:clamp(pitch+((touch||outdoors)?dy:-dy)*sensitivity,outdoors?-1.10:-.34,outdoors?.80:.55)}
 }
+// A bounded, wrapped transport look state prevents exterior rotations from
+// accumulating into unreachable interior clamp values. A train cockpit
+// can pan through a complete 360° without moving outside its cabin.
+export function transportCameraLook(yaw,pitch,dx,dy,touch=false,interior=false){
+ const next=cameraLook(yaw,pitch,dx,dy,touch,true)
+ return {yaw:Math.atan2(Math.sin(next.yaw),Math.cos(next.yaw)),pitch:clamp(next.pitch,interior?-.90:-.75,interior?.75:.8)}
+}
 export function cameraOffset(yaw,distance,zoom){
  const shoulder=.46*clamp(distance/zoom,0,1)
  return [Math.sin(yaw)*distance+Math.cos(yaw)*shoulder,Math.cos(yaw)*distance-Math.sin(yaw)*shoulder,shoulder]

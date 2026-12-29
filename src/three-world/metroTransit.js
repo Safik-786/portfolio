@@ -13,6 +13,7 @@ export const METRO_DRIVER_DWELL=10
 const METRO_DEPARTURE_ASSIST_SPEED=3
 export const METRO_LIFT_SPEED=5.2
 const STOP_SPEED=.025,STOP_DISTANCE=.035,TRAIN_STOP_DISTANCE=.006
+export const METRO_FINAL_ALIGN_RANGE=.50
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const validStation=i=>Number.isInteger(i)&&i>=0&&i<METRO_STATIONS.length
 const nextStation=i=>(i+1)%METRO_STATIONS.length
@@ -28,7 +29,7 @@ function makeLift(station,terrainHeight){
 }
 export function makeMetroTransit(terrainHeight=()=>0){
  return {distance:0,speed:0,acceleration:0,doors:1,doorSide:METRO_STATIONS[0].side,station:0,target:1,phase:'dwelling',role:'none',
-  dwell:0,departureAssist:false,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
+  dwell:0,departureAssist:false,alignment:null,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
   lifts:METRO_STATIONS.map(s=>makeLift(s,terrainHeight)),activeLift:null,elapsed:0}
 }
 export function metroCanBoard(s,index){return validStation(index)&&s.role==='none'&&s.activeLift===null&&opened(s)&&s.station===index&&s.gate===index&&s.ticket?.station===index}
@@ -148,8 +149,27 @@ export function metroLiftEta(s,index,floor){
  for(let i=1;i<=3600;i++){stepLift(copy,step);if(ready(copy))return Math.ceil(i*step-1e-6)}
  return null
 }
+function arriveTrain(s){
+ const target=METRO_STATIONS[s.target],driver=s.role==='driver'
+ s.distance=target.distance;s.speed=0;s.acceleration=0;s.station=s.target;s.target=nextStation(s.station)
+ s.phase=driver?'stationStop':'opening';s.doorSide=target.side;s.dwell=driver?0:METRO_DWELL
+ s.departureAssist=false;s.alignment=null;s.stationStops++
+ if(s.station===0)s.tripCount++
+}
 function trainStep(s,dt,input){
  s.elapsed+=dt
+ // A driver who brakes within the displayed zero-metre zone should not
+ // be stranded a few centimetres short of the screen doors. Gently dock
+ // the final half metre, then enable the interlocked door button.
+ if(s.phase==='aligning'&&s.alignment){
+  const a=s.alignment
+  a.elapsed=Math.min(a.duration,a.elapsed+dt)
+  const t=a.elapsed/a.duration,ease=t*t*(3-2*t)
+  const old=s.speed;s.distance=wrapMetroDistance(a.start+a.distance*ease)
+  s.speed=a.distance*6*t*(1-t)/a.duration;s.acceleration=(s.speed-old)/dt
+  if(t>=1)arriveTrain(s)
+  return
+ }
  // Open and close doors only at an exact platform stop.
  if(s.phase==='opening'){
   s.doors=Math.min(1,s.doors+dt/METRO_DOOR_TIME)
@@ -215,9 +235,12 @@ function trainStep(s,dt,input){
  // Clamped swept distance never crosses a platform. Stop only at low
  // speed and within centimetres of the exact aligned doorway position.
  if(remaining<=TRAIN_STOP_DISTANCE+distance&&s.speed<.02){
-  s.distance=target.distance;s.speed=0;s.acceleration=0;s.station=s.target;s.target=nextStation(s.station)
-  s.phase=driver?'stationStop':'opening';s.doorSide=target.side;s.dwell=driver?0:METRO_DWELL;s.departureAssist=false;s.stationStops++
-  if(s.station===0)s.tripCount++
+  arriveTrain(s)
+ }else if(driver&&remaining<=METRO_FINAL_ALIGN_RANGE&&s.speed<=.14){
+  const left=Math.max(0,remaining-distance)
+  s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
+  if(left<=TRAIN_STOP_DISTANCE)arriveTrain(s)
+  else{s.phase='aligning';s.alignment={start:s.distance,distance:left,elapsed:0,duration:Math.max(.45,Math.sqrt(left)*2.25)};s.departureAssist=false}
  }else{
   s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
  }
