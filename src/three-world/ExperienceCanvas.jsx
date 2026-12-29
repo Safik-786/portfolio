@@ -577,7 +577,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
            const asleep=u.intercitySleeping,sitting=u.intercitySitting
            if(asleep){avatar.root.rotation.setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,p.heading,0,'YXZ')));avatar.root.position.x-=Math.sin(p.heading)*.82;avatar.root.position.z-=Math.cos(p.heading)*.82;avatar.root.position.y+=.12}
            avatar.update(dt,asleep||sitting?0:Math.hypot(m.forward,m.side)>.05?1.8:0,prefs.current.reducedMotion,sitting,null,null)
-           if(u.intercityFoot||intercityExterior){const d=u.intercityFoot?4.3:21,view=outdoorChasePose(player,p.heading+Math.PI+rideOrbit,ridePitch,d,d);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus);avatar.root.visible=true}
+           if(u.intercityFoot||intercityExterior){const d=u.intercityFoot?4.3:21,view=outdoorChasePose(player,(p.controlHeading??p.heading)+Math.PI+rideOrbit,ridePitch,d,d);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus);avatar.root.visible=true}
            else if(intercityViewMode===1||asleep){const view=intercity.passengerCamera(rideOrbit,ridePitch);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus);avatar.root.visible=true}
            else {const h=p.heading+rideOrbit,a=clamp(-ridePitch,-1.05,.85),origin=player.clone();origin.y+=asleep?.20:sitting?1.12:1.55;camera.position.copy(origin);focus.copy(origin).add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(8));camera.lookAt(focus);avatar.root.visible=false}
           }

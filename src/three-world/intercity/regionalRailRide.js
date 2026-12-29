@@ -33,7 +33,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   root.updateMatrixWorld(true)
  }
  function getPosition(){
-  if(foot){const y=intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0}}
+  if(foot){const y=intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0,controlHeading:terminalPose(foot.code).rotation}}
   const p=journey.position();return {...p,x:p.x-origin.x,z:p.z-origin.z}
  }
  function leaveTrain(){
