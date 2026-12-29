@@ -1,7 +1,9 @@
 import {roadClearance,canDrive} from './roadLayout.js'
+import {PathHeap} from './pathHeap.js'
+import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import {LANDMARK_ROAD_DESTINATIONS} from './landmarkRoads.js'
 export const ROAD_DESTINATIONS=[
- {id:'nh316',name:'NH316 Bhubaneswar Gateway',x:0,z:-712,subtitle:'Drive north through the highway entrance'},
+ {id:'nh316',name:'NH316 Bhubaneswar Gateway',x:PURI_HIGHWAY_GATE.x,z:PURI_HIGHWAY_GATE.z,regionalId:'bhubaneswar',subtitle:'Drive north through the highway entrance'},
  {id:'temple',name:'Jagannath Heritage Temple',x:580,z:-41,subtitle:'Temple entrance drop-off · short walk to gate'},
  {id:'tower',name:'Saffix Tower',x:14,z:60,subtitle:'Tower beach road'},
  {id:'beach',name:'Puri Golden Beach',x:250,z:60,subtitle:'Beach promenade drop-off'},
@@ -24,10 +26,10 @@ const segment=(a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,n=Math.max(1,Math.ceil(Math.hy
 export function planDrivingRoute(origin,destination){
  if(!origin||!destination||!Number.isFinite(origin.x)||!Number.isFinite(origin.z))return null
  const start=gridNear(origin),end=gridNear(destination,20);if(!start||!end)return null
- const from=key(start.x,start.z),to=key(end.x,end.z),best=new Map([[from,0]]),parents=new Map(),open=[{...start,k:from,cost:0,f:dist(start,end)}]
+ const from=key(start.x,start.z),to=key(end.x,end.z),best=new Map([[from,0]]),parents=new Map(),open=new PathHeap();open.push({...start,k:from,cost:0,f:dist(start,end)})
  let found=false
  for(let count=0;open.length&&count<30000;count++){
-  open.sort((a,b)=>b.f-a.f);const p=open.pop();if(p.cost>best.get(p.k))continue
+  const p=open.pop();if(p.cost>best.get(p.k))continue
   if(p.k===to){found=true;break}
   for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
    if(!dx&&!dz)continue
@@ -51,4 +53,19 @@ export function planDrivingRoute(origin,destination){
 export const routeSvgPath=route=>route?.points?.map((p,i)=>(i?'L':'M')+p.x+' '+p.z).join(' ')??''
 export function distanceToRoute(p,route){
  let best=Infinity;for(let i=1;i<(route?.points?.length??0);i++){const a=route.points[i-1],b=route.points[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/Math.max(.001,dx*dx+dz*dz)));best=Math.min(best,Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz))}return best
+}
+
+// Reuse an existing route as the player progresses along it, instead of
+// recomputing A* and collision sweeps at every few metres of movement.
+export function followDrivingRoute(origin,route){
+ if(!route?.points?.length)return null
+ let best=Infinity,index=0,point=route.points[0]
+ for(let i=1;i<route.points.length;i++){
+  const a=route.points[i-1],b=route.points[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((origin.x-a.x)*dx+(origin.z-a.z)*dz)/Math.max(.001,dx*dx+dz*dz))),q={x:a.x+t*dx,z:a.z+t*dz},d=dist(origin,q)
+  if(d<best){best=d;index=i;point=q}
+ }
+ // An actual off-route turn triggers a fresh road route.
+ if(best>14)return null
+ const points=[point,...route.points.slice(index)],length=points.slice(1).reduce((n,p,i)=>n+dist(p,points[i]),0)
+ return {...route,points,length}
 }

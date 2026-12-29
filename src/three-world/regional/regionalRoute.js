@@ -36,6 +36,10 @@ export function highwayAt(distance,offset=0){
  const nx=-tz,nz=tx,shift=HIGHWAY_CROSS_SECTION.northboundOffset+offset
  return {distance:d,x:p.x+nx*shift,z:p.z+nz*shift,tx,tz,nx,nz,heading:Math.atan2(tx,tz)}
 }
+export function highwayMapSegment(start,end){
+ const a=clamp(start,0,HIGHWAY_LENGTH),b=clamp(end,a,HIGHWAY_LENGTH)
+ return [highwayAt(a),...chain.filter(d=>d>a&&d<b).map(d=>highwayAt(d)),highwayAt(b)]
+}
 export function highwayTileRange(index){
  if(!Number.isInteger(index)||index<0||index>=HIGHWAY_TILE_COUNT)throw new RangeError('Invalid highway tile')
  return {index,start:index*HIGHWAY_TILE_LENGTH,end:Math.min(HIGHWAY_LENGTH,(index+1)*HIGHWAY_TILE_LENGTH)}
