@@ -71,8 +71,8 @@ export function makeCoastalDrive(root){
   if(r.access==='temple'){
    // Terrain-following rounded drop-off head matches the collision envelope.
    for(const [m,radius,lift] of [[pavement,STREET_HALF+SIDEWALK,-.007],[asphalt,STREET_HALF,.010]]){
-    const cx=580,cz=-48,pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
-    for(let i=0;i<=32;i++){const a=Math.PI*i/32,x=cx+Math.cos(a)*radius,z=cz-Math.sin(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i+1,i)}
+    const cx=580,cz=-41,pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
+    for(let i=0;i<=32;i++){const a=Math.PI*i/32,x=cx+Math.cos(a)*radius,z=cz-Math.sin(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i,i+1)}
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded temple drop-off approach';group.add(cap)
    }
   }

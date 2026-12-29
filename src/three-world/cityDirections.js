@@ -1,6 +1,6 @@
 import {roadClearance,canDrive,ROAD_OUTER_X,INLAND_ROAD_Z,BEACH_ROAD_Z} from './roadLayout.js'
 export const ROAD_DESTINATIONS=[
- {id:'temple',name:'Jagannath Heritage Temple',x:580,z:-48,subtitle:'Temple entrance drop-off · short walk to gate'},
+ {id:'temple',name:'Jagannath Heritage Temple',x:580,z:-41,subtitle:'Temple entrance drop-off · short walk to gate'},
  {id:'tower',name:'Saffix Tower',x:14,z:60,subtitle:'Tower beach road'},
  {id:'beach',name:'Puri Golden Beach',x:14,z:60,subtitle:'Beach crossing'},
  {id:'fuel',name:'Coastal Energy Gas Station',x:47.5,z:-238,subtitle:'Fuel station apron'},
