@@ -8,30 +8,32 @@ export const MALL_LEVEL_HEIGHT=5.6
 export const MALL_PUBLIC_FLOORS=4
 export function mallLayout({center,heading=0,width=110,depth=82}){
  const cos=Math.cos(heading),sin=Math.sin(heading),toWorld=(x,z)=>({x:center.x+cos*x+sin*z,z:center.z-sin*x+cos*z}),toLocal=(x,z)=>({x:(x-center.x)*cos-(z-center.z)*sin,z:(x-center.x)*sin+(z-center.z)*cos})
- const hw=width/2,hd=depth/2,atrium={rx:Math.min(18,width*.19),rz:Math.min(14,depth*.20)},lift={x:hw-12,z:hd-13},doorHalf=6.5
+ const hw=width/2,hd=depth/2,atrium={rx:Math.min(18,width*.19),rz:Math.min(14,depth*.20)},lift={x:hw-12,z:0},doorHalf=6.5
  const terrace={minX:-hw+2,maxX:hw-2,minZ:hd,maxZ:hd+17}
  const bounds=(p,a,b,c,d,r)=>p.x>=a+r&&p.x<=b-r&&p.z>=c+r&&p.z<=d-r
  function walkable(x,z,r=.25,level=0){
   const p=toLocal(x,z),{rx,rz}=atrium
-  if(level===0&&bounds(p,terrace.minX,terrace.maxX,terrace.minZ-r,terrace.maxZ,r))return true
+  if(level===0&&bounds(p,terrace.minX,terrace.maxX,terrace.minZ-r,terrace.maxZ,r)){for(const side of [-1,1])if(Math.abs(p.x-side*(hw-7))<2.5+r&&Math.abs(p.z-(hd+7))<3.5+r)return false;for(let x=-hw+6;x<hw-3;x+=11)if(Math.hypot(p.x-x,p.z-(hd+4))<.35+r)return false;return true}
   if(!bounds(p,-hw+1.0,hw-1.0,-hd+1,hd+1.0,r))return false
   if(p.z>hd-1.2&&Math.abs(p.x)>doorHalf-r)return false
+  if(Math.abs(p.x-lift.x)<2.1+r&&Math.abs(p.z-lift.z)<2.1+r&&(p.x>lift.x+1.85-r||Math.abs(p.z-lift.z)>1.85-r))return false
   if(level===2){
+   if([-28,-16,16,28].some(x=>Math.abs(p.x-x)<2+r&&Math.abs(p.z+1.95)<.35+r))return false
    // Fictional island station, with tracks on both sides. Only the
    // middle public platform and connecting end walkways are traversable.
-   if(Math.abs(p.z)>=3.1-r&&Math.abs(p.z)<=6.9+r&&Math.abs(p.x)<hw-1)return false
-   if(Math.abs(p.z)<3.1-r&&Math.abs(p.x)<hw-9)return true
+   if(Math.abs(p.z)>=3.5-r&&Math.abs(p.z)<=6.9+r&&Math.abs(p.x)<hw-1)return false
+   if(Math.abs(p.z)<3.5-r&&Math.abs(p.x)<hw-9)return true
   }
   if(level>0&&p.x*p.x/((rx+r)**2)+p.z*p.z/((rz+r)**2)<1)return false
   // End shops are recessed behind glazing; visible public walking loop.
   if(Math.abs(p.x)>hw-8.7-r||p.z<-hd+8.7+r)return false
   if(p.z>hd-8.7+r&&Math.abs(p.x)>doorHalf+1.3)return false
   // Lift shell, open from the public side.
-  if(Math.abs(p.x-lift.x)<2+r&&Math.abs(p.z-lift.z)<2+r&&p.x>lift.x+.5)return false
+  if(Math.abs(p.x-lift.x)<2.1+r&&Math.abs(p.z-lift.z)<2.1+r&&(p.x>lift.x+1.85-r||Math.abs(p.z-lift.z)>1.85-r))return false
   return true
  }
  return {center,heading,width,depth,hw,hd,atrium,lift,doorHalf,terrace,toWorld,toLocal,walkable,height:(level=0)=>level*MALL_LEVEL_HEIGHT+.08,
-  nearLift(x,z){const p=toLocal(x,z);return Math.hypot(p.x-lift.x,p.z-lift.z)<3.5},entrance:toWorld(0,hd+4)}
+  nearLift(x,z){const p=toLocal(x,z);return Math.abs(p.x-lift.x)<1.75&&Math.abs(p.z-lift.z)<1.75},entrance:toWorld(0,hd+4)}
 }
 const mat=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.76,...opts})
 export function buildEsplanadeArchitecture(parent,layout,origin){
@@ -69,7 +71,7 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
   for(let z of [-hd/2-4,hd/2+4])box(ms.white,s*(hw-.35),towerH/2,z,.7,towerH,D/2-8,'Mall outer wall flanking railway portal')
   box(ms.white,s*(hw-.35),2*F/2,0,.7,2*F,16,'Lower supported railway portal wall')
   box(ms.white,s*(hw-.35),(3*F+towerH)/2,0,.7,towerH-3*F,16,'Upper supported railway portal wall')
-  box(ms.white,0,towerH/2,-hd+.35,W,towerH,.7,'Rear structural wall')
+  if(s===1)box(ms.white,0,towerH/2,-hd+.35,W,towerH,.7,'Rear structural wall')
  }
  box(ms.white,0,(towerH+F)/2,hd-.2,W,towerH-F,.58,'Upper façade behind zinc fins')
  for(let x=-hw+1.5;x<hw-1.5;x+=2.6){const y=F+((towerH-F)/2),ext=(towerH-F)*(.90+.08*Math.sin(x*.15));box(ms.zinc,x,y,hd+.45,.78,ext,.8,'Vertical zinc façade fin');box(ms.glazing,x+1.1,y,hd+.08,.95,ext*.96,.10,'Narrow dark glazed strip')}
@@ -77,9 +79,21 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  // Playable floors: ground is solid, 3 upper platforms each have a true
  // ovoid atrium cutout instead of a decorative surface above the void.
  for(let level=0;level<MALL_PUBLIC_FLOORS;level++){
-  const y=level*F,shape=new THREE.Shape([new THREE.Vector2(-hw+1,-hd+1),new THREE.Vector2(hw-1,-hd+1),new THREE.Vector2(hw-1,hd-1),new THREE.Vector2(-hw+1,hd-1)])
-  if(level>0){const hole=new THREE.Path();hole.absellipse(0,0,atrium.rx,atrium.rz,0,2*Math.PI,true);shape.holes.push(hole)}
-  const g=new THREE.ShapeGeometry(shape,64),surface=new THREE.Mesh(g,ms.porcelain);surface.rotation.x=-Math.PI/2;surface.position.y=y+.08;surface.name='Walkable polished public mall floor '+level;root.add(surface)
+  const y=level*F
+  const makeSurface=(shape,name)=>{const g=new THREE.ShapeGeometry(shape,64),surface=new THREE.Mesh(g,ms.porcelain);surface.rotation.x=-Math.PI/2;surface.position.y=y+.08;surface.name=name;root.add(surface)}
+  if(level===2){
+   // Real open track corridors. Cut the ovoid atrium out of each retail
+   // side, leaving the separate central platform and track beds unobstructed.
+   for(const side of [-1,1]){
+    const vertices=[],n=140;for(let i=0;i<=n;i++){const x=-hw+1+(2*hw-2)*i/n,z=Math.max(7.0,atrium.rz*Math.sqrt(Math.max(0,1-(x/atrium.rx)**2)));vertices.push(new THREE.Vector2(x,-side*z))}
+    vertices.push(new THREE.Vector2(hw-1,-side*(hd-1)),new THREE.Vector2(-hw+1,-side*(hd-1)))
+    makeSurface(new THREE.Shape(vertices),'Level 2 retail balcony beside open metro corridor')
+   }
+  }else{
+   const shape=new THREE.Shape([new THREE.Vector2(-hw+1,-hd+1),new THREE.Vector2(hw-1,-hd+1),new THREE.Vector2(hw-1,hd-1),new THREE.Vector2(-hw+1,hd-1)])
+   if(level>0){const hole=new THREE.Path();hole.absellipse(0,0,atrium.rx,atrium.rz,0,2*Math.PI,true);shape.holes.push(hole);const shaft=new THREE.Path();const x=lift.x,z=-lift.z;shaft.moveTo(x-2,z-2);shaft.lineTo(x-2,z+2);shaft.lineTo(x+2,z+2);shaft.lineTo(x+2,z-2);shaft.closePath();shape.holes.push(shaft)}
+   makeSurface(shape,'Walkable polished public mall floor '+level)
+  }
   // A warm champagne perimeter, actual balustrades and exterior shop fronts.
   for(let x=-hw+10;x<hw-8;x+=4.1){
    box(ms.champagne,x,y+.09,-hd+9,3.8,.018,1.4,'Champagne tile accent')
@@ -88,7 +102,7 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
   }
   if(level>0){
    for(let i=0,n=72;i<n;i++){
-    const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,x=atrium.rx*Math.cos(a),z=atrium.rz*Math.sin(a),xx=atrium.rx*Math.cos(b),zz=atrium.rz*Math.sin(b),len=Math.hypot(xx-x,zz-z),angle=Math.atan2(-(zz-z),xx-x)
+    const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,x=atrium.rx*Math.cos(a),z=atrium.rz*Math.sin(a),xx=atrium.rx*Math.cos(b),zz=atrium.rz*Math.sin(b);if(level===2&&Math.abs((z+zz)/2)<7.15)continue;const len=Math.hypot(xx-x,zz-z),angle=Math.atan2(-(zz-z),xx-x)
     box(ms.champagne,(x+xx)/2,y-.19,(z+zz)/2,len+.03,.41,.56,'Solid atrium balcony fascia',angle)
     box(ms.glass,(x+xx)/2,y+.52,(z+zz)/2,len+.03,.92,.075,'Glass balcony railing',angle)
     box(ms.bronze,(x+xx)/2,y+1.01,(z+zz)/2,len+.03,.07,.11,'Connected bronze railing top',angle)
@@ -111,34 +125,55 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
   const lx=lift.x,lz=lift.z
   for(let s of [-1,1])box(ms.bronze,lx,y+2.5,lz+s*2.0,4.05,5,.12,'Bronze lift side frame')
   box(ms.glass,lx+2.0,y+2.5,lz,.12,5,4.0,'Lift glass rear')
-  box(ms.bronze,lx,y+5.0,lz,4.1,.18,4.1,'Lift ceiling frame')
-  box(ms.champagne,lx,y+.075,lz,4.05,.15,4.05,'Lift platform at floor threshold')
+  for(const side of [-1,1])box(ms.bronze,lx+side*2.05,y+5.0,lz,.14,.18,4.1,'Lift shaft frame')
+  box(ms.champagne,lx-2.12,y+.075,lz,.25,.15,4.05,'Lift landing threshold')
   sign('LIFT · FLOOR '+level,lx-2.12,y+3.9,lz,3.1,.55,-Math.PI/2)
  }
+ // Continuous bronze/glass cabin with independent sliding doors. The
+ // active car moves inside the shaft and carries the visitor smoothly.
+ const cabin=new THREE.Group();cabin.name='Operable bronze-framed glass elevator';cabin.position.set(lift.x,0,lift.z);root.add(cabin)
+ const cm=(m,x,y,z,w,h,d,name)=>{const o=new THREE.Mesh(cube,m);o.name=name;o.position.set(x,y,z);o.scale.set(w,h,d);cabin.add(o);return o}
+ cm(ms.champagne,0,.01,0,3.86,.14,3.86,'Cabin floor');cm(ms.white,0,3.1,0,3.86,.16,3.86,'Cabin ceiling')
+ for(const s of [-1,1]){cm(ms.glass,0,1.55,s*1.87,3.75,2.9,.09,'Transparent cabin side');for(const x of [-1.85,1.85])cm(ms.bronze,x,1.55,s*1.87,.09,3.1,.09,'Cabin bronze corner post')}
+ cm(ms.glass,1.85,1.55,0,.09,2.9,3.76,'Glass cabin rear')
+ cm(ms.light,0,2.99,0,2.8,.06,.18,'Cabin ceiling light')
+ const cabinDoors=[cm(ms.glass,-1.86,1.49,-.91,.10,2.85,1.82,'Sliding left glass door'),cm(ms.glass,-1.86,1.49,.91,.10,2.85,1.82,'Sliding right glass door')]
+ const doorFrames=[cm(ms.bronze,-1.86,1.49,-.04,.13,2.9,.08,'Left door bronze edge'),cm(ms.bronze,-1.86,1.49,.04,.13,2.9,.08,'Right door bronze edge')]
+ function setLiftPose(height=0,open=1){cabin.position.y=height;for(let j=0;j<cabinDoors.length;j++){const side=j===0?-1:1;cabinDoors[j].position.z=side*(.91+1.85*open);doorFrames[j].position.z=side*(.04+1.85*open)}}
+ setLiftPose(0,1)
  // Fictional in-mall metro station on Level 2, intentionally
  // separate from the real mall architecture. No actual service claimed.
  const level=2,y=level*F,trackHalf=W/2+20
- box(ms.champagne,0,y-.17,0,trackHalf*2,.34,6.0,'Continuous central island metro platform')
+ for(const [a,b] of [[-trackHalf,lift.x-2],[lift.x+2,trackHalf]])box(ms.champagne,(a+b)/2,y-.12,0,b-a,.40,7.0,'Continuous central island metro platform');for(const side of [-1,1])box(ms.champagne,lift.x,y-.12,side*2.75,4,.40,1.5,'Island platform elevator shaft rim')
  for(const side of [-1,1]){
   const z=side*5.05
-  box(ms.dark,0,y-.27,z,trackHalf*2,.25,3.5,'Supported fictional metro rail deck')
-  for(const dz of [-.78,.78])box(ms.zinc,0,y-.045,z+dz,trackHalf*2,.10,.075,'Parallel steel railway running rail')
-  for(let x=-trackHalf+1;x<trackHalf;x+=.82)box(ms.wood,x,y-.135,z,.24,.12,2.25,'Grounded rail sleepers')
-  box(ms.champagne,0,y+.10,side*2.9,trackHalf*2,.05,.23,'Platform tactile safety edge')
-  for(let x=-trackHalf+2;x<trackHalf-1;x+=3.2){
-   pole(ms.zinc,x,y+.65,side*3.05,.06,1.28,'Platform gate support')
-   box(ms.glass,x+1.48,y+.67,side*3.05,2.76,1.20,.065,'Closed platform safety screen')
-   box(ms.zinc,x+1.48,y+1.29,side*3.05,2.76,.08,.10,'Connected platform screen top')
-  }
+  box(ms.dark,0,y-1.23,z,trackHalf*2,.25,3.5,'Supported fictional metro rail deck')
+  for(const dz of [-.78,.78])box(ms.zinc,0,y-1.005,z+dz,trackHalf*2,.10,.075,'Parallel steel railway running rail')
+  for(let x=-trackHalf+1;x<trackHalf;x+=.82)box(ms.wood,x,y-1.095,z,.24,.12,2.25,'Grounded rail sleepers')
+  box(ms.champagne,0,y+.10,side*3.35,trackHalf*2,.05,.23,'Platform tactile safety edge')
+  const doors=[-22,-6,10],segments=[-trackHalf,...doors.flatMap(d=>[d-1.08,d+1.08]),trackHalf]
+  for(let i=0;i<segments.length-1;i+=2){const a=segments[i],b=segments[i+1];box(ms.glass,(a+b)/2,y+.67,side*3.45,b-a,1.20,.065,'Platform safety screen');box(ms.zinc,(a+b)/2,y+1.29,side*3.45,b-a,.08,.10,'Connected platform screen top');for(let x=a;x<=b;x+=3.2)pole(ms.zinc,x,y+.65,side*3.45,.06,1.28,'Platform gate support')}
+
  }
  for(let s of [-1,1])for(let x of [-hw-13,-hw+5,hw-5,hw+13]){
   pole(ms.zinc,x,(y-.3)/2,s*6.2,.71,y-.3,'Round structural metro support from grade')
   box(ms.zinc,x,y-.40,s*6.2,4.0,.55,2.2,'Supported track deck crosshead')
  }
+ for(const x of [-28,-16,16,28]){box(ms.champagne,x,y+.46,-1.95,4,.15,.7,'Metro platform waiting bench');for(const xx of [-1.4,1.4])box(ms.zinc,x+xx,y+.24,-1.95,.16,.47,.52,'Bench pedestal')}
  sign('METRO · TRACK 1',-hw+15,y+2.7,-1.0,5.8,.7);sign('METRO · TRACK 2',hw-15,y+2.7,1.0,5.8,.7,Math.PI)
+ const screenDoors=[]
+ for(const side of [-1,1])for(const x of [-22,-6,10])for(const half of [-1,1]){
+  const o=new THREE.Mesh(cube,ms.glass);o.name='Animated train platform screen door';o.scale.set(1.08,1.23,.09);o.position.set(x+half*.54,y+.67,side*3.45);root.add(o);screenDoors.push({o,side,x,half})
+ }
+ const fareGate=new THREE.Group();fareGate.name='Mall island fare gate';fareGate.position.set(38,y,0);root.add(fareGate)
+ for(const z of [-3.0,-1.55,1.55,3.0]){const o=new THREE.Mesh(cube,ms.zinc);o.scale.set(.35,.95,.84);o.position.set(0,.48,z);fareGate.add(o)}
+ const farePanels=[-1,1].map(side=>{const o=new THREE.Mesh(cube,ms.glass);o.name='Animated ticket scan gate';o.position.set(0,.56,side*.65);o.scale.set(.11,.86,1.3);fareGate.add(o);return {o,side}})
+ for(const z of [-2.4,2.4]){box(ms.dark,41,y+.92,z,.68,1.85,.58,'Metro ticket vending machine');box(ms.glazing,40.63,y+1.36,z,.08,.48,.40,'Vending touch screen')}
+ function setMetroDoors(snapshot,ticket){for(const d of screenDoors){const t=snapshot.find(q=>q.station===0&&q.track===(d.side===1?0:1));d.o.position.x=d.x+d.half*(.54+1.08*(t?.doors??0))}for(const p of farePanels)p.o.position.z=p.side*(.65+(ticket?1.3:0))}
  // Skylight over the ovoid center, connected to upper roof beams.
  for(let i=-4;i<=4;i++)box(ms.zinc,0,H+.2,i*3.4,atrium.rx*2+.9,.25,.18,'Skylight structural crossbeam')
+ box(ms.white,0,towerH+.13,0,W,.26,D,'Upper commercial roof slab');
  const skylight=new THREE.Mesh(new THREE.CircleGeometry(1,80),ms.glass);skylight.rotation.x=-Math.PI/2;skylight.scale.set(atrium.rx,atrium.rz,1);skylight.position.y=H+.36;root.add(skylight)
  for(const [m,gs] of batches){const geo=mergeGeometries(gs);const mesh=new THREE.Mesh(geo,m);mesh.name='Batched Esplanade architecture';root.add(mesh);gs.forEach(g=>g.dispose())}
- return {root,layout,release(){root.removeFromParent();const gs=new Set([cube,cyl]),materials=new Set(Object.values(ms));root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)materials.add(o.material)});gs.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
+ return {root,layout,cabin,setLiftPose,setMetroDoors,release(){root.removeFromParent();const gs=new Set([cube,cyl]),materials=new Set(Object.values(ms));root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)materials.add(o.material)});gs.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
 }

@@ -1050,7 +1050,7 @@ function makeCarriage(parent,index,offset){
  return {body,offset,doors,seats,cabin}
 }
 const headingQuat=p=>new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??Math.atan2(p.ty??0,Math.hypot(p.tx??0,p.tz??1))),p.heading,0,'YXZ'))
-function makeTrain(parent,pointAt=metroPoint){
+export function makeTrain(parent,pointAt=metroPoint){
  const root=new THREE.Group();root.name='Rideable three-car Saffix saffron luxury metro train';parent.add(root)
  const cars=CAR_OFFSETS.map((offset,i)=>makeCarriage(root,i,offset))
  const main=cars[1],pilot=cars[2].cabin
@@ -1070,7 +1070,10 @@ function makeTrain(parent,pointAt=metroPoint){
   for(const m of pilot.displays)m.userData.updateMetroInstrument?.(Math.round(Math.abs(state.speed??0)*3.6),Math.max(0,state.station>=0?state.station:state.target??0),state.acceleration??0,state.phase??'ready',state.doors??0)
   root.updateMatrixWorld(true)
  }
- return {root,cars,pointAt,passengerAnchor,boardingAnchor,passengerSeats,cockpitCamera:pilot.cockpitCamera,driverAnchor:pilot.driverAnchor,driverGrips:pilot.driverGrips,driverFeet:pilot.driverFeet,update}
+ function release(){
+  root.removeFromParent();const gs=new Set(),ms=new Set(),shared=new Set(Object.values(material)),ts=new Set();root.traverse(o=>{if(o.geometry&&![cube,rounded,cylinder].includes(o.geometry))gs.add(o.geometry);if(o.material&&!shared.has(o.material)){ms.add(o.material);if(o.material.map&&o.material.map!==cabinReflection)ts.add(o.material.map)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())
+ }
+ return {root,cars,pointAt,passengerAnchor,boardingAnchor,passengerSeats,cockpitCamera:pilot.cockpitCamera,driverAnchor:pilot.driverAnchor,driverGrips:pilot.driverGrips,driverFeet:pilot.driverFeet,update,release}
 }
 // A light exterior consist for distant service. A single full-detail
 // reverse train takes over the exact same timetable pose near boarding
