@@ -16,3 +16,12 @@ node scripts/avatar-assets/decode-meshopt.mjs /tmp/portrait-base.glb /tmp/portra
 python scripts/avatar-assets/crown-and-lean-portrait.py /tmp/portrait-base.glb /tmp/portrait-decoded.glb /tmp/portrait-revised.glb
 ```
 The sculpt uses NumPy, SciPy and Pillow. It raycasts the actual skull for a continuous head-weighted crown underlayer and tapered locks, reforms the lower face, uses a natural dark iris and black hair material, reshapes torso/sleeve/denim around existing bones, and fits the rear shirt collar. The original compressed animation and skin buffers remain intact. Run `node scripts/test-avatar-crown.mjs` for actual skinned crown/rear coverage in rest, idle, walk and run, plus avatar gait and jet-ski grip/vehicle-exit tests.
+
+## Natural cheek contour
+The existing packed avatar at commit `012275d` is the input to this small, one-time correction. Retain the original hair, glasses, eyes, mouth, rig, clips, textures and facial morph targets. The sculpt fills the hollow below each cheekbone and gently rounds the lower jaw (510 vertices, maximum displacement 10.75 mm), without changing the rest of the body. Do not apply it repeatedly.
+```sh
+git show 012275d:src/three-world/assets/realistic-man.glb > /tmp/avatar-face-before.glb
+node scripts/avatar-assets/decode-meshopt.mjs /tmp/avatar-face-before.glb /tmp/face-base-decoded.glb
+python scripts/avatar-assets/restore-natural-cheeks.py /tmp/avatar-face-before.glb /tmp/face-base-decoded.glb /tmp/avatar-face-after.glb
+```
+Verify avatar, crown, locomotion, vehicle seating and both religious wardrobe variants. Close-up visual verification remains necessary on a functioning WebGL browser.
