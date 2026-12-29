@@ -62,6 +62,8 @@ export function dhauliWalkHeight(x,z){
  if(Math.hypot(x-DHAULI_PARK.x,z-DHAULI_PARK.z)<13)return DHAULI_PARK_HEIGHT+.08
  return dhauliFootAt(p.distance).y+.08
 }
+export const DHAULI_PARKED=[{x:DHAULI_PARK.x-7.8,z:DHAULI_PARK.z,heading:Math.PI/2},{x:DHAULI_PARK.x-7.8,z:DHAULI_PARK.z+3.05,heading:Math.PI/2}]
+export const DHAULI_STALL={x:DHAULI_PARK.x-8.5,z:DHAULI_PARK.z+8}
 export const DHAULI_TREES=[{x:C.x-33,z:C.z-9},{x:C.x-33,z:C.z+10},{x:C.x-24,z:C.z-17},{x:C.x-24,z:C.z+17},{x:DHAULI_PARK.x-10,z:DHAULI_PARK.z-8},{x:DHAULI_PARK.x+9,z:DHAULI_PARK.z+7}]
 export function dhauliWalkable(x,z,r=.25){
  const outer=Math.hypot(x-C.x,z-C.z)
@@ -73,6 +75,8 @@ export function dhauliWalkable(x,z,r=.25){
  if(!stairs&&!terrace&&!lower&&!park&&!foot)return false
  if(outer<DHAULI_RADIUS+r)return false
  for(const p of DHAULI_TREES)if(Math.hypot(x-p.x,z-p.z)<.48+r)return false
+ for(const p of DHAULI_PARKED)if(Math.abs(x-p.x)<2.25+r&&Math.abs(z-p.z)<.97+r)return false
+ if(Math.abs(x-DHAULI_STALL.x)<1.68+r&&Math.abs(z-DHAULI_STALL.z)<1.25+r)return false
  return true
 }
 export const dhauliInside=()=>false

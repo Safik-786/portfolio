@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createVegetation} from '../vegetation.js'
-import {DHAULI_CENTER as C,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARK_HEIGHT,DHAULI_RIVER,DHAULI_TREES,DHAULI_STUPA_HEIGHT,DHAULI_TERRACE_RADIUS,DHAULI_TERRACE_HEIGHT,DHAULI_RADIUS,DHAULI_LOWER_HEIGHT,DHAULI_STAIR_START,DHAULI_STAIR_END,DHAULI_FOOT_LENGTH,DHAULI_CLIMB_START,DHAULI_APPROACH_STEPS,DHAULI_FRONT_STEPS,dhauliAt,dhauliFootAt,dhauliFrontHeight,dhauliTerrainHeight} from './dhauliRoute.js'
+import {DHAULI_CENTER as C,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARKED,DHAULI_STALL,DHAULI_PARK_HEIGHT,DHAULI_RIVER,DHAULI_TREES,DHAULI_STUPA_HEIGHT,DHAULI_TERRACE_RADIUS,DHAULI_TERRACE_HEIGHT,DHAULI_RADIUS,DHAULI_LOWER_HEIGHT,DHAULI_STAIR_START,DHAULI_STAIR_END,DHAULI_FOOT_LENGTH,DHAULI_CLIMB_START,DHAULI_APPROACH_STEPS,DHAULI_FRONT_STEPS,dhauliAt,dhauliFootAt,dhauliFrontHeight,dhauliTerrainHeight} from './dhauliRoute.js'
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...extra})
 export function makeDhauliScene(parent){
  const root=new THREE.Group();root.name='Dhauli north hill approach and Shanti Stupa';parent.add(root)
@@ -49,7 +49,19 @@ export function makeDhauliScene(parent){
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rp,3));rg.setIndex(ri);rg.computeVertexNormals();m.water.side=THREE.DoubleSide;const river=new THREE.Mesh(rg,m.water);river.name='Daya River scenic valley';root.add(river)
  const [px,pz]=coord(DHAULI_PARK),ph=DHAULI_PARK_HEIGHT
  ground(grounds,m.road,px,pz,22,20,ph+.06,'Hill visitor parking lot')
- for(let z=-7.5;z<=7.5;z+=3.05)box(grounds,m.line,px+7.8,ph+.071,pz+z,5.4,.012,.08,'Parking bay stripes')
+ for(let z=-7.5;z<=7.5;z+=3.05)box(grounds,m.line,px-7.8,ph+.071,pz+z,5.4,.012,.08,'Parking bay stripes')
+ // Reuse the already licensed CC0 parked car assets. Their geometry
+ // joins the real parking bays and matching walking collision bounds.
+ const loader=new GLTFLoader()
+ for(const [i,p] of DHAULI_PARKED.entries()){
+  const [x,z]=coord(p),g=new THREE.Group();g.name='Parked visitor '+(i?'SUV':'sedan');g.position.set(x,ph+.07,z);g.rotation.y=p.heading;grounds.add(g)
+  if(typeof window!=='undefined'){
+   const url=i?new URL('../assets/suv.glb',import.meta.url).href:new URL('../assets/sedan.glb',import.meta.url).href
+   loader.loadAsync(url).then(({scene})=>{if(released){scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});return}
+    scene.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(scene),v=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),pivot=new THREE.Group();pivot.position.set(-c.x,-b.min.y,-c.z);pivot.add(scene);const scale=new THREE.Group();scale.scale.set(1.82/v.x,(i?1.75:1.45)/v.y,4.35/v.z);scale.add(pivot);g.add(scale)
+   }).catch(()=>{})
+  }
+ }
  // Flanking shade and public refreshment shops, outside walking corridor.
  for(const p of DHAULI_TREES){const [x,z]=coord(p);veg.add(grounds,'street',x,dhauliTerrainHeight(p.x,p.z),z,5.6,x*.1,true)}
  // Real segmented approach treads on the mapped footway. Wide final
@@ -141,7 +153,7 @@ export function makeDhauliScene(parent){
   for(const zz of [-.28,.28]){ellipsoid(g,m.gold,-.16,1.48,zz,.32,.20,.20,'Lion paw');ellipsoid(g,m.gold,-.11,2.64,zz,.12,.14,.14,'Lion ear')}
  }
  // Simple parking-side refreshment canopy, away from the memorial itself.
- const stand=new THREE.Group();stand.name='Hill visitor refreshment stall';stand.position.set(px-8.5,ph,pz+8);grounds.add(stand)
+ const stand=new THREE.Group();stand.name='Hill visitor refreshment stall';stand.position.set(DHAULI_STALL.x-C.x,ph,DHAULI_STALL.z-C.z);grounds.add(stand)
  for(const x of [-1.45,1.45])for(const z of [-1,1])box(stand,m.stone,x,1.12,z,.12,2.24,.12,'Vendor stall upright')
  box(stand,m.ochre,0,2.3,0,3.4,.16,2.5,'Vendor shade roof');box(stand,m.dark,0,.83,0,2.65,.18,.9,'Vendor counter')
  // Batch all repeated masonry and structural geometry by material.
