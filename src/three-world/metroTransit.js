@@ -43,9 +43,9 @@ export function requestMetroTrain(s,index){
  if(opened(s)&&s.station!==index)s.dwell=Math.min(s.dwell,1.4)
  return true
 }
-export function buyMetroTicket(s,index){
- if(!validStation(index)||s.role!=='none'||s.activeLift!==null)return false
- s.ticket={station:index};s.gate=null;return true
+export function buyMetroTicket(s,index,destination=null){
+ if(!validStation(index)||s.role!=='none'||s.activeLift!==null||destination!==null&&(!validStation(destination)||index===destination))return false
+ s.ticket={station:index,destination};s.gate=null;return true
 }
 export function useMetroGate(s,index){
  if(!validStation(index)||s.role!=='none'||s.activeLift!==null||s.ticket?.station!==index)return false
@@ -60,8 +60,9 @@ export function boardMetro(s,index,options={}){
  const {driver=false,destination=null}=options
  if(driver?!metroCanDrive(s,index):!metroCanBoard(s,index))return false
  if(!driver&&destination!==null&&(!validStation(destination)||destination===index))return false
+ if(!driver&&s.ticket?.destination!=null&&destination!==null&&destination!==s.ticket.destination)return false
  s.role=driver?'driver':'passenger';s.service=true;s.requested=null
- s.destination=driver?null:(destination??nextStation(index))
+ s.destination=driver?null:(s.ticket?.destination??destination??nextStation(index))
  s.ticket=null;s.gate=null
  s.dwell=driver?0:1.6;s.departureAssist=false
  return true
@@ -238,4 +239,14 @@ export function metroStatus(s){
   doorWaitSeconds:s.role==='driver'&&s.phase==='dwelling'?Math.max(0,Math.ceil(s.dwell-1e-6)):0,
   point:metroPoint(s.distance),remaining:metroDistanceAhead(s.distance,target.distance),
   canBoard:!!st&&metroCanBoard(s,st.index),canDrive:!!st&&metroCanDrive(s,st.index),canLeave:metroCanLeave(s),activeLift:s.activeLift===null?null:s.lifts[s.activeLift]}
+}
+
+// Forecast using the same train motion and stop/door logic; never pretend
+// a distant train is ten seconds away or mutate the actual service.
+export function metroTrainEta(s,index){
+ if(!validStation(index)||s.role!=='none'||s.requested!==index)return null
+ if(opened(s)&&s.station===index)return 0
+ const copy={...s},dt=1/15
+ for(let i=1;i<=18000;i++){trainStep(copy,dt,{});if(opened(copy)&&copy.station===index)return Math.ceil(i*dt)}
+ return null
 }

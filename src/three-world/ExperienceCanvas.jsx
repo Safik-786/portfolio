@@ -568,7 +568,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           vertical:(keys.has('r')?1:0)-(keys.has('f')?1:0),handbrake:keys.has(' ')}
         transport.step(dt,transportInput,time);worldAudio.updateMetro(transport.metroAudioState())
         if(doorLocked&&!car){clearInput();velocity.set(0,0)}
-        else if(transport.mounted()){velocity.set(0,0);yaw=transport.heading+Math.PI}
+        else if(transport.mounted()&&!transport.walkInLift){velocity.set(0,0);yaw=transport.heading+Math.PI}
         else if(heli){
           const h=heli.flight,forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),turn=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),vertical=(keys.has('r')||keys.has(' ')?1:0)-(keys.has('f')?1:0)
           stepHelicopter(h,forward,turn,vertical,dt,true);worldAudio.updateHelicopter(h);heli.update(time*.001);heli.rig.updateMatrixWorld(true);heli.anchor.getWorldPosition(player);yaw=h.heading+Math.PI;heli.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
@@ -631,13 +631,13 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         publishBeach()
         const dx=player.x-oldX,dz=player.z-oldZ,actualSpeed=dt>0?Math.hypot(dx,dz)/dt:0
         avatar.root.position.copy(player)
-        if(actualSpeed>.08&&!ride&&!car&&!heli&&(!transport.mounted()||transport.liftTransferring)){
+        if(actualSpeed>.08&&!ride&&!car&&!heli&&(!transport.mounted()||transport.liftTransferring||transport.walkInLift)){
           const desired=Math.atan2(dx,dz)
           avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
         }
         const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride):vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
         avatar.setReligiousAttire(religiousAttireAt(player.x,player.z,{onFoot:!vehicle&&!seated&&!transport.mounted(),street:transport.zone==='street'||outdoors,previous:avatar.religiousAttire}))
-        avatar.update(dt,transport.liftTransferring?Math.min(actualSpeed,1.6):transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
+        avatar.update(dt,transport.liftTransferring?Math.min(actualSpeed,1.6):transport.mounted()&&!transport.walkInLift?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
         const safe=safeCameraDistance(player.x,player.z,yaw,zoom,walkable)

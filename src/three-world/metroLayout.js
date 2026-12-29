@@ -30,6 +30,22 @@ export function metroStreetLandingHeight(station,heightAt){
  }
  return Math.min(station.y-3.2,(Number.isFinite(height)?height:0)+METRO_STREET_LANDING_RISE)
 }
+export function metroStationLocal(station,x,z){
+ const dx=x-station.x,dz=z-station.z,h=station.heading
+ return {lateral:(dx*Math.cos(h)-dz*Math.sin(h))*station.side,along:dx*Math.sin(h)+dz*Math.cos(h)}
+}
+export function metroLiftInterior(station,x,z,r=.25){
+ const {lateral,along}=metroStationLocal(station,x,z)
+ return Math.abs(lateral-METRO_LIFT_LATERAL)<=1.12-r&&Math.abs(along-METRO_LIFT_OFFSET)<=1.18-r
+}
+export function metroLiftDoorPassage(station,x,z,floor,r=.25){
+ const {lateral,along}=metroStationLocal(station,x,z),side=floor==='street'?1:-1
+ return Math.abs(along-METRO_LIFT_OFFSET)<=.56-r&&side*(lateral-METRO_LIFT_LATERAL)>=.65-r&&side*(lateral-METRO_LIFT_LATERAL)<=1.78+r
+}
+export function metroLiftPastDoor(station,x,z,floor){
+ const {lateral,along}=metroStationLocal(station,x,z),side=floor==='street'?1:-1
+ return Math.abs(along-METRO_LIFT_OFFSET)<=.56&&side*(lateral-METRO_LIFT_LATERAL)>=1.42
+}
 export function metroLiftCallNearby(station,x,z,level){
  const dx=x-station.x,dz=z-station.z,h=station.heading
  const lateral=(dx*Math.cos(h)-dz*Math.sin(h))*station.side,along=dx*Math.sin(h)+dz*Math.cos(h)
