@@ -60,6 +60,7 @@ export default function PortfolioWorld() {
   const pullMove=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>8)suppressPullClick.current=true;p.distance=Math.abs(e.clientX-p.x)>70?0:Math.max(0,e.clientY-p.y);setPullDistance(Math.min(80,p.distance))}
   const pullEnd=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;pull.current=null;setPullDistance(0);if(e.type!=='pointerup')suppressPullClick.current=true;if(e.type==='pointerup'&&p.distance>=52)reload()}
   const [quality,setQuality]=useState('auto'),[reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const autoFullscreen=useRef({portrait:isPortrait(),attempted:false,pending:false,requesting:false})
   const [full,setFull]=useState(false),[copyStatus,setCopyStatus]=useState(''),[welcome,setWelcome]=useState(initial.current==='entrance')
   useEffect(()=>{if(help||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,mobile,portrait,orientationDismissed])
   const room=transportArea?{name:transport.stationName??(transport.zone==='jet'?'Executive Jet':'City Metro'),tagline:'Coastal transport',description:'Explore the city by rail or air.'}:current==='helicopter'?{name:'Emerald Helicopter',tagline:'Scenic coastal flight',description:'Fly around the city and land on the rooftop.'}:current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Puri Golden Beach',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
@@ -71,15 +72,30 @@ export default function PortfolioWorld() {
     const prev=document.body.style.overflow,html=document.documentElement.style.overflow,title=document.title
     document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden'
     document.title='Safik Mahammad | 3D Portfolio'
-        const fn=()=>{setFull(Boolean(document.fullscreenElement));if(!document.fullscreenElement)screen.orientation?.unlock?.()}
-    const resizeView=()=>{setMobile(isTouchDevice());setPortrait(isPortrait())}
-    window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
+    const tryLandscapeFullscreen=()=>{
+      const a=autoFullscreen.current;if(a.requesting||a.attempted||!a.pending||!isTouchDevice()||isPortrait()||document.fullscreenElement||!container.current?.requestFullscreen)return
+      // Chrome requires transient user activation. Arm the next real tap
+      // if the rotate event itself cannot enter native fullscreen.
+      if(navigator.userActivation&&!navigator.userActivation.isActive)return
+      a.requesting=true;a.attempted=true;a.pending=false
+      container.current.requestFullscreen().catch(()=>{}).finally(()=>{a.requesting=false})
+    }
+    const fn=()=>{setFull(Boolean(document.fullscreenElement));if(!document.fullscreenElement)screen.orientation?.unlock?.()}
+    const resizeView=()=>{const p=isPortrait(),a=autoFullscreen.current;setMobile(isTouchDevice());setPortrait(p)
+      if(p!==a.portrait){a.portrait=p;a.attempted=false;a.pending=!p&&isTouchDevice();if(!p)setOrientationDismissed(true)}
+      if(!p)tryLandscapeFullscreen()
+    }
+    // Touch browsers may only allow a native fullscreen request on the
+    // next tap. One capture listener, one attempt per landscape rotation.
+    const onGesture=()=>tryLandscapeFullscreen()
+    window.addEventListener('pointerup',onGesture,true);window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
+    if(isTouchDevice()&&!isPortrait()){autoFullscreen.current.pending=true;tryLandscapeFullscreen()}
     const esc=e=>{if(e.key==='Escape'){setSelected(null);setHelp(false)}}
     document.addEventListener('fullscreenchange',fn);window.addEventListener('keydown',esc)
     return ()=>{
       document.body.style.overflow=prev;document.documentElement.style.overflow=html;document.title=title
       document.removeEventListener('fullscreenchange',fn);window.removeEventListener('keydown',esc)
-      window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);screen.orientation?.unlock?.();clearInterval(tour.current)
+      window.removeEventListener('pointerup',onGesture,true);window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);screen.orientation?.unlock?.();clearInterval(tour.current)
     }
   },[])
   useEffect(()=>{
@@ -118,18 +134,21 @@ export default function PortfolioWorld() {
     }
     run();tour.current=setInterval(run,13000)
   }
-  // Native fullscreen is opt-in only. Android Chrome owns the large
-  // immersive-mode notification and a page cannot suppress it. Rotating
-  // the device uses the CSS viewport instead, without requesting it.
+  // Native fullscreen is browser-controlled; the landscape viewport
+  // always fills the visible screen even when Android requires a tap.
   const fullscreen=async()=>{
+    const a=autoFullscreen.current;a.pending=false;a.attempted=true
     try{
       if(document.fullscreenElement)await document.exitFullscreen()
-      else {await container.current.requestFullscreen();if(mobile)try{await screen.orientation?.lock?.('landscape')}catch{/* manual rotation */}}
+      else {await container.current.requestFullscreen();if(mobile&&isPortrait())try{await screen.orientation?.lock?.('landscape')}catch{/* manual rotation */}}
     }catch{setStatus('Fullscreen is not supported in this browser.')}
   }
-  const landscape=()=>{
+  const landscape=async()=>{
     setOrientationDismissed(true)
-    if(isPortrait())setStatus('Turn your phone sideways.')
+    if(document.fullscreenElement||!container.current?.requestFullscreen){if(isPortrait())setStatus('Turn your phone sideways.');return}
+    const a=autoFullscreen.current;a.attempted=true;a.pending=false
+    try{await container.current.requestFullscreen();try{await screen.orientation?.lock?.('landscape')}catch{/* rotate manually */}}
+    catch{if(isPortrait())setStatus('Turn your phone sideways.')}
   }
   const copyContact=async()=>{
     const address=item?.href?.startsWith('mailto:')?item.href.slice(7):''

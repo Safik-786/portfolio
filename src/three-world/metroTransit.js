@@ -70,10 +70,11 @@ export function boardMetro(s,index,options={}){
 }
 export function leaveMetro(s,index=s.station){
  if(!metroCanLeave(s,index))return false
- s.role='none';s.destination=null;s.requested=null;s.departureAssist=false
+ const driver=s.role==='driver';s.role='none';s.destination=null;s.requested=null;s.departureAssist=false
  // Once a rider leaves, the train returns to continuous automatic service
  // and can be called or boarded by another visitor.
  s.dwell=METRO_DWELL;s.service=true
+ if(driver&&s.homeStation===0){s.requested=0;s.service=index!==0;s.dwell=0}
  return true
 }
 export function closeMetroDoors(s,{start=false}={}){
@@ -218,7 +219,7 @@ function trainStep(s,dt,input){
  const oldSpeed=s.speed,lookAhead=Math.max(4,oldSpeed*1.45)
  const comfortBrake=.95,reserve=comfortBrake*2.25
  const stopLimit=Math.max(0,Math.sqrt(reserve*reserve+2*comfortBrake*Math.max(0,remaining))-reserve)
- const safeSpeed=Math.min(METRO_MAX_SPEED-.35,metroSpeedLimit(s.distance),metroSpeedLimit(s.distance+lookAhead),stopLimit)
+ const safeSpeed=Math.min(METRO_MAX_SPEED-.35,metroSpeedLimit(s.distance),metroSpeedLimit(s.distance+lookAhead),stopLimit,Number.isFinite(input.speedCap)?Math.max(0,input.speedCap):Infinity)
  const traction=driver?(brake>0?-METRO_SERVICE_BRAKE*brake:throttle>0?METRO_ACCELERATION*throttle:-.04):METRO_ACCELERATION
  // Speed-smoothing controller is independent of input, including full
  // manual traction. It brakes comfortably before curves and every station.
@@ -229,7 +230,7 @@ function trainStep(s,dt,input){
  if(oldSpeed<STOP_SPEED&&driver&&brake>0)desired=0
  const delta=clamp(desired-s.acceleration,-METRO_JERK*dt,METRO_JERK*dt)
  s.acceleration=clamp(s.acceleration+delta,-METRO_SERVICE_BRAKE,METRO_ACCELERATION)
- s.speed=clamp(oldSpeed+s.acceleration*dt,0,METRO_MAX_SPEED)
+ s.speed=clamp(oldSpeed+s.acceleration*dt,0,Math.min(METRO_MAX_SPEED,Number.isFinite(input.hardSpeedCap)?Math.max(0,input.hardSpeedCap):METRO_MAX_SPEED))
  if(s.speed<STOP_SPEED&&driver&&brake>0){s.speed=0;s.acceleration=0}
  const distance=(oldSpeed+s.speed)*.5*dt
  // Clamped swept distance never crosses a platform. Stop only at low
