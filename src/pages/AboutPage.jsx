@@ -1,142 +1,57 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
-  Code2,
-  Cpu,
   Download,
   GraduationCap,
-  Layers,
-  Layout,
   Mail,
   MapPin,
-  Monitor,
-  Paintbrush,
-  Quote,
-  ShieldCheck,
-  Sparkles,
-  Users,
 } from 'lucide-react';
-import safikImage from '../assets/safik_portrait.webp';
-import studioArt from '../assets/about-studio-art.webp';
+import AnimatedCursiveTitle from '../components/AnimatedCursiveTitle';
+import aboutHeroCutout from '../assets/about-hero-cutout.png';
 
-const philosophyTabs = [
+const aboutRoles = [
+  'Full-Stack Builder',
+  'Product Thinker',
+  'AI Engineer',
+];
+
+const focusPillars = [
   {
-    id: 'story',
-    label: '01 · My Story',
-    icon: Sparkles,
-    heading: 'From curious problem-solver to full-stack product architect',
-    paragraphs: [
-      'My journey began in Bhubaneswar with a deep curiosity for how software turns complex human workflows into effortless digital experiences. Through my B.Tech in Computer Science & Engineering (2020–2024), I paired computer science fundamentals with relentless hands-on building.',
-      'Across internships at Edunet Foundation and StackDot — including a unique stint in Technical Sales — I learned not just how to write clean code, but why products succeed: clear user empathy, fast iteration, and reliable infrastructure.',
-    ],
-    proofLabel: 'Turning Point',
-    proofText: 'Leading a 3-intern squad at Arogyam GridTech while shipping full-stack SaaS products at StackDot.',
+    title: 'Full-Stack Craft',
+    desc: 'Clean React, Next.js, Node.js, and Flask architectures built for clarity and speed.',
   },
   {
-    id: 'engineering',
-    label: '02 · Engineering',
-    icon: Code2,
-    heading: 'Clean three-layered architecture with measurable performance',
-    paragraphs: [
-      'I build with maintainability and speed in mind from day one. Whether architecting a Next.js + TanStack Query frontend or a Node.js / NestJS / Python Flask backend, I enforce strict separation of concerns, predictable state management, and resilient error handling.',
-      'Performance and security are never afterthoughts: from Redis caching (+35% API speed in Monoscrum) and offline-first Dexie sync (DDocs) to RBAC/FBAC access guards (-60% risk in Arogyam GridTech) and Docker CI/CD pipelines (-70% manual deploys in Willow Sports).',
-    ],
-    proofLabel: 'Engineering Principle',
-    proofText: 'Every architectural choice should show up in real user metrics: latency, reliability, or conversion.',
+    title: 'Security & Reliability',
+    desc: 'RBAC/FBAC access control, Redis caching, and automated Docker CI/CD deployments.',
   },
   {
-    id: 'leadership',
-    label: '03 · Leadership',
-    icon: Users,
-    heading: 'Taking products from ambiguous ideas to production ownership',
-    paragraphs: [
-      'As Tech Lead for Arogyam GridTech, I guided a cross-functional team of 3 interns using Git branching discipline and Jira sprint workflows to ship a HIPAA-conscious elder-care SaaS platform.',
-      'On Willow Sports, I owned the entire release lifecycle — Linux servers, Nginx reverse proxies, Docker containers, Stripe & Afterpay payments, Twilio SMS, and GA4/Clarity analytics.',
-    ],
-    proofLabel: 'Ownership Mindset',
-    proofText: 'Design it cleanly, review it thoroughly, ship it safely, and monitor it in production.',
-  },
-  {
-    id: 'ai',
-    label: '04 · AI Craft',
-    icon: Cpu,
-    heading: 'Practical AI integrated seamlessly into everyday products',
-    paragraphs: [
-      'Rather than bolting on generic chatboxes, I build AI where it removes real friction: an SMS-native family planner powered by Claude AI & Twilio (Mental Load), and a multilingual voice medication caller powered by Sarvam AI & Exotel (Arogyam Call Agent).',
-      'I also integrate LangChain pipelines and local transformer embeddings (@xenova/transformers) for document intelligence (DDocs) and automated support triage (QuickDesk).',
-    ],
-    proofLabel: 'AI Focus',
-    proofText: 'Zero-friction interfaces — whether rich web editors, SMS threads, or automated phone calls.',
+    title: 'Practical AI',
+    desc: 'LangChain assistants, Claude AI SMS workflows, and multilingual Sarvam AI voice agents.',
   },
 ];
 
-const educationTimeline = [
+const educationHistory = [
   {
-    code: 'EDU-01',
     period: '2020 – 2024',
     degree: 'B.Tech in Computer Science & Engineering',
-    focus: 'DSA · DBMS · OS · Full-Stack Web & System Design',
-    highlight: 'Built multiple production apps & completed industry internships alongside coursework.',
+    focus: 'DSA, DBMS, Operating Systems & Full-Stack System Design',
   },
   {
-    code: 'EDU-02',
     period: '2018 – 2020',
     degree: '+2 Intermediate (Computer Science)',
-    focus: 'Programming Foundations · Mathematics · Logic',
-    highlight: 'Discovered software engineering and built early programming problem-solving depth.',
+    focus: 'Programming Foundations, Mathematics & Logic',
   },
   {
-    code: 'EDU-03',
     period: '2010 – 2018',
     degree: 'Secondary Schooling',
-    focus: 'Science · Mathematics · Analytical Foundations',
-    highlight: 'Academic foundation that sparked long-term curiosity for engineering.',
-  },
-];
-
-const serviceCapabilities = [
-  {
-    num: '01',
-    title: 'Graphic & Brand UI',
-    tag: 'Visual Craft',
-    icon: Paintbrush,
-    desc: 'Cohesive visual identities, editorial layouts, and high-trust product interfaces.',
-    deliverables: ['Brand & Visual Systems', 'Marketing Hero Concepts', 'Interactive Prototypes'],
-  },
-  {
-    num: '02',
-    title: 'Web Design Systems',
-    tag: 'Frontend Architecture',
-    icon: Monitor,
-    desc: 'Accessible, responsive design systems built in React, Next.js, TypeScript & Tailwind.',
-    deliverables: ['Component Libraries', 'Motion & Micro-interactions', 'WCAG & Mobile Polish'],
-  },
-  {
-    num: '03',
-    title: 'Software & APIs',
-    tag: 'Backend Engineering',
-    icon: ShieldCheck,
-    desc: 'Three-layered REST & WebSocket APIs, RBAC/FBAC security, Redis & Docker CI/CD.',
-    deliverables: ['Node.js / NestJS / Flask', 'PostgreSQL & MongoDB', 'Docker & AWS EC2 Ops'],
-  },
-  {
-    num: '04',
-    title: 'AI & SaaS Applications',
-    tag: 'Product Delivery',
-    icon: Layout,
-    desc: 'End-to-end SaaS platforms, LLM document assistants, SMS chatbots & voice AI callers.',
-    deliverables: ['LangChain & Claude AI', 'Sarvam Voice & Twilio SMS', 'Stripe & Afterpay Billing'],
+    focus: 'Science, Mathematics & Analytical Foundations',
   },
 ];
 
 export default function AboutPage() {
-  const [activeTab, setActiveTab] = useState('story');
-  const currentTab = philosophyTabs.find((t) => t.id === activeTab) || philosophyTabs[0];
-  const ActiveIcon = currentTab.icon;
-
   const handleDownloadCV = () => {
     const link = document.createElement('a');
     link.href = '/resume.pdf';
@@ -145,308 +60,193 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="min-h-screen pt-28 pb-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-14">
-        {/* ── Swiss Editorial Masthead & Asymmetric 3-Column Magazine Spread ── */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
-          className="bg-[#fffdf8] border-y-2 border-[#0a3d2e] shadow-sm"
-        >
-          {/* Newspaper Masthead Strip */}
-          <div className="px-6 py-3 border-b border-[#0a3d2e]/20 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono uppercase tracking-widest text-[#3d5a50]">
-            <span>PORTFOLIO DOSSIER · EDITION 2026</span>
-            <span className="inline-flex items-center gap-1.5 text-emerald-800 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-              Open to SDE & Product Consulting
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="w-3 h-3 text-[#0a3d2e]" />
-              Bhubaneswar, India
-            </span>
-          </div>
+    <div className="min-h-screen pt-20 pb-24 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-16">
+        {/* ── Clean About Hero Banner (Minimal Cursive Left, Cutout Image Right) ── */}
+        <section className="relative rounded-3xl bg-[#F8E7C9]/95 overflow-hidden px-4 sm:px-8 lg:px-12 py-6 lg:py-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            {/* Left Minimal Cursive Content */}
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
+              className="lg:col-span-6 space-y-5 text-left"
+            >
+              <AnimatedCursiveTitle
+                lead="Get to know MD Safik — a"
+                roles={aboutRoles}
+              />
 
-          {/* 3-Column Editorial Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#0a3d2e]/20">
-            {/* Column 1: Index & Credentials (3 cols) */}
-            <div className="lg:col-span-3 p-6 sm:p-8 flex flex-col justify-between gap-8 bg-[#F8E7C9]/30">
-              <div className="space-y-4">
-                <div className="text-[11px] font-mono uppercase tracking-widest text-[#0a3d2e]">
-                  Dossier Index
-                </div>
-                <ul className="space-y-2.5 text-xs font-medium text-[#132a22]">
-                  <li className="flex justify-between border-b border-[#0a3d2e]/15 pb-1.5">
-                    <span>01 / Editorial Bio</span>
-                    <span className="font-mono text-[#0a3d2e]">→</span>
-                  </li>
-                  <li className="flex justify-between border-b border-[#0a3d2e]/15 pb-1.5">
-                    <span>02 / Philosophy</span>
-                    <span className="font-mono text-[#0a3d2e]">→</span>
-                  </li>
-                  <li className="flex justify-between border-b border-[#0a3d2e]/15 pb-1.5">
-                    <span>03 / Education Ledger</span>
-                    <span className="font-mono text-[#0a3d2e]">→</span>
-                  </li>
-                  <li className="flex justify-between pb-1">
-                    <span>04 / Studio Craft</span>
-                    <span className="font-mono text-[#0a3d2e]">→</span>
-                  </li>
-                </ul>
+              <p className="text-sm sm:text-base text-[#3d5a50] max-w-xl leading-relaxed">
+                Computer Science engineer from Bhubaneswar crafting calm, scalable web
+                applications, thoughtful interfaces, and practical AI products.
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {['Bhubaneswar, India', 'B.Tech CSE', '2+ Yrs Experience', 'Open to Work'].map(
+                  (item) => (
+                    <span
+                      key={item}
+                      className="px-3 py-1 rounded-full bg-white/70 border border-[#0a3d2e]/15 text-xs font-medium text-[#0a3d2e]"
+                    >
+                      {item}
+                    </span>
+                  )
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-4 border-t border-[#0a3d2e]/20">
-                <div>
-                  <div className="text-2xl font-semibold text-[#0a3d2e]">2+ Yrs</div>
-                  <div className="text-[11px] text-[#3d5a50]">Experience</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-semibold text-[#0a3d2e]">8+</div>
-                  <div className="text-[11px] text-[#3d5a50]">Shipped Apps</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-semibold text-[#0a3d2e]">4</div>
-                  <div className="text-[11px] text-[#3d5a50]">Industry Roles</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-semibold text-[#0a3d2e]">CSE</div>
-                  <div className="text-[11px] text-[#3d5a50]">B.Tech Degree</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Column 2: Editorial Headline & Manifesto (5 cols) */}
-            <div className="lg:col-span-5 p-6 sm:p-10 flex flex-col justify-between gap-6">
-              <div className="space-y-5">
-                <span className="inline-block px-3 py-1 bg-amber-400 text-[#132a22] text-xs font-mono font-semibold uppercase tracking-wider">
-                  MD Safik · Full Stack & Product Architect
-                </span>
-
-                <h1 className="text-4xl sm:text-5xl font-medium text-[#132a22] tracking-tight leading-[1.03]">
-                  Designing systems that scale & interfaces people love.
-                </h1>
-
-                <p className="text-sm sm:text-base text-[#2a453c] leading-relaxed">
-                  I bridge principal-level UI/UX clarity with resilient backend engineering —
-                  shipping Next.js SaaS platforms, hardened RBAC architectures, Dockerized cloud
-                  deployments, and voice/SMS Generative AI products.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[#0a3d2e]/15">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={handleDownloadCV}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0a3d2e] hover:bg-[#06261d] text-[#F8E7C9] text-xs font-semibold uppercase tracking-wider shadow-md transition-all cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-4 h-4" />
                   <span>Download CV</span>
                 </button>
                 <Link
                   to="/contact"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#0a3d2e] text-[#0a3d2e] hover:bg-[#0a3d2e] hover:text-[#F8E7C9] text-xs font-semibold uppercase tracking-wider transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-[#132a22] text-xs font-semibold uppercase tracking-wider shadow-sm transition-all"
                 >
-                  <span>Start a Project</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Contact Me</span>
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
-                <a
-                  href="mailto:ytsafik2@gmail.com"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3d5a50] hover:text-[#0a3d2e]"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>ytsafik2@gmail.com</span>
-                </a>
               </div>
-            </div>
+            </motion.div>
 
-            {/* Column 3: Framed Editorial Portrait (4 cols) */}
-            <div className="lg:col-span-4 p-6 sm:p-8 flex flex-col justify-between bg-[#0a3d2e] text-[#F8E7C9]">
-              <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-widest text-amber-300">
-                <span>FIG. 01 · PORTRAIT</span>
-                <span>SDE / LEAD</span>
-              </div>
-
-              <div className="my-5 relative mx-auto w-56 h-64 border border-white/20 bg-[#F8E7C9]/10 flex items-end justify-center overflow-hidden">
+            {/* Right Clean Transparent Cutout Image */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.15, ease: 'easeOut' }}
+              className="lg:col-span-6 flex items-center justify-center"
+            >
+              <div className="relative w-full max-w-[580px] flex items-center justify-center">
+                <div
+                  className="absolute bottom-2 w-4/5 h-8 bg-[#0a3d2e]/15 rounded-full blur-xl pointer-events-none"
+                  aria-hidden="true"
+                />
                 <img
-                  src={safikImage}
-                  alt="MD Safik editorial portrait"
-                  className="w-full h-full object-contain object-bottom"
+                  src={aboutHeroCutout}
+                  alt="MD Safik seated in an orange beanbag holding a code mug beside a potted plant and laptop"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="relative z-10 w-full h-auto object-contain block select-none drop-shadow-xl"
                 />
               </div>
-
-              <div className="pt-4 border-t border-white/15 flex items-center justify-between text-xs">
-                <span>Jr. Web Dev @ StackDot</span>
-                <span className="text-amber-300 font-mono">Tech Lead @ Arogyam</span>
-              </div>
-            </div>
+            </motion.div>
           </div>
-        </motion.section>
+        </section>
 
-        {/* ── Editorial Illustration + Philosophy Chapters ── */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Custom Generated Studio Artwork */}
-          <div className="lg:col-span-5 bg-[#fffdf8] border border-[#0a3d2e]/25 p-5 flex flex-col justify-between shadow-sm">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-widest text-[#3d5a50] pb-3 border-b border-[#0a3d2e]/15">
-              <span>FIG. 02 · WORKSPACE CRAFT</span>
-              <span>UI/UX + CODE</span>
-            </div>
-            <div className="my-4 overflow-hidden border border-[#0a3d2e]/15 bg-[#F8E7C9]">
-              <img
-                src={studioArt}
-                alt="Editorial workspace showing UI wireframes and code blocks"
-                className="w-full h-auto object-cover block"
-              />
-            </div>
-            <p className="text-xs text-[#2a453c] leading-relaxed">
-              Dual-discipline execution: wireframing clear product flows on the left, shipping
-              clean TypeScript, APIs, and AI systems on the right.
-            </p>
-          </div>
-
-          {/* Interactive Chapters */}
-          <div className="lg:col-span-7 bg-[#fffdf8] border border-[#0a3d2e]/25 p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm">
+        {/* ── Concise Story & Engineering Focus ── */}
+        <section className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          <div className="lg:col-span-7 rounded-3xl bg-[#fffdf8]/90 border border-[#0a3d2e]/15 p-7 sm:p-10 flex flex-col justify-between gap-6 shadow-sm">
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-2 pb-4 border-b border-[#0a3d2e]/15">
-                {philosophyTabs.map((tab) => {
-                  const active = tab.id === activeTab;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`px-3.5 py-2 text-xs font-mono font-semibold border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#0a3d2e] text-[#F8E7C9] border-[#0a3d2e]'
-                          : 'bg-[#F8E7C9]/40 text-[#132a22] border-[#0a3d2e]/20 hover:bg-[#F8E7C9]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <motion.div
-                key={currentTab.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className="space-y-4"
-              >
-                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0a3d2e]">
-                  <ActiveIcon className="w-4 h-4" />
-                  <span>{currentTab.label}</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-medium text-[#132a22]">
-                  {currentTab.heading}
-                </h2>
-                {currentTab.paragraphs.map((p, i) => (
-                  <p key={i} className="text-sm sm:text-base text-[#2a453c] leading-relaxed">
-                    {p}
-                  </p>
-                ))}
-              </motion.div>
+              <h2 className="text-2xl sm:text-3xl font-medium text-[#132a22] tracking-tight">
+                My Journey
+              </h2>
+              <p className="text-sm sm:text-base text-[#2a453c] leading-relaxed">
+                My path started in Bhubaneswar with a curiosity for how software turns complex
+                workflows into simple digital tools. Alongside my B.Tech in Computer Science &amp;
+                Engineering (2020–2024), I gained hands-on industry experience across full-stack
+                internships at Edunet Foundation and StackDot.
+              </p>
+              <p className="text-sm sm:text-base text-[#2a453c] leading-relaxed">
+                Today I build production web applications at StackDot and led a 3-intern team at
+                Arogyam GridTech — shipping everything from HIPAA-conscious healthcare SaaS and
+                e-commerce CI/CD pipelines to automated SMS and voice AI products.
+              </p>
             </div>
 
-            <div className="bg-[#0a3d2e] text-[#F8E7C9] p-5 flex items-start gap-4">
-              <Quote className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <div className="text-[10px] font-mono uppercase tracking-widest text-amber-300">
-                  {currentTab.proofLabel}
-                </div>
-                <p className="text-sm font-medium text-white leading-relaxed">
-                  “{currentTab.proofText}”
-                </p>
-              </div>
+            <div className="pt-4 border-t border-[#0a3d2e]/10 flex flex-wrap items-center gap-5 text-xs font-medium text-[#3d5a50]">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#0a3d2e]" />
+                Bhubaneswar, India
+              </span>
+              <a
+                href="mailto:ytsafik2@gmail.com"
+                className="inline-flex items-center gap-1.5 hover:text-[#0a3d2e] transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#0a3d2e]" />
+                ytsafik2@gmail.com
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 rounded-3xl bg-[#0a3d2e] text-[#F8E7C9] p-7 sm:p-10 flex flex-col justify-between gap-6 shadow-md">
+            <div className="space-y-5">
+              <h2 className="text-2xl font-medium text-white tracking-tight">
+                What I Focus On
+              </h2>
+
+              <ul className="space-y-4">
+                {focusPillars.map((pillar) => (
+                  <li key={pillar.title} className="flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-amber-400 mt-1 shrink-0" />
+                    <div>
+                      <div className="text-sm font-semibold text-white">{pillar.title}</div>
+                      <p className="text-xs text-[#F8E7C9]/80 leading-relaxed mt-0.5">
+                        {pillar.desc}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-4 border-t border-white/15 flex flex-wrap items-center gap-4 text-xs font-semibold">
+              <Link
+                to="/experience"
+                className="inline-flex items-center gap-1.5 text-amber-300 hover:underline"
+              >
+                <span>Experience &amp; Skills</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                to="/projects"
+                className="inline-flex items-center gap-1.5 text-[#F8E7C9] hover:text-white hover:underline"
+              >
+                <span>View Projects</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
         </section>
 
-        {/* ── Swiss Hairline Education Ledger ── */}
-        <section className="bg-[#fffdf8] border border-[#0a3d2e]/25 shadow-sm">
-          <div className="px-6 py-5 border-b border-[#0a3d2e]/20 flex flex-wrap items-center justify-between gap-3 bg-[#F8E7C9]/45">
-            <div>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#0a3d2e]">
-                03 · Academic Ledger
-              </span>
-              <h2 className="text-2xl font-medium text-[#132a22]">Education & Foundations</h2>
+        {/* ── Clean Education List ── */}
+        <section className="max-w-6xl mx-auto rounded-3xl bg-[#fffdf8]/90 border border-[#0a3d2e]/15 p-7 sm:p-10 shadow-sm space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <GraduationCap className="w-5 h-5 text-[#0a3d2e]" />
+              <h2 className="text-2xl font-medium text-[#132a22] tracking-tight">
+                Education
+              </h2>
             </div>
             <Link
               to="/roadmap"
-              className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider font-semibold text-[#0a3d2e] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0a3d2e] hover:underline"
             >
-              <span>Inspect Full Roadmap</span>
+              <span>Full Roadmap</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="divide-y divide-[#0a3d2e]/15">
-            {educationTimeline.map((edu) => (
+          <div className="divide-y divide-[#0a3d2e]/10">
+            {educationHistory.map((edu) => (
               <div
-                key={edu.code}
-                className="grid grid-cols-1 md:grid-cols-12 gap-4 p-6 items-center hover:bg-[#F8E7C9]/20 transition-colors"
+                key={edu.degree}
+                className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6"
               >
-                <div className="md:col-span-2 flex items-center gap-2 text-xs font-mono text-[#0a3d2e] font-semibold">
-                  <GraduationCap className="w-4 h-4" />
-                  <span>{edu.period}</span>
+                <div>
+                  <h3 className="text-base font-medium text-[#132a22]">{edu.degree}</h3>
+                  <p className="text-xs sm:text-sm text-[#3d5a50] mt-0.5">{edu.focus}</p>
                 </div>
-                <div className="md:col-span-4 text-base font-semibold text-[#132a22]">
-                  {edu.degree}
-                </div>
-                <div className="md:col-span-3 text-xs font-medium text-[#0a3d2e]">{edu.focus}</div>
-                <div className="md:col-span-3 text-xs text-[#3d5a50] leading-relaxed">
-                  {edu.highlight}
-                </div>
+                <span className="text-xs font-medium text-[#0a3d2e] shrink-0">
+                  {edu.period}
+                </span>
               </div>
             ))}
-          </div>
-        </section>
-
-        {/* ── Numbered Studio Capabilities Grid ── */}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#0a3d2e]/20 pb-4">
-            <div>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#0a3d2e]">
-                04 · Studio Capabilities
-              </span>
-              <h2 className="text-3xl font-medium text-[#132a22] mt-1">
-                Design & Engineering Deliverables
-              </h2>
-            </div>
-            <Link
-              to="/experience#skills"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0a3d2e] text-[#F8E7C9] text-xs font-semibold uppercase tracking-wider hover:bg-[#06261d] transition-colors"
-            >
-              <Layers className="w-4 h-4" />
-              <span>Explore Tech Radar</span>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 border border-[#0a3d2e]/25 bg-[#fffdf8] divide-y md:divide-y-0 md:divide-x divide-[#0a3d2e]/20">
-            {serviceCapabilities.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.num} className="p-6 flex flex-col justify-between space-y-6">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs font-mono text-[#0a3d2e]">
-                      <span>{item.num}</span>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <h3 className="text-lg font-semibold text-[#132a22]">{item.title}</h3>
-                    <p className="text-xs text-[#3d5a50] leading-relaxed">{item.desc}</p>
-                  </div>
-
-                  <ul className="space-y-2 pt-4 border-t border-[#0a3d2e]/15">
-                    {item.deliverables.map((del) => (
-                      <li key={del} className="flex items-center gap-2 text-xs text-[#132a22] font-medium">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        <span>{del}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
           </div>
         </section>
       </div>
