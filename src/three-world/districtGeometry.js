@@ -400,32 +400,39 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // Inspired by the Sheikh Zayed Grand Mosque, with original proportions and
  // floral pattern instead of copying that site's commissioned mosaic artworks.
  const p=.65;box(g,'marble',0,p/2,-4,90,p,104);surface(g,0,-4,90,104,p);stairs(g,0,50,24,p,4)
- const hallW=68,hallD=28,hallZ=-35.5,hallH=15.2,front=hallZ+hallD/2
+ const hallW=68,hallD=68,hallZ=-15.5,hallH=15.2,front=hallZ+hallD/2
  // Separate walls, floor and ceiling: the former solid box made the hall
  // inaccessible. Use matching pedestrian collision strips, not a full footprint.
- const back=hallZ-hallD/2,wall=.65,entry=6.0
+ const back=hallZ-hallD/2,wall=.65
  const white=mat('mosqueWhite');white.roughness=.24;white.metalness=.06
  const trim=mat('mosqueTrim');trim.roughness=.31
  const gold=mat('mosqueGold');gold.roughness=.28;gold.metalness=.52
  const crystal=mat('mosqueCrystal');crystal.roughness=.22;crystal.emissive.setHex(0xffd7a0);crystal.emissiveIntensity=.25
  const wallBox=(x,z,w,d)=>{box(g,'mosqueWhite',x,p+hallH/2,z,w,hallH,d);block(g,x,z,w,d)}
  wallBox(0,back,hallW,wall)
- for(const side of [-1,1]){
-  wallBox(side*(hallW/2-wall/2),hallZ,wall,hallD)
-  const span=(hallW-entry)/2
-  wallBox(side*(entry/2+span/2),front,span,wall)
+ for(const side of [-1,1])wallBox(side*(hallW/2-wall/2),hallZ,wall,hallD)
+ // All nine facade arches are genuine passages. Build solid piers and
+ // a continuous upper spandrel with shaped openings, not inset glass.
+ const openings=Array.from({length:9},(_,i)=>({x:(i-4)*7,w:i===4?6.5:5.25,h:i===4?12.3:9.8}))
+ let edge=-hallW/2
+ for(const {x,w,h} of openings){
+  const l=x-w/2,r=x+w/2,span=l-edge
+  if(span>0)wallBox(edge+span/2,front,span,wall)
+  const shoulder=h*.58,shape=new THREE.Shape()
+  shape.moveTo(-w/2,shoulder);shape.quadraticCurveTo(-w/2,h*.84,0,h);shape.quadraticCurveTo(w/2,h*.84,w/2,shoulder);shape.lineTo(w/2,hallH);shape.lineTo(-w/2,hallH);shape.closePath()
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:wall,bevelEnabled:false,curveSegments:12});geometries.push(geo);add(g,geo,'mosqueWhite',x,p,front-wall/2,1,1,1)
+  edge=r
  }
- box(g,'mosqueWhite',0,p+11.95,front,entry,6.5,wall)
- box(g,'mosqueWhite',0,p+hallH-.20,hallZ,hallW,.40,hallD)
+ wallBox((edge+hallW/2)/2,front,hallW/2-edge,wall)
  districtFootprints.push({...rect(g,0,hallZ,hallW,hallD),h:g.position.y+p+hallH})
  // Authored blue carpet, large central floral medallion with small repeats.
  // Single texture on the walkable floor, no imported pattern or tile images.
  const carpet=mat('mosqueCarpet');carpet.roughness=.98
  if(typeof document!=='undefined'){
-  const c=document.createElement('canvas');c.width=2048;c.height=896
+  const c=document.createElement('canvas');c.width=2048;c.height=2048
   const ctx=c.getContext('2d')
   if(ctx?.fillRect){
-   ctx.fillStyle='#348aad';ctx.fillRect(0,0,c.width,c.height)
+   ctx.scale(1,2048/896);ctx.fillStyle='#348aad';ctx.fillRect(0,0,2048,896)
    function flower(x,y,r,petals,fill,stroke){
     ctx.save();ctx.translate(x,y);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=2
     for(let i=0;i<petals;i++){ctx.rotate(Math.PI*2/petals);ctx.beginPath();ctx.ellipse(0,r*.55,r*.23,r*.48,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
@@ -446,12 +453,12 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  surface(g,0,hallZ,hallW-1.4,hallD-1.4,p+.045)
  // Marble column bases, glossy white tapered shafts and delicate gold collars.
  const colGeo=new THREE.CylinderGeometry(.85,1,1,12);geometries.push(colGeo)
- for(const z of [hallZ-7,hallZ+7])for(const x of [-24,-12,12,24]){
+ for(const dz of [-25.5,-8.5,8.5,25.5])for(const x of [-25.5,-8.5,8.5,25.5]){const z=hallZ+dz;
   box(g,'mosqueWhite',x,p+.16,z,1.75,.32,1.75)
   pillar(g,'mosqueTrim',x,p+.42,z,.82,.32)
-  add(g,colGeo,'mosqueWhite',x,p+6.8,z,.68,12.5,.68)
-  for(const y of [p+1.1,p+3.5,p+12.7])pillar(g,'mosqueGold',x,y,z,.71,.10)
-  box(g,'mosqueWhite',x,p+13.2,z,1.25,.56,1.25)
+  add(g,colGeo,'mosqueWhite',x,p+7.55,z,.68,14.0,.68)
+  for(const y of [p+1.1,p+3.5,p+14.45])pillar(g,'mosqueGold',x,y,z,.71,.10)
+  box(g,'mosqueWhite',x,p+14.92,z,1.25,.56,1.25)
   for(let i=0;i<4;i++){const a=i*Math.PI/2;add(g,unitBox,'mosqueTrim',x+Math.sin(a)*.64,p+1.65,z+Math.cos(a)*.64,.34,.52,.06,0,a)}
   block(g,x,z,1.75,1.75)
  }
@@ -487,28 +494,42 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   const x=Math.cos(a)*4.1,z=hallZ+Math.sin(a)*4.1
   add(g,gem,'mosqueCrystal',x,p+11.3,z,.12,.28,.12)
  }
- for(let i=0;i<6;i++){const a=i*Math.PI/3;pillar(g,'mosqueGold',Math.cos(a)*3.4,p+13.0,hallZ+Math.sin(a)*3.4,.025,3.7)}
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;pillar(g,'mosqueGold',Math.cos(a)*3.4,p+13.0,hallZ+Math.sin(a)*3.4,.025,3.7);add(g,unitBox,'mosqueGold',Math.cos(a)*1.7,p+14.85,hallZ+Math.sin(a)*1.7,.05,.05,3.4,0,Math.PI/2-a)}
  // Bright ceiling panels and framed wall bands retain white marble contrast.
- for(const z of [hallZ-9,hallZ+9])for(const x of [-28,-19,-8,8,19,28])box(g,'mosqueCrystal',x,p+14.85,z,3.1,.13,.45)
+ for(const z of [hallZ-30,hallZ+30])for(const x of [-16,0,16])box(g,'mosqueCrystal',x,p+14.85,z,3.1,.13,.45)
  for(const side of [-1,1]){box(g,'mosqueGold',side*(hallW/2-.76),p+5.2,hallZ,.055,.09,hallD-1);box(g,'mosqueGold',side*(hallW/2-.76),p+11.8,hallZ,.055,.09,hallD-1)}
 
- for(const side of [-1,1]){box(g,'ivory',side*(hallW/2-.4),p+hallH*.92,hallZ,1.25,.75,hallD+.55);for(let i=0;i<5;i++){const z=hallZ-11+i*5.5;box(g,'ivory',side*(hallW/2+.05),p+7,z,.18,11,.66);box(g,'mosqueBlue',side*(hallW/2+.1),p+9.1,z,.15,3.9,1.7)}}
- const profile=[[0,0],[.86,0],[.94,.10],[1.05,.24],[1.09,.41],[1.01,.58],[.80,.79],[.49,.99],[.20,1.17],[.07,1.25],[0,1.30]]
+ for(const side of [-1,1]){box(g,'ivory',side*(hallW/2-.4),p+hallH*.92,hallZ,1.25,.75,hallD+.55);for(let i=0;i<5;i++){const z=hallZ-27.2+i*13.6;box(g,'ivory',side*(hallW/2+.05),p+7,z,.18,11,.66);box(g,'mosqueBlue',side*(hallW/2+.1),p+9.1,z,.15,3.9,1.7)}}
+ const profile=[[.86,0],[.94,.10],[1.05,.24],[1.09,.41],[1.01,.58],[.80,.79],[.49,.99],[.20,1.17],[.07,1.25],[0,1.30]]
  const domeGeos=new Map(),crescentGeo=new THREE.TorusGeometry(.38,.075,5,12,Math.PI*1.58);geometries.push(crescentGeo)
- function dome(x,z,r,level,drumH=1.75){const radius=r*.86;pillar(g,'ivory',x,level+drumH/2,z,radius,drumH);for(let i=0;i<12;i++){const t=i*Math.PI/6;add(g,unitBox,'mosqueBlue',x+Math.cos(t)*(radius+.026),level+drumH*.54,z+Math.sin(t)*(radius+.026),.08,drumH*.49,r*.12,0,-t)}pillar(g,'marble',x,level+drumH-.05,z,radius+.16,.24)
-  if(!domeGeos.has(r)){const geo=new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*r)),r>6?28:14);geometries.push(geo);domeGeos.set(r,geo)}add(g,domeGeos.get(r),'marble',x,level+drumH,z,1,1,1)
+ // Hollow dome/drum shells have no disk on the bottom. The white inner
+ // surface is lit and visible from the prayer hall through the roof aperture.
+ const drumGeo=new THREE.CylinderGeometry(1,1,1,32,1,true);geometries.push(drumGeo)
+ const corniceGeo=new THREE.TorusGeometry(1,.025,6,32);geometries.push(corniceGeo)
+ white.side=THREE.DoubleSide
+ const domes=[{x:0,z:hallZ,r:12.4,h:3},...[-1,1].flatMap(sx=>[-1,1].map(sz=>({x:sx*19,z:hallZ+sz*19,r:8.3,h:2.35})))]
+ function dome(x,z,r,level,drumH=1.75){const radius=r*.86
+  add(g,drumGeo,'mosqueWhite',x,level+drumH/2,z,radius,drumH,radius)
+  for(const yy of [level+.06,level+drumH-.07])add(g,corniceGeo,'mosqueTrim',x,yy,z,radius,radius,1,Math.PI/2)
+  for(let i=0;i<12;i++){const t=i*Math.PI/6;add(g,unitBox,'mosqueBlue',x+Math.cos(t)*(radius+.026),level+drumH*.54,z+Math.sin(t)*(radius+.026),.055,drumH*.49,r*.105,0,-t)}
+  if(!domeGeos.has(r)){const geo=new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*r)),r>6?40:16);geometries.push(geo);domeGeos.set(r,geo)}
+  add(g,domeGeos.get(r),'mosqueWhite',x,level+drumH,z,1,1,1)
   const crown=level+drumH+r*1.30;pillar(g,'bronze',x,crown+.28,z,.075,.56);round(g,'bronze',x,crown+.35,z,.18,.20,.18);add(g,crescentGeo,'bronze',x,crown+.86,z,r>6?1.25:.70,r>6?1.25:.70,r>6?1.25:.70,0,0,-Math.PI*.76)
  }
- // Main tall central dome and matching two flanking domes, with windowed drums.
- dome(0,hallZ-1,12.4,p+hallH,3.0);for(const side of [-1,1]){dome(side*22,hallZ,8.3,p+hallH,2.35);for(const z of [-47,-24])dome(side*30,z,3.25,p+hallH,1.0)}
- box(g,'ivory',0,p+hallH-.22,hallZ,hallW+.75,.52,hallD+.75);box(g,'marble',0,p+hallH+.15,hallZ,hallW+.4,.23,hallD+.4)
- // Recessed central arch, a wide projecting entry canopy and a repeating
- // sequence of smaller tall arches with colored inset panels.
- for(let i=-4;i<=4;i++){const x=i*7.0,w=i===0?6.5:5.25,h=i===0?12.3:9.8;if(i!==0)box(g,'mosqueBlue',x,p+h*.45,front+.39,w*.80,h*.75,.10);arch(g,x,p,front+.16,w,h,.36,'ivory');for(const side of [-1,1])box(g,'bronze',x+side*w*.47,p+h*.40,front+.59,.10,h*.79,.08)}
+ // Cut the real circular openings into one continuous roof deck.
+ const roofShape=new THREE.Shape(),hw=hallW/2+.4,hd=hallD/2+.4
+ roofShape.moveTo(-hw,-hd);roofShape.lineTo(hw,-hd);roofShape.lineTo(hw,hd);roofShape.lineTo(-hw,hd);roofShape.closePath()
+ for(const d of domes){const hole=new THREE.Path();hole.absarc(d.x,-(d.z-hallZ),d.r*.86-.12,0,Math.PI*2,true);roofShape.holes.push(hole)}
+ const roofGeo=new THREE.ExtrudeGeometry(roofShape,{depth:.40,bevelEnabled:false,curveSegments:32});roofGeo.name='Prayer hall roof with five open dome apertures';geometries.push(roofGeo)
+ add(g,roofGeo,'mosqueWhite',0,p+hallH-.40,hallZ,1,1,1,-Math.PI/2)
+ for(const d of domes)dome(d.x,d.z,d.r,p+hallH,d.h)
+ // Connect the existing chandelier to the dome crown with real suspension.
+ pillar(g,'mosqueGold',0,p+(hallH+3+12.4*1.30+14.85)/2,hallZ,.065,hallH+3+12.4*1.30-14.85)
+ for(const {x,w,h} of openings){arch(g,x,p,front+.32,w,h,.36,'mosqueWhite');for(const side of [-1,1])box(g,'mosqueGold',x+side*w*.49,p+h*.40,front+.70,.09,h*.79,.08)}
  box(g,'marble',0,p+13.9,front+.5,hallW+.8,.56,1.35);box(g,'bronze',0,p+13.47,front+1.14,hallW*.93,.09,.08);box(g,'ivory',0,p+12.38,front+.52,7.2,.52,.95)
  // Each side gallery is accessible. A line of colonnades looks into the
  // courtyard, with no full solid collision wall blocking the entrance.
- const arcadeStart=-15,arcadeEnd=41,bays=10,bay=(arcadeEnd-arcadeStart)/bays
+ const arcadeStart=20,arcadeEnd=41,bays=4,bay=(arcadeEnd-arcadeStart)/bays
  for(const side of [-1,1]){
   const x=side*36.2,innerX=x-side*3.7,outerX=x+side*3.7,heading=side*Math.PI/2
   box(g,'marble',x,p+6.4,(arcadeStart+arcadeEnd)/2,8.1,.54,arcadeEnd-arcadeStart+.8);box(g,'ivory',x,p+6.78,(arcadeStart+arcadeEnd)/2,8.4,.24,arcadeEnd-arcadeStart+1.1)
@@ -527,10 +548,10 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // All art is original procedural geometry, flat enough for walking.
  const petal=new THREE.CircleGeometry(1,12);geometries.push(petal)
  function ellipse(x,z,rx,rz,color,yaw=0){add(g,petal,color,x,p+.024,z,rx,rz,1,-Math.PI/2,0,yaw)}
- for(let i=0;i<7;i++)for(const side of [-1,1]){const z=-14+i*8.3,x=side*(21.3+2.1*Math.sin(i*.88)),c='mosqueInlay';for(let k=0;k<8;k++){const a=k*Math.PI/4;ellipse(x+Math.cos(a)*.64,z+Math.sin(a)*.64,.35,.71,k%2?'mosquePetal':'mosqueBlue',a)}ellipse(x,z,.25,.25,'bronze');for(let k=0;k<7;k++){const t=k/7,xx=side*(21.3+2.1*Math.sin((i+t)*.88)),zz=z+(t*8.3);ellipse(xx,zz,.095,.73,c,side*.14*Math.cos(i));if(k%2===0)ellipse(xx+side*.49,zz,.24,.54,c,side*.66)}}
+ for(let i=0;i<7;i++)for(const side of [-1,1]){const z=21+i*3.1,x=side*(21.3+2.1*Math.sin(i*.88)),c='mosqueInlay';for(let k=0;k<8;k++){const a=k*Math.PI/4;ellipse(x+Math.cos(a)*.64,z+Math.sin(a)*.64,.35,.71,k%2?'mosquePetal':'mosqueBlue',a)}ellipse(x,z,.25,.25,'bronze');for(let k=0;k<7;k++){const t=k/7,xx=side*(21.3+2.1*Math.sin((i+t)*.88)),zz=z+(t*3.1);ellipse(xx,zz,.095,.73,c,side*.14*Math.cos(i));if(k%2===0)ellipse(xx+side*.49,zz,.24,.54,c,side*.66)}}
  // Pale fine-pattern stone joints across the open court stay nearly flush.
- for(let x=-29;x<=29;x+=4.2)box(g,'ivory',x,p+.009,11.6,.035,.015,56.7)
- for(let z=-16;z<=40;z+=4.2)box(g,'ivory',0,p+.009,z,58.5,.015,.035)
+ for(let x=-29;x<=29;x+=4.2)box(g,'ivory',x,p+.009,32,.035,.015,26)
+ for(let z=20;z<=46;z+=4.2)box(g,'ivory',0,p+.009,z,58.5,.015,.035)
  for(const side of [-1,1]){garden(g,side*50,10,4.3,68);bench(g,side*27,44)}
  // Architectural precinct entry: two grounded marble piers with a
  // continuous overhead lintel. The name board is fixed above the opening,

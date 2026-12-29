@@ -134,8 +134,17 @@ export function createTempleAttire(model){
   if(head!==undefined&&hair){
     const bounds=new THREE.Box3(),point=new THREE.Vector3(),hp=hair.geometry.attributes.position
     for(let i=0;i<hp.count;i++){hair.getVertexPosition(i,point);hair.localToWorld(point);bounds.expandByPoint(point)}
-    const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3())
-    const rx=size.x/2+.007,rz=size.z/2+.007,bottom=bounds.min.y+size.y*.15,top=bounds.max.y+.012
+    // Sideburns extend down near the jaw and are not a hat-sizing reference.
+    // Fit only the crown above the eyebrows/glasses, then skin to Head.
+    const faceTop=new THREE.Box3()
+    for(const mesh of all.filter(o=>/Eyebrows|eyeglass frames/i.test(o.material.name))){
+      for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,point);mesh.localToWorld(point);faceTop.expandByPoint(point)}
+    }
+    const bottom=Math.max(bounds.max.y-.084,faceTop.max.y+.031),top=bounds.max.y+.012
+    const crown=new THREE.Box3()
+    for(let i=0;i<hp.count;i++){hair.getVertexPosition(i,point);hair.localToWorld(point);if(point.y>=bottom-.012)crown.expandByPoint(point)}
+    const center=crown.getCenter(new THREE.Vector3()),size=crown.getSize(new THREE.Vector3())
+    const rx=size.x/2+.009,rz=size.z/2+.009
     const profile=[[1,0],[1,.14],[.99,.82],[.94,.97],[.70,1],[.35,1.014],[0,1.017]]
     cap=make('Mosque rounded prayer cap',capMat,(v,q)=>rings(v,q,profile.length,48,(t,u)=>{
       const [r,h]=profile[Math.round(t*(profile.length-1))],a=u*Math.PI*2

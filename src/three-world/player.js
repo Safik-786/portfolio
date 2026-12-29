@@ -126,7 +126,7 @@ export function makePlayer() {
   part(fallback,skin,0,1.58,0,.25,.29,.24)
   part(fallback,hair,0,1.73,-.015,.27,.13,.26)
   const fallbackCap=makeCap();fallbackCap.scale.setScalar(.51);fallbackCap.position.set(0,1.735,-.015);fallback.add(fallbackCap)
-  const prayerCap=new THREE.Mesh(new RoundedBoxGeometry(.278,.105,.27,5,.045),mat(0xfcfcf8));prayerCap.position.set(0,1.735,-.015);prayerCap.visible=false;fallback.add(prayerCap)
+  const prayerCap=new THREE.Mesh(new RoundedBoxGeometry(.278,.078,.27,5,.026),mat(0xfcfcf8));prayerCap.position.set(0,1.79,-.015);prayerCap.visible=false;fallback.add(prayerCap)
   const fallbackKurta=part(fallback,shirt,0,.91,0,.43,.49,.25);fallbackKurta.visible=false
   const limbs=[]
   for(const side of [-1,1]){
