@@ -1,4 +1,4 @@
-import {REGIONAL_RAIL_CENTERLINE,REGIONAL_RAIL_PASSENGER_STATIONS} from './regional/regionalRailwayRoute.js'
+import OdishaOverview from './OdishaOverview.jsx'
 import {searchMetroDestinations} from './metroFareGate.js'
 import {useState,createElement} from 'react'
 import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble} from 'lucide-react'
@@ -17,11 +17,11 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
  const t=transport,route=t.stations??[],ticketMatches=searchMetroDestinations(route,t.stationId,ticketQuery)
  const liftAction=t.nearLift?t.liftCanEnter?<button className={primary} onClick={()=>commands.current?.metroEnterLift()}><DoorOpen size={16}/>Enter lift</button>:t.liftCalling?<div role="status" className={button+' tabular-nums text-[#e9c78b]'}><ArrowUpDown size={15}/>Lift arriving · {t.liftEta}s</div>:<button className={primary} onClick={()=>commands.current?.metroCallLift()}><ArrowUpDown size={16}/>Call lift</button>:null
  if(t.zone==='intercity'){
-  const points=REGIONAL_RAIL_CENTERLINE,minX=Math.min(...points.map(p=>p.x))-1800,maxX=Math.max(...points.map(p=>p.x))+1800,minZ=Math.min(...points.map(p=>p.z))-1800,maxZ=Math.max(...points.map(p=>p.z))+1800,map=t.intercityMap
+  const map=t.intercityMap??{x:0,z:0}
   return <>
   <button aria-label={railMapOpen?'Close railway map':'Expand railway map'} onClick={()=>setRailMapOpen(v=>!v)} className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(railMapOpen?'w-[min(86vw,370px)]':'w-[clamp(82px,18vw,125px)]')}>
-   <svg viewBox={[minX,minZ,maxX-minX,maxZ-minZ].join(' ')} className={railMapOpen?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}><polyline points={points.map(p=>p.x+','+p.z).join(' ')} fill="none" stroke="#e9c78b" strokeWidth="700" strokeLinejoin="round"/>{REGIONAL_RAIL_PASSENGER_STATIONS.map(st=><g key={st.code}><circle cx={st.x} cy={st.z} r="650" fill="#f8e7c9"/>{railMapOpen&&<text x={st.x+1000} y={st.z+350} fontSize="950" fill="#f8e7c9">{st.code}</text>}</g>)}{map&&<circle cx={map.x} cy={map.z} r="1200" fill="#41c5f2" stroke="#fff" strokeWidth="300"/>}</svg>
-   <div className="text-[10px] text-[#f8e7c9]">Puri ↔ BBS</div>
+   <OdishaOverview position={map} mode="rail" compact={!railMapOpen} className={railMapOpen?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}/>
+   <div className="text-[10px] text-[#f8e7c9]">Puri ↔ BBS</div>{railMapOpen&&<div className="text-[9px] text-white/65">Road · Rail · Helipad<br/>© OpenStreetMap contributors</div>}
   </button>
   <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[75vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17}/><span>{t.intercityType==='blue'?'Blue Sleeper Express':'Vande Bharat Express'}</span>{!t.intercityFoot&&<strong>{t.intercitySpeed} km/h</strong>}</div>
   {!t.intercityFoot&&<div className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 w-[min(78vw,320px)] -translate-x-1/2 p-2 text-xs'}><div className="flex justify-between"><span>{t.intercityStation??t.intercityDestination}</span><strong>{(t.intercityDistance/1000).toFixed(1)} / {(t.intercityTotal/1000).toFixed(1)} km</strong></div><div className="mt-1 h-1.5 overflow-hidden rounded bg-white/15"><div className="h-full rounded bg-[#e9c78b]" style={{width:Math.min(100,t.intercityDistance/Math.max(1,t.intercityTotal)*100)+'%'}}/></div></div>}
