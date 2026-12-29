@@ -6,14 +6,14 @@ import {Navigation,Building2,LocateFixed} from 'lucide-react'
 const pts=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat()
-export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false}){
+export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null}){
  const [expanded,setExpanded]=useState(false),[destination,setDestination]=useState(null)
  const x=location.x??0,z=location.z??30,heading=location.heading??0
  const routeX=Math.round(x/8)*8,routeZ=Math.round(z/8)*8
  const route=useMemo(()=>destination?planDrivingRoute({x:routeX,z:routeZ},destination):null,[destination,routeX,routeZ])
  const at=[Math.max(-670,Math.min(670,x)),Math.max(-704,Math.min(132,z))]
- return <><div className={`pointer-events-auto absolute left-[max(.65rem,env(safe-area-inset-left))] z-20 overflow-hidden rounded-xl border border-white/25 bg-[#122a24]/90 shadow-xl backdrop-blur-sm ${mobile?"top-[max(.55rem,env(safe-area-inset-top))] w-[clamp(100px,17vw,148px)]":"top-[max(4.1rem,env(safe-area-inset-top))] w-[clamp(126px,19vw,195px)]"}`} aria-label="Saffix Tower city minimap">
-  <div className="flex items-center justify-center gap-1 border-b border-white/15 px-1 py-1 text-[10px] font-semibold leading-none text-[#f8e7c9]"><Navigation size={10}/> Saffix Tower</div>
+ return <><div className={`pointer-events-auto absolute left-[max(.65rem,env(safe-area-inset-left))] z-20 overflow-hidden rounded-xl border border-white/25 bg-[#122a24]/90 shadow-xl backdrop-blur-sm ${compact?"top-[max(.65rem,env(safe-area-inset-top))] w-[clamp(66px,17vw,98px)] sm:w-[116px]":mobile?"top-[max(.55rem,env(safe-area-inset-top))] w-[clamp(100px,17vw,148px)]":"top-[max(4.1rem,env(safe-area-inset-top))] w-[clamp(126px,19vw,195px)]"}`} aria-label="Saffix Tower city minimap">
+  {!compact&&<div className="flex items-center justify-center gap-1 border-b border-white/15 px-1 py-1 text-[10px] font-semibold leading-none text-[#f8e7c9]"><Navigation size={10}/> Saffix Tower</div>}
   <button type="button" className="block w-full" aria-label="Expand city map" aria-expanded={expanded} onClick={()=>setExpanded(true)}><svg viewBox="-700 -730 1400 875" className={mobile?"block w-full max-h-[21dvh]":"block w-full"} aria-label="Map of the road network, Puri Golden Beach, tower and player">
    <rect x="-700" y="-730" width="1400" height="875" fill="#39534b"/>
    <rect x="-700" y="75" width="1400" height="70" fill="#2b737e"/>
@@ -29,10 +29,10 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    {route&&<><path d={routeSvgPath(route)} fill="none" stroke="#133b52" strokeWidth="24" strokeLinejoin="round" strokeLinecap="round"/><path d={routeSvgPath(route)} fill="none" stroke="#55c7ff" strokeWidth="13" strokeLinejoin="round" strokeLinecap="round"/><circle cx={destination.x} cy={destination.z} r="24" fill="#55c7ff" stroke="white" strokeWidth="5"/></>}
    <g transform={'translate('+at[0]+' '+at[1]+') rotate('+(180-heading*180/Math.PI)+')'}><circle r="38" stroke="#f8ffff" strokeWidth="6" fill="#069ec1" opacity=".78"/><path d="M0 -43L25 34L0 15L-25 34Z" fill="#fff" stroke="#073d4b" strokeWidth="6" strokeLinejoin="round"/></g>
   </svg></button>
-  <div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">{destination?(route?(route.length/1000).toFixed(2)+' km · '+destination.name:'Route unavailable'):'Puri Golden Beach'}</div>
+  {!compact&&<><div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">{destination?(route?(route.length/1000).toFixed(2)+' km · '+destination.name:'Route unavailable'):'Puri Golden Beach'}</div>
   <div className="grid grid-cols-2 divide-x divide-white/20 border-t border-white/20">
    <button type="button" aria-label="Return to tower" title="Return to tower" disabled={disabled} className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10 disabled:opacity-50" onClick={returnToTower}><Building2 size={16}/></button>
    <button type="button" aria-label="Look at tower" title="Look at tower" className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10" onClick={lookAtTower}><LocateFixed size={16}/></button>
   </div>
- </div><CityMap open={expanded} onClose={()=>setExpanded(false)} location={location} destination={destination} route={route} onDestination={setDestination}/></>
+ </>}</div><CityMap currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={location} destination={destination} route={route} onDestination={setDestination}/></>
 }

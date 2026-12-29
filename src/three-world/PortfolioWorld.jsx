@@ -3,7 +3,7 @@ import OrientationPrompt from './OrientationPrompt.jsx'
 import LocationPicker from './LocationPicker.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation, Settings } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
@@ -18,6 +18,7 @@ const isTouchDevice=()=>window.matchMedia('(pointer: coarse)').matches||window.i
 const isPortrait=()=>window.matchMedia('(orientation: portrait)').matches
 const button='rounded-lg border border-white/15 bg-[#122a24]/95 px-3 py-2 text-xs font-semibold text-white hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9] disabled:opacity-50'
 const card='rounded-xl border border-white/15 bg-[#122a24]/95 shadow-xl backdrop-blur-sm'
+const topMenuRow='flex h-[clamp(32px,9dvh,42px)] w-full items-center gap-2 rounded-md px-2.5 text-left text-xs text-[#f8e7c9] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f8e7c9] disabled:opacity-40 [&>svg]:size-[18px] [&>svg]:shrink-0'
 const accent='rounded-lg bg-[#e9c78b] px-4 py-2 text-sm font-semibold text-[#122a24] hover:bg-[#f8e7c9] focus-visible:outline-2 focus-visible:outline-white'
 
 export default function PortfolioWorld() {
@@ -32,6 +33,14 @@ export default function PortfolioWorld() {
   const transportArea=Boolean(transport.zone),transportRiding=['train','jet','lift'].includes(transport.zone)
   const vehicleActive=beach.riding||beach.driving||beach.helicopter||transportRiding
   const [soundMuted,setSoundMuted]=useState(false)
+  const [settingsOpen,setSettingsOpen]=useState(false),settingsPanel=useRef(null)
+  useEffect(()=>{
+    if(!settingsOpen)return
+    const outside=e=>{if(settingsPanel.current&&!settingsPanel.current.contains(e.target))setSettingsOpen(false)}
+    const key=e=>{if(e.key==='Escape')setSettingsOpen(false)}
+    window.addEventListener('pointerdown',outside);window.addEventListener('keydown',key)
+    return()=>{window.removeEventListener('pointerdown',outside);window.removeEventListener('keydown',key)}
+  },[settingsOpen])
   const toggleAudio=()=>{const next=!soundMuted;setSoundMuted(next);commands.current?.muteAudio(next)}
   const roofFloor=journey.phase==='roof'
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
@@ -145,16 +154,17 @@ export default function PortfolioWorld() {
         {pullDistance>8&&<div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#122a24]/95 px-3 py-1.5 text-xs shadow-lg" style={{transform:'translate(-50%,'+Math.min(44,pullDistance*.6)+'px)'}}><RefreshCw size={14}/>{pullDistance>=52?'Release to reload':'Pull to reload'}</div>}
       </div>}
       <header className={mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5"}>
-        {!transportArea&&!vehicleActive&&!(mobile&&beach.outside)&&<div className={card+(mobile?' pointer-events-auto flex max-w-[34vw] items-center gap-1.5 px-2 py-1.5':' pointer-events-auto flex items-center gap-3 px-3 py-2 sm:px-5 sm:py-3')}>
-          <Compass size={mobile?16:22} className="shrink-0 text-[#e9c78b]"/><div className="min-w-0"><p className={mobile?"hidden":"text-[9px] uppercase tracking-[.18em] text-[#e9c78b]"}>Safik Mahammad · 3D Studio</p><h1 className={mobile?"truncate font-serif text-xs":"font-serif text-sm sm:text-lg"}>{room.name}</h1></div>
-        </div>}
-        <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
-          <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.vehicleBusy||journey.moving}/>
-          <button type="button" className={button+' !px-2'} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted} title={soundMuted?"Sound off":"Sound on"}>{soundMuted?<VolumeX size={mobile?15:18}/>:<Volume2 size={mobile?15:18}/>}</button>
-          {mobile&&<button type="button" className={button+' !px-2'} onClick={reload} aria-label="Reload 3D" title="Reload 3D"><RefreshCw size={15}/></button>}
-          <button className={button+' inline-flex'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={18}/></button>
-          <button className={button} onClick={mobile&&!full?landscape:fullscreen} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize size={17}/>:<Maximize size={17}/>}</button>
-          <Link className={button+' flex items-center gap-1.5'} aria-label="Return to classic portfolio" title="Classic portfolio" to="/"><ArrowLeft size={14}/>{!vehicleActive&&!mobile&&"Classic"}</Link>
+
+        <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
+          <button type="button" className="grid size-10 place-items-center rounded-lg border border-white/20 bg-[#122a24]/95 text-[#f8e7c9] shadow-md hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
+          {settingsOpen&&<nav id="game-settings-menu" aria-label="Game settings menu" className="absolute right-0 top-full mt-1.5 flex w-[132px] flex-col gap-0.5 rounded-xl border border-white/20 bg-[#122a24]/98 p-1.5 shadow-xl">
+            <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.vehicleBusy||journey.moving} menuRow={topMenuRow}/>
+            <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
+            <button type="button" className={topMenuRow} onClick={reload} aria-label="Reload 3D"><RefreshCw/><span>Reload</span></button>
+            <button type="button" className={topMenuRow} onClick={()=>{setHelp(v=>!v);setSettingsOpen(false)}} aria-label="Controls and settings"><HelpCircle/><span>Help</span></button>
+            <button type="button" className={topMenuRow} onClick={()=>{setSettingsOpen(false);(mobile&&!full?landscape:fullscreen)()}} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize/>:<Maximize/>}<span>{full?'Exit full':'Fullscreen'}</span></button>
+            <Link className={topMenuRow} aria-label="Return to classic portfolio" title="Classic portfolio" to="/"><ArrowLeft/><span>Classic</span></Link>
+          </nav>}
         </div>
       </header>
 
@@ -239,7 +249,7 @@ export default function PortfolioWorld() {
       {ready&&!error&&!transportArea&&roofFloor&&beach.flightAvailable&&!beach.helicopter&&<button type="button" className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'} onClick={()=>commands.current?.mountHeli()}>Board helicopter {!mobile&&<kbd className="rounded border border-black/20 px-1.5 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&beach.helicopter&&mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
       {mobile&&!vehicleActive&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} disabled={!ready}/>}
-      {ready&&!error&&!transportArea&&(beach.outside||beach.helicopter)&&!help&&<CoastalMap mobile={mobile} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
+      {ready&&!error&&!transportArea&&!help&&<CoastalMap mobile={mobile} compact={!beach.outside&&!beach.helicopter} currentPlace={!beach.outside&&!beach.helicopter?room.name+' · '+(journey.floor||'G'):null} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
       {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
       {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.available&&!beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountSki()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Waves size={17}/>Ride {beach.available} jet ski{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
