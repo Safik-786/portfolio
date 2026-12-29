@@ -44,7 +44,7 @@ export default function PortfolioWorld() {
   const toggleAudio=()=>{const next=!soundMuted;setSoundMuted(next);commands.current?.muteAudio(next)}
   const roofFloor=journey.phase==='roof'
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
-  const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false)
+  const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false),[boostRun,setBoostRun]=useState(false)
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
   const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
   const [loadProgress,setLoadProgress]=useState({progress:0,stage:'Loading world engine'})
@@ -140,7 +140,7 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:'100vw',height:mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
@@ -248,7 +248,8 @@ export default function PortfolioWorld() {
       </div>}
       {ready&&!error&&!transportArea&&roofFloor&&beach.flightAvailable&&!beach.helicopter&&<button type="button" className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'} onClick={()=>commands.current?.mountHeli()}>Board helicopter {!mobile&&<kbd className="rounded border border-black/20 px-1.5 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&beach.helicopter&&mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
-      {mobile&&(!vehicleActive||(transport.zone==='lift'&&!transport.liftTransfer))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} disabled={!ready}/>}
+      {boostRun&&!vehicleActive&&!reduced&&!help&&<div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true"><style>{`@keyframes saffix-boost-trail{0%{opacity:0;transform:translateX(-35px) scaleX(.45)}35%{opacity:.44}100%{opacity:0;transform:translateX(35px) scaleX(1.3)}}`}</style>{Array.from({length:8},(_,i)=><span key={i} className="absolute h-px w-[clamp(22px,8vw,105px)] bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{top:(12+i*11)+'%',[i%2?'right':'left']:(i%3)*2+'%',animation:'saffix-boost-trail .62s linear infinite',animationDelay:(i*.11)+'s'}}/>)}</div>}
+      {mobile&&(!vehicleActive||(transport.zone==='lift'&&!transport.liftTransfer))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} boostRun={boostRun} boostDisabled={transport.zone==='lift'} disabled={!ready}/>}
       {ready&&!error&&!transportArea&&!help&&<CoastalMap mobile={mobile} compact={!beach.outside&&!beach.helicopter} currentPlace={!beach.outside&&!beach.helicopter?room.name+' · '+(journey.floor||'G'):null} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
       {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
       {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.available&&!beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountSki()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Waves size={17}/>Ride {beach.available} jet ski{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
