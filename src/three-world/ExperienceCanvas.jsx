@@ -440,7 +440,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       transport=createTransportController({
         scene,player,avatar,vegetation,coastalObstacles:tower.coastalObstacles,skylineFootprints:tower.skylineFootprints??[],
         notify:message=>callbacks.current.onStatus?.(message),stop,restoreWalking,
-        onState:data=>callbacks.current.onTransport?.(data),walkTo:(end,message)=>startGroundWalk(groundRoute(end,transport?.zone==='platform'? .65:1.2),message)
+        onState:data=>callbacks.current.onTransport?.(data),onLiftArrival:()=>worldAudio.arrival(),walkTo:(end,message)=>startGroundWalk(groundRoute(end,transport?.zone==='platform'? .65:1.2),message)
       })
       tower.coastalObstacles.push(...transport.fuelObstacles)
       const teleportTo=id=>{
@@ -471,8 +471,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       }
       const goMetro=()=>{if(isRoofLanding(journey)&&!heli&&!transport.zone)transport.goMetro()}
       commands.current={goMetro,teleportTo,
-       metroBackToRoof:transport.metroBackToRoof,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
-       requestMetroDrive:transport.requestMetroDrive,metroBoard:transport.metroBoard,metroExit:transport.metroExit,metroDoors:transport.metroDoors,transportCamera:transport.toggleCamera,goStationLift:transport.goStationLift,metroEnterLift:transport.metroEnterLift,
+       metroBackToRoof:transport.metroBackToRoof,goTicketMachine:transport.goTicketMachine,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
+       requestMetroDrive:transport.requestMetroDrive,metroBoard:transport.metroBoard,metroExit:transport.metroExit,metroDoors:transport.metroDoors,transportCamera:transport.toggleCamera,goStationLift:transport.goStationLift,metroCallLift:transport.metroCallLift,metroEnterLift:transport.metroEnterLift,
        metroTravelLift:transport.metroTravelLift,metroLeaveLift:transport.metroLeaveLift,goTemple:transport.goTemple,goAirportJet:transport.goAirportJet,mountJet:transport.mountJet,exitJet:transport.exitJet,parkJet:transport.parkJet,
        muteAudio:value=>{engineAudio.setMuted(value);worldAudio.setMuted(value)},goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,toggleConvertibleRoof,goGarage,returnToTower,goHelipad,mountHeli,parkHeli,dismountHeli,switchPilotView,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{touchSprint=on},autoRun:on=>{stopPath();stick.x=stick.y=0;setAutoRun(on)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
       const listen=(t,e,fn,opts)=>{t.addEventListener(e,fn,opts);cleanups.push(()=>t.removeEventListener(e,fn,opts))}
@@ -630,13 +630,13 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         publishBeach()
         const dx=player.x-oldX,dz=player.z-oldZ,actualSpeed=dt>0?Math.hypot(dx,dz)/dt:0
         avatar.root.position.copy(player)
-        if(actualSpeed>.08&&!ride&&!car&&!heli&&!transport.mounted()){
+        if(actualSpeed>.08&&!ride&&!car&&!heli&&(!transport.mounted()||transport.liftTransferring)){
           const desired=Math.atan2(dx,dz)
           avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
         }
         const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride):vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
         avatar.setTempleAttire(templeAttireAt(player.x,player.z,{onFoot:!vehicle&&!seated&&!transport.mounted(),street:transport.zone==='street'||outdoors,wasInside:avatar.templeAttire}))
-        avatar.update(dt,transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
+        avatar.update(dt,transport.liftTransferring?Math.min(actualSpeed,1.6):transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
         const safe=safeCameraDistance(player.x,player.z,yaw,zoom,walkable)

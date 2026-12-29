@@ -172,3 +172,19 @@ test('manual Puri station stop, 10s boarding, close and start, brake overrides d
  until(s,q=>q.phase==='moving'&&q.speed>1,{},10,60,q=>{if(q.phase==='moving')assert.equal(q.doors,0)})
  assert(s.distance>point);stepMetroTransit(s,.1,{brake:1});assert.equal(s.departureAssist,false)
 })
+
+test('lift arrival estimate follows an empty cabin reversal and never permits wrong-floor entry',()=>{
+ const s=makeMetroTransit(()=>1),i=1,l=s.lifts[i]
+ assert.equal(transit.metroLiftEta(s,i,'platform'),null)
+ assert(callMetroLift(s,i,'platform'))
+ const eta=transit.metroLiftEta(s,i,'platform');assert(eta>0)
+ for(let k=0;k<180;k++)stepMetroTransit(s,1/60)
+ assert(transit.metroLiftEta(s,i,'platform')<eta)
+ assert(callMetroLift(s,i,'street'),'empty lift accepts opposite floor call')
+ const reversed=transit.metroLiftEta(s,i,'street');assert(reversed>5)
+ assert.equal(enterMetroLift(s,i,'street'),false)
+ until(s,q=>transit.metroLiftCanEnter(q,i,'street'),{},120)
+ assert.equal(transit.metroLiftEta(s,i,'street'),0)
+ assert.equal(enterMetroLift(s,i,'platform'),false);assert(enterMetroLift(s,i,'street'))
+ assert.equal(callMetroLift(s,i,'platform'),false,'occupied cabin cannot be summoned remotely')
+})

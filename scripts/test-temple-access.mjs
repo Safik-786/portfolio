@@ -11,9 +11,9 @@ const idle={throttle:0,brake:0,steer:0,vertical:0,handbrake:false}
 const step=(dt=.25)=>{time+=dt*1000;t.step(dt,idle,time)}
 t.goMetro();t.metroTicket();t.metroGate();t.metroBoard('heritage',false)
 for(let i=0;i<2400;i++){step();if(ui.canExit&&Math.hypot(player.x-600,player.z-85)<32)break}
-assert.ok(ui.canExit,'metro arrived');t.metroExit();assert.equal(ui.stationId,'heritage');t.goStationLift();for(let i=0;i<120;i++)step()
-t.metroEnterLift();t.metroTravelLift('street');for(let i=0;i<140;i++){step();if(ui.canExitLift)break}
-assert.ok(ui.canExitLift);t.metroLeaveLift();assert.equal(t.zone,'street')
+assert.ok(ui.canExit,'metro arrived');t.metroExit();assert.equal(ui.stationId,'heritage');t.goStationLift();t.metroCallLift();for(let i=0;i<120;i++)step()
+t.metroEnterLift();for(let i=0;i<4;i++)step();t.metroTravelLift('street');for(let i=0;i<140;i++){step();if(ui.canExitLift)break}
+assert.ok(ui.canExitLift);t.metroLeaveLift();for(let i=0;i<4;i++)step();assert.equal(t.zone,'street')
 t.goTemple();
 const [x,z]=DISTRICT_PLACEMENTS.temple
 assert(Math.hypot(player.x-x,player.z-(z+58))<.15,'Temple shortcut routes to public entrance')

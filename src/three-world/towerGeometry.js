@@ -1,3 +1,4 @@
+import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {makeCoastalLandscape} from './coastalLandscape.js'
@@ -184,13 +185,7 @@ export function makeTower(vegetation=null){
  // Reference-inspired large double-door panoramic cabin. Bronze-black
  // portal, warm recessed soffit, vertically jointed satin wall panels,
  // pale stone with subtle linear inlays, and clear rear observation glazing.
- const cabinStone=standard(0xf3eee5,{roughness:.19,metalness:.04})
- const panel=standard(0x494541,{roughness:.56,metalness:.10})
- const darkPanel=standard(0x272724,{roughness:.61,metalness:.15})
- const blackTrim=standard(0x292c30,{roughness:.21,metalness:.94,envMapIntensity:1.5})
- const satinBronze=new THREE.MeshPhysicalMaterial({name:'Satin architectural bronze',color:0x9c7b5d,metalness:1,roughness:.17,envMapIntensity:1.35,clearcoat:.25,clearcoatRoughness:.13,anisotropy:.14})
- const railMat=new THREE.MeshPhysicalMaterial({name:'Polished bronze handrail',color:0xad8c6c,metalness:1,roughness:.115,envMapIntensity:1.45,clearcoat:.22,clearcoatRoughness:.10})
- const warmLight=new THREE.MeshStandardMaterial({color:0xffe2ae,emissive:0xffc47a,emissiveIntensity:2.5,roughness:.4})
+ const {cabinStone,panel,darkPanel,blackTrim,satinBronze,railMat,warmLight}=createLiftFinishes()
  let released=false
  const textureLoader=new THREE.TextureLoader()
  const applyTexture=(mat,key,url,repeat,colorSpace)=>{

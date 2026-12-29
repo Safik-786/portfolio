@@ -136,6 +136,17 @@ function stepLift(lift,dt){
   if(lift.doors===1){lift.phase='open';if(lift.requested===lift.floor)lift.requested=null}
  }
 }
+// Forecast the actual simulation, including closing/reopening doors and
+// an in-flight call reversal. The clone never mutates the real lift.
+export function metroLiftEta(s,index,floor){
+ const lift=s.lifts[index];if(!lift||!validLevel(floor))return null
+ const ready=l=>l.phase==='open'&&l.floor===floor&&l.doors>=1-1e-6
+ if(ready(lift))return 0
+ if(lift.requested!==floor&&lift.target!==floor)return null
+ const copy={...lift},step=1/30
+ for(let i=1;i<=3600;i++){stepLift(copy,step);if(ready(copy))return Math.ceil(i*step-1e-6)}
+ return null
+}
 function trainStep(s,dt,input){
  s.elapsed+=dt
  // Open and close doors only at an exact platform stop.

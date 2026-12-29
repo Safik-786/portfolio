@@ -78,6 +78,11 @@ for(const s of METRO_STATIONS){
  }
  const seatFloorPoints=[stationPoint(s,2.7,-8),stationPoint(s,4.4,5),stationPoint(s,6.8,-20)]
  for(const p of seatFloorPoints){ray.set(new THREE.Vector3(p.x,s.y+.08,p.z),down);ray.far=.16;const hits=ray.intersectObject(g.group,true);assert.ok(hits.length,'solid real station walking floor');near(hits[0].point.y,s.y,.035,'platform surface elevation')}
+ assert.equal(g.platformTickets.length,3);assert.equal(g.streetTickets.length,3)
+ assert(g.liftCabin.getObjectByName('Saffix luxury lift ceiling ring'),'shared luxury ring')
+ metro.setLift(i,0,1);root.updateMatrixWorld(true)
+ for(const d of [...g.landingDoors,...g.cabinDoors])near(d.panel.position.z,d.z+(d.side===1?d.sign*.56:0))
+ metro.setLift(i,.5,1);for(const d of [...g.landingDoors,...g.cabinDoors])near(d.panel.position.z,d.z)
  metro.setLift(i,0,1);root.updateMatrixWorld(true)
  near(world(g.liftMarker).y,g.streetExit.y)
  const h=heightAt(g.streetExit.x,g.streetExit.z)+.085;near(g.streetExit.y,h)
@@ -86,6 +91,7 @@ for(const s of METRO_STATIONS){
  ray.set(new THREE.Vector3(g.lift.x,s.y+.06,g.lift.z),down);ray.far=.12
  assert.equal(ray.intersectObject(g.group,true).length,0,'actual lift opening is not filled by platform')
  metro.setLift(i,1,1);root.updateMatrixWorld(true)
+ for(const d of [...g.landingDoors,...g.cabinDoors])near(d.panel.position.z,d.z+(d.side===-1?d.sign*.56:0))
  near(world(g.liftMarker).y,s.y)
  ray.set(new THREE.Vector3(g.lift.x,s.y+.06,g.lift.z),down)
  assert.ok(ray.intersectObject(g.group,true).length,'real lift cabin floor aligns at platform')
