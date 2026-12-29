@@ -1,0 +1,68 @@
+import * as THREE from 'three'
+import {REGIONAL_RAIL_TILE_COUNT,REGIONAL_RAIL_LENGTH,regionalRailwayTileRange,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles,regionalRailwayAt,REGIONAL_RAIL_STATIONS} from '../regional/regionalRailwayRoute.js'
+import {extendedRailPose} from './intercityJourney.js'
+const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
+const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445}
+function makeMaterials(){return Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]))}
+const point=(d,t,off,y,origin)=>{const p=extendedRailPose(d,t);return new THREE.Vector3(p.x+p.nx*off-origin.x,y,p.z+p.nz*off-origin.z)}
+export function makeRailwayTile(index,materials=makeMaterials()){
+ const {start,end}=regionalRailwayTileRange(index),origin=regionalRailwayAt(start),root=new THREE.Group();root.name='Three track intercity corridor tile '+index;root.userData={index,origin:{x:origin.x,z:origin.z}}
+ // terminal extension of straight rolling-stock length and scenery.
+ const a=index===0?-120:start,b=index===REGIONAL_RAIL_TILE_COUNT-1?end+120:end
+ const box=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),leaf=new THREE.IcosahedronGeometry(1,0),batches=new Map(),dummy=new THREE.Object3D()
+ function append(name,geo,pos,scale,quaternion=new THREE.Quaternion()){
+  const k=name+geo.uuid;if(!batches.has(k))batches.set(k,{name,geo,list:[]})
+  batches.get(k).list.push(new THREE.Matrix4().compose(pos,quaternion,scale))
+ }
+ function strip(name,track,left,right,y0,y1=null,step=4){
+  const n=Math.ceil((b-a)/step),vertices=[],indices=[]
+  for(let i=0;i<=n;i++){const d=a+(b-a)*i/n;for(const [offset,y] of [[left,y0],[right,y1??y0]])vertices.push(...point(d,track,offset,y,origin).toArray());if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,materials[name]);mesh.name=name;root.add(mesh)
+ }
+ function line(name,track,offset,y,w,h){
+  for(let d=a;d<b;d+=4){const u=point(d,track,offset,y,origin),v=point(Math.min(b,d+4),track,offset,y,origin),dir=v.clone().sub(u);append(name,box,u.clone().addScaledVector(dir,.5),new THREE.Vector3(w,h,dir.length()+.035),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().normalize()))}
+ }
+ // Expansive agricultural setting, ballast bed and each rail head.
+ strip('soil',1,-25,25,-.12)
+ for(const side of [-1,1])for(let off=25;off<220;off+=35)strip(['field','green','brown'][Math.floor(seed(index*97+off+side*17)*3)],1,Math.min(side*off,side*(off+35)),Math.max(side*off,side*(off+35)),-.15,null,24)
+ for(const tr of [0,1,2]){
+  strip('ballast',tr,-1.80,1.80,.195)
+  strip('ballast',tr,-2.45,-1.80,-.12,.195);strip('ballast',tr,1.80,2.45,.195,-.12)
+  for(const side of [-1,1]){line('rail',tr,side*.838,.36,.075,.15);line('shine',tr,side*.838,.449,.087,.027)}
+  for(let d=Math.ceil(a/.72)*.72;d<=b;d+=.72){const p=extendedRailPose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading);append('tie',box,new THREE.Vector3(p.x-origin.x,.265,p.z-origin.z),new THREE.Vector3(2.65,.16,.24),q)}
+  line('rail',tr,0,5.55,.025,.025)
+ }
+ for(let d=Math.ceil(a/48)*48;d<=b;d+=48){const l=point(d,0,-3.8,0,origin),r=point(d,2,3.8,0,origin)
+  for(const p of [l,r])append('rail',cyl,p.clone().add(new THREE.Vector3(0,3.8,0)),new THREE.Vector3(.14,7.6,.14))
+  const vec=r.clone().sub(l);append('rail',box,l.clone().addScaledVector(vec,.5).add(new THREE.Vector3(0,7.05,0)),new THREE.Vector3(.12,.13,vec.length()),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),vec.normalize()))
+  for(const tr of [0,1,2])append('rail',box,point(d,tr,0,6.3,origin),new THREE.Vector3(.035,1.5,.035))
+ }
+ for(let d=a+12;d<b;d+=25)for(const side of [-1,1])if(seed(Math.round(d)*31+side)>.2){
+  const p=point(d,1,side*(22+16*seed(Math.round(d)*13+side)),0,origin),s=.8+seed(Math.round(d)*41)*.6
+  append('trunk',cyl,p.clone().add(new THREE.Vector3(0,1.8*s,0)),new THREE.Vector3(.13*s,3.6*s,.13*s));append('leaf',leaf,p.clone().add(new THREE.Vector3(0,4.4*s,0)),new THREE.Vector3(2*s,3*s,2*s))
+ }
+ // Small real-named intermediate station platforms recognizable from the
+ // running train; terminal architecture is handled separately.
+ for(const station of REGIONAL_RAIL_STATIONS.filter(s=>s.passenger&&s.code!=='PURI'&&s.code!=='BBS'&&s.distance>=start&&s.distance<end)){
+  for(const tr of [0,2]){
+   const d=station.distance,p=extendedRailPose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),side=tr===0?-1:1
+   append('tie',box,point(d,tr,side*4.25,.46,origin),new THREE.Vector3(4.7,.92,95),q)
+   append('rail',box,point(d,tr,side*5,4.1,origin),new THREE.Vector3(3.5,.13,50),q)
+   for(let along=-20;along<=20;along+=10)append('rail',cyl,point(d+along,tr,side*5,2.5,origin),new THREE.Vector3(.12,3.1,.12))
+  }
+ }
+ for(const {name,geo,list} of batches.values()){const m=new THREE.InstancedMesh(geo,materials[name],list.length);m.name=name;list.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
+ return root
+}
+export function createRegionalRailStreamer(scene){
+ const group=new THREE.Group();group.name='Regional Puri–Bhubaneswar three-track railway';scene.add(group)
+ const mats=makeMaterials(),tiles=new Map();let origin={x:0,z:0}
+ return {group,get origin(){return origin},get activeTiles(){return [...tiles.keys()]},update(distance,direction=1){
+  origin=regionalRailwayFloatingOrigin(distance)
+  const wanted=desiredRegionalRailwayTiles(distance,{ahead:5,behind:2,direction})
+  for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.traverse(o=>o.geometry?.dispose());tiles.delete(i)}
+  for(const i of wanted)if(!tiles.has(i)){const t=makeRailwayTile(i,mats);group.add(t);tiles.set(i,t)}
+  for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z)}
+  return origin
+ },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>o.geometry?.dispose());for(const m of Object.values(mats))m.dispose();tiles.clear()}}
+}

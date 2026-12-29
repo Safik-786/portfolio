@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {createTransportController} from '../src/three-world/transportController.js'
+import {createRegionalRailRide} from '../src/three-world/intercity/regionalRailRide.js'
+globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
+const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
+let ui={},ride=null,now=0
+const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'railway door or station target walkable '+end);player.x=end[0];player.z=end[1];return true}})
+assert(t.teleportTo('landmark:central'));assert(ui.intercityStation)
+t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},50);assert(ui.intercityNearTrain);t.intercityBoard();t.afterWalk();assert(ride,'physically walked through Vande Bharat door')
+ride.start();const before=ride.getPosition()
+for(let i=0;i<50;i++)ride.update(.1,{forward:1,side:1,orbit:.2})
+assert(ride.journey.state.distance>50);assert(Number.isFinite(ride.getPosition().x))
+for(let i=0;i<2000&&!ride.journey.state.finished;i++)ride.journey.update(.15)
+assert(ride.journey.state.finished);ride.update(.01)
+assert(ride.status().intercityCanExit);ride.requestExit()
+for(let i=0;i<120&&!ride.foot;i++)ride.update(.1)
+assert.equal(ride.foot?.code,'BBS','actual terminal arrival and passenger walks out')
+assert(ride.status().intercityFoot)
+function walkTo(x,z){
+ for(let i=0;i<800;i++){
+  const f=ride.foot,dx=x-f.x,dz=z-f.z;if(Math.hypot(dx,dz)<.12)return
+  const n=Math.hypot(dx,dz);ride.update(.09,{side:dx/n,forward:dz/n,orbit:0})
+ }
+ assert.fail('Bhubaneswar walking path blocked: '+JSON.stringify(ride.foot)+' to '+x+','+z)
+}
+walkTo(ride.foot.x,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(-8.2,-51);walkTo(-8.2,-47.4)
+assert(ride.status().intercityCanReturn,'return train reachable via grade-separated bridge')
+assert(ride.boardReturn());assert.equal(ride.journey.state.trip.direction,-1);ride.start()
+for(let i=0;i<2000&&!ride.journey.state.finished;i++)ride.journey.update(.15)
+assert(ride.journey.state.finished&&ride.journey.state.station.code==='PURI')
+ride.update(.01);ride.requestExit();for(let i=0;i<120&&!ride.foot;i++)ride.update(.1)
+assert.equal(ride.foot?.code,'PURI')
+ride.release();t.release();console.log('Grand Central paid intercity boarding, real mapped Vande Bharat journey, physical Bhubaneswar platform exit PASS')

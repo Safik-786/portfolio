@@ -1,6 +1,7 @@
+import {REGIONAL_RAIL_CENTERLINE,REGIONAL_RAIL_PASSENGER_STATIONS} from './regional/regionalRailwayRoute.js'
 import {searchMetroDestinations} from './metroFareGate.js'
 import {useState,createElement} from 'react'
-import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair} from 'lucide-react'
+import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#142c26]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary='flex items-center justify-center gap-1.5 rounded-lg bg-[#e9c78b] px-3 py-2 text-xs font-semibold text-[#142c26] shadow-md disabled:opacity-40'
@@ -11,10 +12,28 @@ function Hold({Icon,label,k,commands}){
  return <button type="button" aria-label={label} title={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className="flex size-[clamp(48px,8vh,72px)] touch-none items-center justify-center rounded-full border-2 border-white/55 bg-black/40 text-white shadow-lg active:bg-[#e9c78b]/70">{createElement(Icon,{size:32})}</button>
 }
 export default function TransportHud({transport,seatInfo,commands,mobile,hidden}){
- const [selected,setSelected]=useState(''),[ticketQuery,setTicketQuery]=useState('')
+ const [selected,setSelected]=useState(''),[ticketQuery,setTicketQuery]=useState(''),[railMapOpen,setRailMapOpen]=useState(false)
  if(!transport?.zone||hidden)return null
  const t=transport,route=t.stations??[],ticketMatches=searchMetroDestinations(route,t.stationId,ticketQuery)
  const liftAction=t.nearLift?t.liftCanEnter?<button className={primary} onClick={()=>commands.current?.metroEnterLift()}><DoorOpen size={16}/>Enter lift</button>:t.liftCalling?<div role="status" className={button+' tabular-nums text-[#e9c78b]'}><ArrowUpDown size={15}/>Lift arriving · {t.liftEta}s</div>:<button className={primary} onClick={()=>commands.current?.metroCallLift()}><ArrowUpDown size={16}/>Call lift</button>:null
+ if(t.zone==='intercity'){
+  const points=REGIONAL_RAIL_CENTERLINE,minX=Math.min(...points.map(p=>p.x))-1800,maxX=Math.max(...points.map(p=>p.x))+1800,minZ=Math.min(...points.map(p=>p.z))-1800,maxZ=Math.max(...points.map(p=>p.z))+1800,map=t.intercityMap
+  return <>
+  <button aria-label={railMapOpen?'Close railway map':'Expand railway map'} onClick={()=>setRailMapOpen(v=>!v)} className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(railMapOpen?'w-[min(86vw,370px)]':'w-[clamp(82px,18vw,125px)]')}>
+   <svg viewBox={[minX,minZ,maxX-minX,maxZ-minZ].join(' ')} className={railMapOpen?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}><polyline points={points.map(p=>p.x+','+p.z).join(' ')} fill="none" stroke="#e9c78b" strokeWidth="700" strokeLinejoin="round"/>{REGIONAL_RAIL_PASSENGER_STATIONS.map(st=><g key={st.code}><circle cx={st.x} cy={st.z} r="650" fill="#f8e7c9"/>{railMapOpen&&<text x={st.x+1000} y={st.z+350} fontSize="950" fill="#f8e7c9">{st.code}</text>}</g>)}{map&&<circle cx={map.x} cy={map.z} r="1200" fill="#41c5f2" stroke="#fff" strokeWidth="300"/>}</svg>
+   <div className="text-[10px] text-[#f8e7c9]">Puri ↔ BBS</div>
+  </button>
+  <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[75vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17}/><span>{t.intercityType==='blue'?'Blue Sleeper Express':'Vande Bharat Express'}</span>{!t.intercityFoot&&<strong>{t.intercitySpeed} km/h</strong>}</div>
+  {!t.intercityFoot&&<div className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 w-[min(78vw,320px)] -translate-x-1/2 p-2 text-xs'}><div className="flex justify-between"><span>{t.intercityStation??t.intercityDestination}</span><strong>{(t.intercityDistance/1000).toFixed(1)} / {(t.intercityTotal/1000).toFixed(1)} km</strong></div><div className="mt-1 h-1.5 overflow-hidden rounded bg-white/15"><div className="h-full rounded bg-[#e9c78b]" style={{width:Math.min(100,t.intercityDistance/Math.max(1,t.intercityTotal)*100)+'%'}}/></div></div>}
+  <div className="absolute bottom-3 right-3 z-30 flex flex-wrap justify-end gap-2">
+   {t.intercityPhase==='boarding'&&!t.intercityFoot&&<button className={primary} onClick={()=>commands.current?.intercityStart()}><TrainFront size={16}/>Start journey</button>}
+   {t.intercityFurniture&&!t.intercityFoot&&<><button className={button} onClick={()=>commands.current?.intercitySeat()}><Armchair size={16}/>{t.intercitySitting||t.intercitySleeping?'Stand up':'Sit down'}</button>{!t.intercitySitting&&!t.intercitySleeping&&<button className={button} onClick={()=>commands.current?.intercitySleep()}><BedDouble size={16}/>{t.intercityCanSleep?'Sleep':'Recline'}</button>}</>}
+   <button className={button} onClick={()=>commands.current?.intercityCamera()}><Camera size={16}/>{t.intercityViewMode===0?'Passenger view':t.intercityViewMode===1?'Exterior view':'Interior view'}</button>
+   {t.intercityCanExit&&<button className={primary} onClick={()=>commands.current?.intercityExit()} disabled={t.intercityExitRequested}><LogOut size={16}/>{t.intercityExitRequested?'Exiting…':'Exit train'}</button>}
+   {t.intercityCanReturn&&<button className={primary} onClick={()=>commands.current?.intercityReturn()}><TrainFront size={16}/>Board return to Puri</button>}
+   {t.intercityFoot&&t.intercityTerminal==='PURI'&&<button className={primary} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Puri city</button>}
+  </div>
+ </>}
  if(t.zone==='jet'){
   return <>
    <div className={panel+' absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-xs tabular-nums'}><Plane size={17} className="text-[#e9c78b]"/><span>{Math.round(t.speed??0)} <small>km/h</small></span><span>{Math.round(t.altitude??0)} <small>m</small></span><span className="border-l border-white/20 pl-2 uppercase">{t.stage??'Taxi'}</span></div>
@@ -33,6 +52,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   <div role="status" className="mb-2 flex items-center justify-center gap-2 text-sm tabular-nums"><ArrowUpDown className="text-[#e9c78b]" size={17}/>{t.liftTransfer?'Please wait…':t.liftMoving?(t.liftTarget==='platform'?'Platform':'Street')+' · '+(t.liftEta??0)+'s':t.liftFloor==='platform'?'Platform':'Street'}</div>
   <div className="flex justify-center gap-2">{t.liftFloor==='platform'?<button className={button} disabled={t.liftMoving} onClick={()=>commands.current?.metroTravelLift('street')}><ArrowDown size={15}/>Street</button>:<button className={button} disabled={t.liftMoving} onClick={()=>commands.current?.metroTravelLift('platform')}><ArrowUp size={15}/>Platform</button>}<button className={primary} disabled={!t.canExitLift} onClick={()=>commands.current?.metroLeaveLift()}><DoorOpen size={16}/>Exit</button></div></div>
  if(t.zone==='airport'||t.zone==='street')return <>{seatInfo&&<button className={primary+' absolute bottom-[clamp(84px,17vh,144px)] right-3 z-40'} onClick={()=>commands.current?.seatAction()}><Armchair size={16}/>{seatInfo.seated?'Stand up':'Sit down'}</button>}<div className="absolute bottom-4 right-3 z-30 flex flex-wrap justify-end gap-2">
+  {t.intercityStation&&!t.intercityTicket&&(t.intercityNearTicket?<><button className={primary} onClick={()=>commands.current?.buyIntercityTicket('blue')}><Ticket size={16}/>Blue sleeper</button><button className={primary} onClick={()=>commands.current?.buyIntercityTicket('vande')}><Ticket size={16}/>Vande Bharat</button></>:<button className={primary} onClick={()=>commands.current?.goIntercityTickets()}><Ticket size={16}/>Railway tickets</button>)}{t.intercityStation&&t.intercityTicket&&<button className={primary} onClick={()=>t.intercityNearTrain?commands.current?.intercityBoard():commands.current?.goIntercityPlatform()}><TrainFront size={16}/>{t.intercityNearTrain?'Board train':'Platform '+(t.intercityTicket==='blue'?1:2)}</button>}
   {t.stationId==='heritage'&&<button className={primary} onClick={()=>commands.current?.goTemple()}><Navigation size={16}/>Jagannath Temple</button>}
   {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Board jet</button>}
   {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>Private jet</button>}

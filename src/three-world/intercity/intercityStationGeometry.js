@@ -1,9 +1,10 @@
+import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12)
 const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5}
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:.8,metalness:name.toLowerCase().includes('steel')?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
-export function makeIntercityRailYard({name='Grand Central Railway',height=0}={}){
+export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[]
  const mat=n=>{if(!mats.has(n))mats.set(n,material(n));return mats.get(n)}
@@ -61,6 +62,24 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0}={}
   for(const tr of INTERCITY_TRACKS){beam('steel',[x,7.55,tr.z],[x,5.55,tr.z],.035,.035);box('lightSteel',x,5.55,tr.z,5.8,.025,.025)}
  }
  for(const tr of INTERCITY_TRACKS)box('steel',0,5.55,tr.z,120,.025,.028)
+ if(terminal){
+  const modern=name.includes('Bhubaneswar'),facade=modern?'white':'brick',h=10.5
+  box('stone',0,.12,-18,60,.24,28)
+  for(const side of [-1,1]){
+   box(facade,side*29.4,h/2,-18,.7,h,28)
+   box(facade,side*19.7,h/2,-4,20.0,h,.8)
+   box(facade,side*19.7,h/2,-32,20.0,h,.8)
+   box('roofTrim',side*29.4,h+.06,-18,.9,.2,28.6)
+   for(let i=0;i<4;i++)box('steel',side*(12.8+i*4.3),6.9,-3.52,3.5,4.9,.14)
+  }
+  box(facade,0,8.2,-4,19.4,4.6,.8);box(facade,0,8.2,-32,19.4,4.6,.8)
+  box('roof',0,h+.24,-18,60.9,.40,28.7)
+  for(const x of [-9.45,-3.15,3.15,9.45]){box('roofTrim',x,2.8,-4,.52,5.6,.65);box('roofTrim',x,2.8,-32,.52,5.6,.65)}
+  sign(name,0,7.1,-3.52,18,.86)
+  for(const x of [-17,17]){box('wood',x,.75,-26,8,1.5,1.05);sign(x<0?'TICKETS':'WAITING HALL',x,3.0,-27.2,5.8,.7)}
+  for(let x=-21;x<=21;x+=7)box('lamp',x,h-.08,-18,.12,.06,20)
+  sign('PLATFORMS 1–4',0,4.7,-31.5,9,.68,Math.PI)
+ }
  // Grade-separated footbridge over all three running tracks. The stair
  // treads and rail posts are separate solid pieces, not painted steps.
  const b=INTERCITY_BRIDGE
@@ -73,6 +92,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0}={}
  }
  sign('FOOTBRIDGE · PLATFORMS 1–4',b.x,b.height+1.8,b.front-.25,5.7,.66)
  for(const {geo,mat,items,n} of batches.values()){const m=new THREE.InstancedMesh(geo,mat,items.length);m.name=n==='steel'?'Steel rail / grounded structure':n;items.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
+ const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1]]){const model=makeIntercityTrain(type);model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(1,-1);root.add(model.root);trains.push({type,track,model})}}
  root.position.y=height
- return {root,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,release(){root.removeFromParent();for(const m of mats.values())m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,release(){for(const t of trains)t.model.release();root.removeFromParent();for(const m of mats.values())m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }

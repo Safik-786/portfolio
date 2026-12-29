@@ -21,7 +21,7 @@ export function intercityBridgeHeight(x,z){
 }
 export function intercityYardHeight(x,z){
  const bridge=intercityBridgeHeight(x,z);if(bridge!==null)return bridge
- const p=platformAt(x,z);if(p)return p.height;if(z<=-32&&z>=-34.8&&Math.abs(x)<=54.5)return .24+.68*(-32-z)/2.8;return null
+ const p=platformAt(x,z);if(p)return p.height;if(z<=-32&&z>=-34.8&&Math.abs(x)<=54.5)return .24+.68*(-32-z)/2.8;if(z>-32&&z<=-5&&Math.abs(x)<=28)return .24;return null
 }
 export function intercityYardWalkable(x,z,r=.25){
  const b=INTERCITY_BRIDGE
@@ -30,7 +30,7 @@ export function intercityYardWalkable(x,z,r=.25){
  if(x>=b.stairStart-r&&x<=b.stairEnd+r&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)>1.32-r&&Math.abs(z-p.z)<1.44+r))return false
  if(Math.abs(x-b.x)<=b.halfWidth-r&&z>=b.back+r&&z<=b.front-r)return true
  if(intercityBridgeHeight(x,z)!==null&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<=1.32-r))return true
- return !!platformAt(x,z,r)||z>=-34.8-r&&z<=-32+r&&Math.abs(x)<=56-r
+ return !!platformAt(x,z,r)||z>=-34.8-r&&z<=-32+r&&Math.abs(x)<=56-r||z>-32-r&&z<=-5-r&&Math.abs(x)<=28-r
 }
 export function intercityPlatformDoor(track,side=1){
  const line=INTERCITY_TRACKS[track-1];if(!line)return null

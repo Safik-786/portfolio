@@ -15,7 +15,7 @@ export function makeIntercityTrain(type='blue'){
   box(g,'body',x,1.33,z,.105,.82,len);box(g,'accent',x,1.76,z,.112,.10,len);box(g,'body',x,3.23,z,.13,.52,len)
   const n=Math.max(1,Math.floor(len/1.32))
   for(let i=0;i<n;i++){const w=len/n,zz=z0+(i+.5)*w
-   box(g,'black',x,2.45,zz,.112,1.37,w-.11)
+   for(const yy of [1.79,3.11])box(g,'black',x,yy,zz,.112,.065,w-.11);for(const q of [-1,1])box(g,'black',x,2.45,zz+q*(w/2-.07),.112,1.37,.07)
    box(g,'glass',x+side*.061,2.45,zz,.048,1.28,w-.22)
    box(g,'body',x,2.44,zz-w/2,.13,1.48,.11)
    if(classic)for(const yy of [2.12,2.38,2.64])box(g,'steel',x+side*.092,yy,zz,.035,.033,w-.20)
@@ -26,7 +26,7 @@ export function makeIntercityTrain(type='blue'){
   const x=side*INTERCITY_BODY_HALF
   for(const off of [-.88,.88])box(g,'steel',x,2.05,z+off,.13,2.26,.11,true,'Sliding door frame')
   box(g,'steel',x,3.19,z,.13,.13,1.9,true,'Door lintel')
-  for(const dir of [-1,1]){const panel=new THREE.Group(),base=z+dir*.42;panel.position.set(x,0,base);panel.name='Sliding passenger door';g.add(panel);box(panel,'body',0,2.0,0,.105,2.16,.82);box(panel,'glass',side*.059,2.45,0,.045,.77,.64);box(panel,'accent',side*.066,1.40,0,.024,.13,.81);allDoors.push({panel,side,base,dir})}
+  for(const dir of [-1,1]){const panel=new THREE.Group(),base=z+dir*.42;panel.position.set(x,0,base);panel.name='Sliding passenger door';g.add(panel);box(panel,'body',0,1.44,0,.105,1.04,.82);box(panel,'body',0,2.98,0,.105,.26,.82);for(const edge of [-1,1])box(panel,'body',0,2.45,edge*.368,.105,1.0,.084);box(panel,'glass',0,2.45,0,.045,.78,.64);box(panel,'accent',side*.066,1.40,0,.024,.13,.81);allDoors.push({panel,side,base,dir})}
   box(g,'steel',x-side*.035,INTERCITY_FLOOR-.025,z,.30,.07,1.78,'')
  }
  function seats(g,car){
@@ -67,7 +67,16 @@ export function makeIntercityTrain(type='blue'){
     box(body,classic?'body':'accent',0,2.06,end,3.08,2.4,.12,true,'Train end bulkhead')
     box(body,'black',0,2.59,end+side*.07,2.24,1.04,.12,true,'Dark front windscreen')
     for(const x of [-.98,.98])box(body,'lamp',x,1.47,end+side*.13,.32,.28,.08,true,'Headlamp')
-    if(!classic)box(body,'body',0,1.13,end+side*.35,2.70,.48,.72,true,'Streamlined express lower nose')
+    if(!classic){
+     const shell=new THREE.BufferGeometry(),v=[],idx=[],profiles=[[0,1.5,3.45],[.35,1.47,3.12],[.82,1.28,2.65],[1.25,.91,1.95],[1.48,.55,1.42]]
+     for(const [length,w,h] of profiles)for(const [x,y] of [[-w,.85],[w,.85],[w,h-.22],[.72*w,h],[-.72*w,h],[-w,h-.22]])v.push(x,y,end+side*length)
+     for(let j=0;j<profiles.length-1;j++)for(let i=0;i<6;i++){const a=j*6+i,b=j*6+(i+1)%6,c=a+6,d=b+6;if(side>0)idx.push(a,c,b,b,c,d);else idx.push(a,b,c,b,d,c)}
+     const last=(profiles.length-1)*6;for(let i=1;i<5;i++)idx.push(last,last+i,last+i+1)
+     shell.setAttribute('position',new THREE.Float32BufferAttribute(v,3));shell.setIndex(idx);shell.computeVertexNormals();const nose=new THREE.Mesh(shell,m.body);nose.name='Aerodynamic Vande Bharat tapered nose';body.add(nose)
+     const wind=box(body,'black',0,2.77,end+side*.46,2.41,1.02,.10,true,'Sloping panoramic black windshield');wind.rotation.x=side*-.55
+     box(body,'accent',0,1.19,end+side*1.12,2.12,.29,.15,true,'Orange nose accent')
+     for(const xx of [-.55,.55])box(body,'lamp',xx,1.42,end+side*1.43,.42,.16,.075,true,'Express headlamp')
+    }
    }else{
     for(const x of [-1.13,1.13])box(body,'wall',x,2.10,end,.84,2.35,.21,true,'Inter-coach gangway surround')
     box(body,'black',0,3.31,end,3.05,.24,.21,true,'Gangway ceiling')
@@ -78,5 +87,5 @@ export function makeIntercityTrain(type='blue'){
  }
  function setDoors(amount,side=1){for(const d of allDoors)d.panel.position.z=d.base+(d.side===side?d.dir*.85*amount:0)}
  setDoors(0)
- return {root,cars,furniture,doors:allDoors,setDoors,release(){root.removeFromParent();for(const mat of Object.values(m))mat.dispose()}}
+ return {root,cars,furniture,doors:allDoors,setDoors,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,wheel].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose()}}
 }
