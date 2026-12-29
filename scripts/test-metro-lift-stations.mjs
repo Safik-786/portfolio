@@ -41,7 +41,7 @@ for(const st of METRO_STATIONS){
  const a=metroLiftApproachPoint(st);assert(Math.hypot(player.x-a.x,player.z-a.z)<.015);assert(controller.walkable(player.x,player.z))
  controller.goTicketMachine();assert(ui.nearTicket,'walkable upper vending machine');const dest=METRO_STATIONS[(st.index+1)%METRO_STATIONS.length].id;controller.metroTicket(dest);assert(ui.hasTicket&&ui.ticketDestination===dest,'purchase destination ticket upstairs')
  controller.metroGate();controller.metroGate(); // walk to scanner, then scan
- assert(ui.gateOpen,'valid ticket opens passenger gate');assert(Number.isInteger(ui.arrivalEta),'actual train countdown after scan');assert.equal(ui.arrivalTrack,1)
+ assert(ui.gateOpen,'valid ticket opens passenger gate');assert(Number.isInteger(ui.arrivalEta),'actual train countdown after scan');assert.equal(ui.arrivalTrack,2);assert(ui.arrivalEta<=43)
  console.log(st.name,'street & platform lift, timer, smooth transfers, vending and gate PASS')
 }
 // Walk toward a street lift from ordinary outdoor exploration, rather than

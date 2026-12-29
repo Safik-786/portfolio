@@ -3,6 +3,7 @@ import {ROOF_HEIGHT} from './towerJourney.js'
 // One continuous elevated railway, measured in metres. Platform deck level
 // is 0.95 m above the rail datum and matches the train entrance floor.
 export const METRO_RAIL_OFFSET=.95
+export const METRO_TRACK_SEPARATION=9.04
 export const METRO_PLATFORM_LENGTH=64
 export const METRO_PLATFORM_OFFSET=4.5
 export const METRO_DOOR_OFFSET=-6
@@ -70,7 +71,7 @@ const definitions=[
  ['innovation','Innovation City',490,-775,40,-PI/2,1],
  ['entertainment','Royal Entertainment',90,-855,34,-PI/2,1],
  ['railway','Grand Central Railway',-340,-855,40,-PI/2,1],
- ['airport','Executive Airport',-752,-540,54,0,-1],
+ ['airport','Executive Airport',-769,-540,54,0,1],
 ]
 export const METRO_STATIONS=definitions.map(([id,name,x,z,y,heading,side],index)=>({id,name,index,x,z,y,heading,side,platformLength:METRO_PLATFORM_LENGTH,distance:0}))
 const lerp=(a,b,t)=>a+(b-a)*t
@@ -161,6 +162,9 @@ export function metroTrackDistance(x,z){
   const a=samples[i],b=samples[Math.min(samples.length-1,i+5)],dx=b.x-a.x,dz=b.z-a.z
   const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1)
   best=Math.min(best,Math.hypot(x-a.x-dx*t,z-a.z-dz*t))
+  // Reserve the real second guideway as well as the original alignment.
+  const len=Math.hypot(dx,dz)
+  if(len>1e-8){const ox=dz/len*METRO_TRACK_SEPARATION,oz=-dx/len*METRO_TRACK_SEPARATION,t2=clamp(((x-a.x-ox)*dx+(z-a.z-oz)*dz)/(dx*dx+dz*dz),0,1);best=Math.min(best,Math.hypot(x-a.x-ox-dx*t2,z-a.z-oz-dz*t2))}
  }
  return best
 }

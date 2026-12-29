@@ -1,0 +1,66 @@
+{
+  "tower": {
+    "segmentSeconds": [
+      3.291,
+      3.061,
+      3.194
+    ],
+    "totalSeconds": 10.347
+  },
+  "coastal": {
+    "segmentSeconds": [
+      2.865,
+      2.795,
+      3.168
+    ],
+    "totalSeconds": 9.628
+  },
+  "heritage": {
+    "segmentSeconds": [
+      3.035,
+      2.816,
+      2.957
+    ],
+    "totalSeconds": 9.608
+  },
+  "mosque": {
+    "segmentSeconds": [
+      2.891,
+      2.496,
+      2.609
+    ],
+    "totalSeconds": 8.795
+  },
+  "innovation": {
+    "segmentSeconds": [
+      3.403,
+      2.763,
+      2.806
+    ],
+    "totalSeconds": 9.772
+  },
+  "entertainment": {
+    "segmentSeconds": [
+      3.68,
+      2.88,
+      2.974
+    ],
+    "totalSeconds": 10.334
+  },
+  "railway": {
+    "segmentSeconds": [
+      3.659,
+      2.997,
+      3.009
+    ],
+    "totalSeconds": 10.465
+  },
+  "airport": {
+    "segmentSeconds": [
+      3.433,
+      2.923,
+      3.256
+    ],
+    "totalSeconds": 10.411
+  }
+}
