@@ -1,8 +1,9 @@
 import GameLoadingScreen from './GameLoadingScreen.jsx'
+import OrientationPrompt from './OrientationPrompt.jsx'
 import LocationPicker from './LocationPicker.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
@@ -116,7 +117,7 @@ export default function PortfolioWorld() {
       try{await container.current.requestFullscreen()}catch{/* browser may require manual rotation */}
     }
     try{await screen.orientation?.lock?.('landscape')}catch{/* some browsers require manual rotation */}
-    if(isPortrait())setStatus('Rotate your phone horizontally for the best experience.')
+    if(isPortrait())setOrientationDismissed(false)
     else setOrientationDismissed(true)
   }
   const copyContact=async()=>{
@@ -244,15 +245,7 @@ export default function PortfolioWorld() {
       {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
       {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.roofMoving&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.driving?'car':'jetski'}/>}
-      {mobile&&portrait&&!orientationDismissed&&!error&&<div className="absolute inset-0 z-40 grid place-items-center bg-[#071410]/85 p-5 backdrop-blur-sm">
-        <section className="max-w-xs rounded-2xl border border-white/20 bg-[#122a24] p-6 text-center shadow-2xl">
-          <Smartphone className="mx-auto rotate-90 text-[#e9c78b]" size={48}/>
-          <h2 className="mt-4 font-serif text-2xl">Rotate to landscape</h2>
-          <p className="mt-2 text-sm text-white/75">Turn your phone sideways to explore the rooms with game-style controls.</p>
-          <button className={accent+' mt-5 w-full'} onClick={landscape}>Enter landscape</button>
-          <button className={button+' mt-2 w-full'} onClick={()=>setOrientationDismissed(true)}>Continue in portrait</button>
-        </section>
-      </div>}
+      {mobile&&portrait&&!orientationDismissed&&!error&&<OrientationPrompt onRotate={landscape} onDismiss={()=>setOrientationDismissed(true)} reduced={reduced}/>}
       {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&<footer className="absolute bottom-4 right-3 flex items-center gap-2 sm:bottom-5 sm:right-5">
         {ready&&!error&&current==='reception'&&<button type="button" className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'} onClick={()=>commands.current?.exitBeach()}><LogOut size={15}/>Exit to beach</button>}
         {ready&&!error&&beach.outside&&<><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goPier()}><Waves size={14}/>Jet skis</button><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goGarage()}><CarFront size={14}/>Supercars</button><button type="button" className={button} onClick={()=>commands.current?.returnBeach()}>Reception</button></>}

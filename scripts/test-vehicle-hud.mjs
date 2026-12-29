@@ -8,6 +8,7 @@ const vite = await createServer({server:{middlewareMode:true,watch:null},appType
 try {
   const {default:VehicleHud}=await vite.ssrLoadModule('/src/three-world/VehicleHud.jsx')
   const {default:CityMap}=await vite.ssrLoadModule('/src/three-world/CityMap.jsx')
+  const {default:OrientationPrompt}=await vite.ssrLoadModule('/src/three-world/OrientationPrompt.jsx')
   const {default:TransportHud}=await vite.ssrLoadModule('/src/three-world/TransportHud.jsx')
   const {default:CoastalMap}=await vite.ssrLoadModule('/src/three-world/CoastalMap.jsx')
   const commands={current:{}}
@@ -51,6 +52,12 @@ try {
   const fullMap=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},location:{x:580,z:-113},stationId:'heritage'}))
   for(const n of ['Jagannath Heritage Temple','Pearl Mosque','Innovation City','Royal Entertainment','Grand Central Railway','Executive Airport','Coastal Energy','Puri Golden Beach','Saffix Tower'])assert(fullMap.includes(n),n)
   assert.match(fullMap,/Close city map/)
+  assert.doesNotMatch(fullMap,/Saffix City Line/i)
+  const orientation=renderToStaticMarkup(createElement(OrientationPrompt,{onRotate(){},onDismiss(){}}))
+  assert.match(orientation,/odisha-phone-turn/)
+  assert.match(orientation,/aria-label="Rotate to landscape"/)
+  assert.match(orientation,/aria-label="Continue in portrait"/)
+  assert.doesNotMatch(orientation,/>[^<]*(Turn your phone|Enter landscape|Continue in portrait)[^<]*</)
   assert.doesNotMatch(map,/>\d+\s*(m|km)</)
   const metro=(t)=>renderToStaticMarkup(createElement(TransportHud,{transport:t,commands,mobile:true}))
   assert.match(metro({zone:'platform',stationId:'tower',driveAvailable:true,canDrive:false}),/Drive metro/)
