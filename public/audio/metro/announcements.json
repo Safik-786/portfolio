@@ -1,0 +1,14 @@
+{
+  "languages": ["or-IN", "en-IN", "hi-IN"],
+  "voice": "female",
+  "stations": {
+    "tower": ["ଆମେ ସାଫିକ୍ସ ଟାୱାର ସେଣ୍ଟ୍ରାଲ୍ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Saffix Tower Central station.", "हम सैफिक्स टावर सेंट्रल स्टेशन पर पहुँच गए हैं।"],
+    "coastal": ["ଆମେ ପୁରୀ ଗୋଲ୍ଡେନ୍ ବିଚ୍ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Puri Golden Beach station.", "हम पुरी गोल्डन बीच स्टेशन पर पहुँच गए हैं।"],
+    "heritage": ["ଆମେ ଜଗନ୍ନାଥ ହେରିଟେଜ୍ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Jagannath Heritage station.", "हम जगन्नाथ हेरिटेज स्टेशन पर पहुँच गए हैं।"],
+    "mosque": ["ଆମେ ପର୍ଲ ମସଜିଦ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Pearl Mosque station.", "हम पर्ल मस्जिद स्टेशन पर पहुँच गए हैं।"],
+    "innovation": ["ଆମେ ଇନୋଭେସନ୍ ସିଟି ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Innovation City station.", "हम इनोवेशन सिटी स्टेशन पर पहुँच गए हैं।"],
+    "entertainment": ["ଆମେ ରୟାଲ୍ ଏଣ୍ଟରଟେନମେଣ୍ଟ୍ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Royal Entertainment station.", "हम रॉयल एंटरटेनमेंट स्टेशन पर पहुँच गए हैं।"],
+    "railway": ["ଆମେ ଗ୍ରାଣ୍ଡ୍ ସେଣ୍ଟ୍ରାଲ୍ ରେଲୱେ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Grand Central Railway station.", "हम ग्रैंड सेंट्रल रेलवे स्टेशन पर पहुँच गए हैं।"],
+    "airport": ["ଆମେ ଏକ୍ଜିକ୍ୟୁଟିଭ୍ ଏୟାରପୋର୍ଟ୍ ଷ୍ଟେସନରେ ପହଞ୍ଚିଛୁ।", "We have arrived at Executive Airport station.", "हम एग्जीक्यूटिव एयरपोर्ट स्टेशन पर पहुँच गए हैं।"]
+  }
+}

@@ -1,3 +1,4 @@
+import {createMetroAnnouncements,metroAnnouncementUrl} from './metroAnnouncements.js'
 // Original procedural game sound effects, with continuous state-based pitch and
 // volume. No downloaded audio or music. Each layer is generated once per visit.
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
@@ -47,7 +48,31 @@ export function makeSoundBuffer(kind,sampleRate=24000){
  return buffer
 }
 export function createWorldAudio(){
- let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null;const chimes=new Set()
+ let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null;const chimes=new Set(),announcementCache=new Map()
+ // Use the existing unlocked AudioContext and master volume, so mobile
+ // playback and the global sound toggle behave just like the other SFX.
+ const announcements=createMetroAnnouncements({play:playStationAnnouncement})
+ async function playStationAnnouncement(stationId,signal){
+  if(signal.aborted||!ctx||!parts||ctx.state!=='running')return
+  const context=ctx,master=parts.master,url=metroAnnouncementUrl(stationId)
+  if(!url)return
+  let buffer=announcementCache.get(stationId)
+  if(!buffer){
+   const response=await fetch(url,{signal});if(!response.ok)throw new Error('Metro announcement missing')
+   buffer=await context.decodeAudioData(await response.arrayBuffer());if(signal.aborted||ctx!==context||disposed)return
+   announcementCache.set(stationId,buffer)
+  }
+  if(signal.aborted||ctx!==context||disposed||muted||paused||context.state!=='running')return
+  return new Promise(resolve=>{
+   const voice=context.createBufferSource(),volume=context.createGain();voice.buffer=buffer;volume.gain.value=.90
+   voice.connect(volume);volume.connect(master)
+   let ended=false
+   const finish=()=>{if(ended)return;ended=true;signal.removeEventListener('abort',abort);voice.onended=null;voice.disconnect();volume.disconnect();resolve()}
+   const abort=()=>{try{voice.stop()}catch{/* source already ended */}finish()}
+   signal.addEventListener('abort',abort,{once:true});voice.onended=finish
+   if(signal.aborted)abort();else try{voice.start(context.currentTime+.30)}catch{finish()}
+  })
+ }
  const ramp=(p,value,time=.06)=>{if(ctx&&Number.isFinite(value))p.setTargetAtTime(value,ctx.currentTime,time)}
  const gain=(node,value)=>ramp(node.gain,value)
  function unlock(){
@@ -102,9 +127,9 @@ export function createWorldAudio(){
    osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+decay+.01)
   }
  }
- function pause(){paused=true;quiet();cancelChimes();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
- function resume(){paused=false;if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
- function setMuted(value){muted=!!value;if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
- function dispose(){disposed=true;cancelChimes();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
- return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,arrival,pause,resume,setMuted,dispose}
+ function pause(){paused=true;quiet();cancelChimes();announcements.pause();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
+ function resume(){paused=false;announcements.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
+ function setMuted(value){muted=!!value;announcements.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
+ function dispose(){disposed=true;cancelChimes();announcements.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
+ return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
 }
