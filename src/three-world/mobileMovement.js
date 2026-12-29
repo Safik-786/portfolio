@@ -8,7 +8,7 @@ export function radialStick(x,y,radius){
   const strength=(magnitude-.12)/.88
   return {x:x/distance*strength,y:y/distance*strength}
 }
-export const WALK_SPEED=1.7, SPRINT_SPEED=3.6, BOOST_SPEED=6.2
+export const WALK_SPEED=1.7, SPRINT_SPEED=3.6, BOOST_SPEED=12, BOOST_ACCELERATION=15
 export function approachVelocity(current,target,dt,acceleration=5.2,braking=8.8){
  const delta=target-current,limit=(Math.abs(target)<Math.abs(current)||current*target<0?braking:acceleration)*Math.max(0,dt)
  return current+Math.max(-limit,Math.min(limit,delta))
@@ -20,4 +20,15 @@ export function movementInput(keys,stick,autoRun,sprinting){
   if(side===0&&forward===0&&(autoRun||sprinting))forward=1
   const n=Math.max(1,Math.hypot(forward,side))
   return {forward:forward/n,side:side/n,speed:sprinting?BOOST_SPEED:autoRun||keys.has('shift')?SPRINT_SPEED:WALK_SPEED}
+}
+
+// Sweep at most 16 cm per step, even at boosted speed or a slow frame.
+// Check both axes independently so normal wall sliding still works.
+export function sweepFootMovement(position,dx,dz,walkable){
+ const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16))
+ for(let i=0;i<steps;i++){
+  const x=position.x+dx/steps,z=position.z+dz/steps
+  if(walkable(x,position.z))position.x=x
+  if(walkable(position.x,z))position.z=z
+ }
 }

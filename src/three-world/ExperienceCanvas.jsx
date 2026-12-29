@@ -9,7 +9,7 @@ import {stepHelicopter,parkHelicopter,canExitHelicopter,helicopterApproach,helic
 import {canWalkRoof} from './roofLayout.js'
 import { makePlayer } from './player.js'
 import {jetSkiRideTargets} from './beachGeometry.js'
-import { movementInput,approachVelocity,WALK_SPEED,SPRINT_SPEED } from './mobileMovement.js'
+import { movementInput,approachVelocity,WALK_SPEED,SPRINT_SPEED ,BOOST_ACCELERATION,sweepFootMovement} from './mobileMovement.js'
 import {createEngineAudio} from './carAudio.js'
 import {createWorldAudio} from './worldAudio.js'
 import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive } from './roadLayout.js'
@@ -625,8 +625,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const manual=f!==0||s!==0
         if(manual){
           if(moving)stopPath()
-          velocity.x=approachVelocity(velocity.x,(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed,dt,touchSprint?8.5:5.2)
-          velocity.y=approachVelocity(velocity.y,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed,dt,touchSprint?8.5:5.2)
+          velocity.x=approachVelocity(velocity.x,(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed,dt,touchSprint?BOOST_ACCELERATION:5.2)
+          velocity.y=approachVelocity(velocity.y,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed,dt,touchSprint?BOOST_ACCELERATION:5.2)
         }else if(path.length){
           const target=path[0],dx=target[0]-player.x,dz=target[1]-player.z,dist=Math.hypot(dx,dz)
           if(dist<.12){
@@ -646,9 +646,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             }
           }
         }else velocity.set(approachVelocity(velocity.x,0,dt),approachVelocity(velocity.y,0,dt))
-        const nx=oldX+velocity.x*dt,nz=oldZ+velocity.y*dt
-        if(walkable(nx,oldZ))player.x=nx
-        if(walkable(player.x,nz))player.z=nz
+        sweepFootMovement(player,velocity.x*dt,velocity.y*dt,walkable)
                 if((autoRunning||touchSprint)&&dt>0){
           blockedTime=Math.hypot(player.x-oldX,player.z-oldZ)<.001?blockedTime+dt:0
           if(blockedTime>.4){setAutoRun(false);setBoostRun(false);velocity.set(0,0);callbacks.current.onStatus?.('Auto run stopped at an obstacle.')}
