@@ -188,3 +188,20 @@ test('lift arrival estimate follows an empty cabin reversal and never permits wr
  assert.equal(enterMetroLift(s,i,'platform'),false);assert(enterMetroLift(s,i,'street'))
  assert.equal(callMetroLift(s,i,'platform'),false,'occupied cabin cannot be summoned remotely')
 })
+
+test('manual brake inside final displayed zero-metre zone docks smoothly and enables doors',()=>{
+ for(const st of METRO_STATIONS){
+  for(const distance of [.49,.24,.02]){
+   const s=makeMetroTransit();Object.assign(s,{role:'driver',phase:'moving',station:-1,target:st.index,doors:0,distance:(st.distance-distance+METRO_LENGTH)%METRO_LENGTH,speed:0,acceleration:0})
+   assert(!openMetroDoors(s),'must not open before actual alignment')
+   let max=0
+   until(s,q=>q.phase==='stationStop',{brake:1},4,60,(q,before)=>{assert.equal(q.doors,0);max=Math.max(max,(q.distance-before.distance+METRO_LENGTH)%METRO_LENGTH)})
+   assert(max<.018,'no visible snap through platform')
+   assert.equal(s.station,st.index);assert.equal(s.distance,st.distance);assert.equal(s.speed,0);assert(openMetroDoors(s))
+   until(s,q=>q.phase==='dwelling',{},3);assert.equal(s.dwell,10)
+  }
+ }
+ const s=makeMetroTransit();Object.assign(s,{role:'driver',phase:'moving',station:-1,target:1,doors:0,distance:METRO_STATIONS[1].distance-1,speed:0,acceleration:0})
+ for(let i=0;i<180;i++)stepMetroTransit(s,1/60,{brake:1})
+ assert.equal(s.phase,'moving');assert(!openMetroDoors(s),'remain locked if stopped too early')
+})

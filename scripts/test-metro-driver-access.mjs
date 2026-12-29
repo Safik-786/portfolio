@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {transportCameraLook} from '../src/three-world/cameraRig.js'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {newJourney, liftAction, beginLift, ROOF_HEIGHT, CAB_MARKER} from '../src/three-world/towerJourney.js'
 const j={...newJourney(),phase:'roof',floor:'H',height:ROOF_HEIGHT}
@@ -37,6 +38,27 @@ let previous=firstAngle
 for(let i=0;i<60;i++){t.step(1/60,idle,time+=1000/60);const a=angleOf(t.cameraPose(1,0));assert(Math.abs(a-previous)<.28,'no yaw snap');previous=a}
 assert(Math.abs(previous-baseAngle-1)<.01,'cockpit converges accurately')
 for(let i=0;i<60;i++){t.step(1/60,idle,time+=1000/60);t.cameraPose(0,0)}
+// Swapping after a long exterior turn cannot leave a clamped input dead-zone.
+for(let cycle=0;cycle<3;cycle++){
+ t.toggleCamera();assert(!ui.interiorView)
+ let look={yaw:0,pitch:0}
+ for(let i=0;i<100;i++)look=transportCameraLook(look.yaw,look.pitch,-220,10,true,false)
+ assert(Math.abs(look.yaw)<=Math.PI)
+ const exterior=t.cameraPose(look.yaw,look.pitch)
+ assert(!exterior.hideAvatar)
+ t.toggleCamera();assert(ui.interiorView)
+ const forward=t.cameraPose(0,0)
+ assert(forward.hideAvatar)
+ const front=angleOf(forward)
+ for(let i=0;i<80;i++){t.step(1/60,idle,time+=1000/60);t.cameraPose(Math.PI-.1,.35)}
+ const rear=t.cameraPose(Math.PI-.1,.35)
+ const delta=Math.atan2(Math.sin(angleOf(rear)-front),Math.cos(angleOf(rear)-front))
+ assert(Math.abs(delta)>2.9,'interior view can look behind')
+ for(let i=0;i<80;i++){t.step(1/60,idle,time+=1000/60);t.cameraPose(-.8,-.25)}
+ const back=angleOf(t.cameraPose(-.8,-.25))
+ assert(Math.abs(Math.atan2(Math.sin(back-front),Math.cos(back-front))+.8)<.03,'no stuck pan or dead zone')
+}
+
 
 assert.equal(ui.doorsOpen,true)
 assert.equal(ui.doorHint,0,'no unsolicited hint')

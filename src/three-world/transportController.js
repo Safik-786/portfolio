@@ -88,7 +88,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
    parking:zone==='jet'&&flight.parking,interiorView,nearGate,nearTicket:nearTicket(),hasTicket:state.ticket?.station===station,ticketDestination:state.ticket?.destination==null?null:METRO_STATIONS[state.ticket.destination].id,gateOpen:state.gate===station,arrivalEta:arrivalEta(),arrivalTrack:1,arrivalDirection:METRO_STATIONS[(station+1)%METRO_STATIONS.length].name,
    doorsOpen:status.doors>=.999,doorHint:zone==='train'&&role==='driver'&&doorHintRemaining>0?doorHintSerial:0,doorHintText:state.phase==='stationStop'?'Please open the doors':'Please close the doors',canBoard:nearBoard&&metroCanBoard(state,station)&&!driveRequested,canDrive:nearBoard&&metroCanDrive(state,station),
    driveAvailable:zone==='platform'&&station===0&&role==='none',driveRequested,
-   canDoor:role==='driver'&&((['ready','stationStop'].includes(status.phase)&&state.doors<.001)||(status.phase==='dwelling'&&status.doorWaitSeconds===0)),doorWaitSeconds:status.doorWaitSeconds,stopName:status.station?.name,stopDistance:Math.round(status.remaining),nextName:status.target?.name,
+   canDoor:role==='driver'&&((['ready','stationStop'].includes(status.phase)&&state.doors<.001)||(status.phase==='dwelling'&&status.doorWaitSeconds===0)),doorWaitSeconds:status.doorWaitSeconds,stopName:status.station?.name,stopDistance:Math.ceil(status.remaining),nextName:status.target?.name,
    canExit:zone==='jet'?canExitJet(flight):metroCanLeave(state),
    nearLift:atLift,liftCanEnter:atLift&&metroLiftCanEnter(state,station,desiredFloor),liftEta:eta,liftCalling:atLift&&eta!==null&&eta>0,liftTransfer:zone==='lift'&&Boolean(liftTransfer),
    liftFloor:floor.floor,liftTarget:floor.target,liftMoving:floor.phase!=='open'||Boolean(liftTransfer),canExitLift:!liftTransfer&&metroLiftCanLeave(state,station),
@@ -333,7 +333,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   const previousLiftPhase=state.lifts[station].phase
   stepMetroTransit(state,dt,zone==='train'?input:{})
   if(previousLiftPhase==='opening'&&state.lifts[station].phase==='open'&&(nearLift()||zone==='lift'))onLiftArrival()
-  const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed].join(':')
+  const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed,state.acceleration,state.phase,state.target].join(':')
   if(trainKey!==trainSignature){metro.update(state);trainSignature=trainKey}
   for(const l of state.lifts){
    const key=l.y+':'+l.doors
@@ -373,8 +373,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   let cameraHeading=pos.heading,viewOrbit=orbit,viewPitch=pitch,grade=0
   if(zone==='train'){
    const track=interiorView?metroPoint(state.distance+metro.train.cars[state.role==='driver'?2:1].offset):pos
-   const targetOrbit=interiorView?THREE.MathUtils.clamp(orbit,-1.15,1.15):orbit
-   const targetPitch=interiorView?THREE.MathUtils.clamp(pitch,-.68,.68):pitch
+   const targetOrbit=Math.atan2(Math.sin(orbit),Math.cos(orbit))
+   const targetPitch=interiorView?THREE.MathUtils.clamp(pitch,-.90,.75):pitch
    const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
    const follow=(current,target,rate)=>current===null?target:current+angleDelta(current,target)*(1-Math.exp(-cameraStep*rate))
    trainCameraHeading=follow(trainCameraHeading,track.heading,interiorView?10:7.5)
@@ -387,8 +387,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
    cameraHeading=trainCameraHeading;viewOrbit=trainCameraOrbit;viewPitch=trainCameraPitch;grade=trainCameraGrade
   }
   if(interiorView){
-   const h=cameraHeading+THREE.MathUtils.clamp(viewOrbit,-1.15,1.15),origin=zone==='jet'?wp(jet.camera):state.role==='driver'?wp(metro.train.cockpitCamera):player.clone().add(new THREE.Vector3(0,1.55,0))
-   const a=THREE.MathUtils.clamp(-viewPitch-(zone==='train'&&state.role==='driver'?.24:0)+grade,-.40,.44),target=origin.clone().add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(13))
+   const h=cameraHeading+(zone==='train'?viewOrbit:THREE.MathUtils.clamp(viewOrbit,-1.15,1.15)),origin=zone==='jet'?wp(jet.camera):state.role==='driver'?wp(metro.train.cockpitCamera):player.clone().add(new THREE.Vector3(0,1.55,0))
+   const a=THREE.MathUtils.clamp(-viewPitch-(zone==='train'&&state.role==='driver'?.24:0)+grade,zone==='train'?-.90:-.40,zone==='train'?.70:.44),target=origin.clone().add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(13))
    return {position:origin.toArray(),target:target.toArray(),hideAvatar:true,fov:zone==='train'&&state.role==='driver'?78:undefined}
   }
   const heading=cameraHeading+Math.PI+viewOrbit,d=zone==='train'?24:19,h=zone==='train'?7.5:5.8
@@ -425,6 +425,6 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return false
  }
  return {get zone(){return zone},get heading(){return zone==='train'?metroPoint(state.distance).heading:zone==='jet'?flight.heading:s().heading},
-  get seated(){return zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:metro.groundContains,groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
+  get interiorCamera(){return interiorView},get seated(){return zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:metro.groundContains,groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
   fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,goTicketMachine,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,goStationLift,metroCallLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){district.release?.();fuel.release?.();airport.release?.();accessPaths.removeFromParent();const mats=new Set();accessPaths.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material)}});for(const m of mats)m.dispose()}}
 }
