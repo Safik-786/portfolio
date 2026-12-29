@@ -104,23 +104,42 @@ export function installAventadorOpenings(body,sourceBody,sourceGlass,paint,glazi
   const outer=partGeometry(sourceBody,outerFaces,origin),backing=makeMesh(root,panelBacking(outer),backMat,'Low profile carbon-fibre underside');outer.dispose()
   roofPanels.push({side,root,origin,skin,backing,roofMat,backMat,triangles:bp[kind].length})
  }
+ // Game-specific rear-deck storage cradle. The Aventador Roadster has
+ // removable rigid panels; this is a fictional assisted rear stow rather
+ // than a claim that the actual car has a powered retractable roof.
+ // Low-profile carbon rails follow the slope of the original engine deck
+ // and retain both panels side by side, leaving the cockpit unobstructed.
+ const cradle=new THREE.Group();cradle.name='Rear deck removable roof docking cradle';body.add(cradle)
+ const latchMat=new THREE.MeshStandardMaterial({color:0x383e40,metalness:.75,roughness:.29})
+ for(const side of [-1,1]){
+  const rail=makeMesh(cradle,new THREE.BoxGeometry(.065,.045,1.01),carbon,'Recessed rear roof docking rail')
+  rail.position.set(side*.51,1.205,-1.365);rail.rotation.x=-.18
+  // Pad heights are fitted to the measured deck and stowed panel
+  // surfaces, so the rack is mechanically supported instead of floating.
+  for(const [z,deckY,panelY] of [[-.94,1.222,1.414],[-1.76,1.035,1.332]]){
+   const height=panelY-deckY-.015
+   const latch=makeMesh(cradle,new THREE.BoxGeometry(.095,height,.085),latchMat,'Roof panel retaining pedestal')
+   latch.position.set(side*.51,deckY+height/2-.006,z)
+  }
+ }
+ const rearDockZ=-1.31,rearDockY=1.43
  function setRoof(progress){
   const p=clamp(Number(progress)||0,0,1)
-  const lift=smooth(p/.28),travel=smooth((p-.28)/.42),stow=smooth((p-.70)/.30)
+  const lift=smooth(p/.27),travel=smooth((p-.27)/.48),seat=smooth((p-.75)/.25)
   for(const r of roofPanels){
-   // Manual Roadster-style two-panel lift-and-stow visualisation.
-   // The original panel lifts clear of the cabin, moves onto the front
-   // compartment, then visually stows under the closed luggage lid.
-   // Final fade occurs before the fixed bonnet would be crossed.
-   r.root.position.set(r.origin.x+r.side*.065*lift*(1-travel)-r.origin.x*travel,r.origin.y+.24*lift+.045*(r.side===1?1:0)*travel-.40*stow,r.origin.z+1.44*travel)
-   r.root.rotation.set(-.10*travel+r.side*.015*lift,.04*r.side*travel,.10*r.side*lift*(1-travel))
-   const opacity=1-smooth((p-.74)/.24),transparent=opacity<.999
-   for(const m of [r.roofMat,r.backMat]){if(m.transparent!==transparent){m.transparent=transparent;m.depthWrite=!transparent;m.needsUpdate=true}m.opacity=opacity}
-   r.root.visible=p<.998
+   // Lift clear of the windshield header and buttresses, translate toward
+   // the negative-Z rear deck, then settle onto the sloped storage rails.
+   // No fade, scale change, or mesh disappearance: the actual panels
+   // remain visible and the closing sequence traces the same path back.
+   r.root.position.set(r.origin.x+r.side*.035*lift*(1-travel),
+    THREE.MathUtils.lerp(r.origin.y+.34*lift,rearDockY,seat),
+    THREE.MathUtils.lerp(r.origin.z,rearDockZ,travel))
+   r.root.rotation.set(-.18*travel,0,.045*r.side*lift*(1-travel))
+   r.root.visible=true
   }
   roof.progress=p
  }
- const roof={panels:roofPanels,meshes:roofPanels.flatMap(p=>[p.skin,p.backing]),setProgress:setRoof,progress:0}
+ const roof={panels:roofPanels,meshes:roofPanels.flatMap(p=>[p.skin,p.backing]),cradle,setProgress:setRoof,progress:0}
  const doors=[]
  for(const [side,kind] of [[-1,'doorLeft'],[1,'doorRight']]){
   const hinge=new THREE.Vector3(side*1.025,.65,1.025),pivot=new THREE.Group();pivot.name=side<0?'Driver front-pivot scissor door':'Passenger front-pivot scissor door';pivot.position.copy(hinge);body.add(pivot)
