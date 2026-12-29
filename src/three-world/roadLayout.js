@@ -69,8 +69,8 @@ export function roadPoint(distance,lateral=0){
  const a=t/ROAD_RADIUS;return {x:-ROAD_STRAIGHT-Math.cos(a)*r,z:BEACH_ROAD_Z-ROAD_RADIUS+Math.sin(a)*r,heading:2*Math.PI+a}
 }
 export const CAR_HOMES=[22.2,28.0,33.8,39.6,45.4].map(x=>({x,z:48.5,heading:0}))
-export function newCar(home){return {...home,home:{...home},speed:0,steer:0,wheelSpin:0,braking:false,flame:0,burstId:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:780}}
-export function resetCar(car){Object.assign(car,car.home,{speed:0,steer:0,wheelSpin:0,braking:false,flame:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:driveProfile(car.index).idle})}
+export function newCar(home){return {...home,home:{...home},speed:0,steer:0,wheelSpin:0,braking:false,flame:0,burstId:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:780,contact:null,lastImpact:null,impactId:0,damageEpoch:0}}
+export function resetCar(car){Object.assign(car,car.home,{speed:0,steer:0,wheelSpin:0,braking:false,flame:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:driveProfile(car.index).idle,contact:null,lastImpact:null,damageEpoch:(car.damageEpoch??0)+1})}
 export function carApproach(car,side=1){
  const x=car.x+Math.cos(car.heading)*side*((car.halfWidth??1.01)+.62),z=car.z-Math.sin(car.heading)*side*1.65
  return [x,z]
@@ -84,18 +84,100 @@ export function nearestCar(cars,x,z){
  for(const car of cars){if(Math.abs(car.speed)>.5)continue;for(const side of [-1,1]){const a=carApproach(car,side),d=Math.hypot(x-a[0],z-a[1]);if(d<best){best=d;result=car}}}
  return result
 }
-export function canDrive(x,z,heading,cars=[],self=null){
- const c=Math.cos(heading),s=Math.sin(heading)
- const w=self?.halfWidth??.99,l=self?.halfLength??2.17
- for(const lateral of [-w,0,w])for(const forward of [-l,0,l]){
-  const px=x+c*lateral+s*forward,pz=z-s*lateral+c*forward
-  if(!onRoad(px,pz,.04)||cars.some(car=>car!==self&&carContains(car,px,pz,.08)))return false
+const ROAD_TOLERANCE=.018,VEHICLE_GAP=.07,SWEEP_STEP=.28
+const dot=(ax,az,bx,bz)=>ax*bx+az*bz
+function roadNormal(px,pz,fallbackX,fallbackZ){
+ const h=.13
+ let nx=roadClearance(px+h,pz)-roadClearance(px-h,pz),nz=roadClearance(px,pz+h)-roadClearance(px,pz-h)
+ let n=Math.hypot(nx,nz)
+ if(n<1e-7){
+  // At a seam between road reservations, the signed clearance gradient can
+  // cancel. Pick the strongest local inward direction before falling back.
+  let best=roadClearance(px,pz)
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4,x=Math.cos(a),z=Math.sin(a),clearance=roadClearance(px+x*h,pz+z*h)
+   if(clearance>best){best=clearance;nx=x;nz=z}
+  }
+  n=Math.hypot(nx,nz)
  }
- // Reciprocal corner test catches crossing boxes rather than just centres.
- return !cars.some(car=>car!==self&&[-1,1].some(a=>[-1,1].some(b=>{
-  const px=car.x+Math.cos(car.heading)*a*(car.halfWidth??.99)+Math.sin(car.heading)*b*(car.halfLength??2.17),pz=car.z-Math.sin(car.heading)*a*(car.halfWidth??.99)+Math.cos(car.heading)*b*(car.halfLength??2.17)
-  return carContains({x,z,heading,halfWidth:w,halfLength:l},px,pz,.08)
- })))
+ if(n<1e-7){nx=fallbackX;nz=fallbackZ;n=Math.hypot(nx,nz)}
+ return n>1e-7?[nx/n,nz/n]:[0,1]
+}
+// Exact oriented rectangle-vs-rectangle SAT, including crossing edge/edge
+// contacts that a pair of "corner inside" tests cannot detect.
+function vehicleContact(x,z,heading,w,l,other){
+ const c=Math.cos(heading),s=Math.sin(heading),fX=s,fZ=c,rX=c,rZ=-s
+ const oc=Math.cos(other.heading),os=Math.sin(other.heading),ow=other.halfWidth??.99,ol=other.halfLength??2.17
+ const dx=x-other.x,dz=z-other.z
+ if(Math.abs(dx)>w+l+ow+ol+VEHICLE_GAP||Math.abs(dz)>w+l+ow+ol+VEHICLE_GAP)return null
+ let depth=Infinity,nx=0,nz=0
+ for(const [ax,az] of [[rX,rZ],[fX,fZ],[oc,-os],[os,oc]]){
+  const radius=w*Math.abs(dot(rX,rZ,ax,az))+l*Math.abs(dot(fX,fZ,ax,az))
+   +ow*Math.abs(dot(oc,-os,ax,az))+ol*Math.abs(dot(os,oc,ax,az))
+  const d=dot(dx,dz,ax,az),penetration=radius+VEHICLE_GAP-Math.abs(d)
+  if(penetration<=0)return null
+  if(penetration<depth){depth=penetration;const sign=d<0?-1:1;nx=ax*sign;nz=az*sign}
+ }
+ // Local contact on the nearest face of this vehicle, not its center.
+ const side=dot(-nx,-nz,rX,rZ),front=dot(-nx,-nz,fX,fZ)
+ let lx=clamp(dot(-dx,-dz,rX,rZ),-w,w),lz=clamp(dot(-dx,-dz,fX,fZ),-l,l)
+ if(Math.abs(side)>=Math.abs(front))lx=Math.sign(side||1)*w
+ else lz=Math.sign(front||1)*l
+ return {kind:'vehicle',depth,normalX:nx,normalZ:nz,pointX:x+rX*lx+fX*lz,pointZ:z+rZ*lx+fZ*lz,localX:lx,localZ:lz,other}
+}
+// Determine the actual invalid point on the vehicle footprint. Sampling the
+// longitudinal edge stations (not just the center) follows the curved and
+// concave sidewalk reservations. All samples stay on the drivable surface.
+export function driveContact(x,z,heading,cars=[],self=null){
+ const c=Math.cos(heading),s=Math.sin(heading),w=self?.halfWidth??.99,l=self?.halfLength??2.17
+ let worst=null
+ const count=Math.max(4,Math.ceil(2*l/.87))
+ for(const lx of [-w,0,w])for(let i=0;i<=count;i++){
+  const lz=-l+2*l*i/count
+  const px=x+c*lx+s*lz,pz=z-s*lx+c*lz,clearance=roadClearance(px,pz)+ROAD_TOLERANCE
+  if(clearance<0&&(!worst||-clearance>worst.depth))worst={kind:'road',depth:-clearance,pointX:px,pointZ:pz,localX:lx,localZ:lz}
+ }
+ if(worst){const [nx,nz]=roadNormal(worst.pointX,worst.pointZ,x-worst.pointX,z-worst.pointZ);return {...worst,normalX:nx,normalZ:nz}}
+ for(const car of cars)if(car!==self){
+  const contact=vehicleContact(x,z,heading,w,l,car)
+  if(contact&&(!worst||contact.depth>worst.depth))worst=contact
+ }
+ return worst
+}
+export function canDrive(x,z,heading,cars=[],self=null){return !driveContact(x,z,heading,cars,self)}
+// Conservative advancement to the first valid fraction. Each frame is swept
+// in short spatial steps before the search, so high-speed cars cannot hop
+// over a sidewalk edge or thin corner of a parked car.
+function advanceSafe(car,dx,dz,angle,cars){
+ if(Math.abs(dx)+Math.abs(dz)+Math.abs(angle)<1e-9)return 0
+ const x=car.x,z=car.z,heading=car.heading
+ if(canDrive(x+dx,z+dz,heading+angle,cars,car)){car.x=x+dx;car.z=z+dz;car.heading=heading+angle;return 1}
+ if(!canDrive(x,z,heading,cars,car))return 0
+ let lo=0,hi=1
+ for(let i=0;i<7;i++){
+  const t=(lo+hi)/2
+  if(canDrive(x+dx*t,z+dz*t,heading+angle*t,cars,car))lo=t
+  else hi=t
+ }
+ car.x=x+dx*lo;car.z=z+dz*lo;car.heading=heading+angle*lo;return lo
+}
+function contactFrame(car,hit,dt){
+ const previous=car.contact,quiet=hit?0:Math.min(2,(previous?.quiet??1)+dt)
+ const cooldown=Math.max(0,(previous?.cooldown??0)-dt)
+ if(!hit){car.contact={active:false,quiet,cooldown,strength:Math.max(0,(previous?.strength??0)-dt*3),normalSpeed:0,slipSpeed:0};return}
+ const strength=clamp((hit.normalSpeed+.27*hit.slipSpeed)/11,0,1)
+ const lateral=dot(-hit.normalX,-hit.normalZ,Math.cos(car.heading),-Math.sin(car.heading)),longitudinal=dot(-hit.normalX,-hit.normalZ,Math.sin(car.heading),Math.cos(car.heading))
+ const side=Math.abs(lateral)>=Math.abs(longitudinal)?(lateral>=0?'right':'left'):(longitudinal>=0?'front':'rear')
+ const active={...hit,other:undefined,active:true,quiet,cooldown,side,strength}
+ // One finite burst on a distinct, moving impact, not a new fire every
+ // frame at a wall. A new high-energy contact re-arms after separation.
+ const energetic=hit.normalSpeed>.75||hit.slipSpeed>2.8
+ if(energetic&&cooldown<=0&&(!previous||!previous.active&&(previous.quiet??1)>=.16||previous.active&&(previous.strength??0)<.08&&strength>.32)){
+  car.impactId=(car.impactId??0)+1
+  active.cooldown=.65
+  car.lastImpact={...active,id:car.impactId}
+ }
+ car.contact=active
 }
 export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  dt=clamp(dt,0,.05);throttle=clamp(throttle,-1,1);steer=clamp(steer,-1,1)
@@ -108,27 +190,69 @@ export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  car.braking=handbrake||throttle<0&&car.speed>=0
  car.steer+=(steer-car.steer)*Math.min(1,dt*2.8)
  if(Math.abs(car.speed)<.07&&throttle===0)car.speed=0
- const turn=-car.speed/2.6*Math.tan(car.steer*.26/(1+Math.abs(car.speed)*.050))
- const heading=car.heading+clamp(turn,-.56,.56)*dt
- const x=car.x+Math.sin(heading)*car.speed*dt,z=car.z+Math.cos(heading)*car.speed*dt
- if(canDrive(x,z,heading,cars,car)){car.x=x;car.z=z;car.heading=heading;car.wheelSpin+=car.speed*dt/.36}
- else{
-  // Slow edge contact rather than a dead stop: make a tiny move toward
-  // drivable ground, never through another vehicle; reversal stays possible.
-  const nx=roadClearance(x+.12,z)-roadClearance(x-.12,z),nz=roadClearance(x,z+.12)-roadClearance(x,z-.12),n=Math.hypot(nx,nz)
-  let recovered=false
-  if(n>1e-5)for(const d of [.10,.20,.35,.52,.72]){
-   const px=x+nx/n*d,pz=z+nz/n*d
-   if(canDrive(px,pz,heading,cars,car)){car.x=px;car.z=pz;car.heading=heading;car.speed*=.54;recovered=true;break}
+ let strongest=null,distance=0
+ const steps=Math.max(1,Math.ceil(Math.abs(car.speed)*dt/SWEEP_STEP)),h=dt/steps
+ for(let i=0;i<steps;i++){
+  const beforeX=car.x,beforeZ=car.z,abs=Math.abs(car.speed)
+  let turn=clamp(-car.speed/2.6*Math.tan(car.steer*.26/(1+abs*.050)),-.56,.56)
+  // Parking-speed steering remains usable when a bumper is touching the
+  // outside edge. The small yaw is still collision-checked, never teleported.
+  if(abs<.35&&Math.abs(throttle)>.05&&(car.contact?.active||(car.contact?.quiet??1)<.30||strongest))turn=-Math.sign(throttle)*car.steer*.45
+  const angle=turn*h,heading=car.heading+angle
+  const vx=Math.sin(heading)*car.speed,vz=Math.cos(heading)*car.speed,dx=vx*h,dz=vz*h
+  const hit=driveContact(car.x+dx,car.z+dz,heading,cars,car)
+  if(!hit){car.x+=dx;car.z+=dz;car.heading=heading}
+  else{
+   const t=advanceSafe(car,dx,dz,angle,cars)
+   const nx=hit.normalX,nz=hit.normalZ,remaining=1-t
+   const outward=dot(dx,dz,nx,nz),normalSpeed=Math.max(0,-dot(vx,vz,nx,nz))
+   let slideX=(dx-Math.min(0,outward)*nx)*remaining,slideZ=(dz-Math.min(0,outward)*nz)*remaining
+   // Resolve the blocked outward motion but allow the tangential component
+   // to continue. Keep a tiny collision-checked inward separation epsilon.
+   const slideStartX=car.x,slideStartZ=car.z
+   const tangentLength=Math.hypot(slideX,slideZ)
+   if(abs<.5&&Math.abs(angle*remaining)>1e-5){
+    // Rotate a blocked nose a few millimeters inward as part of the
+    // low-speed steering maneuver; this bounded correction permits escape
+    // without forcing a full reverse, and it is swept like any move.
+    const separation=Math.min(.020,Math.abs(angle*remaining)*Math.hypot(car.halfWidth??.99,car.halfLength??2.17)+.002)
+    advanceSafe(car,nx*separation,nz*separation,angle*remaining,cars)
+   }else if(tangentLength>1e-6){
+    const nudge=Math.min(.018,tangentLength*.20)
+    slideX=slideX*.96+nx*nudge;slideZ=slideZ*.96+nz*nudge
+    const yawLeft=angle*remaining
+    const slideHit=driveContact(car.x+slideX,car.z+slideZ,car.heading+yawLeft,cars,car)
+    if(!slideHit){car.x+=slideX;car.z+=slideZ;car.heading+=yawLeft}
+    else{
+     const slid=advanceSafe(car,slideX,slideZ,0,cars)
+     if(slid<.01){
+      // A concave corner may have two simultaneous normals. Project once
+      // more against the second constraint rather than tunnelling across it.
+      const sx=slideHit.normalX,sz=slideHit.normalZ,d=dot(slideX,slideZ,sx,sz)
+      advanceSafe(car,slideX-Math.min(0,d)*sx,slideZ-Math.min(0,d)*sz,0,cars)
+     }
+     advanceSafe(car,0,0,yawLeft,cars)
+    }
+   }else if(Math.abs(angle*remaining)>1e-5){
+    // On a head-on stop, a collision-checked inward trim allows steering
+    // out from contact even while the vehicle has almost no forward speed.
+    advanceSafe(car,nx*.013,nz*.013,angle*remaining,cars)
+   }
+   const slipSpeed=Math.abs(dot(car.x-slideStartX,car.z-slideStartZ,-nz,nx))/h
+   const moved=Math.hypot(car.x-beforeX,car.z-beforeZ),blocked=clamp(1-moved/Math.max(abs*h,.001),0,1)
+   // Speed scrubs continuously in m/s, with more loss for a square impact
+   // than a glancing scrape; no arbitrary zero or repeated .54 multiplier.
+   const scrub=2.0+22*Math.min(1,normalSpeed/Math.max(abs,.1))+9*blocked
+   car.speed=Math.sign(car.speed)*Math.max(0,abs-scrub*h)
+   if(abs<.6&&Math.abs(car.speed)<.08)car.speed=0
+   car.braking=true
+   const tangentX=vx+normalSpeed*nx,tangentZ=vz+normalSpeed*nz,tangent=Math.hypot(tangentX,tangentZ)
+   const contact={...hit,normalSpeed,slipSpeed,tangentX:tangent>1e-5?tangentX/tangent:0,tangentZ:tangent>1e-5?tangentZ/tangent:0}
+   if(!strongest||normalSpeed+slipSpeed*.27>strongest.normalSpeed+strongest.slipSpeed*.27)strongest=contact
   }
-  if(!recovered){
-   // At low speed preserve steering control even against the outside
-   // of a sidewalk; a small steering rotation or inward nudge releases it.
-   const aim=car.heading-Math.sign(throttle||1)*car.steer*dt*.60
-   if(canDrive(car.x,car.z,aim,cars,car))car.heading=aim
-   else if(n>1e-5){const px=car.x+nx/n*.22,pz=car.z+nz/n*.22;if(canDrive(px,pz,aim,cars,car)){car.x=px;car.z=pz;car.heading=aim}}
-   car.speed=0;car.braking=true
-  }
+  distance+=dot(car.x-beforeX,car.z-beforeZ,Math.sin(car.heading),Math.cos(car.heading))
  }
+ car.wheelSpin+=distance/.36
+ contactFrame(car,strongest,dt)
  advanceTransmission(car,throttle,dt)
 }

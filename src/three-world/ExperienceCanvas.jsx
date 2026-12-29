@@ -127,7 +127,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const walkable=(x,z,r=.25)=>{
         if(isGround(journey)){
           if(tower.beachDoor.target===1&&exitPassage(x,z,r))return true
-          if(outdoors)return canExploreBeach(x,z,tower.coastalObstacles,r)&&!tower.drive.cars.some(c=>carContains(c,x,z,r))
+          if(outdoors)return canExploreBeach(x,z,tower.coastalObstacles,r)&&!tower.drive.guardrails?.contains(x,z,r)&&!tower.drive.cars.some(c=>carContains(c,x,z,r))
           return canWalkReception(x,z,journey,tower.colliders,r)
         }
         if(isTopLanding(journey)||isRoofLanding(journey)){

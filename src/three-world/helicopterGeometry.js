@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {ROOF_HEIGHT} from './towerJourney.js'
 import {newHelicopter} from './helicopterFlight.js'
+import {buildHelicopterShell,sweepTrim,rodBetween} from './vehicleSurfaces.js'
 export function makeHelicopter(parent){
  const flight=newHelicopter(),rig=new THREE.Group();rig.name='Emerald panoramic civilian helicopter';parent.add(rig)
  const body=new THREE.Group();rig.add(body)
@@ -16,30 +17,48 @@ export function makeHelicopter(parent){
   for(let i=1;i<steps-1;i++){idx.push(0,i+1,i);const a=(rings.length-1)*steps;idx.push(a,a+i,a+i+1)}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();m.side=THREE.DoubleSide;const mesh=new THREE.Mesh(geo,m);g.add(mesh);return mesh
  }
- // Swept lower fuselage, dark nose and panoramic, clear upper cabin.
- loft(body,paint,[[-2.22,.34,1.13,.34],[-1.58,.83,1.05,.55],[-.72,1.10,.98,.58],[.68,1.13,.94,.56],[1.76,.95,.91,.48],[2.60,.55,.88,.32],[3.06,.12,.85,.12]])
- loft(body,black,[[2.35,.66,.99,.30],[2.76,.42,.91,.23],[3.08,.13,.86,.11],[3.17,.035,.85,.035]])
- const canopy=loft(body,glass,[[-1.63,.76,1.46,.43],[-.92,.98,1.68,.68],[.35,1.02,1.72,.67],[1.31,.90,1.65,.58],[2.32,.61,1.30,.35],[2.92,.15,1.02,.12]]);canopy.name='Transparent panoramic cockpit canopy'
- loft(body,paint,[[-1.50,.62,1.92,.13],[-.95,.78,2.26,.16],[.04,.78,2.31,.14],[.77,.59,2.29,.12],[1.12,.37,2.17,.095]])
- // Tail boom and fenestron stabilizer; separately animated rotors.
- loft(body,paint,[[-5.10,.14,1.37,.15],[-4.30,.18,1.29,.18],[-3.05,.23,1.16,.23],[-1.85,.36,1.13,.33]])
+ // One joined aerodynamic surface from the small tail cone to the nose.
+ // The panoramic glass, roof and painted lower hull share this same mesh,
+ // making the actual dark frame structural rather than disconnected bars.
+ const fuselage=buildHelicopterShell(body,{paint,glass,black,sections:[
+  [-5.13,.105,1.40,.12],[-4.40,.18,1.34,.20],[-3.16,.25,1.25,.25],[-2.52,.40,1.27,.39],
+  [-2.11,.66,1.30,.63],[-1.65,1.02,1.38,.88],[-1.07,1.17,1.42,1.00],
+  [.21,1.19,1.42,1.04],[1.17,1.14,1.43,.99],[1.94,.95,1.30,.76],
+  [2.55,.61,1.12,.46],[2.94,.22,.98,.21],[3.14,.065,.94,.07],[3.19,.012,.94,.013]
+ ]})
+ // A low sculpted turbine fairing meets the roof around the rotor mast.
+ // This geometry is opaque and blended at the nose and rear, not another
+ // transparent hull layered over the windows.
+ const turbine=loft(body,paint,[[-1.22,.18,2.34,.05],[-.91,.39,2.44,.13],[-.38,.49,2.49,.15],[.12,.40,2.48,.12],[.53,.16,2.37,.06]])
+ turbine.name='Integrated turbine fairing'
+ for(const side of [-1,1]){
+  const inlet=box(body,black,side*.445,2.47,-.35,.025,.125,.38);inlet.name='Turbine intake'
+  for(let i=0;i<5;i++)box(body,chrome,side*.463,2.42+i*.024,-.35,.012,.008,.31)
+ }
+ // Sweep the tail fin from the connected boom into its stabiliser.
  const fin=box(body,paint,0,1.91,-4.83,.17,1.13,.47);fin.rotation.x=-.35
  const fen=new THREE.Mesh(new THREE.TorusGeometry(.42,.085,12,32),paint);fen.rotation.y=Math.PI/2;fen.position.set(0,1.50,-5.04);body.add(fen)
  const tailRotor=new THREE.Group();tailRotor.position.set(0,1.50,-5.04);body.add(tailRotor)
  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,blade=box(tailRotor,black,0,Math.sin(a)*.18,Math.cos(a)*.18,.024,.05,.35);blade.rotation.x=-a}
  box(body,paint,0,1.36,-3.60,1.95,.08,.39)
- // Structural window posts and metallic sills, preserving wide glass views.
+ // Door handles, seals and lower coachline are all attached to the
+ // evaluated skin. No separate box posts across the curved windows.
  for(const side of [-1,1]){
-  box(body,black,side*.99,1.24,.05,.095,.09,3.2)
-  for(const z of [-1.05,.25]){const post=box(body,black,side*.94,1.75,z,.055,.91,.06);post.rotation.z=side*.16}
-  const front=box(body,black,side*.53,1.66,1.95,.065,.78,.065);front.rotation.x=-.76
-  box(body,chrome,side*1.02,1.35,.42,.025,.045,.38)
+  const theta=side>0?.07:Math.PI-.07
+  const seam=Array.from({length:28},(_,i)=>fuselage.point(THREE.MathUtils.lerp(-1.45,1.80,i/27),theta,.012))
+  sweepTrim(body,seam,chrome,.011,'Continuous cabin coachline')
+  for(const z of [-.92,.58]){
+   const [x,y,zz]=fuselage.point(z,theta,.025)
+   const handle=box(body,chrome,x,y-.045,zz,.035,.045,.26);handle.name='Flush helicopter door handle'
+  }
+  const landingMount=fuselage.point(-.94,side>0?-.42:Math.PI+.42)
+  rodBetween(body,paint,landingMount,[side*.76,.70,-.92],.10,'Joined landing gear fairing')
  }
  // Flat cockpit floor and 4 upholstered seats with headrests and stitching.
- box(body,black,0,.94,.13,1.71,.075,3.18)
+ const cabinFloor=box(body,black,0,.94,.13,1.83,.075,3.25);cabinFloor.name='Pilot footwell floor'
  for(const z of [1.05,-.34])for(const side of [-1,1]){
   const x=side*.47;box(body,black,x,1.04,z,.48,.16,.60)
-  box(body,leather,x,1.20,z,.48,.16,.60)
+  const cushion=box(body,leather,x,1.20,z,.48,.16,.60);cushion.name=z===1.05&&side<0?'Pilot seat cushion':'Passenger seat cushion'
   const back=box(body,leather,x,1.55,z-.30,.48,.65,.17);back.rotation.x=-.12
   box(body,lightLeather,x,1.58,z-.207,.30,.40,.025)
   box(body,leather,x,1.96,z-.32,.30,.17,.16)
@@ -62,11 +81,12 @@ export function makeHelicopter(parent){
  for(let i=0;i<4;i++){const a=i*Math.PI/2,blade=new THREE.Group();blade.rotation.y=a;rotor.add(blade);box(blade,black,0,0,2.67,.23,.041,4.82);box(blade,white,0,.003,4.93,.24,.05,.27)}
  const blur=new THREE.Mesh(new THREE.RingGeometry(.35,5.10,80),new THREE.MeshBasicMaterial({color:0x1d292a,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));blur.rotation.x=-Math.PI/2;rotor.add(blur);blur.visible=false
  box(body,led,0,.84,3.07,.13,.09,.05)
- const anchor=new THREE.Object3D();anchor.position.set(-.47,.79,1.13);body.add(anchor)
+ const anchor=new THREE.Object3D();// Compensate the real seated GLB pelvis offset so it rests on the pilot cushion.
+ anchor.position.set(-.445,1.20+.17-.552,1.00+.69);body.add(anchor)
  const camera=new THREE.Object3D();camera.position.set(-.47,1.99,1.03);body.add(camera)
  const grips=[],feet=[]
- for(const side of [1,-1]){const grip=new THREE.Object3D();grip.position.set(-.47+side*.14,1.60,1.43);body.add(grip);grips.push(grip);const foot=new THREE.Object3D();foot.position.set(-.47+side*.12,.98,1.62);body.add(foot);feet.push(foot)}
+ for(const side of [1,-1]){const grip=new THREE.Object3D();grip.position.set(-.47+side*.14,1.60,1.43);body.add(grip);grips.push(grip);const foot=new THREE.Object3D();foot.position.set(-.47+side*.12,1.105,1.62);body.add(foot);feet.push(foot)}
  function update(time){rig.position.set(flight.x,flight.y-ROOF_HEIGHT,flight.z);rig.rotation.y=flight.heading;body.rotation.z=flight.bank;body.rotation.x=flight.pitch;rotor.rotation.y=time*flight.rotor*24;tailRotor.rotation.x=time*flight.rotor*60;blur.visible=flight.rotor>.55}
  update(0)
- return {flight,rig,body,anchor,camera,grips,feet,update}
+ return {flight,rig,body,anchor,camera,grips,feet,update,fuselage}
 }
