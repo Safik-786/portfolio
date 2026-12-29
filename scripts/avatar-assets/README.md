@@ -7,3 +7,12 @@ Regeneration tools: Node 20+, Python 3 with NumPy and Pillow, Ara 3D Gen 0.34.0 
 Run `refine-hair-and-face.py dressed.glb refined.glb` for the compact dark fringe and closer-fitting glasses. Run `refine-material-detail.py refined.glb detail.glb` for black hair-fibre, indigo denim twill, and subtle skin-pore normal textures, then `compact-textures.py detail.glb textures.glb`. Finally run `gltfpack -i textures.glb -o realistic-man.glb -cc -kn -km -ke -ar 14 -vp 16 -vt 14 -vn 10`. Verify `node scripts/test-realistic-avatar.mjs`, `node scripts/test-vehicle-exit.mjs` and a close-up preview before replacing the runtime model.
 
 The four in-place motion clips use body-specific speeds measured from a separate root-motion export (walk 1.515 m/s and run 3.713 m/s before 1.78 m normalization). The runtime shortens the full sprint into a phase-aligned walking/running blend with a 3.6 m/s jog limit, reduced pelvis motion, and smoothed skinned shoe-contact correction. Regression samples steady gait at 30 and 60 FPS. See the asset credits for the MakeHuman and CMU licenses.
+
+## Fitted crown and lean portrait revision
+The original packed avatar at Git commit a1838b25b389a70b16b0fbde9e04b12481d0cfc1 is the input. Do not apply the sculpt repeatedly to an already revised GLB. The original CC0-derived head and body are retained; this revision changes base geometry, material lighting and localized clothing fit while preserving the original skeleton, animations and facial morph deltas.
+```sh
+git show a1838b25b389a70b16b0fbde9e04b12481d0cfc1:src/three-world/assets/realistic-man.glb > /tmp/portrait-base.glb
+node scripts/avatar-assets/decode-meshopt.mjs /tmp/portrait-base.glb /tmp/portrait-decoded.glb
+python scripts/avatar-assets/crown-and-lean-portrait.py /tmp/portrait-base.glb /tmp/portrait-decoded.glb /tmp/portrait-revised.glb
+```
+The sculpt uses NumPy, SciPy and Pillow. It raycasts the actual skull for a continuous head-weighted crown underlayer and tapered locks, reforms the lower face, uses a natural dark iris and black hair material, reshapes torso/sleeve/denim around existing bones, and fits the rear shirt collar. The original compressed animation and skin buffers remain intact. Run `node scripts/test-avatar-crown.mjs` for actual skinned crown/rear coverage in rest, idle, walk and run, plus avatar gait and jet-ski grip/vehicle-exit tests.

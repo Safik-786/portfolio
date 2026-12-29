@@ -1,0 +1,116 @@
+/* Keep the centre of the road and both touch-pedal banks unobstructed. */
+.vehicle-hud {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  user-select: none;
+  color: #f7faf8;
+}
+.vehicle-instrument-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 8px 1px 4px;
+  background: linear-gradient(145deg, rgba(9, 20, 17, .83), rgba(9, 20, 17, .71));
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 15px;
+  box-shadow: 0 5px 18px #0004;
+  font-variant-numeric: tabular-nums;
+}
+.vehicle-speed {
+  width: 104px;
+  height: 87px;
+  position: relative;
+  flex: 0 0 auto;
+}
+.vehicle-speed svg:first-child { width: 100%; height: 100%; overflow: visible; }
+.vehicle-dial-track { fill: none; stroke: #b2c2b5; stroke-opacity: .24; stroke-width: 2.4; stroke-linecap: round; }
+.vehicle-dial-fill { fill: none; stroke: #f0ce90; stroke-width: 3.1; stroke-linecap: round; }
+.vehicle-dial-pointer { fill: none; stroke: white; stroke-width: 3.4; stroke-linecap: round; }
+.vehicle-tick-major, .vehicle-tick { stroke: #ebece7; stroke-width: 1.05; opacity: .62; }
+.vehicle-tick { opacity: .28; stroke-width: .75; }
+.vehicle-speed-icon { color: #f0ce90; position: absolute; top: 17px; left: 50%; transform: translateX(-50%); }
+.vehicle-speed-reading {
+  position: absolute;
+  left: 50%;
+  top: 31px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+.vehicle-speed-reading span { display: block; font-weight: 800; font-size: 28px; line-height: .98; letter-spacing: -1.5px; }
+.vehicle-speed-reading small { display: block; font-size: 9px; font-family: system-ui,sans-serif; margin-top: 4px; line-height: 1; color: #dbe1d8; }
+.vehicle-gear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid rgba(255,255,255,.14);
+  padding-left: 7px;
+  gap: 4px;
+  min-width: 40px;
+}
+.vehicle-gear-icon, .vehicle-instrument-chip svg, .vehicle-flight-status { color: #edcd92; }
+.vehicle-gear-value { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-weight: 750; font-size: 26px; line-height: 1; }
+.vehicle-tach { display: flex; gap: 2px; height: 4px; }
+.vehicle-tach i { background: rgba(255,255,255,.17); border-radius: 1px; width: 3px; }
+.vehicle-tach i.lit { background: #f0ce90; }
+.vehicle-tach i.hot { background: #ff9b71; }
+.vehicle-hud-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; pointer-events: auto; }
+.vehicle-hud-button {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ color: #f5f6f1;
+ background: #172d27df;
+ border: 1px solid #dbe6d944;
+ border-radius: 10px;
+ width: 39px;
+ height: 38px;
+ padding: 0;
+ cursor: pointer;
+ box-shadow: 0 3px 10px #0003;
+ touch-action: manipulation;
+}
+.vehicle-hud-button:hover, .vehicle-hud-button[aria-pressed=true] { background: #36534a; }
+.vehicle-hud-button:disabled { opacity: .38; cursor: default; }
+.vehicle-hud-button:focus-visible { outline: 2px solid #f8e7c9; outline-offset: 2px; }
+.vehicle-hud-button-primary { color: #142820; background: #e9c78b; border-color: #f4dfad; }
+.vehicle-hud-button-primary:hover, .vehicle-hud-button-primary[aria-pressed=true] { background: #f5dcaa; color: #142820; }
+.vehicle-flight-meters { border-left: 1px solid #fff3; padding-left: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.vehicle-instrument-chip { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; }
+.vehicle-instrument-chip small { font-size: 9px; opacity: .8; }
+.vehicle-flight-status { display: flex; justify-content: center; padding: 3px 0; }
+@media (pointer: coarse) and (orientation: landscape) {
+  .vehicle-hud { bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
+  .vehicle-speed { width: 89px; height: 75px; }
+  .vehicle-speed-icon { top: 13px; width: 11px; height: 11px; }
+  .vehicle-speed-reading { top: 26px; }
+  .vehicle-speed-reading span { font-size: 24px; }
+  .vehicle-speed-reading small { font-size: 8px; margin-top: 3px; }
+  .vehicle-gear-value { font-size: 23px; }
+  .vehicle-instrument-cluster { border-radius: 12px; padding-right: 6px; }
+  .vehicle-hud-button { width: 37px; height: 36px; border-radius: 8px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  /* Touch-pedal banks nearly meet on narrow phones. Raise instruments clear. */
+  .vehicle-hud { bottom: max(138px, calc(env(safe-area-inset-bottom) + 132px)); }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .vehicle-hud { bottom: max(5px, env(safe-area-inset-bottom)); gap: 3px; }
+  .vehicle-speed { width: 82px; height: 70px; }
+  .vehicle-speed-icon { top: 12px; width: 11px; height: 11px; }
+  .vehicle-speed-reading { top: 24px; }
+  .vehicle-speed-reading span { font-size: 22px; }
+  .vehicle-speed-reading small { font-size: 8px; margin-top: 2px; }
+  .vehicle-gear-value { font-size: 22px; }
+  .vehicle-hud-button { width: 36px; height: 35px; }
+}

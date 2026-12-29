@@ -1,3 +1,4 @@
+import {updateRoomVisibility} from './roomVisibility.js'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { makeWorld } from './geometry.js'
@@ -7,6 +8,7 @@ import { TOWER_HEIGHT, GROUND_HEIGHT, ROOF_HEIGHT, CALL_MARKER, RECEPTION_START,
 import {stepHelicopter,parkHelicopter,canExitHelicopter,helicopterApproach,helicopterContains,padDistance} from './helicopterFlight.js'
 import {canWalkRoof} from './roofLayout.js'
 import { makePlayer } from './player.js'
+import {jetSkiRideTargets} from './beachGeometry.js'
 import { movementInput,approachVelocity,WALK_SPEED,SPRINT_SPEED } from './mobileMovement.js'
 import {createEngineAudio} from './carAudio.js'
 import {createWorldAudio} from './worldAudio.js'
@@ -508,7 +510,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const desired=Math.atan2(dx,dz)
           avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
         }
-        const vehicle=ride||car||heli,rideTargets=vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
+        const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride):vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
         avatar.update(dt,actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle,rideTargets,!vehicle&&!seated?(outdoors?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
@@ -539,9 +541,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         sky.position.copy(camera.position);atmosphere.time.value=time*.001
 
         scene.fog.color.setHex(0xa5c4d4);scene.fog.near=tower.coast.visible?120:28;scene.fog.far=tower.coast.visible?1320:75
-        for(const [id,g] of Object.entries(world.roomGroups)){
-          g.visible=id===current||Math.abs(roomById[id].position[1]-player.z)<19
-        }
+        updateRoomVisibility(world.roomShells,world.roomGroups,roomById,current,player.x,player.z)
         light.position.set(player.x,player.y+3.6,player.z)
         sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
                 if(!prefs.current.reducedMotion)for(const f of world.floating)f.o.position.y=f.y+Math.sin(time*.0015+f.phase)*.065

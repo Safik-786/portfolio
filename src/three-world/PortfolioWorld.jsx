@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, Anchor, LogOut, CarFront, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
 import CoastalMap from './CoastalMap.jsx'
 import HelicopterControls from './HelicopterControls.jsx'
+import VehicleHud from './VehicleHud.jsx'
 import { rooms, roomById, roomItems } from './worldData.js'
 import { ROOF_HEIGHT, newJourney, liftLabel } from './towerJourney.js'
 
@@ -30,8 +31,12 @@ export default function PortfolioWorld() {
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
   const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false)
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
-  const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('')
-  const [recovering,setRecovering]=useState(false)
+  const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
+  const [recovering,setRecovering]=useState(false),[notice,setNotice]=useState('')
+  const noticeWarning=/unavailable|unsupported|not supported|blocked|stop|occupied|clear|before|rotate|closer|away from|path unavailable/i.test(notice)
+  const noticeTimer=useRef(null)
+  const setStatus=useCallback(message=>{clearTimeout(noticeTimer.current);setNotice(message||'');if(message)noticeTimer.current=setTimeout(()=>setNotice(''),3300)},[])
+  useEffect(()=>()=>clearTimeout(noticeTimer.current),[])
   const pull=useRef(null),suppressPullClick=useRef(false),reloadStarted=useRef(false),[pullDistance,setPullDistance]=useState(0)
   const reload=()=>{if(reloadStarted.current)return;reloadStarted.current=true;commands.current?.stop();window.location.reload()}
   const pullStart=e=>{suppressPullClick.current=false;if(e.pointerType==='mouse'||pull.current)return;pull.current={id:e.pointerId,y:e.clientY,x:e.clientX,distance:0};e.currentTarget.setPointerCapture(e.pointerId)}
@@ -133,19 +138,19 @@ export default function PortfolioWorld() {
         {pullDistance>8&&<div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#122a24]/95 px-3 py-1.5 text-xs shadow-lg" style={{transform:'translate(-50%,'+Math.min(44,pullDistance*.6)+'px)'}}><RefreshCw size={14}/>{pullDistance>=52?'Release to reload':'Pull to reload'}</div>}
       </div>}
       <header className={mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5"}>
-        {!(mobile&&(beach.outside||beach.helicopter))&&<div className={card+(mobile?' pointer-events-auto flex max-w-[34vw] items-center gap-1.5 px-2 py-1.5':' pointer-events-auto flex items-center gap-3 px-3 py-2 sm:px-5 sm:py-3')}>
+        {!vehicleActive&&!(mobile&&beach.outside)&&<div className={card+(mobile?' pointer-events-auto flex max-w-[34vw] items-center gap-1.5 px-2 py-1.5':' pointer-events-auto flex items-center gap-3 px-3 py-2 sm:px-5 sm:py-3')}>
           <Compass size={mobile?16:22} className="shrink-0 text-[#e9c78b]"/><div className="min-w-0"><p className={mobile?"hidden":"text-[9px] uppercase tracking-[.18em] text-[#e9c78b]"}>Safik Mahammad · 3D Studio</p><h1 className={mobile?"truncate font-serif text-xs":"font-serif text-sm sm:text-lg"}>{room.name}</h1></div>
         </div>}
         <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
           <button type="button" className={button+' !px-2'} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted} title={soundMuted?"Sound off":"Sound on"}>{soundMuted?<VolumeX size={mobile?15:18}/>:<Volume2 size={mobile?15:18}/>}</button>
           {mobile&&<button type="button" className={button+' !px-2'} onClick={reload} aria-label="Reload 3D" title="Reload 3D"><RefreshCw size={15}/></button>}
-          <button className={button+' hidden sm:inline-flex'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={18}/></button>
+          <button className={button+' inline-flex'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={18}/></button>
           <button className={button} onClick={mobile&&!full?landscape:fullscreen} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize size={17}/>:<Maximize size={17}/>}</button>
-          <Link className={button+' flex items-center gap-1.5'} to="/"><ArrowLeft size={14}/>Classic</Link>
+          <Link className={button+' flex items-center gap-1.5'} aria-label="Return to classic portfolio" title="Classic portfolio" to="/"><ArrowLeft size={14}/>{!vehicleActive&&!mobile&&"Classic"}</Link>
         </div>
       </header>
 
-      {(topFloor||error)&&<div className={mobile?"absolute left-3 top-[66px] max-h-[34vh] w-36 overflow-auto landscape:w-40":"absolute left-3 top-20 max-h-[64vh] w-44 overflow-auto sm:left-5 sm:top-24 sm:w-60"}>
+      {(!vehicleActive&&(topFloor||error))&&<div className={mobile?"absolute left-3 top-[66px] max-h-[34vh] w-36 overflow-auto landscape:w-40":"absolute left-3 top-20 max-h-[64vh] w-44 overflow-auto sm:left-5 sm:top-24 sm:w-60"}>
         <div className={card+' p-2'}>
           <button className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs font-semibold text-[#e9c78b]" onClick={()=>setDirectory(v=>!v)} aria-expanded={directory}>ROOM DIRECTORY {directory?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>
           {directory&&<nav aria-label="3D rooms" className="mt-1 space-y-1">
@@ -171,7 +176,7 @@ export default function PortfolioWorld() {
           <button className={button} onClick={()=>setWelcome(false)}>Look around</button><Link className={button} to="/">Classic portfolio</Link></div>
       </section>}
 
-      {(topFloor||error)&&items.length>0&&!selected&&<aside className={card+(mobile?' absolute right-3 top-[66px] max-h-[46vh] w-36 overflow-auto p-2':' absolute right-3 top-20 max-h-[53vh] w-36 overflow-auto p-2 sm:right-5 sm:top-24 sm:w-64 sm:p-3')}>
+      {!vehicleActive&&(topFloor||error)&&items.length>0&&!selected&&<aside className={card+(mobile?' absolute right-3 top-[66px] max-h-[46vh] w-36 overflow-auto p-2':' absolute right-3 top-20 max-h-[53vh] w-36 overflow-auto p-2 sm:right-5 sm:top-24 sm:w-64 sm:p-3')}>
         <button className="flex w-full items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-[.12em] text-[#e9c78b]" onClick={()=>setExhibits(v=>!v)} aria-expanded={exhibits}>Exhibits <PanelRight size={15}/></button>
         {exhibits&&<><p className="mb-2 mt-2 hidden font-serif text-sm sm:block">{room.tagline}</p>{items.map((i,index)=>
           <button key={index} className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f8e7c9] sm:text-xs" onClick={()=>selectExhibit(index)}><MousePointer2 size={11} className="shrink-0 text-[#e9c78b]"/>{i.title}</button>)}</>}
@@ -194,21 +199,17 @@ export default function PortfolioWorld() {
 
       {help&&<aside className={card+' absolute left-1/2 top-1/4 z-10 max-h-[64vh] w-[min(92vw,420px)] -translate-x-1/2 overflow-auto p-4'}>
         <button className="float-right rounded p-1 hover:bg-white/15" aria-label="Close controls" onClick={()=>setHelp(false)}><X size={18}/></button>
-        <h2 className="font-serif text-xl">Explore at your pace</h2>
-        <p className="mt-2 text-sm text-white/80">Use the mobile joystick, hold Sprint or toggle Auto Run. On desktop, WASD / arrows move · drag to orbit · click the floor to walk · select an exhibit or press E · Shift runs · scroll to zoom · Escape stops movement.</p>
+        <h2 className="font-serif text-xl">Controls</h2>
+        <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Stop before exiting.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Sprint or Auto Run. On desktop, WASD / arrows move · drag to orbit · E interact · Shift runs · scroll to zoom · Escape stops movement.'}</p>
+        {!vehicleActive&&!beach.outside&&!topFloor&&<p className="mt-2 text-xs text-[#e9c78b]">{journey.instruction}</p>}
         <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/> Reduced motion</label>
         <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
         {topFloor&&<><button className={button+' mt-3'} onClick={startTour}>Start guided tour</button><button className={button+' ml-2 mt-3'} onClick={stopTour}>Stop tour</button></>}
       </aside>}
-      {!topFloor&&!beach.outside&&!beach.helicopter&&ready&&!error&&<div role="status" aria-live="polite" data-testid="lift-status" className={mobile?'pointer-events-none absolute left-1/2 top-[max(3.8rem,env(safe-area-inset-top))] z-10 w-[min(72vw,245px)] -translate-x-1/2 min-[700px]:landscape:top-[max(.75rem,env(safe-area-inset-top))]':'pointer-events-none absolute left-1/2 top-[76px] z-10 w-[min(88vw,380px)] -translate-x-1/2 sm:top-6'}>
-        <div className={mobile?'rounded-lg border border-white/20 bg-[#122a24]/92 px-2.5 py-1.5 text-center shadow-lg backdrop-blur-sm':'rounded-xl border border-white/20 bg-[#122a24]/90 px-4 py-3 text-center shadow-xl backdrop-blur-sm'}>
-          <p className={mobile?"text-[8px] font-semibold uppercase tracking-[.12em] text-[#e9c78b]":"text-[9px] uppercase tracking-[.20em] text-[#e9c78b]"}>{!mobile&&"Coastal Observatory / "}{journey.floor==='G'?'Ground floor':journey.floor==='H'?'Rooftop / Helipad':'Floor '+journey.floor}</p>
-          <p className={mobile?"font-serif text-[13px] leading-tight":"mt-1 font-serif text-lg"}>{journey.title}</p>
-          <p className={mobile?"mt-0.5 text-[10px] leading-snug text-white/80":"mt-1 text-xs leading-relaxed text-white/75"}>{journey.instruction}</p>
-          {journey.moving&&<div className={mobile?'mt-1 flex items-center gap-2':'mt-3 flex items-center gap-3'}>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#e9c78b] transition-[width] duration-200" style={{width:Math.round(journey.height/ROOF_HEIGHT*100)+'%'}}/></div>
-            <span className="text-[10px] tabular-nums text-[#e9c78b]">{journey.height} m</span>
-          </div>}
+      {!topFloor&&!beach.outside&&!beach.helicopter&&ready&&!error&&<div role="status" aria-live="polite" aria-label={journey.title+' — '+journey.instruction} title={journey.instruction} data-testid="lift-status" className={mobile?'pointer-events-none absolute left-1/2 top-[3.5rem] z-10 -translate-x-1/2 min-[700px]:landscape:top-3':'pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2'}>
+        <div className="flex items-center gap-2 rounded-lg border border-white/20 bg-[#122a24]/88 px-2.5 py-1.5 shadow-md">
+          <ArrowUpDown size={15} className="text-[#e9c78b]"/><span className="text-xs font-semibold tabular-nums">{journey.target||journey.floor}</span>
+          {journey.moving?<div className="h-1 w-12 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#e9c78b]" style={{width:Math.max(0,Math.min(100,Math.round(journey.height/ROOF_HEIGHT*100)))+'%'}}/></div>:<span className="border-l border-white/20 pl-2 text-[10px]">Lift</span>}
         </div>
       </div>}
       {ready&&!error&&!beach.outside&&!beach.helicopter&&journey.action&&<div className="pointer-events-none absolute bottom-14 left-1/2 z-30 -translate-x-1/2 sm:bottom-16">
@@ -227,29 +228,12 @@ export default function PortfolioWorld() {
         <button type="button" className={accent+' pointer-events-auto flex min-w-[160px] items-center justify-center gap-2 rounded-full px-6 py-3 shadow-xl'} onClick={()=>commands.current?.seatAction()}><Armchair size={18}/>{seatInfo.seated?'Stand up':seatInfo.work?'Sit and work':'Sit down'}{!mobile&&<kbd className="rounded border border-black/20 px-1.5 py-0.5 text-[10px]">E</kbd>}</button>
       </div>}
       {ready&&!error&&roofFloor&&beach.flightAvailable&&!beach.helicopter&&<button type="button" className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'} onClick={()=>commands.current?.mountHeli()}>Board helicopter {!mobile&&<kbd className="rounded border border-black/20 px-1.5 text-[10px]">E</kbd>}</button>}
-      {ready&&!error&&beach.helicopter&&<>
-        <section className={card+' pointer-events-none absolute left-1/2 top-[max(.75rem,env(safe-area-inset-top))] z-20 -translate-x-1/2 px-3 py-1.5 text-center'} aria-label="Flight instruments">
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">{beach.flightParking?'AUTOPILOT · '+(beach.flightStage==='climb'?'CLIMB':beach.flightStage==='return'?'RETURNING TO TOWER':'LANDING'):beach.flightLanded?'LANDED · HELIPAD':'EMERALD HELICOPTER'}</p>
-          <p className="flex items-center justify-center gap-3 text-sm font-semibold tabular-nums"><span>{beach.flightSpeed} <small className="text-[9px] text-white/65">km/h</small></span><span>{beach.flightHeight} <small className="text-[9px] text-white/65">m ALT</small></span></p>
-          <p className="text-[9px] text-white/75">{beach.flightParking?beach.flightDistance+' m to helipad':beach.flightLanded?'Hold Ascend to take off':!mobile?'W/S fly · A/D turn · R/F climb & descend':beach.flightDistance+' m from tower'}</p>
-        </section>
-        <div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5">
-          <button className={button} type="button" onClick={()=>commands.current?.switchPilotView()}>{beach.pilotView?'Chase view':'Cockpit'}</button>
-          <button className={accent+' !px-3 !py-2 text-xs'} type="button" onClick={()=>commands.current?.parkHeli()}>{beach.flightParking?'Cancel autopilot':'Park'}</button>
-          <button className={button} type="button" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}>Exit</button>
-        </div>
-        {mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
-      </>}
+      {ready&&!error&&beach.helicopter&&mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
       {mobile&&!vehicleActive&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} disabled={!ready}/>}
-      {ready&&!error&&(beach.outside||beach.helicopter)&&!help&&<CoastalMap mobile={mobile} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()}/>}
-      {ready&&!error&&beach.outside&&<section className={card+' pointer-events-none absolute left-1/2 top-[max(3.3rem,env(safe-area-inset-top))] z-10 -translate-x-1/2 px-3 py-1.5 text-center landscape:top-3'} aria-label="Beach adventure status">
-        {vehicleActive?<><p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">{beach.ski}{beach.riding?' jet ski':''}</p><p className="text-lg font-semibold tabular-nums">{beach.speed} <span className="text-[10px] text-white/70">km/h</span>{beach.driving&&<span className="ml-2 rounded bg-white/15 px-2 py-0.5 text-xs">{beach.gear}</span>}</p>{beach.driving&&<p className="text-[10px] font-medium tabular-nums text-white/75">{beach.rpm??800} RPM</p>}{!mobile&&<p className="text-[10px] text-white/70">W / S throttle &amp; brake · A / D steer{beach.driving?' · Space handbrake':''}</p>}</>:<><p className="text-[9px] font-semibold uppercase tracking-wider text-[#e9c78b]">Coastal resort</p><p className="text-xs text-white/85">{beach.availableCar?beach.availableCar+' ready to drive':beach.available?beach.available+' jet ski ready':beach.dockDistance+' m to jet ski pier'}</p>{status&&<p className="max-w-52 truncate text-[10px] text-white/65">{status}</p>}</>}
-        <button type="button" className="pointer-events-auto mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#e9c78b] hover:text-white" onClick={()=>commands.current?.lookAtTower()}><ArrowUp size={12}/>Look at tower</button>
-      </section>}
+      {ready&&!error&&(beach.outside||beach.helicopter)&&!help&&<CoastalMap mobile={mobile} location={beach} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
+      {ready&&!error&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
       {ready&&!error&&beach.outside&&!vehicleActive&&beach.available&&!beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountSki()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Waves size={17}/>Ride {beach.available} jet ski{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&beach.outside&&!vehicleActive&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
-      {ready&&!error&&beach.driving&&<div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2"><button type="button" disabled={beach.speed>2} onClick={()=>commands.current?.exitCar()} className={button+' flex items-center gap-1.5'}><LogOut size={14}/>Exit car</button><button type="button" onClick={()=>commands.current?.returnCar()} className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'}><CarFront size={15}/>Park</button></div>}
-      {ready&&!error&&beach.riding&&<button type="button" onClick={()=>commands.current?.dockSki()} className={accent+' absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Anchor size={16}/>Return to dock</button>}
       {ready&&!error&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
       {mobile&&ready&&!error&&vehicleActive&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.driving?'car':'jetski'}/>}
       {mobile&&portrait&&!orientationDismissed&&!error&&<div className="absolute inset-0 z-40 grid place-items-center bg-[#071410]/85 p-5 backdrop-blur-sm">
@@ -264,13 +248,13 @@ export default function PortfolioWorld() {
       {!vehicleActive&&<footer className="absolute bottom-4 right-3 flex items-center gap-2 sm:bottom-5 sm:right-5">
         {ready&&!error&&current==='reception'&&<button type="button" className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'} onClick={()=>commands.current?.exitBeach()}><LogOut size={15}/>Exit to beach</button>}
         {ready&&!error&&beach.outside&&<><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goPier()}><Waves size={14}/>Jet skis</button><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goGarage()}><CarFront size={14}/>Supercars</button><button type="button" className={button} onClick={()=>commands.current?.returnBeach()}>Reception</button></>}
-        <button className={button+' sm:hidden'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={16}/></button>
         {topFloor&&!error&&<button className={button} onClick={()=>commands.current?.interact()}>Interact</button>}
         {(topFloor||roofFloor||current==='reception')&&!error&&<button className={button} onClick={returnToLift}>Lift</button>}
         {roofFloor&&!error&&<button className={accent+" !px-3 !py-2 text-xs"} onClick={()=>commands.current?.goHelipad()}>Helicopter</button>}
         {(topFloor||error)&&<button className={button} onClick={()=>visit('entrance')}>Entrance</button>}
       </footer>}
-      {(topFloor&&(status||(!error&&!mobile)))&&<div role="status" className={card+' pointer-events-none absolute bottom-24 left-1/2 max-w-[46vw] -translate-x-1/2 px-3 py-2 text-center text-[10px] text-[#e9c78b] sm:bottom-5 sm:text-xs'}>{status||'WASD · Drag to orbit · Click to explore'}</div>}
+      {notice&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute left-1/2 top-14 z-30 flex max-w-[min(75vw,280px)] -translate-x-1/2 items-center gap-2 rounded-lg border border-white/15 bg-[#122a24]/90 px-2.5 py-2 text-xs text-white shadow-md sm:top-[72px]"><span className="shrink-0 text-[#e9c78b]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
+
     </div>
   )
 }
