@@ -173,6 +173,26 @@ function advanceSafe(car,dx,dz,angle,cars){
  }
  car.x=x+dx*lo;car.z=z+dz*lo;car.heading=heading+angle*lo;return lo
 }
+// Recover tiny existing overlaps caused by frame precision or a second
+// vehicle. Never leave an invalid footprint wedged in place. The correction
+// is bounded, collision-tested and applied only to an already invalid pose.
+function recoverContact(car,cars){
+ const first=driveContact(car.x,car.z,car.heading,cars,car)
+ if(!first)return true
+ let x=car.x,z=car.z
+ for(let i=0;i<8;i++){
+  const hit=driveContact(x,z,car.heading,cars,car)
+  if(!hit){car.x=x;car.z=z;return true}
+  const shift=Math.min(.12,hit.depth+.016)
+  x+=hit.normalX*shift;z+=hit.normalZ*shift
+  if(Math.hypot(x-car.x,z-car.z)>.40)break
+ }
+ for(const r of [.04,.08,.16,.24,.36,.45])for(let i=0;i<16;i++){
+  const a=2*Math.PI*i/16,xx=car.x+r*Math.cos(a),zz=car.z+r*Math.sin(a)
+  if(canDrive(xx,zz,car.heading,cars,car)){car.x=xx;car.z=zz;return true}
+ }
+ return false
+}
 function contactFrame(car,hit,dt){
  const previous=car.contact,quiet=hit?0:Math.min(2,(previous?.quiet??1)+dt)
  const cooldown=Math.max(0,(previous?.cooldown??0)-dt)
@@ -194,6 +214,7 @@ function contactFrame(car,hit,dt){
 export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  dt=clamp(dt,0,.05);throttle=clamp(throttle,-1,1);steer=clamp(steer,-1,1)
  if(!dt)return
+ if(!recoverContact(car,cars)){car.speed=0;car.braking=true;return}
  car.flame=Math.max(0,(car.flame??0)-dt)
  const profile=driveProfile(car.index),target=handbrake?0:throttle>=0?throttle*profile.maxSpeed:throttle*6
  const accelerating=profile.accel*(1-.29*Math.min(1,Math.abs(car.speed)/profile.maxSpeed))*(car.shiftHold>0?.28:1)
@@ -252,10 +273,23 @@ export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
    }
    const slipSpeed=Math.abs(dot(car.x-slideStartX,car.z-slideStartZ,-nz,nx))/h
    const moved=Math.hypot(car.x-beforeX,car.z-beforeZ),blocked=clamp(1-moved/Math.max(abs*h,.001),0,1)
-   // Speed scrubs continuously in m/s, with more loss for a square impact
-   // than a glancing scrape; no arbitrary zero or repeated .54 multiplier.
-   const scrub=2.0+22*Math.min(1,normalSpeed/Math.max(abs,.1))+9*blocked
-   car.speed=Math.sign(car.speed)*Math.max(0,abs-scrub*h)
+   // A distinct collision loses its normal momentum immediately. A
+   // square rail strike drops speed sharply; a glancing scrape preserves
+   // most tangential momentum. Do not multiply speed on every substep.
+   const normalFraction=Math.min(1,normalSpeed/Math.max(abs,.1))
+   const freshImpact=!strongest&&!car.contact?.active&&(car.contact?.quiet??1)>=.10&&normalSpeed>2.2
+   const impulse=freshImpact?abs*(.08+.62*normalFraction*normalFraction):0
+   if(freshImpact){
+    // Inward clearance prevents the next steering/reverse input from
+    // sticking on the same contact edge. Keep physical collision checks.
+    advanceSafe(car,nx*.105,nz*.105,0,cars)
+    if(normalFraction<.90&&Math.abs(car.speed)>4){
+     const tangentX=vx+normalSpeed*nx,tangentZ=vz+normalSpeed*nz
+     if(Math.hypot(tangentX,tangentZ)>1){const target=Math.atan2(tangentX,tangentZ)+(car.speed<0?Math.PI:0),delta=Math.atan2(Math.sin(target-car.heading),Math.cos(target-car.heading));advanceSafe(car,0,0,clamp(delta,-.11,.11),cars)}
+    }
+   }
+   const scrub=2.0+22*normalFraction+9*blocked
+   car.speed=Math.sign(car.speed)*Math.max(0,abs-impulse-scrub*h)
    if(abs<.6&&Math.abs(car.speed)<.08)car.speed=0
    car.braking=true
    const tangentX=vx+normalSpeed*nx,tangentZ=vz+normalSpeed*nz,tangent=Math.hypot(tangentX,tangentZ)

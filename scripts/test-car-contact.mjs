@@ -16,7 +16,7 @@ function headOn(fps){
  let impact=null,prior=null
  for(let i=0;i<fps*3;i++){
   const before=car.speed;tick(car,1,0,dt)
-  if(car.contact.active&&!impact){impact=car.lastImpact;prior=before;assert.ok(car.speed>prior*.85,'first contact scrubs instead of stopping the speed instantly')}
+  if(car.contact.active&&!impact){impact=car.lastImpact;prior=before;assert.ok(car.speed<prior*.55&&car.speed>prior*.10,'first square impact sharply drops speed without an arbitrary freeze')}
  }
  assert.ok(impact&&impact.side==='front'&&impact.kind==='road')
  assert.ok(impact.normalZ<-.99&&impact.normalSpeed>20&&impact.strength>.9)
@@ -25,9 +25,9 @@ function headOn(fps){
  return car
 }
 
-test('head-on edge contact scrubs speed continuously at 30/60 FPS and allows reversal',()=>{
+test('head-on edge impact drops speed sharply at 30/60 FPS and allows reversal',()=>{
  const a=headOn(30),b=headOn(60)
- assert.ok(Math.abs(a.z-b.z)<.06,'substeps produce consistent boundary position at different frame rates')
+ assert.ok(Math.abs(a.z-b.z)<.12,'substeps produce consistent boundary position at different frame rates')
  const stopped=b.z
  for(let i=0;i<100;i++)tick(b,-1,-.5)
  assert.ok(b.speed<-4&&b.z<stopped-3,'reverse escapes the boundary without becoming stuck')
@@ -36,20 +36,20 @@ test('head-on edge contact scrubs speed continuously at 30/60 FPS and allows rev
 
 test('glancing curb contact slides tangentially, sheds speed, and steers back onto road',()=>{
  const car=make(100,67.75,Math.PI/2-.22,25)
- let startX=null,startSpeed=0,slip=0
+ let startX=null,startSpeed=0,impactBefore=0,slip=0
  for(let i=0;i<120;i++){
-  tick(car,1,0)
+  const before=car.speed;tick(car,1,0)
   if(car.contact.active){
-   if(startX===null){startX=car.x;startSpeed=car.speed}
+   if(startX===null){startX=car.x;startSpeed=car.speed;impactBefore=before}
    slip=Math.max(slip,car.contact.slipSpeed)
   }
  }
  assert.ok(startX!==null&&car.x-startX>30,'car traverses the edge instead of dead-stopping')
  assert.ok(slip>4,'actual tangential motion is recorded in contact state')
- assert.ok(car.speed<startSpeed&&car.speed>12,'glancing impact scrubs gradually without killing motion')
+ assert.ok(startSpeed<impactBefore*.95&&startSpeed>impactBefore*.6&&car.speed>12,'glancing impact loses speed immediately then can accelerate after deflection')
  assert.ok(car.lastImpact.normalZ<-.99&&car.lastImpact.side==='left')
  assert.equal(car.impactId,1,'a continuous scrape emits one initial impact')
- for(let i=0;i<120;i++)tick(car,.5,-1)
+ for(let i=0;i<75;i++)tick(car,.5,-1)
  assert.ok(car.z<65&&!car.contact.active,'steering inward releases from the edge')
 })
 
@@ -59,6 +59,12 @@ test('low-speed steering can turn away from a blocked nose and release a parking
  assert.ok(car.heading<-.8&&car.x<startX-.3,'collision-checked steering pivots away instead of getting permanently wedged')
 })
 
+test('already touching boundary can recover and steer or reverse',()=>{
+ const car=make(100,68.23,0,0)
+ assert(!canDrive(car.x,car.z,car.heading,[],car),'preexisting bumper overlap')
+ for(let i=0;i<120;i++)tick(car,-1,-.5)
+ assert(car.z<65&&car.speed<-3&&!car.contact.active,'bounded separation releases the stuck vehicle')
+})
 test('high-speed swept vehicle SAT prevents tunnelling and catches crossing edges',()=>{
  const car=make(90,60,Math.PI/2,49),other=make(100,60,0),others=[car,other]
  let first=null

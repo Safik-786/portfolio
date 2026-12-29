@@ -195,7 +195,7 @@ export function makePlayer() {
     // Blend the sprint capture with its phase-aligned walking counterpart.
     // Both source clips begin with the same alternating stride. Preserve
     // running cadence while shortening the exaggerated high heel kick.
-    function relaxedJog(run,walk){
+    function relaxedJog(run,walk,boost=false){
       const clip=run.clone(),rotation=new THREE.Quaternion(),grounded=new THREE.Quaternion()
       const walkTracks=new Map(walk.tracks.map(t=>[t.name,t]))
       for(const track of clip.tracks){
@@ -203,11 +203,11 @@ export function makePlayer() {
           const values=track.values
           let average=0;for(let i=1;i<values.length;i+=3)average+=values[i]
           average/=values.length/3
-          for(let i=0;i<values.length;i+=3){values[i]*=.8;values[i+1]=average-.012+(values[i+1]-average)*.55}
+          for(let i=0;i<values.length;i+=3){values[i]*=.8;values[i+1]=average-.012+(values[i+1]-average)*(boost?.78:.55)}
         }else if(/^(Left|Right)(UpLeg|Leg|Foot|ToeBase|Arm|ForeArm)\.quaternion$/.test(track.name)){
           const counterpart=walkTracks.get(track.name);if(!counterpart)continue
           const sampler=counterpart.createInterpolant(new Float32Array(4))
-          const amount=/Leg|Foot|ToeBase/.test(track.name)?.39:.23
+          const amount=boost?(/Leg|Foot|ToeBase/.test(track.name)?.10:.08):(/Leg|Foot|ToeBase/.test(track.name)?.39:.23)
           for(let i=0;i<track.times.length;i++){
             rotation.fromArray(track.values,i*4)
             grounded.fromArray(sampler.evaluate(track.times[i]/clip.duration*walk.duration))
@@ -222,13 +222,15 @@ export function makePlayer() {
       const clip=gltf.animations.find(a=>a.name===name)
       if(clip){const walk=detail&&state==='Run'?gltf.animations.find(a=>a.name==='Walk'):null;actions[state]=mixer.clipAction(walk?relaxedJog(clip,walk):clip)}
     }
+    const sprintClip=gltf.animations.find(a=>a.name===names.Run),walkClip=gltf.animations.find(a=>a.name===names.Walk)
+    if(sprintClip){const boosted=detail&&walkClip?relaxedJog(sprintClip,walkClip,true):sprintClip.clone();boosted.name='Boost sprint';actions.Boost=mixer.clipAction(boosted)}
     resetLocomotion()
     skiFootPlant=detail?captureSkiFootPlant(model,root,soleContacts):null
   }
   function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
   loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
   return {root,resetLocomotion,setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
-    const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>(realistic?(lastState==='Run'?2.25:2.65):4.1)?'Run':'Walk'
+    const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.45?'Boost':speed>(realistic?(['Run','Boost'].includes(lastState)?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state
     if(mixer&&!(templeAttire&&!templeVariant)){
       if(rideTargets&&actions.Sitting){
@@ -242,14 +244,14 @@ export function makePlayer() {
       handRelaxer?.restore()
       naturalGait?.restore()
       const next=actions[state]||actions.Idle
-      if(next&&next!==active){const previous=active;const moving=state==='Walk'||state==='Run';const movingBefore=previous===actions.Walk||previous===actions.Run;const stride=realistic&&moving&&movingBefore?previous.time/previous.getClip().duration:0;previous?.fadeOut(.22);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.22).play();if(stride)next.time=(stride%1)*next.getClip().duration;active=next}
-      if(active){const nominal=realistic?(state==='Run'?3.1:1.515)*strideScale:(state==='Run'?3.6:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,1.25);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
+      if(next&&next!==active){const previous=active;const moving=state==='Walk'||state==='Run'||state==='Boost';const movingBefore=previous===actions.Walk||previous===actions.Run||previous===actions.Boost;const stride=realistic&&moving&&movingBefore?previous.time/previous.getClip().duration:0;previous?.fadeOut(.22);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.22).play();if(stride)next.time=(stride%1)*next.getClip().duration;active=next}
+      if(active){const nominal=realistic?(state==='Boost'?3.713:state==='Run'?3.1:1.515)*strideScale:((state==='Run'||state==='Boost')?3.6:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,state==='Boost'?1.75:1.25);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
       mixer.update(reduce&&state==='Idle'?0:dt)
-      naturalGait?.apply(state,dt)
-      handRelaxer?.apply(state,speed,dt)
+      naturalGait?.apply(state==='Boost'?'Run':state,dt)
+      handRelaxer?.apply(state==='Boost'?'Run':state,speed,dt)
       if(surface&&!seated){
         root.updateMatrixWorld(true)
-        const target=footGroundCorrection(model,surface,templeAttire&&templeVariant?.contacts.length?templeVariant.contacts:soleContacts,realistic&&state==='Run'?.025:null)
+        const target=footGroundCorrection(model,surface,templeAttire&&templeVariant?.contacts.length?templeVariant.contacts:soleContacts,realistic&&(state==='Run'||state==='Boost')?.025:null)
         // On descent, soften the correction instead of dropping the pelvis
         // by a frame-sized jump. Always honor upward sole clearance at a step.
         const blended=THREE.MathUtils.lerp(groundOffset,target,1-Math.exp(-dt*22))
