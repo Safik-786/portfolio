@@ -25,3 +25,6 @@ node scripts/avatar-assets/decode-meshopt.mjs /tmp/avatar-face-before.glb /tmp/f
 python scripts/avatar-assets/restore-natural-cheeks.py /tmp/avatar-face-before.glb /tmp/face-base-decoded.glb /tmp/avatar-face-after.glb
 ```
 Verify avatar, crown, locomotion, vehicle seating and both religious wardrobe variants. Close-up visual verification remains necessary on a functioning WebGL browser.
+
+## Natural portrait refinement
+Subsequent refinements use the original pre-portrait face (`a1838b2`), not an accumulated cheek sculpt. `natural-portrait.py` corrects all eight related facial surfaces using the original topology, blends into the unchanged neck and keeps the current hair, glasses, materials, skeleton, motion clips, clothes and morph deltas. It replaces only existing uncompressed face position/normal buffers, preserving the mobile asset budget. Verify the actual geometry using a close-up render as well as all avatar regressions.
