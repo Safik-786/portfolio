@@ -1,7 +1,7 @@
 // Reserved authored city lots; no procedural skyline buildings may collide
 // with a plaza, heritage landmark or its station-access promenade.
 export const DISTRICT_DEFINITIONS=[
- {id:'coastal',title:'Seaside Promenade',span:[54,21],station:'coastal'},
+ {id:'coastal',title:'Puri Golden Beach',span:[54,21],station:'coastal'},
  {id:'temple',title:'Jagannath Heritage Temple',span:[100,124],station:'heritage'},
  {id:'mosque',title:'Pearl Mosque',span:[108,124],station:'mosque'},
  {id:'innovation',title:'Innovation City',span:[144,145],station:'innovation'},

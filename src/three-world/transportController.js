@@ -83,7 +83,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(zone!=='platform'||!near(player,board(),2.25)){route(board(),'Platform boarding point');return}
   const index=METRO_STATIONS.findIndex(x=>x.id===dest)
   if(!driver&&index<0){tell('Choose a destination on the metro map.');return}
-  if(!boardMetro(state,station,{driver,destination:index<0?null:index})){tell(driver?'Driving is available only at Safik Tower Central.':'Get and scan a ticket, then wait for open train doors.');return}
+  if(!boardMetro(state,station,{driver,destination:index<0?null:index})){tell(driver?'Driving is available only at Saffix Tower Central.':'Get and scan a ticket, then wait for open train doors.');return}
   stop();zone='train';leavingRoof=false;interiorView=false
   metro.update(state)
   const a=driver?metro.train.driverAnchor:metro.train.passengerAnchor

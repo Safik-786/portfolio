@@ -83,7 +83,7 @@ export function makeTower(vegetation=null){
  }
  box(reception,portalPanel,0,3.62,36,4.74,.83,.28)
  textPlane(reception,['OBSERVATION LIFT','20 / GRAND ENTRANCE'],0,3.55,35.84,4.05,.62,Math.PI)
- textPlane(reception,['SAFIK MAHAMMAD','THE COASTAL OBSERVATORY'],0,2.75,24.16,5.25,1.08,0)
+ textPlane(reception,['SAFFIX TOWER','SAFIK MAHAMMAD · COASTAL OBSERVATORY'],0,2.75,24.16,5.25,1.08,0)
  // Brass-lined check-in counter with a curved silhouette; desk on left.
  box(reception,emerald,-3.85,.57,29.4,2.7,1.08,1.15,true)
  box(reception,stone,-3.85,1.15,29.4,2.91,.15,1.28,true)
@@ -170,8 +170,8 @@ export function makeTower(vegetation=null){
  }
  box(reception,bronze,5.98,3.03,EXIT_Z,.17,.13,EXIT_HALF*2+.24)
  box(reception,glow,5.88,3.15,EXIT_Z,.04,.035,EXIT_HALF*2+.18)
- textPlane(reception,['BEACH EXIT','COASTAL RESORT'],5.82,3.52,EXIT_Z,2.10,.52,-Math.PI/2)
- textPlane(reception,['RECEPTION','OBSERVATION TOWER'],6.12,3.52,EXIT_Z,2.10,.52,Math.PI/2)
+ textPlane(reception,['BEACH EXIT','PURI GOLDEN BEACH'],5.82,3.52,EXIT_Z,2.10,.52,-Math.PI/2)
+ textPlane(reception,['RECEPTION','SAFFIX TOWER'],6.12,3.52,EXIT_Z,2.10,.52,Math.PI/2)
  const callRing=circle(reception,CALL_MARKER,.023,0xf6cc85)
  const topMarker=new THREE.Group();topMarker.position.y=TOWER_HEIGHT;root.add(topMarker);const returnRing=circle(topMarker,CALL_MARKER,.024,0x85e3cf)
  // The panoramic shaft is open on the ocean side, supported by side rails.
@@ -314,6 +314,9 @@ export function makeTower(vegetation=null){
  box(exterior,cladding,0,TOWER_HEIGHT/2,18,6.5,TOWER_HEIGHT-1.0,8.0)
  for(const side of [-1,1])box(exterior,frameMat,side*3.21,TOWER_HEIGHT/2,18,.18,TOWER_HEIGHT-1,8.10)
  for(let h=4;h<TOWER_HEIGHT-2;h+=4)box(exterior,frameMat,0,h,18,6.62,.12,8.12)
+ // Building identity is visible from the boulevard and from the air.
+ for(const side of [-1,1])textPlane(exterior,['SAFFIX TOWER','COASTAL OBSERVATORY'],side*3.34,TOWER_HEIGHT-3.1,18,6.4,1.7,side*Math.PI/2)
+ textPlane(exterior,['SAFFIX TOWER','COASTAL OBSERVATORY'],0,TOWER_HEIGHT-3.1,13.94,5.8,1.6,Math.PI)
  const roof=makeRoofDeck(root);roof.heli=makeHelicopter(roof.root)
  const coastalScene=makeCoastalLandscape(coast,vegetation),beach=makeBeachAdventure(coast),drive=makeCoastalDrive(coast)
  return {root,reception,cab,coast,shaft,exterior,roof,colliders,seats,doors,callRing,interiorMarker,beachDoor,beach,drive,coastalObstacles:coastalScene.coastalObstacles,skylineFootprints:coastalScene.skylineFootprints,coastalSurfaces:coastalScene.coastalSurfaces,updateBeachDoor(dt){beachDoor.amount+=Math.sign(beachDoor.target-beachDoor.amount)*Math.min(Math.abs(beachDoor.target-beachDoor.amount),dt*3.7);for(const {side,g} of beachDoor.panels)g.position.z=EXIT_Z+side*EXIT_HALF*(.5+beachDoor.amount)},setReflectionEnvironment(texture){for(const material of [bronze,satinBronze,railMat,blackTrim,doorMat,glass,cabinStone]){material.envMap=texture;material.needsUpdate=true}},release(){released=true;coastalScene.release()},update(j,time){

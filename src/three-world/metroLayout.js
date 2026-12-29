@@ -17,8 +17,8 @@ export const METRO_LIFT_SHAFT_DEPTH=1.37
 export const METRO_STATION_HALF=METRO_PLATFORM_LENGTH/2
 const PI=Math.PI
 const definitions=[
- ['tower','Safik Tower Central',-40,16,ROOF_HEIGHT,0,1],
- ['coastal','Coastal Resort',230,105,76,PI/2,1],
+ ['tower','Saffix Tower Central',-40,16,ROOF_HEIGHT,0,1],
+ ['coastal','Puri Golden Beach',230,105,76,PI/2,1],
  ['heritage','Jagannath Heritage',600,85,63,PI/2,1],
  ['mosque','Pearl Mosque',780,-310,52,PI,1],
  ['innovation','Innovation City',490,-775,40,-PI/2,1],

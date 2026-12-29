@@ -34,8 +34,10 @@ try {
   const map=renderToStaticMarkup(createElement(CoastalMap,{location:{x:36,z:40,heading:1},mobile:true}))
   assert.match(map,/aria-label="Return to tower"/)
   assert.match(map,/aria-label="Look at tower"/)
+  assert.match(map,/Saffix Tower/)
+  assert.match(map,/Puri Golden Beach/)
   assert.doesNotMatch(map,/>\d+\s*(m|km)</)
-  console.log('Vehicle HUD regression: parked, forward, reverse, exit lockout, jetski, flight and icon-only minimap PASS')
+  console.log('Vehicle HUD regression: parked, forward, reverse, exit lockout, jetski, flight and compact named minimap PASS')
 } finally {
   await vite.close()
 }

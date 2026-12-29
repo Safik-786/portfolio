@@ -9,7 +9,7 @@ export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
 // Original, fictional civic landmarks. Jagannath's heritage architecture is
 // inspired by Odisha's Kalinga traditions; Pearl Mosque by Mughal courtyard
 // mosques. They are not replicas of real-world places of worship.
-const palette={infocityRose:0xbb6c5c,infocityEdge:0xd69a82,templeRoof:0x715744,templeRib:0x957353,templeCornice:0xb8956b,mosqueInlay:0x668071,mosquePetal:0xbb9e82,mosqueBlue:0x7d99ad,sand:0xc7a580,cut:0xb08a60,stone:0x92734f,cream:0xf6efe1,marble:0xf5f3eb,ivory:0xd9d9ce,bronze:0xa18050,black:0x283036,glass:0x315a70,blue:0x6c9daa,green:0x3c7155,grass:0x739768,water:0x5897a8,roof:0x466d71,copper:0x7a5943,red:0x8f302e,amber:0xffd19b,white:0xffffff}
+const palette={infocityRose:0xbb6c5c,infocityEdge:0xd69a82,templeRoof:0x514a41,templeRib:0x716557,templeCornice:0x96836c,templeStone:0x8b7b68,templeShadow:0x3e3831,templeAsh:0xa69279,templeMortar:0x61594e,templeBlockA:0x80715f,templeBlockB:0x968572,templeBlockC:0x746857,templeCourt:0xbdb2a0,mosqueInlay:0x668071,mosquePetal:0xbb9e82,mosqueBlue:0x7d99ad,sand:0xc7a580,cut:0xb08a60,stone:0x92734f,cream:0xf6efe1,marble:0xf5f3eb,ivory:0xd9d9ce,bronze:0xa18050,black:0x283036,glass:0x315a70,blue:0x6c9daa,green:0x3c7155,grass:0x739768,water:0x5897a8,roof:0x466d71,copper:0x7a5943,red:0x8f302e,amber:0xffd19b,white:0xffffff}
 export const TEMPLE_MAIN_HEIGHT=56*.3048
 export const TEMPLE_PLATFORM_HEIGHT=.95
 const definitions=DISTRICT_DEFINITIONS
@@ -42,34 +42,202 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  function arch(g,x,y,z,w,h,depth,material='marble',yaw=0){const key=[w,h,depth].join('/');if(archCache.has(key)){add(g,archCache.get(key),material,x,y,z,1,1,1,0,yaw);return}
  const shape=new THREE.Shape(),r=w/2,shoulder=h*.58;shape.moveTo(-r,0);shape.lineTo(-r,shoulder);shape.quadraticCurveTo(-r,h*.84,0,h);shape.quadraticCurveTo(r,h*.84,r,shoulder);shape.lineTo(r,0);shape.closePath();const hole=new THREE.Path(),inset=.32;hole.moveTo(-r+inset,.02);hole.lineTo(-r+inset,shoulder);hole.quadraticCurveTo(-r+inset,h*.78,0,h-inset);hole.quadraticCurveTo(r-inset,h*.78,r-inset,shoulder);hole.lineTo(r-inset,.02);hole.closePath();shape.holes.push(hole);const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12});geometries.push(geo);archCache.set(key,geo);add(g,geo,material,x,y,z,1,1,1,0,yaw)}
  function lathe(g,profile,m,x,y,z,segments=28){const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),segments);geometries.push(geo);add(g,geo,m,x,y,z,1,1,1)}
- function temple(g){plaza(g,100,124);plazaFurniture(g,100,124);garden(g,-39,12,12,72);garden(g,39,12,12,72)
- // Three axially attached structures: shrine, assembly hall, and front mandapa.
+ function temple(g){plaza(g,100,124)
+ // A shared original stone-grain bump texture adds weathered mineral detail
+ // without a photo or extra per-slab geometry. Headless geometry tests omit it.
+ if(typeof document!=='undefined'){
+  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d')
+  const pixels=ctx?.createImageData?.(128,128)
+  if(pixels?.data){
+   let n=0x1988;for(let i=0;i<pixels.data.length;i+=4){n=(Math.imul(1664525,n)+1013904223)>>>0;const v=110+(n>>>27)*2;pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;pixels.data[i+3]=255}
+   ctx.putImageData(pixels,0,0);const bump=new THREE.CanvasTexture(c);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(2,2);textures.push(bump)
+   for(const name of ['templeRoof','templeRib','templeCornice','templeStone','templeBlockA','templeBlockB','templeBlockC','templeAsh']){const m=mat(name);m.bumpMap=bump;m.bumpScale=.045;m.roughness=.94}
+  }
+ }
+ // An authored, car-free 90 x 108m outer precinct inside the existing
+ // reserved city lot. Double sandstone enclosure, four cardinal gateways
+ // and an uninterrupted accessible paved path from the metro promenade.
+ box(g,'templeCourt',0,.026,0,89,.052,107);surface(g,0,0,89,107,.052)
+ // A central processional path and a full perimeter circumambulatory walk.
+ box(g,'templeAsh',0,.062,23,12,.025,62)
+ for(const side of [-1,1]){box(g,'templeAsh',side*29,.062,0,5,.025,79);box(g,'templeAsh',0,.062,side*29,58,.025,5)}
+ for(let z=-50;z<54;z+=3.2)for(const x of [-6,6])box(g,'templeMortar',x,.078,z,.045,.016,3.05)
+ const wallMaterial=['templeBlockA','templeBlockB','templeBlockC']
+ function wallRun(axis,constant,start,end,height,depth){
+  const span=end-start,mid=(start+end)/2,place=(m,u,y,len,h,th)=>axis==='x'?box(g,m,u,y,constant,len,h,th):box(g,m,constant,y,u,th,h,len)
+  place('templeMortar',mid,height*.5,span,height,depth)
+  place('templeShadow',mid,.19,span,.38,depth+.20)
+  const courses=Math.ceil((height-.64)/.58),course=(height-.64)/courses
+  for(let row=0;row<courses;row++){
+   for(let u=start+(row%2?-.85:0);u<end;u+=1.7){
+    const a=Math.max(start,u),b=Math.min(end,u+1.7);if(b-a<.03)continue
+    place(wallMaterial[(Math.round(u*7)+row*11+31+3000)%3],(a+b)/2,.38+(row+.5)*course,b-a-.024,course-.026,depth+.035)
+   }
+  }
+  place('templeCornice',mid,height-.19,span,.23,depth+.32)
+  place('templeRoof',mid,height+.02,span,.19,depth+.46)
+  for(let u=start+.6;u<end-.4;u+=1.4)place('templeAsh',u,height+.20,.62,.29,depth+.12)
+  if(axis==='x')block(g,mid,constant,span,depth+.32,height+.36);else block(g,constant,mid,depth+.32,span,height+.36)
+ }
+ function gate(axis,constant,width,height,outer){
+  const pos=(u,v)=>axis==='x'?[u,constant+v]:[constant+v,u]
+  const piece=(mat,u,y,v,w,h,d)=>{const [x,z]=pos(u,v);box(g,mat,x,y,z,axis==='x'?w:d,h,axis==='x'?d:w)}
+  // True open rectangular passage with a corbelled stone lintel and
+  // diminishing tiered pidha roof; no collider spans the opening.
+  const jamb=outer?1.48:1.10,pass=width,span=pass+2*jamb,body=height+.55,depth=outer?4.2:3.0
+  for(const side of [-1,1]){
+   const u=side*(pass/2+jamb/2);piece('templeStone',u,body/2,0,jamb,body,depth)
+   for(const y of [.2,.48,body-.55,body-.22])piece('templeCornice',u,y,0,jamb+.38,.16,depth+.38)
+   for(const v of [-depth/2-.12,depth/2+.12]){piece('templeShadow',u,body*.52,v,jamb*.68,body*.65,.18);piece('templeRib',u,body*.54,v+Math.sign(v)*.12,jamb*.43,body*.56,.17)}
+   const [x,z]=pos(u,0);block(g,x,z,axis==='x'?jamb+.28:depth+.36,axis==='x'?depth+.36:jamb+.28,body)
+  }
+  piece('templeStone',0,body+.34,0,span+.20,.68,depth+.20)
+  const tier=outer?.40:.31,count=outer?8:6
+  for(let i=0;i<count;i++){const t=i/count;piece('templeRoof',0,body+.68+(i+.5)*tier,0,(span+.65)*(1-.70*t),tier-.016,(depth+.65)*(1-.72*t));piece('templeCornice',0,body+.68+(i+.92)*tier,0,(span+.73)*(1-.70*t),.08,(depth+.73)*(1-.72*t))}
+  const [x,z]=pos(0,0);lathe(g,[[0,0],[.46,0],[.57,.14],[.35,.34],[.16,.48],[0,.50]],'templeCornice',x,body+.68+count*tier,z,20)
+ }
+ function enclosure(halfX,halfZ,height,depth,pass,outer){
+  for(const side of [-1,1]){
+   for(const [axis,constant,span] of [['x',side*halfZ,halfX],['z',side*halfX,halfZ]]){
+    const gap=pass/2+(outer?1.48:1.1)
+    wallRun(axis,constant,-span,-gap,height,depth);wallRun(axis,constant,gap,span,height,depth)
+    gate(axis,constant,pass,height,outer)
+   }
+  }
+ }
+ enclosure(45,54,3.55,1.12,7.6,true)
+ enclosure(35,36,2.65,.83,6.8,false)
+ // Gate names follow Puri's cardinal layout; local +Z is the east approach.
+ function gateLabel(text,x,z,yaw){const label=new THREE.Group();label.position.set(x,0,z).applyMatrix4(g.matrix);label.rotation.y=g.rotation.y+yaw;label.updateMatrix();sign(label,text,0,4.5,0,6.9,.55)}
+ gateLabel('Vyaghradwara • Tiger Gate',0,-56.24,Math.PI);gateLabel('Hastidwara • Elephant Gate',-47.24,0,-Math.PI/2);gateLabel('Ashwadwara • Horse Gate',47.24,0,Math.PI/2)
+ // Stylized stone lion guardians and a chlorite-inspired sun pillar near
+ // the Singhadwara entrance, with the central visitor route left open.
+ const lionGeo=new THREE.SphereGeometry(1,10,6);geometries.push(lionGeo)
+ for(const side of [-1,1]){
+  const x=side*6.1,z=57.0
+  box(g,'templeStone',x,.24,z,2.4,.48,2.9);block(g,x,z,2.4,2.9,.5)
+  add(g,lionGeo,'templeRib',x,1.04,z,.70,.59,1.04)
+  add(g,lionGeo,'templeStone',x,1.45,z+.56,.56,.72,.53)
+  add(g,lionGeo,'templeAsh',x,1.47,z+.93,.39,.38,.35)
+  for(const s of [-1,1]){box(g,'templeStone',x+s*.43,.77,z+1.02,.42,.52,.92);add(g,lionGeo,'templeRib',x+s*.28,1.80,z+.77,.13,.16,.11)}
+  box(g,'templeShadow',x,1.39,z+1.24,.20,.085,.06)
+ }
+ box(g,'templeCornice',-11,.21,58,1.5,.42,1.5);pillar(g,'templeShadow',-11,2.87,58,.24,5.3);pillar(g,'templeRib',-11,5.48,58,.41,.28);round(g,'templeAsh',-11,5.8,58,.19,.26,.19);block(g,-11,58,1.5,1.5,6.1)
+ // Outer arcade pavilions are open toward the court; only the columns,
+ // back walls and planter bases are colliders, so visitors can circulate.
+ for(const side of [-1,1]){
+  const x=side*40
+  for(const z of [-23,23]){
+   box(g,'templeRoof',x,3.15,z,5.4,.35,16);box(g,'templeCornice',x,3.35,z,5.75,.18,16.4)
+   box(g,'templeStone',x+side*2.35,1.5,z,.45,3,16);block(g,x+side*2.35,z,.45,16,3)
+   for(const zz of [-7,-3.5,0,3.5,7]){const px=x-side*2.2;pillar(g,'templeRib',px,1.55,z+zz,.26,3.1);box(g,'templeAsh',px,.14,z+zz,.76,.28,.76);block(g,px,z+zz,.76,.76,3.1)}
+  }
+  for(const z of [-45,45]){garden(g,side*24,z,9,8);lamp(g,side*12,z)}
+ }
+ // A freestanding small shrine on either side of the inner courtyard.
+ function subsidiary(x,z,w,d,h){
+  box(g,'templeCornice',x,.22,z,w+.5,.44,d+.5);box(g,'templeStone',x,.44+h*.25,z,w,h*.5,d)
+  block(g,x,z,w+.5,d+.5,h+.44);box(g,'templeShadow',x,.44+h*.23,z+d/2+.05,w*.3,h*.38,.12)
+  for(let i=0;i<8;i++){const t=i/8;box(g,'templeRoof',x,.44+h*.5+(i+.5)*(h*.42/8),z,w*(1.1-.78*t),h*.42/8,d*(1.1-.78*t));box(g,'templeRib',x,.44+h*.5+(i+.95)*(h*.42/8),z,w*(1.11-.78*t),.055,d*(1.11-.78*t))}
+  lathe(g,[[0,0],[.38,0],[.44,.12],[.28,.28],[0,.32]],'templeCornice',x,.44+h*.92,z,16)
+ }
+ for(const side of [-1,1]){subsidiary(side*18,-19,4.7,5.5,5.3);subsidiary(side*18,15,4.1,4.4,4.7);subsidiary(side*21,-6,3.6,4.3,4.1);subsidiary(side*24,25,3.4,4.1,3.9);garden(g,side*26,-22,3.5,11)}
+ // Four attached structures: shrine, assembly hall, dance hall and offering hall.
  // All building heights reference the common plinth's top (not terrain).
  const base=TEMPLE_PLATFORM_HEIGHT,main=TEMPLE_MAIN_HEIGHT
- box(g,'cut',0,base/2,-2,17.6,base,34.5);surface(g,0,-2,17.6,34.5,base);box(g,'templeCornice',0,.17,-2,17.85,.24,34.75);box(g,'templeCornice',0,base-.13,-2,17.9,.19,34.8);stairs(g,0,17.75,7.4,base,6)
- const halls=[{z:-11.45,w:10.4,d:10.8,wall:5.15,peak:main},{z:-1.35,w:9.8,d:9.5,wall:4.35,peak:10.8},{z:6.5,w:8.2,d:6.4,wall:3.65,peak:7.6}]
- // Original geometric stone relief: stepped pilaster capitals, plinth
- // courses, lozenge/chamfer band and recessed framed entries. No depictions
- // of sacred icons, nor source photography applied as a texture.
- function decoratedHall({z,w,d,wall,peak},front=false){
-  const a=base,doorW=front?2.15:2.5,doorH=front?2.6:3.0,face=z+d/2
-  box(g,'sand',0,a+wall/2,z-.20,w,wall,d-.4)
-  // Recess the entrance into the stone frontage; actual dark doorway panel
-  // sits behind both carved jambs, rather than pasted over a solid face.
-  box(g,'stone',0,a+.30+doorH/2,face-.26,doorW,doorH,.05)
-  for(const side of [-1,1]){box(g,'sand',side*(doorW+(w-doorW)/2)/2,a+wall/2,face-.02,(w-doorW)/2,wall,.36);box(g,'templeRib',side*(doorW/2+.15),a+doorH/2,face+.20,.30,doorH,.34);box(g,'cut',side*(doorW/2+.15),a+doorH+.10,face+.20,.49,.23,.53)}
-  box(g,'cut',0,a+doorH+.24,face+.18,doorW+.59,.29,.43);box(g,'sand',0,a+(wall+doorH+.4)/2,face-.015,doorW,wall-doorH-.4,.35)
-  block(g,0,z,w+.42,d+.42,a+peak)
+ box(g,'templeStone',0,base/2,-1.5,12.8,base,37.5);surface(g,0,-1.5,12.8,37.5,base);box(g,'templeCornice',0,.17,-1.5,13.1,.24,37.75);box(g,'templeCornice',0,base-.13,-1.5,13.1,.19,37.8);stairs(g,0,20.1,6.6,base,6)
+ const halls=[{z:-12.5,w:8.1,d:10.4,wall:4.65,peak:main},{z:-3.2,w:7.5,d:8.5,wall:4.0,peak:11.05},{z:4.1,w:6.8,d:6.4,wall:3.4,peak:8.2},{z:10.6,w:6.1,d:6.8,wall:3.1,peak:6.5}]
+ // Proper connected public hall interiors; the sacred vimana is visible
+ // from the prescribed darshan threshold but never physically enterable.
+ function decoratedHall({z,w,d,wall,peak},front=false,sanctum=false){
+  const a=base,doorW=sanctum?4.0:Math.min(3.7,w-.9),doorH=Math.min(front?2.55:2.9,wall-.35),face=z+d/2
+  const sideW=(w-doorW)/2
+  // Thick sandstone side walls, connected doors at each end and stone lintels.
+  for(const side of [-1,1]){
+   const sx=side*(w/2-.34);box(g,'templeStone',sx,a+wall/2,z,.68,wall,d)
+   block(g,sx,z,.68,d)
+   for(const end of [-1,1]){
+    const zz=z+end*(d/2-.27),xx=side*(doorW/2+sideW/2)
+    box(g,'templeStone',xx,a+wall/2,zz,sideW,wall,.54);block(g,xx,zz,sideW,.54)
+    box(g,'templeRib',side*(doorW/2+.12),a+doorH/2,zz,.24,doorH,.65)
+    box(g,'templeCornice',side*(doorW/2+.12),a+doorH+.08,zz,.42,.18,.74)
+   }
+  }
+  for(const end of [-1,1]){box(g,'templeStone',0,a+(wall+doorH)/2,z+end*(d/2-.27),doorW,wall-doorH,.54);box(g,'templeCornice',0,a+doorH+.10,z+end*(d/2+.035),doorW+.30,.24,.25)}
+  box(g,'templeRoof',0,a+wall-.06,z,w,.18,d)
+  // Building footprint remains a single altitude obstacle for aircraft,
+  // separate from pedestrian wall segments and the open central aisle.
+  districtFootprints.push({...rect(g,0,z,w+.42,d+.42),h:g.position.y+a+peak})
+  box(g,'templeCourt',0,a+.018,z,w-.7,.036,d-.5);surface(g,0,z,w-.7,d-.5,a+.036)
+  // Interior sandstone moulding and wall-side columns give the public halls
+  // actual architectural depth while retaining a wide unobstructed aisle.
+  for(const side of [-1,1]){
+   const ix=side*(w/2-.4)
+   box(g,'templeCornice',ix,a+.23,z,.16,.20,d-.08)
+   box(g,'templeRib',ix,a+wall-.39,z,.22,.20,d-.08)
+   for(const k of [-1,1]){
+    const pz=z+k*d*.26;box(g,'templeShadow',ix-side*.035,a+wall*.46,pz,.09,wall*.38,d*.19)
+    for(const j of [-1,1]){const p=pz+j*d*.105;box(g,'templeRib',ix-side*.12,a+wall*.5,p,.25,wall*.82,.34);box(g,'templeCornice',ix-side*.16,a+wall*.89,p,.46,.22,.58);box(g,'templeCornice',ix-side*.16,a+.16,p,.43,.22,.55)}
+    box(g,'templeCornice',ix-side*.16,a+wall*.70,pz,.20,.20,d*.23)
+   }
+  }
+  for(let u=z-d/2+.55;u<z+d/2;u+=1.1)box(g,'templeMortar',0,a+.041,u,w-1,.009,.022)
+  // Ceiling lamps cast a warm visual point without adding costly lights.
+  if(!sanctum){box(g,'bronze',0,a+wall-.22,z,.27,.24,.27);round(g,'amber',0,a+wall-.39,z,.18,.13,.18)}
+  if(sanctum){
+   box(g,'templeShadow',0,a+wall/2,z-d/2+.25,w,wall,.5);block(g,0,z-d/2+.25,w,.5)
+   // A low bronze barrier across the full entry prevents all sanctum
+   // movement without obscuring the three sacred forms from the public hall.
+   const stop=face-.56;box(g,'templeRib',0,a+.24,stop,doorW,.48,.24)
+   for(let i=-4;i<=4;i++)pillar(g,'bronze',i*doorW/8,a+.72,stop,.035,.92)
+   box(g,'bronze',0,a+1.18,stop,doorW+.10,.075,.08);block(g,0,stop,doorW+.12,.45)
+   // Original stylized devotional forms on a raised stage: Balabhadra,
+   // Subhadra and Jagannath. Eyes and garments are modeled, not images.
+   const zz=z-2.25;box(g,'templeCornice',0,a+.38,zz,5.85,.76,1.95)
+   box(g,'templeShadow',0,a+1.85,zz-1.05,5.8,2.8,.24)
+   palette.deityBlack=0x191814;palette.deityWhite=0xf6edda;palette.deityYellow=0xe9b63d;palette.deityRed=0xb33028;palette.deityGold=0xc9a451;palette.deityCloth=0x8f2426;palette.deityGreen=0x2f7850
+   function icon(x,faceColor,h){
+    const py=a+.76
+    // Simple wood-like body, shoulders, face, red/white eyes and cloth.
+    pillar(g,'deityRed',x,py+.43,zz,.60,.86)
+    box(g,'deityGold',x,py+.15,zz,1.17,.27,1.02)
+    // Flat-front wooden mask form, painted eyes and ornate stacked crown.
+    round(g,faceColor,x,py+1.22,zz,.70,h*.57,.35)
+    box(g,'deityCloth',x,py+.48,zz+.45,1.06,.58,.055)
+    for(let i=-3;i<=3;i++){box(g,'deityGold',x+i*.14,py+.47,zz+.49,.045,.43,.035);box(g,'deityGold',x+i*.14,py+.18,zz+.49,.075,.075,.04)}
+    for(const sx of [-1,1]){
+     round(g,'deityRed',x+sx*.30,py+1.36,zz+.33,.27,.265,.065)
+     round(g,'deityWhite',x+sx*.30,py+1.36,zz+.385,.198,.198,.065)
+     round(g,'deityBlack',x+sx*.30,py+1.36,zz+.441,.093,.093,.035)
+     if(faceColor!=='deityYellow')round(g,faceColor,x+sx*.75,py+.82,zz,.24,.17,.28)
+    }
+    box(g,'deityRed',x,py+1.02,zz+.345,.37,.070,.065)
+    // A floral garland built from compact instances, with gilded crown bands.
+    for(let i=0;i<9;i++){const a=Math.PI*i/8;add(g,lionGeo,i%2?'deityGold':'deityWhite',x+Math.cos(a)*.54,py+.80-Math.sin(a)*.32,zz+.46,.085,.085,.045)}
+    for(let i=0;i<5;i++){const off=(i-2)*.13;box(g,'deityGold',x+off,py+1.22+h*.57+.01,zz+.26,.10,.15,.08)}
+    lathe(g,[[0,0],[.41,0],[.44,.13],[.30,.25],[0,.34]],'deityGold',x,py+1.22+h*.57,zz,18)
+   }
+   icon(-1.80,'deityWhite',.88);icon(0,'deityYellow',.76);icon(1.80,'deityBlack',.96)
+   for(const x of [-2.5,2.5]){pillar(g,'bronze',x,a+.96,zz+1.1,.09,1.23);round(g,'amber',x,a+1.63,zz+1.1,.17,.17,.17)}
+  }
   // Four sides of the body have horizontal moulded stone banding.
   for(const [h,thickness,m] of [[.18,.26,'templeRoof'],[.43,.12,'templeCornice'],[.63,.17,'templeRib'],[wall-.82,.13,'cut'],[wall-.58,.19,'templeCornice'],[wall-.30,.15,'templeRoof']])box(g,m,0,a+h,z,w+.40,thickness,d+.40)
   // Carved wall panels and shallow miniature pediment reliefs on the sides.
   for(const side of [-1,1]){
    for(let i=-2;i<=2;i++){const zz=z+i*d/5;box(g,'cut',side*(w/2+.08),a+wall*.53,zz,.22,wall*.70,.35);box(g,'templeCornice',side*(w/2+.19),a+wall-.90,zz,.36,.27,.52);box(g,'templeRib',side*(w/2+.16),a+.91,zz,.32,.29,.47)}
+   // Miniature shrine-like reliefs in each pilaster bay, stepped capitals
+   // and recessed shadow panels read as hand-carved Kalinga stonework.
+   for(const k of [-1,0,1]){
+    const zz=z+k*d*.26,xx=side*(w/2+.19),yy=a+wall*.38
+    box(g,'templeShadow',xx,yy,zz,.15,wall*.28,d*.12)
+    for(let j=0;j<3;j++)box(g,'templeRib',xx+side*.03,yy+wall*.15+j*.13,zz,.24,.12,d*.17*(1-j*.19))
+    for(const off of [-1,1])box(g,'templeCornice',xx+side*.06,yy,zz+off*d*.071,.13,wall*.30,.11)
+   }
    for(let i=-4;i<=4;i++){const zz=z+i*d/10;add(g,unitBox,'templeCornice',side*(w/2+.19),a+wall-.60,zz,.10,.15,.15,Math.PI/4);box(g,'templeRoof',side*(w/2+.1),a+1.3,zz,.12,.11,.45)}
    for(let i=1;i<=3;i++){const xx=side*(doorW/2+(w-doorW)*i/8);box(g,'cut',xx,a+wall*.50,face+.10,.23,wall*.70,.22);box(g,'templeCornice',xx,a+wall-.96,face+.23,.37,.21,.32)}
   }
  }
- halls.forEach((h,i)=>decoratedHall(h,i===2))
+ halls.forEach((h,i)=>decoratedHall(h,i===halls.length-1,i===0))
  // Dark stepped pyramidal pidha roofs: different tier groups and heights
  // produce the middle assembly and smaller entrance hall silhouettes.
  function pidha(h,n){const roofH=h.peak-h.wall-.48;for(let i=0;i<n;i++){
@@ -80,16 +248,16 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  }
  const top=base+h.peak-.48;lathe(g,[[0,0],[.48,0],[.55,.11],[.43,.23],[.17,.34],[0,.34]],'templeCornice',0,top,h.z,20);round(g,'templeRoof',0,top+.39,h.z,.16,.09,.16)
  }
- pidha(halls[1],15);pidha(halls[2],11)
+ pidha(halls[1],16);pidha(halls[2],12);pidha(halls[3],9)
  // The rear rekha deul is not a simple pyramid. Its lower profile stays
  // broad and vertical, then curves towards the crown, with deeply offset
  // central and flanking rib channels running through 40 stone courses.
  const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-1.36,n=41,dy=(bodyTop-roofY)/n
  for(let i=0;i<n;i++){
-  const t=(i+.5)/n,w=shrine.w*(1-.73*Math.pow(t,2.35)),d=shrine.d*(1-.73*Math.pow(t,2.35)),y=roofY+(i+.5)*dy
+  const t=(i+.5)/n,w=shrine.w*(1-.72*Math.pow(t,2.8)),d=shrine.d*(1-.76*Math.pow(t,2.65)),y=roofY+(i+.5)*dy
   box(g,'templeRoof',0,y,shrine.z,w,dy+.016,d)
   for(const side of [-1,1]){
-   box(g,'templeRib',side*(w/2+.09),y,shrine.z,.29,dy+.018,d*.40);box(g,'templeRib',0,y,shrine.z+side*(d/2+.09),w*.40,dy+.018,.29)
+   box(g,'templeRib',side*(w/2+.15),y,shrine.z,.50,dy+.018,d*.35);box(g,'templeRib',0,y,shrine.z+side*(d/2+.15),w*.35,dy+.018,.50);box(g,'templeShadow',side*(w/2+.26),y,shrine.z,.19,dy+.022,d*.15);box(g,'templeShadow',0,y,shrine.z+side*(d/2+.26),w*.15,dy+.022,.19)
    for(const k of [-1,1]){box(g,'templeRib',side*(w/2+.028),y,shrine.z+k*d*.33,.13,dy+.012,d*.13);box(g,'templeRib',k*w*.33,y,shrine.z+side*(d/2+.028),w*.13,dy+.012,.13)}
    if(i%2===0){box(g,'templeCornice',side*(w/2+.15),y+dy*.42,shrine.z,.21,.036,d*.40);box(g,'templeCornice',0,y+dy*.42,shrine.z+side*(d/2+.15),w*.40,.036,.21)}
   }
@@ -100,9 +268,12 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  lathe(g,[[0,0],[1.28,0],[1.43,.17],[1.33,.37],[1.0,.52],[.45,.61],[0,.61]],'templeCornice',0,bodyTop,shrine.z,32)
  for(let i=0;i<24;i++){const a=i*Math.PI/12;box(g,'templeRib',Math.cos(a)*1.41,bodyTop+.24,shrine.z+Math.sin(a)*1.41,.10,.25,.10)}
  lathe(g,[[0,0],[.37,0],[.43,.11],[.26,.25],[.10,.34],[0,.34]],'templeRoof',0,bodyTop+.61,shrine.z,24)
- const peak=base+main,mastBottom=bodyTop+.95;pillar(g,'bronze',0,(peak+mastBottom)/2,shrine.z,.025,peak-mastBottom);box(g,'red',.37,peak-.13,shrine.z,.73,.24,.035)
- // Modest gated forecourt, separated from the temple shrine architecture.
- for(const side of [-1,1]){box(g,'sand',side*8,2.1,35,8,4.2,3.2);block(g,side*8,35,8,3.2,4.2);box(g,'cut',side*8,4.45,35,8.8,.5,3.7)}box(g,'cut',0,4.9,35,9.2,1.2,3.4);sign(g,'Jagannath Heritage Temple',0,4.95,36.79,9,1.1)
+ const peak=base+main,mastBottom=bodyTop+.95;pillar(g,'bronze',0,(peak+mastBottom)/2,shrine.z,.025,peak-mastBottom)
+ const chakra=new THREE.TorusGeometry(.22,.032,8,24);geometries.push(chakra);add(g,chakra,'bronze',0,peak-.28,shrine.z,1,1,1)
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;add(g,unitBox,'bronze',Math.sin(a)*.105,peak-.28+Math.cos(a)*.105,shrine.z,.025,.22,.025,0,0,-a)}
+ box(g,'red',.39,peak-.105,shrine.z,.75,.18,.035)
+ // Main approach sign is on the outer east gate beam, not a blocking wall.
+ sign(g,'Singhadwara • Jagannath Temple',0,4.5,56.24,7.4,.7);sign(g,'Darshan Area • Sanctum Closed',0,base+2.75,-6.9,3.7,.37)
 
  }
 
@@ -249,7 +420,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  box(g,'railStone',0,p+.025,zc,w-.8,.05,d-.8);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
  }
 
- function coastal(g){plaza(g,54,21);for(const side of [-1,1]){commercial(g,side*16,-4,15,8,4.6,side<0?'Seaside Café':'Beach Rentals');garden(g,side*25,2,3.4,13);bench(g,side*13,5)}sign(g,'Seaside Railway • Promenade',0,2.1,6.4,19,1.8);plazaFurniture(g,54,21)}
+ function coastal(g){plaza(g,54,21);for(const side of [-1,1]){commercial(g,side*16,-4,15,8,4.6,side<0?'Seaside Café':'Beach Rentals');garden(g,side*25,2,3.4,13);bench(g,side*13,5)}sign(g,'Puri Golden Beach • Promenade',0,2.1,6.4,19,1.8);plazaFurniture(g,54,21)}
  const builders={coastal,temple,mosque,innovation,royal,central}
  for(const def of definitions){const stationId={temple:'heritage',royal:'entertainment',central:'railway'}[def.id]??def.id;const s=stations.find(s=>s.id===stationId);if(!s)continue
  const exit=Number.isFinite(s.heading)?metroStreetPoint(s):s;const ex=Number.isFinite(coord(s,'exitX'))?coord(s,'exitX'):Number(s.exit?.x??exit.x),ez=Number.isFinite(coord(s,'exitZ'))?coord(s,'exitZ'):Number(s.exit?.z??exit.z);if(!Number.isFinite(ex)||!Number.isFinite(ez))continue
