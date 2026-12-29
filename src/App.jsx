@@ -14,7 +14,6 @@ import ContactPage from './pages/ContactPage'
 import GridLayoutWrapper from './components/layoutWrapper/LayoutWrapper'
 import bgWatermark from './assets/bg.png'
 
-const PuriGeographyPreview = lazy(() => import('./three-world/geography/PuriGeographyPreview.jsx'))
 const PortfolioWorld = lazy(() => import('./three-world/PortfolioWorld.jsx'))
 
 class WorldErrorBoundary extends React.Component {
@@ -118,7 +117,6 @@ function AnimatedRoutes() {
 
 function PortfolioShell() {
   const { pathname } = useLocation()
-  if (pathname === '/3d/geography') return <WorldErrorBoundary><Suspense fallback={<GameLoadingScreen/>}><PuriGeographyPreview/></Suspense></WorldErrorBoundary>
   if (pathname === '/3d' || pathname.startsWith('/3d/')) {
     return <WorldErrorBoundary><Suspense fallback={<GameLoadingScreen/>}><PortfolioWorld /></Suspense></WorldErrorBoundary>
   }
