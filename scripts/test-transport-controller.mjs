@@ -16,11 +16,11 @@ t.goMetro()
 assert.equal(t.zone,'platform')
 assert.equal(ui.stationId,'tower')
 assert.ok(ui.nearGate)
-for(let x=-28;x>=-35;x-=.1)assert.ok(t.walkable(x,16),'same-height roof to platform connection '+x)
+for(let x=-28;x>=-35;x-=.1)assert.ok(t.walkable(x,18),'same-height roof to platform connection '+x)
 const shaft=metroLiftPoint(0);assert.equal(t.walkable(shaft.x,shaft.z),false,'no falling into shaft')
 assert.equal(t.walkable(METRO_STATIONS[0].x,METRO_STATIONS[0].z),false,'rail not pedestrian-accessible')
-t.metroTicket('airport');assert.ok(ui.hasTicket)
-t.metroGate();assert.ok(ui.canBoard&&ui.canDrive)
+t.goTicketMachine();t.metroTicket('airport');assert.ok(ui.hasTicket)
+t.metroGate();t.metroGate();for(let i=0;i<20;i++)step();assert.ok(ui.canBoard&&ui.canDrive)
 t.metroBoard('airport',false);assert.equal(t.zone,'train');assert.equal(ui.role,'passenger')
 let wentFar=false,previousCamera=null,maxCameraTurn=0
 for(let i=0;i<2400;i++){
@@ -36,7 +36,7 @@ assert(maxCameraTurn<.25,'smooth externally mounted camera heading, '+maxCameraT
 assert.ok(wentFar&&ui.canExit&&Math.hypot(player.x-METRO_STATIONS[7].x,player.z-METRO_STATIONS[7].z)<32,'continuous passenger trip reached airport')
 t.metroExit();assert.equal(ui.stationId,'airport')
 assert.equal(ui.canDrive,false,'cannot start driving away from tower')
-t.goStationLift();t.metroCallLift();for(let i=0;i<120;i++)step(.25)
+t.goStationLift();for(let i=0;i<8;i++)step(.25);t.metroCallLift();for(let i=0;i<120;i++)step(.25)
 t.metroEnterLift();assert.equal(t.zone,'lift');for(let i=0;i<4;i++)step(.25)
 t.metroTravelLift('street');for(let i=0;i<140;i++){step(.25);if(ui.canExitLift)break}
 assert.ok(ui.canExitLift)

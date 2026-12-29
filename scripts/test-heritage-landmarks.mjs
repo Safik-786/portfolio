@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {makeDistrictGeometry,TEMPLE_MAIN_HEIGHT,TEMPLE_PLATFORM_HEIGHT} from '../src/three-world/districtGeometry.js'
+import {makeDistrictGeometry,TEMPLE_MAIN_HEIGHT,TEMPLE_PLATFORM_HEIGHT,TEMPLE_HALL_SCALE_X,TEMPLE_HALL_SCALE_Z} from '../src/three-world/districtGeometry.js'
 import {METRO_STATIONS,metroStreetPoint} from '../src/three-world/metroLayout.js'
 const station=id=>METRO_STATIONS.filter(s=>s.id===id)
 const root=new THREE.Group(),temple=makeDistrictGeometry(root,station('heritage')),site=temple.districts[0]
 let peak=-Infinity;for(const o of temple.districtRoot.children)if(o.isInstancedMesh)peak=Math.max(peak,o.boundingBox.max.y)
 const plinth=site.y+TEMPLE_PLATFORM_HEIGHT,actual=peak-plinth
-assert(Math.abs(actual-66*.3048)<1e-5);assert.equal(TEMPLE_MAIN_HEIGHT,66*.3048)
-const halls=temple.districtFootprints.filter(f=>Math.abs(f.x-site.x)<.01&&Math.abs(f.z-site.z)<17&&f.h>site.y+6).sort((a,b)=>a.z-b.z)
+assert(Math.abs(actual-120*.3048)<1e-5);assert.equal(TEMPLE_MAIN_HEIGHT,120*.3048)
+const halls=temple.districtFootprints.filter(f=>Math.abs(f.x-site.x)<.01&&Math.abs(f.z-site.z)<17*TEMPLE_HALL_SCALE_Z&&f.h>site.y+6).sort((a,b)=>a.z-b.z)
 assert.equal(halls.length,4);assert(halls[0].h>halls[1].h&&halls[1].h>halls[2].h&&halls[2].h>halls[3].h)
 for(let i=1;i<halls.length;i++)assert(halls[i-1].z+halls[i-1].d/2>=halls[i].z-halls[i].d/2,'axial buildings touch')
 const tc=(x,z)=>temple.coastalObstacles.some(b=>site.x+x>b[0]&&site.x+x<b[1]&&site.z+z>b[2]&&site.z+z<b[3])
 for(const [x,z] of [[24,54],[-45,24],[45,-24],[-24,-54],[20,36],[-35,20],[35,-20],[-20,-36]])assert(tc(x,z),'solid compound enclosure '+x+','+z)
 for(const [x,z] of [[0,54],[0,-54],[45,0],[-45,0],[0,36],[0,-36],[35,0],[-35,0]])assert(!tc(x,z),'open gateway '+x+','+z)
-for(let z=54;z>=-6.9;z-=.08)assert(!tc(0,z),'clear public approach and darshan aisle '+z)
-assert(tc(0,-7.86),'sanctum barrier collision');assert(tc(3.87,-12.5),'sanctum side wall collision')
+for(let z=54;z>=-6.9*TEMPLE_HALL_SCALE_Z;z-=.08)assert(!tc(0,z),'clear public approach and darshan aisle '+z)
+assert(tc(0,-7.86*TEMPLE_HALL_SCALE_Z),'sanctum barrier collision');assert(tc(3.87*TEMPLE_HALL_SCALE_X,-12.5*TEMPLE_HALL_SCALE_Z),'sanctum side wall collision')
 assert(temple.coastalSurfaces.some(s=>s.w>=89&&s.d>=107),'continuous compound courtyard')
 assert(temple.districtRoot.children.some(o=>o.material?.color?.getHex()===0x191814),'original Jagannath devotional form')
 console.log(`Temple: measured highest actual rendered mesh ${actual.toFixed(6)}m from platform; four connected halls, double enclosure, open gateways and protected darshan.`)

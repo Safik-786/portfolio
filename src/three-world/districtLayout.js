@@ -45,3 +45,11 @@ export function religiousAttireAt(x,z,{onFoot=false,street=false,previous=null}=
  if(insideMosqueCompound(x,z,previous==='mosque'))return 'mosque'
  return null
 }
+
+// Preserve the temple's skyline prominence with stepped low-rise zoning
+// around the heritage precinct; the rest of the city retains its towers.
+export function templeSkylineHeight(x,z,height){
+ const [cx,cz]=DISTRICT_PLACEMENTS.temple,d=Math.hypot(x-cx,z-cz)
+ const t=Math.max(0,Math.min(1,(d-160)/180)),blend=t*t*(3-2*t)
+ return Math.min(height,16+Math.max(0,height-16)*blend)
+}

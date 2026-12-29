@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from './roadLayout.js'
 import {METRO_STATIONS,metroReserved} from './metroLayout.js'
 import {fuelStopReserved} from './fuelStationLayout.js'
-import {districtReserved} from './districtLayout.js'
+import {districtReserved,templeSkylineHeight} from './districtLayout.js'
 import {metroAccessContains} from './metroAccess.js'
 
 // A resort landscape built for the moving lift's elevated perspective.
@@ -374,6 +374,7 @@ export function makeCoastalLandscape(root,vegetation=null){
   if(!roadReserved(x,z-84,3))vegetation?.add(cityRoot,'street',x,sampledCoastalHeight(x,z-84),z,4.9+(k%3)*.32,k*.72,true)
  }
  function modernBuilding(x,z,w,d,h,i){
+  h=templeSkylineHeight(x,z-84,h)
   const group=new THREE.Group();group.name='Coastal skyline building '+i;group.position.set(x,cityY,z);cityRoot.add(group)
   const shell=facade[i%facade.length],glazing=facadeGlass[i%3],floors=Math.max(3,Math.floor(h/3.15)),fh=h/floors
   cityPedestal(x,z,w+4,d+4)
@@ -463,6 +464,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const skylineFootprints=[]
  function skylineBlock(x,z,w,d,h,i){
+  h=templeSkylineHeight(x,z,h)
   if(roadReserved(x,z,Math.hypot(w+5,d+5)*.5+.75)||transportReserved(x,z,Math.hypot(w+5,d+5)*.5))return
   const y=worldGroundHeight(x,z)+.12,shell=distanceFacades[i%4],glass=distanceGlazing[i%3]
   const g=new THREE.Group();g.name='Distant district building '+i;g.position.set(x,y,z);distantBuildings.add(g)
