@@ -3,12 +3,14 @@ import {METRO_STATIONS,METRO_LENGTH,metroPoint,metroDistanceAhead,wrapMetroDista
 // Metro driving is expressed in physical metres/seconds, not animation
 // frames. Protection remains active in both passenger and manual modes.
 export const METRO_MAX_SPEED=25
-export const METRO_ACCELERATION=1.25
-export const METRO_SERVICE_BRAKE=1.75
+export const METRO_ACCELERATION=1.0
+export const METRO_SERVICE_BRAKE=1.35
+// Passenger comfort: changes in traction/braking are limited in m/s³.
+export const METRO_JERK=1.05
 export const METRO_DOOR_TIME=1.2
 export const METRO_DWELL=5
 export const METRO_LIFT_SPEED=5.2
-const STOP_SPEED=.025,STOP_DISTANCE=.035
+const STOP_SPEED=.025,STOP_DISTANCE=.035,TRAIN_STOP_DISTANCE=.006
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const validStation=i=>Number.isInteger(i)&&i>=0&&i<METRO_STATIONS.length
 const nextStation=i=>(i+1)%METRO_STATIONS.length
@@ -167,24 +169,37 @@ function trainStep(s,dt,input){
  let remaining=metroDistanceAhead(s.distance,target.distance)
  // The last sample can be just below the target due to wrapping.
  if(remaining>METRO_LENGTH-.01)remaining=0
- const safeSpeed=Math.min(METRO_MAX_SPEED,metroSpeedLimit(s.distance),Math.sqrt(Math.max(0,2*METRO_SERVICE_BRAKE*remaining)))
- const oldSpeed=s.speed
- // The driver can let the train coast or brake at any point. The protected
- // stopping curve applies independently of throttle, including at full power.
- let wanted=driver?oldSpeed+(brake>0?-METRO_SERVICE_BRAKE*brake:(throttle>0?METRO_ACCELERATION*throttle:-.045))*dt:oldSpeed+METRO_ACCELERATION*dt
- wanted=Math.min(Math.max(0,wanted),safeSpeed,METRO_MAX_SPEED)
- s.speed=wanted;s.acceleration=(s.speed-oldSpeed)/dt
- let distance=(oldSpeed+s.speed)*.5*dt
- // Station stopping uses a swept longitudinal advance; no frame may cross
- // a platform stop or wrap past the tower. Final correction is at most a few centimetres.
- if(remaining<=distance+STOP_DISTANCE){
+ // Use a conservative stopping envelope with a reaction-distance reserve
+ // for ramping traction into braking. A look-ahead curve limit prevents an
+ // abrupt clamp at the entrance to a bend. Near the platform, target speed
+ // decays continuously to zero rather than snapping to a stop at line speed.
+ const oldSpeed=s.speed,lookAhead=Math.max(4,oldSpeed*1.45)
+ const comfortBrake=.95,reserve=comfortBrake*2.25
+ const stopLimit=Math.max(0,Math.sqrt(reserve*reserve+2*comfortBrake*Math.max(0,remaining))-reserve)
+ const safeSpeed=Math.min(METRO_MAX_SPEED-.35,metroSpeedLimit(s.distance),metroSpeedLimit(s.distance+lookAhead),stopLimit)
+ const traction=driver?(brake>0?-METRO_SERVICE_BRAKE*brake:throttle>0?METRO_ACCELERATION*throttle:-.04):METRO_ACCELERATION
+ // Speed-smoothing controller is independent of input, including full
+ // manual traction. It brakes comfortably before curves and every station.
+ const regulation=clamp((safeSpeed-oldSpeed)*2.15,-METRO_SERVICE_BRAKE,METRO_ACCELERATION)
+ let desired=Math.min(traction,regulation)
+ if(desired<0)desired=Math.max(desired,-oldSpeed*2.4)
+ if(driver&&brake>0&&s.acceleration<0&&oldSpeed<=s.acceleration*s.acceleration/(2*METRO_JERK)+.025)desired=0
+ if(oldSpeed<STOP_SPEED&&driver&&brake>0)desired=0
+ const delta=clamp(desired-s.acceleration,-METRO_JERK*dt,METRO_JERK*dt)
+ s.acceleration=clamp(s.acceleration+delta,-METRO_SERVICE_BRAKE,METRO_ACCELERATION)
+ s.speed=clamp(oldSpeed+s.acceleration*dt,0,METRO_MAX_SPEED)
+ if(s.speed<STOP_SPEED&&driver&&brake>0){s.speed=0;s.acceleration=0}
+ const distance=(oldSpeed+s.speed)*.5*dt
+ // Clamped swept distance never crosses a platform. Stop only at low
+ // speed and within centimetres of the exact aligned doorway position.
+ if(remaining<=TRAIN_STOP_DISTANCE+distance&&s.speed<.02){
   s.distance=target.distance;s.speed=0;s.acceleration=0;s.station=s.target;s.target=nextStation(s.station)
   s.phase='opening';s.doorSide=target.side;s.dwell=METRO_DWELL;s.stationStops++
   if(s.station===0)s.tripCount++
  }else{
-  distance=Math.min(distance,remaining)
-  s.distance=wrapMetroDistance(s.distance+distance)
+  s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
  }
+
 }
 export function stepMetroTransit(s,dt,input={}){
  // Large background/resume frames are bounded and split, preventing

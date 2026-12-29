@@ -133,18 +133,18 @@ export function metroPlatformContains(station,x,z,r=.25,liftOpen=false){
 }
 // Curvature-aware line limit with an anticipatory braking envelope. The
 // sharpest elevated junctions are taken slowly, rather than cornering at
-// the 90 km/h open-straight maximum. Limit lateral acceleration to 1.1m/s².
+// the 90 km/h open-straight maximum. Limit lateral acceleration to a comfortable .85m/s².
 const limitSteps=Math.ceil(METRO_LENGTH/2),limitStride=METRO_LENGTH/limitSteps
 const limits=Array.from({length:limitSteps},(_,i)=>{
  const d=i*limitStride,a=metroPoint(d-2),b=metroPoint(d+2)
  const theta=Math.abs(Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading)))
- return Math.min(25,Math.sqrt(1.1/Math.max(theta/4,1e-8)))
+ return Math.min(25,Math.sqrt(.85/Math.max(theta/4,1e-8)))
 })
 // Propagate speed reductions backwards around the entire closed line. Two
 // passes cover a restriction straddling the zero-distance/tower seam.
 for(let loop=0;loop<2;loop++)for(let i=limitSteps-1;i>=0;i--){
  const next=limits[(i+1)%limitSteps]
- limits[i]=Math.min(limits[i],Math.sqrt(next*next+2*1.65*limitStride))
+ limits[i]=Math.min(limits[i],Math.sqrt(next*next+2*1.02*limitStride))
 }
 export function metroSpeedLimit(distance){
  const d=wrapMetroDistance(distance)/limitStride,i=Math.floor(d)

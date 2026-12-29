@@ -137,3 +137,20 @@ test('station lift requires open cabin, travels gradually to actual stable floor
  assert.ok(maxStep<.11,'lift travels gradually');assert.equal(lift.y,2.75)
  assert.equal(leaveMetroLift(s,index),true);assert.equal(s.activeLift,null)
 })
+
+test('premium comfort: jerk-limited traction and braking, precise non-freezing arrivals',()=>{
+ const s=makeMetroTransit();boardMetro(s,0,{driver:true});closeMetroDoors(s)
+ let peakAccel=0,peakJerk=0,maxArrival=0,stops=0
+ for(let i=0;i<60000;i++){
+  const prev={phase:s.phase,speed:s.speed,acceleration:s.acceleration,distance:s.distance,stops:s.stationStops}
+  stepMetroTransit(s,1/60,{throttle:1,closeDoors:true})
+  if(s.phase==='moving'&&prev.phase==='moving'){
+   peakAccel=Math.max(peakAccel,Math.abs(s.acceleration));peakJerk=Math.max(peakJerk,Math.abs(s.acceleration-prev.acceleration)*60)
+   assert(!(s.speed>.025&&s.distance===prev.distance),'no frozen position while moving')
+  }
+  if(s.stationStops>prev.stops){stops++;maxArrival=Math.max(maxArrival,(s.distance-prev.distance+METRO_LENGTH)%METRO_LENGTH);assert(prev.speed<.02,'very low final arrival speed')}
+  if(s.tripCount&&s.phase==='dwelling')break
+ }
+ assert.equal(stops,8);assert(peakAccel<=transit.METRO_SERVICE_BRAKE+1e-8);assert(peakJerk<=transit.METRO_JERK+1e-8);assert(maxArrival<.009,'sub-centimetre final alignment')
+ console.log('Comfort limits:',peakAccel.toFixed(2),'m/s², jerk',peakJerk.toFixed(2),'m/s³; final alignment',(100*maxArrival).toFixed(2),'cm')
+})

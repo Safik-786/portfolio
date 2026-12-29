@@ -22,12 +22,17 @@ assert.equal(t.walkable(METRO_STATIONS[0].x,METRO_STATIONS[0].z),false,'rail not
 t.metroTicket();assert.ok(ui.hasTicket)
 t.metroGate();assert.ok(ui.canBoard&&ui.canDrive)
 t.metroBoard('airport',false);assert.equal(t.zone,'train');assert.equal(ui.role,'passenger')
-let wentFar=false
+let wentFar=false,previousCamera=null,maxCameraTurn=0
 for(let i=0;i<2400;i++){
  step(.25)
+ const pose=t.cameraPose(0,0),cam=new THREE.Vector3(...pose.position),focus=new THREE.Vector3(...pose.target),direction=focus.clone().sub(cam).normalize()
+ if(previousCamera){maxCameraTurn=Math.max(maxCameraTurn,direction.angleTo(previousCamera.direction));assert(cam.distanceTo(previousCamera.cam)<10,'continuous exterior camera motion')}
+ previousCamera={cam,direction}
  if(Math.hypot(player.x+40,player.z-16)>200)wentFar=true
  if(ui.canExit&&Math.hypot(player.x-METRO_STATIONS[7].x,player.z-METRO_STATIONS[7].z)<32)break
 }
+assert(maxCameraTurn<.25,'smooth externally mounted camera heading, '+maxCameraTurn)
+ t.toggleCamera();const inCab=t.cameraPose(0,0);assert(inCab.hideAvatar&&inCab.position.every(Number.isFinite),'stable interior camera');t.toggleCamera()
 assert.ok(wentFar&&ui.canExit&&Math.hypot(player.x-METRO_STATIONS[7].x,player.z-METRO_STATIONS[7].z)<32,'continuous passenger trip reached airport')
 t.metroExit();assert.equal(ui.stationId,'airport')
 assert.equal(ui.canDrive,false,'cannot start driving away from tower')

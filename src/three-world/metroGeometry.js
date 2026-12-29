@@ -19,14 +19,36 @@ const steel=(color,extra={})=>new THREE.MeshStandardMaterial({color,metalness:.6
 const surface=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra})
 const glowing=color=>new THREE.MeshBasicMaterial({color})
 const glass=(color,opacity=.23)=>new THREE.MeshPhysicalMaterial({color,transparent:true,opacity,metalness:.08,roughness:.12,clearcoat:1,clearcoatRoughness:.045,depthWrite:false,side:THREE.DoubleSide})
+// Small original neutral studio reflection map for the actual stainless
+// steel panels. The warm world HDR otherwise makes highly reflective
+// silver read as brass; this cool silver environment retains bright glints.
+function neutralSteelReflection(){
+ const w=128,h=64,data=new Float32Array(w*h*4),wrap=(a)=>Math.atan2(Math.sin(a),Math.cos(a))
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const phi=x/w*Math.PI*2,theta=(y/h-.5)*Math.PI
+  let l=.20
+  for(const [p,t,px,ty,power] of [[.55,.05,.21,.7,2.7],[2.5,.18,.13,.85,2.9],[4.3,-.2,.42,.42,1.3],[5.65,.65,.28,.28,2.4]])l+=power*Math.exp(-((wrap(phi-p)/px)**4)-((theta-t)/ty)**4)
+  const i=(y*w+x)*4;data[i]=l*.91;data[i+1]=l*.96;data[i+2]=l;data[i+3]=1
+ }
+ const tex=new THREE.DataTexture(data,w,h,THREE.RGBAFormat,THREE.FloatType);tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.LinearSRGBColorSpace;tex.needsUpdate=true;return tex
+}
+const cabinReflection=neutralSteelReflection()
 const material={
  concrete:surface(0xa6adaa),slab:surface(0xc1c7c6),stone:surface(0xe3dfd5,{roughness:.62}),
  rail:steel(0xbac7ce,{metalness:.72}),tie:surface(0x454a4b),pier:surface(0xa1aaa9),base:surface(0x777f80),
  bronze:steel(0x8f7860,{metalness:.66,roughness:.26}),brushed:steel(0xbfc8ca,{metalness:.61,roughness:.38}),charcoal:surface(0x293332),
  platformGlass:glass(0xb8dbe5,.20),trainGlass:glass(0x779ba8,.32),darkGlass:glass(0x334952,.45),
  jade:surface(0x123e36,{metalness:.22,roughness:.38}),ivory:surface(0xf2f3ed,{metalness:.18,roughness:.32}),
- trainWhite:new THREE.MeshPhysicalMaterial({color:0xe5e8e9,metalness:.42,roughness:.24,clearcoat:1,clearcoatRoughness:.13}),
- trainDark:new THREE.MeshPhysicalMaterial({color:0x123c3f,metalness:.45,roughness:.24,clearcoat:1}),
+ trainOrange:new THREE.MeshPhysicalMaterial({name:'Saffron orange enamel coachwork',color:0xeb6616,metalness:.32,roughness:.24,clearcoat:1,clearcoatRoughness:.11,envMapIntensity:1.15}),
+ trainDark:new THREE.MeshPhysicalMaterial({name:'Graphite metallic coachwork',color:0x30373d,metalness:.5,roughness:.24,clearcoat:1}),
+ trainSteel:new THREE.MeshPhysicalMaterial({name:'Satin stainless steel interior',color:0xb6c9d7,metalness:.86,roughness:.23,clearcoat:.42,clearcoatRoughness:.17,envMap:cabinReflection,envMapIntensity:1.35}),
+ trainChrome:new THREE.MeshPhysicalMaterial({name:'Polished stainless steel trim',color:0xc3dfec,metalness:.94,roughness:.14,clearcoat:1,envMap:cabinReflection,envMapIntensity:1.4}),
+ trainCeiling:new THREE.MeshPhysicalMaterial({name:'Silver ceiling panels',color:0xc9d9e6,metalness:.58,roughness:.31,clearcoat:.34,envMap:cabinReflection,envMapIntensity:1.1}),
+ trainSeat:surface(0xca581d,{name:'Saffron leather upholstery',roughness:.54,metalness:.03}),
+ trainSeatShell:surface(0x363b3f,{name:'Executive charcoal seat shell',roughness:.39}),
+ trainSeatAccent:surface(0xc7c3b8,{name:'Champagne seat headrest',roughness:.58}),
+ trainFloor:surface(0x50585e,{name:'Smoke grey non-slip cabin floor',roughness:.69,metalness:.12}),
+ trainWarm:new THREE.MeshBasicMaterial({name:'Warm integrated cabin LEDs',color:0xffd5a0}),
  trainTrim:surface(0x182429,{metalness:.25,roughness:.39}),rubber:surface(0x202425,{roughness:.89}),
  leather:surface(0xb8a58d,{roughness:.67}),seat:surface(0x174d48,{roughness:.63}),floor:surface(0xc4c8c1,{roughness:.84}),wall:surface(0xf4f1e7),
  lamp:glowing(0xffe6b0),led:glowing(0xd5f9ff),red:glowing(0xec3340),gold:glowing(0xf0c05d),green:glowing(0x78e6c2),line:surface(0xb08b43),
@@ -425,7 +447,7 @@ function makeStation(parent,station,index,heightAt){
  setLift(1,0)
  const building=integratedStationBuilding(g,station,index,heightAt)
  batchStatic(g);batchStatic(shaft);batchStatic(liftCabin);batchStatic(streetLanding)
- function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*amount}
+ function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*THREE.MathUtils.smoothstep(amount,0,1)}
  return {group,building,station,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,5.6,0),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,setLift,setScreen}
 }
 function screenSpan(g,edge,a,b){
@@ -457,26 +479,41 @@ function roofSkin(group,z0,z1){
  for(const z of [z0,z1])for(let i=0;i<=N;i++)positions.push(...section(z,i))
  for(let i=0;i<N;i++)indices.push(i,i+1,i+N+1,i+1,i+N+2,i+N+1)
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals()
- const o=new THREE.Mesh(g,material.trainWhite);o.material.side=THREE.DoubleSide;o.name='Continuous curved metallic metro roof';group.add(o)
+ const o=new THREE.Mesh(g,material.trainOrange);o.material.side=THREE.DoubleSide;o.name='Continuous curved metallic metro roof';group.add(o)
  // Ceiling lining underneath, with a warm converging light strip.
- box(group,material.wall,0,2.79,(z0+z1)/2,2.67,.105,z1-z0,'Metro interior ceiling')
+ box(group,material.trainCeiling,0,2.79,(z0+z1)/2,2.67,.105,z1-z0,'Brushed silver metro interior ceiling')
+ // Centered reflective ceiling channel and continuous warm linear lights.
+ box(group,material.trainSteel,0,2.726,(z0+z1)/2,.62,.025,z1-z0-.10,'Central stainless ceiling feature')
+ box(group,material.trainWarm,0,2.707,(z0+z1)/2,.045,.017,z1-z0-.15,'Warm central ceiling light')
+ for(let z=z0+.8;z<z1-.28;z+=1.4)box(group,material.trainChrome,0,2.725,z,2.42,.018,.018,'Ceiling panel joint')
  for(const side of [-1,1]){
-  box(group,material.lamp,side*.87,2.731,(z0+z1)/2,.075,.025,z1-z0-.09,'Continuous interior LED strip')
+  box(group,material.trainChrome,side*.87,2.744,(z0+z1)/2,.13,.022,z1-z0-.09,'Polished LED channel');box(group,material.trainWarm,side*.87,2.725,(z0+z1)/2,.085,.016,z1-z0-.12,'Continuous interior LED strip')
   box(group,material.trainDark,side*1.435,2.72,(z0+z1)/2,.09,.065,z1-z0,'Polished roof gutter')
  }
 }
 function sideWall(group,side,z0,z1){
  const len=z1-z0,z=(z0+z1)/2,x=side*(METRO_TRAIN_HALF_WIDTH-.055)
  if(len<.04)return
- box(group,material.trainWhite,x,1.22,z,.12,.54,len,'Solid sculpted lower body')
- box(group,material.trainDark,x+side*.067,1.50,z,.022,.19,len,'Deep jade metallic beltline')
- box(group,material.trainWhite,x,2.67,z,.12,.25,len,'Metallic window header')
- box(group,material.wall,x-side*.07,1.20,z,.045,.51,len,'Interior sidewall lining')
+ box(group,material.trainOrange,x,1.22,z,.12,.54,len,'Solid sculpted lower body')
+ box(group,material.trainDark,x+side*.067,1.50,z,.022,.19,len,'Graphite metallic window beltline')
+ box(group,material.trainDark,x+side*.065,1.016,z,.024,.15,len,'Graphite lower body skirting')
+ box(group,material.trainChrome,x+side*.081,1.390,z,.013,.030,len,'Fine metallic beltline pinstripe')
+ box(group,material.trainOrange,x,2.67,z,.12,.25,len,'Metallic window header')
+ box(group,material.trainSteel,x-side*.07,1.20,z,.045,.51,len,'Satin stainless interior sidewall lining')
+ box(group,material.trainChrome,x-side*.107,1.52,z,.045,.055,len,'Polished stainless window sill')
+ box(group,material.trainSteel,x-side*.072,2.67,z,.045,.25,len,'Stainless steel upper window header')
+ box(group,material.trainWarm,x-side*.103,2.55,z,.017,.018,len-.03,'Warm indirect window accent')
+ // Slim luggage rack and polished rails above the windows, only over
+ // the solid coach-wall spans (never over the boarding door aperture).
+ box(group,material.trainChrome,x-side*.37,2.455,z,.055,.055,len-.09,'Polished luggage shelf inner rail')
+ box(group,material.trainSteel,x-side*.21,2.48,z,.34,.035,len-.09,'Stainless steel shelf')
+ for(const end of [-1,1])box(group,material.trainChrome,x-side*.20,2.49,z+end*(len/2-.09),.36,.045,.06,'Shelf end bracket')
  const count=Math.max(1,Math.ceil(len/2.0))
  for(let i=0;i<count;i++){
   const w=len/count,at=z0+(i+.5)*w
   box(group,material.trainGlass,x,2.07,at,.055,.98,w-.17,'Real panoramic train window')
   box(group,material.trainTrim,x,2.07,at-w/2,.126,1.07,.13,'Window B-pillar')
+  box(group,material.trainChrome,x-side*.077,2.07,at-w/2,.023,1.01,.075,'Interior polished window mullion')
   box(group,material.brushed,x+side*.065,1.58,at,.021,.04,w,'Window lower gasket')
  }
  box(group,material.trainTrim,x,2.07,z1,.12,1.07,.10,'Window end pillar')
@@ -485,27 +522,36 @@ function trainDoor(group,side,doors){
  const x=side*(METRO_TRAIN_HALF_WIDTH-.045)
  box(group,material.trainTrim,x,1.89,-DOOR_WIDTH/2-.032,.13,1.88,.085,'Train door opening post')
  box(group,material.trainTrim,x,1.89, DOOR_WIDTH/2+.032,.13,1.88,.085,'Train door opening post')
- box(group,material.trainWhite,x,2.79,0,.14,.19,DOOR_WIDTH+.2,'Train door opening header')
+ box(group,material.trainOrange,x,2.79,0,.14,.19,DOOR_WIDTH+.2,'Train door opening header')
  box(group,material.brushed,x,2.86,0,.15,.035,DOOR_WIDTH+.25,'Train door sliding guide')
  for(const s of [-1,1]){
   const panel=new THREE.Group();panel.name='Train sliding passenger door';panel.position.set(x,0,s*DOOR_WIDTH/4);group.add(panel)
   const w=DOOR_WIDTH/2-.025
-  box(panel,material.trainWhite,0,1.37,0,.095,.82,w,'Painted lower sliding door leaf',true)
+  box(panel,material.trainOrange,0,1.37,0,.095,.82,w,'Painted lower sliding door leaf',true)
   box(panel,material.trainGlass,0,2.14,0,.052,.65,w-.09,'Door window')
-  box(panel,material.trainWhite,0,2.64,0,.095,.34,w,'Upper sliding door panel',true)
+  box(panel,material.trainOrange,0,2.64,0,.095,.34,w,'Upper sliding door panel',true)
   for(const edge of [-1,1])box(panel,material.trainTrim,0,2.08,edge*w*.49,.075,1.34,.06,'Door window seal')
   box(panel,material.trainDark,side*.052,1.49,0,.02,.18,w,'Door beltline')
+  box(panel,material.trainSteel,-side*.057,1.37,0,.021,.81,w-.035,'Interior stainless door panel',true)
+  box(panel,material.trainSteel,-side*.057,2.64,0,.022,.32,w-.035,'Interior stainless upper door panel',true)
+  box(panel,material.trainChrome,-side*.077,1.65,0,.018,.035,w-.05,'Door polished metal trim')
   doors.push({panel,side,z:panel.position.z,sign:s})
  }
  box(group,material.brushed,x-side*.05,METRO_TRAIN_FLOOR-.015,0,.22,.03,DOOR_WIDTH+.10,'Flush boarding threshold')
 }
 function passengerSeat(group,side,z){
  const x=side*1.06
- box(group,material.trainTrim,x,1.11,z,.42,.31,.74,'Passenger seat pedestal',true)
- box(group,material.seat,x,1.39,z,.50,.16,.76,'Premium passenger cushion',true)
- box(group,material.seat,x+side*.22,1.77,z,.15,.70,.76,'Premium upright backrest',true)
- box(group,material.leather,x+side*.13,1.74,z,.055,.46,.57,'Passenger back inlay',true)
- for(const n of [-1,1])box(group,material.brushed,x-side*.14,1.58,z+n*.38,.28,.052,.058,'Passenger seat armrest',true)
+ box(group,material.trainSteel,x,1.11,z,.42,.31,.74,'Executive seat stainless pedestal',true)
+ box(group,material.trainSeatShell,x,1.34,z,.53,.16,.78,'Executive seat shell',true)
+ box(group,material.trainSeat,x-side*.015,1.43,z,.49,.15,.72,'Saffron premium passenger cushion',true)
+ box(group,material.trainSeatShell,x+side*.235,1.79,z,.16,.74,.78,'Executive upright backrest shell',true)
+ box(group,material.trainSeat,x+side*.144,1.75,z,.10,.53,.71,'Saffron premium passenger backrest',true)
+ box(group,material.trainSeatAccent,x+side*.13,2.095,z,.085,.20,.51,'Premium champagne headrest',true)
+ for(const n of [-1,1]){
+  box(group,material.trainChrome,x-side*.14,1.61,z+n*.38,.31,.056,.065,'Polished stainless armrest',true)
+  box(group,material.trainSeatShell,x-side*.16,1.649,z+n*.38,.22,.03,.055,'Armrest comfort pad',true)
+ }
+ box(group,material.trainSeatShell,x+side*.07,1.44,z,.028,.045,.072,'Individual seat seam')
  return {anchor:anchor(group,x,METRO_TRAIN_FLOOR,z,'Passenger seat location'),heading:-side*Math.PI/2}
 }
 function makeNose(group,front){
@@ -525,15 +571,30 @@ function makeNose(group,front){
  }
  for(let k=0;k<profiles.length-1;k++)for(let i=0;i<N;i++){const a=k*(N+1)+i,b=a+N+1;idx.push(a,a+1,b,a+1,b+1,b)}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals()
- const roof=new THREE.Mesh(geo,material.trainWhite);roof.name='Aerodynamic tapered metro nose crown';group.add(roof)
+ const roof=new THREE.Mesh(geo,material.trainOrange);roof.name='Aerodynamic tapered metro nose crown';group.add(roof)
+ // Close the front roof to the top edge of the real windshield so the
+ // curved cap cannot expose a gap or display bare orange paint overhead.
+ const capPos=[],capIndex=[]
+ for(let i=0;i<=N;i++){
+  const a=Math.PI*i/N
+  capPos.push(1.19*Math.cos(a),2.38+.34*Math.sin(a),s*6.48,1.29*Math.cos(a),2.46,s*6.14)
+ }
+ for(let i=0;i<N;i++){const a=i*2;capIndex.push(a,a+2,a+1,a+1,a+2,a+3)}
+ const capGeo=new THREE.BufferGeometry();capGeo.setAttribute('position',new THREE.Float32BufferAttribute(capPos,3));capGeo.setIndex(capIndex);capGeo.computeVertexNormals()
+ const capMat=material.trainDark.clone();capMat.side=THREE.DoubleSide
+ const cap=new THREE.Mesh(capGeo,capMat);cap.name='Closed graphite upper windshield surround';group.add(cap)
+ // A proper silver cabin headliner, distinct from the orange outer shell.
+ const cabinGeo=new THREE.BufferGeometry();cabinGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.29,2.72,s*5.03,1.29,2.72,s*5.03,-1.2,2.49,s*6.15,1.2,2.49,s*6.15],3));cabinGeo.setIndex([0,1,2,1,3,2]);cabinGeo.computeVertexNormals()
+ const cabinMat=material.trainCeiling.clone();cabinMat.side=THREE.DoubleSide
+ const liner=new THREE.Mesh(cabinGeo,cabinMat);liner.name='Driver cab stainless headliner';group.add(liner)
  const bumper=box(group,material.trainDark,0,.98,z,2.35,.47,.29,'Sculpted front bumper',true);bumper.scale.z=.34
- box(group,material.trainWhite,0,1.36,z,2.34,.32,.25,'Solid aerodynamic end fascia',true)
+ box(group,material.trainOrange,0,1.36,z,2.34,.32,.25,'Solid aerodynamic end fascia',true)
  // tapered wraparound front windshield; rail operations visibility
  const p=[v(-1.16,1.48,s*6.53),v(1.16,1.48,s*6.53),v(1.29,2.46,s*6.14),v(-1.29,2.46,s*6.14)]
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p.flatMap(v=>v.toArray()),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();const window=new THREE.Mesh(g,material.darkGlass);window.name='Wide sloped driver windshield';group.add(window)
  for(const side of [-1,1]){
   between(group,material.trainTrim,[side*1.15,1.48,s*6.53],[side*1.29,2.46,s*6.14],.10,.10,'Windshield A-pillar')
-  const lower=box(group,material.trainWhite,side*1.30,1.15,s*5.76,.25,.62,1.45,'Tapered solid carriage cheek',true);lower.rotation.y=side*s*.16
+  const lower=box(group,material.trainOrange,side*1.30,1.15,s*5.76,.25,.62,1.45,'Tapered solid carriage cheek',true);lower.rotation.y=side*s*.16
   // Angular corner glazing follows the tapered cheek behind the windshield.
   const cornerGeo=new THREE.BufferGeometry();cornerGeo.setAttribute('position',new THREE.Float32BufferAttribute([side*1.45,1.63,s*5.02,side*1.45,2.45,s*5.02,side*1.27,2.46,s*6.14,side*1.15,1.48,s*6.53],3));cornerGeo.setIndex([0,1,2,0,2,3]);cornerGeo.computeVertexNormals();const corner=new THREE.Mesh(cornerGeo,material.darkGlass);corner.name='Driver panoramic corner window';group.add(corner)
   const light=box(group,front?material.led:material.red,side*.75,1.19,z+s*.18,.46,.09,.06,'Metro headlight / tail light',true)
@@ -541,7 +602,7 @@ function makeNose(group,front){
  }
  between(group,material.trainTrim,[-1.18,1.48,s*6.53],[1.18,1.48,s*6.53],.065,.07,'Windshield cowl')
  between(group,material.trainTrim,[-1.29,2.46,s*6.14],[1.29,2.46,s*6.14],.065,.075,'Windshield top border')
- const m=signMat(front?'S A F I K  /  01':'CITY METRO','ELEVATED LINE')
+ const m=signMat(front?'PURI METRO / 01':'PURI METRO','SAFFIX CITY LINE')
  sign(group,m,0,1.30,z+s*.183,1.22,.25,front?0:Math.PI,'Front train destination display')
 }
 function endWall(group,side){
@@ -566,7 +627,7 @@ function instrumentMaterial(kind){
   const a=Math.PI*(1.05+.9*THREE.MathUtils.clamp(speed/150,0,1));ctx.lineWidth=3;ctx.strokeStyle='#87e5b5';ctx.beginPath();ctx.moveTo(130,125);ctx.lineTo(130+65*Math.cos(a),125+65*Math.sin(a));ctx.stroke()
   label(String(speed).padStart(2,'0'),speed>99?88:106,107,46,'#f0f9f9');label('km/h',111,138,17,'#8ed0d6');label('LINE 01',260,48,25);label('READY',260,83,22,'#87e5b5');label('AUTO / DRIVE',244,133,17)
  }else if(kind===1){
-  label('SAFIK  CITY  LINE',24,37,23,'#d2e9ea');ctx.strokeStyle='#65d8b7';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(40,99);ctx.lineTo(396,99);ctx.stroke()
+  label('SAFFIX  CITY  LINE',24,37,23,'#d2e9ea');ctx.strokeStyle='#65d8b7';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(40,99);ctx.lineTo(396,99);ctx.stroke()
   for(let i=0;i<8;i++){ctx.beginPath();ctx.arc(40+i*51,99,i===current?9:5,0,Math.PI*2);ctx.fillStyle=i===current?'#fff0bc':'#65d8b7';ctx.fill()}
   label('NEXT STATION',24,153,17);label('SERVICE ACTIVE',254,153,17,'#87e5b5')
  }else{
@@ -587,10 +648,10 @@ function driverCabin(car){
  // A compact pilot position and real driver display. Seating and feet
  // anchors align with the same humanoid rig used in the road vehicles.
  box(car,material.trainTrim,x,1.19,z,.51,.42,.55,'Driver seat base',true)
- const seat=box(car,material.seat,x,1.45,z,.53,.16,.58,'Metro driver seat cushion',true)
- const back=box(car,material.seat,x,1.82,z-.28,.50,.62,.15,'Metro driver backrest',true);back.rotation.x=-.10
- box(car,material.leather,x,2.17,z-.32,.31,.22,.16,'Metro driver headrest',true)
- box(car,material.trainTrim,0,1.31,5.28,2.33,.73,.47,'Metro driver desk',true)
+ const seat=box(car,material.trainSeat,x,1.45,z,.53,.16,.58,'Metro driver seat cushion',true)
+ const back=box(car,material.trainSeat,x,1.82,z-.28,.50,.62,.15,'Metro driver backrest',true);back.rotation.x=-.10
+ box(car,material.trainSeatAccent,x,2.17,z-.32,.31,.22,.16,'Metro driver headrest',true)
+ box(car,material.trainSteel,0,1.31,5.28,2.33,.73,.47,'Metro driver desk',true)
  const dash=box(car,material.charcoal,0,1.70,5.18,2.14,.12,.56,'Driver instrument console',true);dash.rotation.x=-.18
  const displays=[]
  for(const [i,x] of [-.68,0,.68].entries()){
@@ -615,7 +676,12 @@ function driverCabin(car){
 function makeCarriage(parent,index,offset){
  const body=new THREE.Group();body.name=['Rear carriage','Central passenger carriage','Front driving carriage'][index];parent.add(body)
  // Walking surface is physically flush to the station deck and door sill.
- box(body,material.floor,0,METRO_TRAIN_FLOOR-.105,0,2.84,.21,12.95,'Solid train passenger floor')
+ box(body,material.trainFloor,0,METRO_TRAIN_FLOOR-.105,0,2.84,.21,12.95,'Solid train passenger floor')
+ // Thin stainless kick plates and edge strips leave the centre aisle open.
+ for(const side of [-1,1]){
+  box(body,material.trainSteel,side*1.37,METRO_TRAIN_FLOOR+.018,0,.075,.025,12.64,'Stainless floor kick plate')
+  box(body,material.trainChrome,side*.64,METRO_TRAIN_FLOOR+.009,0,.022,.018,12.68,'Executive aisle metallic inlay')
+ }
  box(body,material.trainTrim,0,.51,0,2.60,.43,12.74,'Rail carriage underframe',true)
  for(const z of [-4.25,4.25]){
   box(body,material.trainTrim,0,.44,z,2.16,.16,1.79,'Steel rail bogie',true)
@@ -640,18 +706,18 @@ function makeCarriage(parent,index,offset){
    seats.push(passengerSeat(body,side,z))
   }
   // Real ceiling handrail and hanging handles; middle aisle remains clear.
-  box(body,material.brushed,side*.79,2.58,index===2?-1.3:0,.036,.036,index===2?7.7:10.3,'Long overhead handrail')
+  box(body,material.trainChrome,side*.79,2.58,index===2?-1.3:0,.036,.036,index===2?7.7:10.3,'Long overhead handrail')
   for(const z of [-4.3,-2.35,-1.3,1.3,2.35,4.3]){
    if(index===2&&z>2.6)continue
-   box(body,material.brushed,side*.79,2.46,z,.03,.23,.028,'Hanging handle stem')
-   const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.bronze)
+   box(body,material.trainChrome,side*.79,2.46,z,.03,.23,.028,'Hanging handle stem')
+   const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.trainChrome)
    loop.position.set(side*.79,2.32,z);loop.rotation.y=Math.PI/2;body.add(loop)
   }
  }
  if(index===2)makeNose(body,true);else endWall(body,1)
  if(index===0)makeNose(body,false);else endWall(body,-1)
  // Sleek exterior line number and accent stripe are small physical signs.
- const m=signMat('SAFIK METRO','Elevated city line')
+ const m=signMat('PURI METRO','Saffix City Line')
  for(const side of [-1,1])sign(body,m,side*1.489,1.27,3.6,2.05,.37,side*Math.PI/2,'Train exterior line emblem')
  const cabin=index===2?driverCabin(body):null
  batchStatic(body)
@@ -659,7 +725,7 @@ function makeCarriage(parent,index,offset){
 }
 const headingQuat=p=>new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??Math.atan2(p.ty??0,Math.hypot(p.tx??0,p.tz??1))),p.heading,0,'YXZ'))
 function makeTrain(parent){
- const root=new THREE.Group();root.name='Rideable three-car Safik luxury metro train';parent.add(root)
+ const root=new THREE.Group();root.name='Rideable three-car Saffix saffron luxury metro train';parent.add(root)
  const cars=CAR_OFFSETS.map((offset,i)=>makeCarriage(root,i,offset))
  const main=cars[1],pilot=cars[2].cabin
  const passengerAnchor=anchor(main.body,0,METRO_TRAIN_FLOOR,0,'Passenger arrival inside middle carriage')
@@ -671,7 +737,7 @@ function makeTrain(parent){
   for(const car of cars){
    const s=metroPoint((state.distance??0)+car.offset),cq=headingQuat(s)
    car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(cq))
-   for(const d of car.doors)d.panel.position.z=d.z+(d.side===(state.doorSide??1)?(state.doors??0)*d.sign*.91:0)
+   for(const d of car.doors)d.panel.position.z=d.z+(d.side===(state.doorSide??1)?THREE.MathUtils.smoothstep(state.doors??0,0,1)*d.sign*.91:0)
   }
   boardingAnchor.position.x=(state.doorSide??1)*(METRO_TRAIN_HALF_WIDTH-.08)
   pilot.lever.rotation.x=-Math.min(.37,Math.abs(state.speed??0)*.035)
@@ -681,7 +747,7 @@ function makeTrain(parent){
  return {root,cars,passengerAnchor,boardingAnchor,passengerSeats,driverAnchor:pilot.driverAnchor,driverGrips:pilot.driverGrips,driverFeet:pilot.driverFeet,update}
 }
 export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
- const root=new THREE.Group();root.name='Safik elevated metropolitan rail network';parent.add(root)
+ const root=new THREE.Group();root.name='Saffix Puri elevated metropolitan rail network';parent.add(root)
  const track=makeTrack(root,terrainHeight),stations=METRO_STATIONS.map((s,i)=>makeStation(root,s,i,terrainHeight)),train=makeTrain(root)
  function update(state){
   if(!state)return

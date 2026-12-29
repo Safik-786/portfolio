@@ -26,13 +26,13 @@ export default function ProjectsPage() {
       <div className="max-w-7xl mx-auto space-y-16">
         {/* ── Clean Projects Hero Banner with Transparent PNG Cutout ── */}
         <section className="relative rounded-3xl bg-[#F8E7C9]/95 overflow-hidden px-4 sm:px-8 lg:px-12 py-6 lg:py-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center">
             {/* Left Copy & Animated Cursive Roles */}
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.55, ease: 'easeOut' }}
-              className="lg:col-span-6 space-y-5 text-left"
+              className="order-2 lg:order-1 lg:col-span-6 space-y-4 lg:space-y-5 text-left"
             >
               
 
@@ -41,7 +41,7 @@ export default function ProjectsPage() {
                 roles={cursiveRoles}
               />
 
-              <p className="text-sm sm:text-base text-[#3d5a50] max-w-xl leading-relaxed">
+              <p className="hidden md:block text-sm sm:text-base text-[#3d5a50] max-w-xl leading-relaxed">
                 From sketching wireframe flows to deploying full-stack SaaS, e-commerce, and
                 AI voice platforms — explore each product step by step below.
               </p>
@@ -82,7 +82,7 @@ export default function ProjectsPage() {
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.15, ease: 'easeOut' }}
-              className="lg:col-span-6 flex items-center justify-center"
+              className="order-1 lg:order-2 lg:col-span-6 flex items-center justify-center"
             >
               <div className="relative w-full max-w-[560px] flex items-center justify-center">
                 <div

@@ -33,7 +33,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const streetY=(x,z)=>ground(x,z)+.085
  const metro=makeMetro(scene,{terrainHeight:ground}),state=makeMetroTransit(streetY)
  const jet=airport.jet,flight=jet.flight??jet.state
- let zone=null,station=0,leavingRoof=false,signature='',lastNotice=null,trainSignature='',liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,lastVisibility=-Infinity
+ let zone=null,station=0,leavingRoof=false,signature='',lastNotice=null,trainSignature='',liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,lastVisibility=-Infinity,trainCameraHeading=null,cameraStep=1/60
  const s=()=>METRO_STATIONS[station]
  const gate=()=>metro.stations[station].gate??stationPoint(s(),5.6,0)
  const board=()=>metro.stations[station].board??metroBoardPoint(s())
@@ -84,7 +84,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   const index=METRO_STATIONS.findIndex(x=>x.id===dest)
   if(!driver&&index<0){tell('Choose a destination on the metro map.');return}
   if(!boardMetro(state,station,{driver,destination:index<0?null:index})){tell(driver?'Driving is available only at Saffix Tower Central.':'Get and scan a ticket, then wait for open train doors.');return}
-  stop();zone='train';leavingRoof=false;interiorView=false
+  stop();zone='train';leavingRoof=false;interiorView=false;trainCameraHeading=null
   metro.update(state)
   const a=driver?metro.train.driverAnchor:metro.train.passengerAnchor
   player.copy(wp(a));avatar.root.quaternion.copy(a.getWorldQuaternion(new THREE.Quaternion()))
@@ -97,7 +97,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  function metroExit(){
   if(zone!=='train'||!metroCanLeave(state)){tell('Wait for the train to stop and the doors to open.');return}
-  const at=state.station;leaveMetro(state,at);station=at;zone='platform';interiorView=false
+  const at=state.station;leaveMetro(state,at);station=at;zone='platform';interiorView=false;trainCameraHeading=null
   stop();setPosition(metroBoardPoint(s()),s().y);restoreWalking(s().heading);publish()
  }
  function goStationLift(){
@@ -161,6 +161,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(leavingRoof&&zone==='platform'&&station===0&&player.x>-29.0){leavingRoof=false;zone=null;publish()}
  }
  function step(dt,input,time){
+  cameraStep=Math.min(.10,Math.max(0,dt))
   stepMetroTransit(state,dt,zone==='train'?input:{})
   const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed].join(':')
   if(trainKey!==trainSignature){metro.update(state);trainSignature=trainKey}
@@ -184,7 +185,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(!p)return null
   return {car:true,grips:(p.driverGrips??p.grips).map(wp),feet:(p.driverFeet??p.feet).map(wp)}
  }
- function toggleCamera(){if(zone==='train'||zone==='jet'){interiorView=!interiorView;publish()}}
+ function toggleCamera(){if(zone==='train'||zone==='jet'){interiorView=!interiorView;trainCameraHeading=null;publish()}}
  function cameraPose(orbit,pitch){
   if(zone==='lift'){
    const h=s().heading,focus=player.clone().add(new THREE.Vector3(0,1.28,0))
@@ -192,12 +193,22 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   }
   if(zone!=='train'&&zone!=='jet')return null
   const pos=zone==='train'?metroPoint(state.distance):flight
+  // Follow the actual occupied carriage in first person, while smoothing
+  // the track-heading component (not touch input). Shortest-angle damping
+  // avoids jumps when crossing the route's ±π seam or a curve entrance.
+  let cameraHeading=pos.heading
+  if(zone==='train'){
+   const raw=interiorView?metroPoint(state.distance+metro.train.cars[state.role==='driver'?2:1].offset).heading:pos.heading
+   if(trainCameraHeading===null)trainCameraHeading=raw
+   else trainCameraHeading+=Math.atan2(Math.sin(raw-trainCameraHeading),Math.cos(raw-trainCameraHeading))*(1-Math.exp(-cameraStep*(interiorView?15:7.5)))
+   cameraHeading=trainCameraHeading
+  }
   if(interiorView){
-   const h=pos.heading+THREE.MathUtils.clamp(orbit,-1.15,1.15),origin=zone==='jet'?wp(jet.camera):player.clone().add(new THREE.Vector3(0,state.role==='driver'?1.16:1.55,0))
+   const h=cameraHeading+THREE.MathUtils.clamp(orbit,-1.15,1.15),origin=zone==='jet'?wp(jet.camera):player.clone().add(new THREE.Vector3(0,state.role==='driver'?1.16:1.55,0))
    const a=THREE.MathUtils.clamp(-pitch,-.40,.44),target=origin.clone().add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(13))
    return {position:origin.toArray(),target:target.toArray(),hideAvatar:true}
   }
-  const heading=pos.heading+Math.PI+orbit,d=zone==='train'?24:19,h=zone==='train'?7.5:5.8
+  const heading=cameraHeading+Math.PI+orbit,d=zone==='train'?24:19,h=zone==='train'?7.5:5.8
   const target=zone==='train'?new THREE.Vector3(pos.x,pos.y+2.0,pos.z):new THREE.Vector3(flight.x,flight.y+1.6,flight.z)
   return {position:[target.x+Math.sin(heading)*d,target.y+Math.max(2.4,h+pitch*d*.9),target.z+Math.cos(heading)*d],target:target.toArray()}
  }
