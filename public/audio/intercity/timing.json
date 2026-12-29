@@ -1,0 +1,57 @@
+{
+  "electric": {
+    "source": "electric.ogg",
+    "start": 83.0,
+    "end": 99.6,
+    "highpass": 38,
+    "lowpass": 5500,
+    "crossfade": 0.8,
+    "rms": 0.11007,
+    "loop": true,
+    "seconds": 15.8,
+    "sourceSha256": "e95dfe6bca2e406be6a4fdaf7b020b8da6d8d6e671c273b5041ff6460e795c57",
+    "peak": 0.83,
+    "seamDifference": 0.032736
+  },
+  "wheels": {
+    "source": "wheel.ogg",
+    "start": 45.0,
+    "end": 63.0,
+    "highpass": 45,
+    "lowpass": 5900,
+    "crossfade": 0.7,
+    "rms": 0.13355,
+    "loop": true,
+    "seconds": 17.3,
+    "sourceSha256": "3319448a22e30ee1ca36a4c5ef98e14e062077b1c985ce166e80ebf6a0df30b5",
+    "peak": 0.83,
+    "seamDifference": 0.003492
+  },
+  "rolling": {
+    "source": "passing-india.mp3",
+    "start": 10.5,
+    "end": 22.0,
+    "highpass": 40,
+    "lowpass": 1250,
+    "crossfade": 0.7,
+    "rms": 0.15,
+    "loop": true,
+    "seconds": 10.8,
+    "sourceSha256": "c2ccdecd3729486c7416daf3d43c6bf95ac4dc1416731a95061ab42eea79404f",
+    "peak": 0.82059,
+    "seamDifference": 0.015973
+  },
+  "horn": {
+    "source": "horn-indian.mp3",
+    "start": 2.38,
+    "end": 6.2,
+    "highpass": 85,
+    "lowpass": 3500,
+    "crossfade": 0,
+    "rms": 0.18,
+    "loop": false,
+    "seconds": 3.82,
+    "sourceSha256": "d1522937b818042273f3f2fc5ff5e529ae0990a862dc314ca8f3fc2f1b38dade",
+    "peak": 0.79192
+  }
+}
