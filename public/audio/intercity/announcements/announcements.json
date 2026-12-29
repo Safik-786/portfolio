@@ -1,0 +1,44 @@
+{
+  "languageOrder": [
+    "odia",
+    "english",
+    "hindi"
+  ],
+  "stations": {
+    "blue-out-1": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ଏକ। ପୁରୀ ଭୁବନେଶ୍ୱର ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ଏକ ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two one, Puri Bhubaneswar Express, has arrived on platform number one.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो एक। पुरी भुवनेश्वर एक्सप्रेस प्लेटफॉर्म संख्या एक पर आ गई है।"
+    ],
+    "blue-out-3": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ଏକ। ପୁରୀ ଭୁବନେଶ୍ୱର ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ତିନି ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two one, Puri Bhubaneswar Express, has arrived on platform number three.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो एक। पुरी भुवनेश्वर एक्सप्रेस प्लेटफॉर्म संख्या तीन पर आ गई है।"
+    ],
+    "blue-back-2": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ଦୁଇ। ଭୁବନେଶ୍ୱର ପୁରୀ ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ଦୁଇ ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two two, Bhubaneswar Puri Express, has arrived on platform number two.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो दो। भुवनेश्वर पुरी एक्सप्रेस प्लेटफॉर्म संख्या दो पर आ गई है।"
+    ],
+    "vande-out-1": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ତିନି। ପୁରୀ ଭୁବନେଶ୍ୱର ବନ୍ଦେ ଭାରତ ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ଏକ ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two three, Puri Bhubaneswar Vande Bharat Express, has arrived on platform number one.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो तीन। पुरी भुवनेश्वर वंदे भारत एक्सप्रेस प्लेटफॉर्म संख्या एक पर आ गई है।"
+    ],
+    "vande-out-2": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ତିନି। ପୁରୀ ଭୁବନେଶ୍ୱର ବନ୍ଦେ ଭାରତ ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ଦୁଇ ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two three, Puri Bhubaneswar Vande Bharat Express, has arrived on platform number two.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो तीन। पुरी भुवनेश्वर वंदे भारत एक्सप्रेस प्लेटफॉर्म संख्या दो पर आ गई है।"
+    ],
+    "vande-out-3": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ତିନି। ପୁରୀ ଭୁବନେଶ୍ୱର ବନ୍ଦେ ଭାରତ ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ତିନି ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two three, Puri Bhubaneswar Vande Bharat Express, has arrived on platform number three.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो तीन। पुरी भुवनेश्वर वंदे भारत एक्सप्रेस प्लेटफॉर्म संख्या तीन पर आ गई है।"
+    ],
+    "vande-back-2": [
+      "ଯାତ୍ରୀମାନେ ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ। ଟ୍ରେନ ନମ୍ବର ଏକ ଦୁଇ ତିନି ଦୁଇ ଚାରି। ଭୁବନେଶ୍ୱର ପୁରୀ ବନ୍ଦେ ଭାରତ ଏକ୍ସପ୍ରେସ ପ୍ଲାଟଫର୍ମ ନମ୍ବର ଦୁଇ ରେ ଲାଗିଛି।",
+      "Passengers, may I have your attention please. Train number one two three two four, Bhubaneswar Puri Vande Bharat Express, has arrived on platform number two.",
+      "यात्रीगण कृपया ध्यान दें। गाड़ी संख्या एक दो तीन दो चार। भुवनेश्वर पुरी वंदे भारत एक्सप्रेस प्लेटफॉर्म संख्या दो पर आ गई है।"
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_STOP_MARK_OFFSET,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
+import {METRO_CABIN_THRESHOLD,METRO_COACH_HALF,METRO_PLATFORM_GAP} from '../src/three-world/metroCabinDimensions.js'
 import {metroDriverPoint} from '../src/three-world/metroDriverBay.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
 import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_LANDING_RISE} from '../src/three-world/metroLayout.js'
@@ -57,7 +58,7 @@ for(const s of METRO_STATIONS){
  const rail=metroPoint(s.distance+METRO_DOOR_OFFSET),passenger=world(publicTrain.passengerAnchor)
  near(rail.y+METRO_TRAIN_FLOOR,s.y)
  near(passenger.x,rail.x);near(passenger.z,rail.z);near(passenger.y,s.y)
- const threshold=world(publicTrain.boardingAnchor),board=world(g.boarding),expected=stationPoint(s,1.4,METRO_DOOR_OFFSET)
+ const threshold=world(publicTrain.boardingAnchor),board=world(g.boarding),expected=stationPoint(s,METRO_CABIN_THRESHOLD,METRO_DOOR_OFFSET)
  near(threshold.x,expected.x);near(threshold.z,expected.z);near(threshold.y,board.y)
  // The actual main train doorway and station screen doors open only on
  // the station-facing side, with matching offsets and no fake teleport.
@@ -106,7 +107,7 @@ for(const s of METRO_STATIONS){
  ray.set(new THREE.Vector3(g.lift.x,s.y+.06,g.lift.z),down)
  assert.ok(ray.intersectObject(g.group,true).length,'real lift cabin floor aligns at platform')
  metro.setLift(i,1,0)
- assert.ok(Math.abs(METRO_PLATFORM_EDGE-1.56)<.01&&METRO_PLATFORM_OUTER>7.4)
+ assert.ok(Math.abs(METRO_PLATFORM_EDGE-METRO_COACH_HALF-METRO_PLATFORM_GAP)<.01&&METRO_PLATFORM_OUTER>7.20)
 }
 for(let d=0;d<METRO_LENGTH;d+=137){
  metro.update({distance:d,station:-1,doors:0,speed:18});root.updateMatrixWorld(true)

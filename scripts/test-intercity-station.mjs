@@ -30,7 +30,7 @@ for(const type of ['blue','vande']){
  assert(furniture.filter(v=>v.kind==='seat').length>=40)
  for(const f of furniture)assert(trainWalkable(type,f.approach.x,f.approach.z),'real seat/berth approach')
  assert(furniture.some(v=>v.kind===(type==='blue'?'sleep':'recline')))
- train.setDoors(1,1);for(const d of train.doors)assert.equal(d.panel.position.z,d.base+(d.side===1?d.dir*.85:0))
+ train.setDoors(1,1);for(const d of train.doors)assert.equal(d.panel.position.z,d.base+(d.side===1?d.dir*.98:0))
  train.release()
 }
 yard.release();console.log('4 physical platforms, 3 broad-gauge tracks, connected high-level footbridge, blue sleeper and Vande Bharat walkable coaches PASS')

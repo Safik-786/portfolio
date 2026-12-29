@@ -31,7 +31,7 @@ export function intercityYardWalkable(x,z,r=.25){
  if(Math.abs(x-b.x)<=b.halfWidth-r&&z>=b.back+r&&z<=b.front-r)return true
  if(intercityBridgeHeight(x,z)!==null&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<=1.32-r))return true
  const p=platformAt(x,z,r)
- if(p){for(let xx=-48;xx<=26;xx+=12){if(Math.hypot(x-xx,z-p.z)<.25+r)return false;if(Math.abs(x-(xx+3))<1.35+r&&Math.abs(z-(p.z+.38))<.39+r)return false}return true}
+ if(p){for(let xx=-48;xx<=26;xx+=12){if(Math.hypot(x-xx,z-p.z)<(xx%24===0?.57:.25)+r)return false;if(Math.abs(x-(xx+3))<1.35+r&&Math.abs(z-(p.z+.38))<.39+r)return false}return true}
  return z>=-34.8-r&&z<=-32+r&&Math.abs(x)<=56-r||z>-32-r&&z<=-5-r&&Math.abs(x)<=28-r
 }
 export function intercityPlatformDoor(track,side=1){

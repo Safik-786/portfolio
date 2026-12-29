@@ -1,3 +1,4 @@
+import {railAnnouncement,railPlatformNotices,createRailAnnouncements} from './intercity/railAnnouncements.js'
 import {createRecordedIntercityAudio} from './recordedIntercityAudio.js'
 import {createMetroAnnouncements,metroAnnouncementUrl} from './metroAnnouncements.js'
 // Original procedural game sound effects, with continuous state-based pitch and
@@ -61,22 +62,25 @@ export function createWorldAudio(){
  // Use the existing unlocked AudioContext and master volume, so mobile
  // playback and the global sound toggle behave just like the other SFX.
  const announcements=createMetroAnnouncements({play:playStationAnnouncement}),recordedRail=createRecordedIntercityAudio()
- async function playStationAnnouncement(stationId,signal){
-  if(signal.aborted||!ctx||!parts||ctx.state!=='running')return
-  const context=ctx,master=parts.master,url=metroAnnouncementUrl(stationId)
-  if(!url)return
-  let buffer=announcementCache.get(stationId)
+ const railPA=createRailAnnouncements({play:(notice,signal)=>playAnnouncement(notice.url,signal,1.10),chime:()=>bell([[0,880,.19],[.19,660,.17],[.37,495,.13]])})
+ let railBoardingType=null,railSession=0,railDirection=null,railPlatformVisit=null;const railPlatformPlayed=new Set()
+ function playStationAnnouncement(stationId,signal){return playAnnouncement(metroAnnouncementUrl(stationId),signal)}
+ async function playAnnouncement(url,signal,rate=1){
+  if(signal.aborted||!ctx||!parts||!url)return false
+  const context=ctx,master=parts.master
+  if(context.state!=='running'){try{await Promise.race([context.resume(),new Promise(r=>setTimeout(r,1600))])}catch{}if(context.state!=='running'||signal.aborted)return false}
+  let buffer=announcementCache.get(url)
   if(!buffer){
    const response=await fetch(url,{signal});if(!response.ok)throw new Error('Metro announcement missing')
    buffer=await context.decodeAudioData(await response.arrayBuffer());if(signal.aborted||ctx!==context||disposed)return
-   announcementCache.set(stationId,buffer)
+   announcementCache.set(url,buffer)
   }
   if(signal.aborted||ctx!==context||disposed||muted||paused||context.state!=='running')return
   return new Promise(resolve=>{
-   const voice=context.createBufferSource(),volume=context.createGain();voice.buffer=buffer;volume.gain.value=.90
+   const voice=context.createBufferSource(),volume=context.createGain();voice.buffer=buffer;voice.playbackRate.value=rate;volume.gain.value=.90
    voice.connect(volume);volume.connect(master)
    let ended=false
-   const finish=()=>{if(ended)return;ended=true;signal.removeEventListener('abort',abort);voice.onended=null;voice.disconnect();volume.disconnect();resolve()}
+   const finish=()=>{if(ended)return;ended=true;signal.removeEventListener('abort',abort);voice.onended=null;voice.disconnect();volume.disconnect();resolve(!signal.aborted)}
    const abort=()=>{try{voice.stop()}catch{/* source already ended */}finish()}
    signal.addEventListener('abort',abort,{once:true});voice.onended=finish
    if(signal.aborted)abort();else try{voice.start(context.currentTime+.30)}catch{finish()}
@@ -125,13 +129,25 @@ export function createWorldAudio(){
   ramp(parts.metroDoor.source.playbackRate,s.doorRate,.07);gain(parts.metroDoor.volume,s.door)
   if(arrivalEvent)bell([[0,820,.16]])
  }
+ function queueRailPlatform(type=null,{station='PURI',direction=1}={}){
+  const visit=station+':'+direction
+  if(railPlatformVisit!==visit){railPlatformVisit=visit;railPlatformPlayed.clear();railSession++}
+  if(type)railBoardingType=type
+  if(muted||paused)return
+  const notices=railPlatformNotices(type,station,direction)
+  if(notices.every(n=>railPlatformPlayed.has(n.key)))return
+  unlock()
+  for(const n of notices)if(!railPlatformPlayed.has(n.key)&&railPA.enqueue('platform:'+railSession+':'+n.key,n))railPlatformPlayed.add(n.key)
+ }
+ function clearRailPlatform(){railBoardingType=null;railDirection=null;railPlatformVisit=null;railPlatformPlayed.clear();railPA.reset()}
  function updateIntercity(train){
-  if(!train){if(active==='intercity')stop();lastRailPhase=null;lastRailStop=null;return}
+  if(!train){if(active==='intercity')stop();lastRailPhase=null;lastRailStop=null;clearRailPlatform();return}
   if(active!=='intercity'){start('intercity');lastRailPhase=null;lastRailStop=train.stationStops}
+  if(railDirection!==train.direction){railDirection=train.direction;railSession++;lastRailStop=train.stationStops;if(train.station&&(!railBoardingType||train.direction===-1))railPA.enqueue('board:'+railSession,railAnnouncement(train.type,train.direction,train.station,true))}
   const prev=lastRailPhase,arrived=lastRailStop!==null&&train.stationStops>lastRailStop;lastRailPhase=train.phase;lastRailStop=train.stationStops
   if(!parts||muted||paused)return
   recordedRail.attach(ctx,parts.master);const actual=recordedRail.update(train),s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,actual.wheels||actual.rolling?0:s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,actual.electric?0:s.traction);gain(parts.metroDoor.volume,s.door)
-  if(arrived)bell([[0,820,.14],[.18,620,.10]])
+  if(arrived){railPA.enqueue(railSession+':'+train.stationStops,railAnnouncement(train.type,train.direction,train.station));bell([[0,820,.14],[.18,620,.10]])}
   if(prev==='closing'&&train.phase==='moving'&&!recordedRail.playHorn())railwayHorn(train.type)
  }
  function railwayHorn(type){if(!parts||muted||paused||ctx.state!=='running')return;const t=ctx.currentTime;for(const hz of type==='blue'?[275,345,415]:[330,415,495]){const osc=ctx.createOscillator(),env=ctx.createGain();osc.type='triangle';osc.frequency.value=hz;env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(.045,t+.10);env.gain.exponentialRampToValueAtTime(.0001,t+.9);osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+.92)}}
@@ -146,9 +162,9 @@ export function createWorldAudio(){
    osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+decay+.01)
   }
  }
- function pause(){paused=true;quiet();cancelChimes();announcements.pause();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
- function resume(){paused=false;announcements.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
- function setMuted(value){muted=!!value;announcements.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
- function dispose(){disposed=true;cancelChimes();recordedRail.dispose();announcements.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
- return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateIntercity,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
+ function pause(){paused=true;quiet();cancelChimes();announcements.pause();railPA.pause();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
+ function resume(){paused=false;announcements.resume();railPA.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
+ function setMuted(value){muted=!!value;announcements.setMuted(muted);railPA.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
+ function dispose(){disposed=true;cancelChimes();recordedRail.dispose();announcements.dispose();railPA.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
+ return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateIntercity,queueRailPlatform,clearRailPlatform,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
 }

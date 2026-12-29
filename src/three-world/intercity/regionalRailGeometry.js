@@ -46,10 +46,11 @@ export function makeRailwayTile(index,materials=makeMaterials()){
  // running train; terminal architecture is handled separately.
  for(const station of REGIONAL_RAIL_STATIONS.filter(s=>s.passenger&&s.code!=='PURI'&&s.code!=='BBS'&&s.distance>=start&&s.distance<end)){
   for(const tr of [0,2]){
-   const d=station.distance,p=extendedRailPose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),side=tr===0?-1:1
-   append('tie',box,point(d,tr,side*4.25,.46,origin),new THREE.Vector3(4.7,.92,95),q)
-   append('rail',box,point(d,tr,side*5,4.1,origin),new THREE.Vector3(3.5,.13,50),q)
-   for(let along=-20;along<=20;along+=10)append('rail',cyl,point(d+along,tr,side*5,2.5,origin),new THREE.Vector3(.12,3.1,.12))
+   const d=station.distance,p=extendedRailPose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),side=tr===0?1:-1
+   append('tie',box,point(d,tr,side*3.05,.46,origin),new THREE.Vector3(2.2,.92,108),q)
+   if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;const c=canvas.getContext('2d');c.fillStyle='#174b39';c.fillRect(0,0,1024,256);c.textAlign='center';c.fillStyle='#fff';c.font='bold 68px sans-serif';c.fillText(station.name.toUpperCase(),512,110,980);c.font='50px sans-serif';c.fillText('PLATFORM '+(tr===0?1:2),512,200);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});const board=new THREE.Mesh(new THREE.PlaneGeometry(5.4,1.35),mat);board.position.copy(point(d,tr,side*3.6,3.28,origin));board.rotation.y=p.heading+Math.PI/2;board.name=station.name+' platform '+(tr===0?1:2);board.userData.ownedMaterial=true;root.add(board)}
+   append('rail',box,point(d,tr,side*3.15,4.1,origin),new THREE.Vector3(2.05,.13,50),q)
+   for(let along=-20;along<=20;along+=10)append('rail',cyl,point(d+along,tr,side*3.7,2.5,origin),new THREE.Vector3(.12,3.1,.12))
   }
  }
  for(const {name,geo,list} of batches.values()){const m=new THREE.InstancedMesh(geo,materials[name],list.length);m.name=name;list.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
@@ -61,7 +62,7 @@ export function createRegionalRailStreamer(scene){
  return {group,get origin(){return origin},get activeTiles(){return [...tiles.keys()]},update(distance,direction=1){
   origin=regionalRailwayFloatingOrigin(distance)
   const wanted=desiredRegionalRailwayTiles(distance,{ahead:5,behind:2,direction})
-  for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.traverse(o=>o.geometry?.dispose());tiles.delete(i)}
+  for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});tiles.delete(i)}
   // Build the current and nearest tile first, then prefetch only one
   // additional tile per frame. This bounds main-thread geometry spikes
   // when the express crosses a 512m streaming boundary on mobile.
@@ -69,5 +70,5 @@ export function createRegionalRailStreamer(scene){
   for(const i of missing.slice(0,limit)){const t=makeRailwayTile(i,mats);group.add(t);tiles.set(i,t)}
   for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z)}
   return origin
- },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>o.geometry?.dispose());for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
+ },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
 }

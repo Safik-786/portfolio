@@ -1,3 +1,4 @@
+import {FLYOVER_JUNCTIONS,FLYOVER_SERVICE_PATHS} from './highwayFlyovers.js'
 import {HIGHWAY_LENGTH,highwayAt} from './regionalRoute.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {REGIONAL_MAP_ENTRIES} from './mapDestinations.js'
@@ -7,8 +8,9 @@ const key=p=>Math.round(p.x*20)+','+Math.round(p.z*20)
 function node(p){const k=key(p);if(byKey.has(k))return byKey.get(k);const i=nodes.length;nodes.push({x:p.x,z:p.z});adj.push([]);byKey.set(k,i);return i}
 function link(a,b){if(a===b)return;const length=dist(nodes[a],nodes[b]);if(!length)return;adj[a].push({id:b,length});adj[b].push({id:a,length});edges.push({a,b,length})}
 function path(points){const ids=points.map(node);for(let i=1;i<ids.length;i++)link(ids[i-1],ids[i]);return ids}
-const chain=[...Array.from({length:Math.ceil(HIGHWAY_LENGTH/20)+1},(_,i)=>Math.min(i*20,HIGHWAY_LENGTH)),...REGIONAL_DESTINATIONS.flatMap(d=>[d.exit,...(d.merge!=null?[d.merge]:[])])].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.0001)
+const chain=[...Array.from({length:Math.ceil(HIGHWAY_LENGTH/20)+1},(_,i)=>Math.min(i*20,HIGHWAY_LENGTH)),...REGIONAL_DESTINATIONS.flatMap(d=>[d.exit,...(d.merge!=null?[d.merge]:[])]),...FLYOVER_JUNCTIONS.flatMap(f=>[f.serviceStart,f.serviceEnd])].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.0001)
 const highwayIds=path(chain.map(d=>highwayAt(d))),highwayNode=d=>highwayIds[chain.reduce((b,v,i)=>Math.abs(v-d)<Math.abs(chain[b]-d)?i:b,0)]
+for(const s of FLYOVER_SERVICE_PATHS){const ids=path(s.points);if(s.id.startsWith('service-')){link(highwayNode(s.f.serviceStart),ids[0]);link(highwayNode(s.f.serviceEnd),ids.at(-1))}}
 const routes=new Map()
 for(const d of REGIONAL_DESTINATIONS){
  const ids=path(d.points),back=d.returnPoints?.length?path(d.returnPoints):null;routes.set(d.id,{ids,back})

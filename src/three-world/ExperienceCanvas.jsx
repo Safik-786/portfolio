@@ -1,3 +1,4 @@
+import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalRailRide} from './intercity/regionalRailRide.js'
 import {updateRoomVisibility} from './roomVisibility.js'
@@ -91,6 +92,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       world.root.position.y=TOWER_HEIGHT;scene.add(world.root);const exteriorVisibility=createExteriorVisibility(world.root,roomById,TOWER_HEIGHT)
       stage(30,'Building coastal tower');await paint();if(disposed)return
       tower=makeTower(vegetation);scene.add(tower.root)
+      const cabinScenery=createCabinSceneryCulling(tower.coast,{exclude:[tower.drive.group,tower.beach.group].filter(Boolean)})
       // A neutral high-contrast reflection studio for the bronze and glass,
       // rather than the warm interior HDR washing them into flat orange.
       // It is rendered once into a small PMREM, not added to the world.
@@ -145,7 +147,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       let yaw=journey.phase==='complete'?roomHeading(entry):Math.PI,pitch=CHASE_PITCH,active=journey.phase==='complete'?entry.id:'reception',path=[],destination=null,lookAt=null,last=performance.now(),drag=null,moving=false,lastQuality=''
       const velocity=new THREE.Vector2(),keys=new Set(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),ray=new THREE.Raycaster(),point=new THREE.Vector3()
                   const getPosition=()=>[player.x,player.z]
-      let intercityExterior=false,intercityViewMode=0,lastIntercityUi=null,lastJourneyUi='',lastSeatUi='',lastDoorUi='',lastBeachUi=null,seated=null,outdoors=false,ride=null,car=null,heli=null,pilotView=false,rideOrbit=0,ridePitch=CHASE_PITCH,lastTransportZone=null,vehicleDoor=null,exitCarRequest=null
+      let intercityExterior=false,intercityViewMode=0,lastIntercityUi=null,lastJourneyUi='',lastSeatUi='',lastDoorUi='',lastBeachUi=null,seated=null,outdoors=false,ride=null,car=null,heli=null,pilotView=false,rideOrbit=0,ridePitch=CHASE_PITCH,lastTransportZone=null,lastRailArea=false,vehicleDoor=null,exitCarRequest=null
       const journeyGate=createUpdateGate(100),beachGate=createUpdateGate(100),intercityGate=createUpdateGate(100),seatDoorGate=createUpdateGate(100)
       const publishJourney=(force=true,time=performance.now())=>{
         if(!journeyGate.due(time,force))return
@@ -450,7 +452,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       transport=createTransportController({
         scene,player,avatar,vegetation,coastalObstacles:tower.coastalObstacles,skylineFootprints:tower.skylineFootprints??[],
         notify:message=>callbacks.current.onStatus?.(message),stop,restoreWalking,
-        onState:data=>{if(data.zone==='train'&&data.role==='driver'&&lastTransportZone!=='train'){rideOrbit=0;ridePitch=0;drag=null}lastTransportZone=data.zone;if(!intercity)callbacks.current.onTransport?.(data)},onIntercityBoard:(type,local)=>{if(intercity)return false;stop();intercity=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root,sky,sun.target]});avatar.setReligiousAttire(null);rideOrbit=0;ridePitch=0;intercityExterior=false;intercityViewMode=0;lastIntercityUi=null;intercityGate.reset();return true},onLiftArrival:()=>worldAudio.arrival(),walkTo:(end,message)=>startGroundWalk(groundRoute(end,transport?.zone==='platform'? .65:1.2),message,transport?.zone==='platform'||!transport?.zone&&isRoofLanding(journey))
+        onState:data=>{if(!intercity&&data.intercityStation)worldAudio.queueRailPlatform(data.intercityTicket??null);if(lastRailArea&&!data.intercityStation)queueMicrotask(()=>{if(!intercity)worldAudio.clearRailPlatform()});lastRailArea=!!data.intercityStation;if(data.zone==='train'&&data.role==='driver'&&lastTransportZone!=='train'){rideOrbit=0;ridePitch=0;drag=null}lastTransportZone=data.zone;if(!intercity)callbacks.current.onTransport?.(data)},onIntercityBoard:(type,local)=>{if(intercity)return false;stop();intercity=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root,sky,sun.target]});avatar.setReligiousAttire(null);rideOrbit=0;ridePitch=0;intercityExterior=false;intercityViewMode=0;lastIntercityUi=null;intercityGate.reset();return true},onLiftArrival:()=>worldAudio.arrival(),walkTo:(end,message)=>startGroundWalk(groundRoute(end,transport?.zone==='platform'? .65:1.2),message,transport?.zone==='platform'||!transport?.zone&&isRoofLanding(journey))
       })
       tower.coastalObstacles.push(...transport.fuelObstacles)
       const teleportTo=id=>{
@@ -565,16 +567,17 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
         if(intercity){
-          const m=movementInput(keys,stick,false,false),before=player.clone(),p=intercity.update(dt,{forward:m.forward,side:m.side,orbit:rideOrbit}),u=intercity.status()
+          const m=movementInput(keys,stick,autoRunning,touchSprint),before=player.clone(),p=intercity.update(dt,{forward:m.forward,side:m.side,orbit:rideOrbit,running:m.speed>1.7,inside:!intercityExterior}),u=intercity.status()
           if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.rotation.set(0,p.heading,0)
            const asleep=u.intercitySleeping,sitting=u.intercitySitting
            if(asleep){avatar.root.rotation.setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,p.heading,0,'YXZ')));avatar.root.position.x-=Math.sin(p.heading)*.82;avatar.root.position.z-=Math.cos(p.heading)*.82;avatar.root.position.y+=.12}
-           avatar.update(dt,asleep||sitting?0:Math.hypot(m.forward,m.side)>.05?1.8:0,prefs.current.reducedMotion,sitting,null,null)
+           avatar.update(dt,asleep||sitting?0:Math.hypot(m.forward,m.side)>.05?(m.speed>1.7?4.8:2.7):0,prefs.current.reducedMotion,sitting,null,null)
            if(u.intercityFoot||intercityExterior){const d=u.intercityFoot?4.3:21,view=outdoorChasePose(player,(p.controlHeading??p.heading)+Math.PI+rideOrbit,ridePitch,d,d);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus);avatar.root.visible=true}
-           else if(intercityViewMode===1||asleep){const view=intercity.passengerCamera(rideOrbit,ridePitch);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus);avatar.root.visible=true}
-           else {const h=p.heading+rideOrbit,a=clamp(-ridePitch,-1.05,.85),origin=player.clone();origin.y+=asleep?.20:sitting?1.12:1.55;camera.position.copy(origin);focus.copy(origin).add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(8));camera.lookAt(focus);avatar.root.visible=false}
+           else if(intercityViewMode===1||asleep){const view=intercity.passengerCamera(rideOrbit,ridePitch);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus);avatar.root.visible=!view.hideAvatar}
+           else {const h=(p.controlHeading??p.heading)+rideOrbit,a=clamp(-ridePitch,-1.05,.85),origin=player.clone();origin.y+=asleep?.20:sitting?1.12:1.55;camera.position.copy(origin);focus.copy(origin).add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(8));camera.lookAt(focus);avatar.root.visible=false}
           }
-          worldAudio.updateIntercity({type:u.intercityType,speed:intercity.journey.state.physicalSpeed,phase:u.intercityPhase,doors:intercity.journey.state.doors,stationStops:intercity.journey.state.stationStops})
+          if(u.intercityFoot&&u.intercityTerminal==='BBS')worldAudio.queueRailPlatform(u.intercityType,{station:'BBS',direction:-1})
+          worldAudio.updateIntercity({type:u.intercityType,speed:intercity.journey.state.physicalSpeed,phase:u.intercityPhase,doors:intercity.journey.state.doors,stationStops:intercity.journey.state.stationStops,direction:intercity.journey.state.trip.direction,station:intercity.journey.state.station?.code})
           sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           if(intercityGate.due(time)){const data={...u,intercityViewMode,zone:'intercity',stationName:u.intercityStation??'Puri–Bhubaneswar Railway',passengerWalking:true,passengerSeated:u.intercitySitting||u.intercitySleeping,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100)};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
@@ -584,8 +587,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           if(region.onFoot){
             const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)-stick.y+(autoRunning?1:0),side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+stick.x
             const dx=-Math.sin(yaw)*forward+Math.cos(yaw)*side,dz=-Math.cos(yaw)*forward-Math.sin(yaw)*side
-            const old=player.clone(),p=region.walk({x:dx,z:dz,boost:touchSprint||keys.has('shift')},dt)
-            if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(p.attire?'temple':null);avatar.update(dt,p.metroRiding?(p.seated?0:p.walkSpeed):Math.hypot(player.x-old.x,player.z-old.z)/Math.max(dt,.001),prefs.current.reducedMotion,!!p.seated,null,p.seated?null:()=>p.y)}
+            const old=region.mapPosition(),p=region.walk({x:dx,z:dz,boost:touchSprint||keys.has('shift')},dt),current=region.mapPosition()
+            if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(p.attire?'temple':null);avatar.update(dt,p.metroRiding?(p.seated?0:p.walkSpeed):Math.hypot(current.x-old.x,current.z-old.z)/Math.max(dt,.001),prefs.current.reducedMotion,!!p.seated,null,p.seated?null:()=>p.y)}
             const view=region.metroCamera(yaw,pitch)??outdoorChasePose(player,yaw,pitch,4.4,4.4);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus)
           }else{
           stepVehicleArticulation(car,dt,prefs.current.reducedMotion)
@@ -608,7 +611,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           frame=requestAnimationFrame(loop);return
         }
 
-        const was=journey.phase;tickLift(journey,Math.min(elapsed,2),prefs.current.reducedMotion,()=>worldAudio.arrival());tower.update(journey,time,{drive:!car,beach:!ride,heli:!heli});tower.updateBeachDoor(dt)
+        const was=journey.phase;tickLift(journey,Math.min(elapsed,2),prefs.current.reducedMotion,()=>worldAudio.arrival());tower.update(journey,time,{drive:!car&&!(transport.zone==='train'&&transport.interiorCamera),beach:!ride&&!(transport.zone==='train'&&transport.interiorCamera),heli:!heli&&!(transport.zone==='train'&&transport.interiorCamera)});tower.updateBeachDoor(dt)
         if(!transport.zone){
           if(isMovingLift(journey))player.y=journey.height
           else if(isTopLanding(journey))player.y=TOWER_HEIGHT
@@ -632,7 +635,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           vertical:(keys.has('r')?1:0)-(keys.has('f')?1:0),handbrake:keys.has(' ')}
         transport.step(dt,transportInput,time);worldAudio.updateMetro(transport.metroAudioState());worldAudio.updateMetroAnnouncement(transport.metroAnnouncementState())
         if(doorLocked&&!car){clearInput();velocity.set(0,0)}
-        else if(transport.passengerWalking){const m=movementInput(keys,stick,false,false);transport.movePassengerWalk(m.forward,m.side,dt,rideOrbit);velocity.set(0,0);yaw=transport.heading+Math.PI}
+        else if(transport.passengerWalking){const m=movementInput(keys,stick,autoRunning,touchSprint);transport.movePassengerWalk(m.forward,m.side,dt,rideOrbit,m.speed>1.7);velocity.set(0,0);yaw=transport.heading+Math.PI}
         else if(transport.mounted()&&!transport.walkInLift){velocity.set(0,0);yaw=transport.heading+Math.PI}
         else if(heli){
           const h=heli.flight,forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),turn=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),vertical=(keys.has('r')||keys.has(' ')?1:0)-(keys.has('f')?1:0)
@@ -740,15 +743,16 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           isGround(journey)&&player.z<36?'reception':'lift'
         if(current!==active){active=current;callbacks.current.onRoom(current)}
         world.root.visible=!transport.zone&&!isRoofLanding(journey)&&(player.y>TOWER_HEIGHT-14||journey.phase==='complete')
-        tower.reception.visible=player.y<20;tower.exterior.visible=!!transport.zone||outdoors||isRoofLanding(journey)||!!heli
-        tower.roof.root.visible=!!transport.zone||outdoors||!!heli||player.y>TOWER_HEIGHT-14
+        const insideMetro=transport.zone==='train'&&transport.interiorCamera;const towerNear=Math.hypot(player.x,player.z)<160
+        tower.reception.visible=player.y<20&&(!insideMetro||towerNear);tower.exterior.visible=!!transport.zone&&(!insideMetro||towerNear)||outdoors||isRoofLanding(journey)||!!heli
+        tower.roof.root.visible=!!transport.zone&&(!insideMetro||towerNear)||outdoors||!!heli||player.y>TOWER_HEIGHT-14
         const showExterior=exteriorVisibility.show(camera,current,{fullyInside:!transport.zone&&!outdoors&&!heli&&!car&&!ride&&journey.phase==='complete',shadows:renderer.shadowMap.enabled})
-        tower.coast.visible=showExterior;transport.setExteriorVisible(showExterior);transport.updateVisibility(camera.position,time,prefs.current.quality)
+        tower.coast.visible=showExterior;cabinScenery.update(insideMetro||transport.railwayVisit,camera.position,time,insideMetro?310:440);transport.setExteriorVisible(showExterior);transport.updateVisibility(camera.position,time,prefs.current.quality)
         tower.drive.updateVisibility(camera.position,car||vehicleDoor?.vehicle,prefs.current.quality)
         tower.shaft.visible=journey.phase!=='complete'||(current==='entrance'&&player.z>31)
         sky.position.copy(camera.position);atmosphere.time.value=time*.001
 
-        scene.fog.color.setHex(0xa5c4d4);scene.fog.near=120;scene.fog.far=1320
+        scene.fog.color.setHex(0xa5c4d4);scene.fog.near=insideMetro?90:120;scene.fog.far=insideMetro?310:transport.railwayVisit?480:1320
         updateRoomVisibility(world.roomShells,world.roomGroups,roomById,current,player.x,player.z)
         light.position.set(player.x,player.y+3.6,player.z)
         sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)

@@ -1,9 +1,11 @@
+import {railAnnouncement} from './railAnnouncements.js'
+import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
 import * as THREE from 'three'
 import {createIntercityJourney,extendedRailPose} from './intercityJourney.js'
 import {createRegionalRailStreamer} from './regionalRailGeometry.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
-import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,trainCarAt} from './intercityTrainLayout.js'
+import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,trainCarAt,recoverTrainPosition,trainAisleHalf,trainWalkable} from './intercityTrainLayout.js'
 import {intercityYardHeight,intercityYardWalkable,INTERCITY_PLATFORM_HEIGHT} from './intercityStationLayout.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -13,11 +15,13 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  for(const o of scene.children)if(!preserve.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
  const streamer=createRegionalRailStreamer(root),arrivalYard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),puriYard=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true})
  root.add(puriYard.root,arrivalYard.root)
+ const roadPreview=createCorridorSidePreview(root,'road');let lastRoadPreview=-Infinity,lastPreviewOrigin=null
+ let interiorMode=false
  let journey=createIntercityJourney(type),train=makeIntercityTrain(type),returnTrain=null,foot=null,exitRequested=false,origin={x:0,z:0},released=false
- if(local)journey.state.local={...local}
+ if(local)journey.state.local=recoverTrainPosition(type,local,{doors:false,side:-1})
  root.add(train.root);const opposing=makeIntercityTrain(type==='blue'?'vande':'blue');root.add(opposing.root)
  function terminalPose(code){const distance=code==='PURI'?0:REGIONAL_RAIL_LENGTH,p=extendedRailPose(distance,1),rotation=p.heading-Math.PI/2;return {p,rotation,x:p.x+p.nx*57,z:p.z+p.nz*57}}
- function yardPose(code,yard){const p=terminalPose(code);yard.root.position.set(p.x-origin.x,0,p.z-origin.z);yard.root.rotation.y=p.rotation;yard.root.visible=Math.abs(journey.state.distance-p.p.distance)<720}
+ function yardPose(code,yard){const p=terminalPose(code);yard.root.position.set(p.x-origin.x,0,p.z-origin.z);yard.root.rotation.y=p.rotation;yard.root.visible=Math.abs(journey.state.distance-p.p.distance)<(interiorMode&&!foot?340:720)}
  const poseAt=(track,direction,d)=>extendedRailPose(d,track,direction)
  function positionTrain(model,track,direction,distance){
   const p=poseAt(track,direction,distance),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),inv=q.clone().invert()
@@ -26,11 +30,13 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  }
  function render(){
   origin=streamer.update(journey.state.distance,journey.state.trip.direction)
+  if(Math.abs(journey.state.distance-lastRoadPreview)>40||lastPreviewOrigin?.x!==origin.x||lastPreviewOrigin?.z!==origin.z){roadPreview.update(extendedRailPose(journey.state.distance,1),origin);lastRoadPreview=journey.state.distance;lastPreviewOrigin={...origin}}
   yardPose('PURI',puriYard);yardPose('BBS',arrivalYard)
   positionTrain(train,journey.state.trip.trackIndex,journey.state.trip.direction,journey.state.distance);train.setDoors(journey.state.doors,-1)
-  const direction=-journey.state.trip.direction,oppositeDistance=direction<0?Math.max(0,REGIONAL_RAIL_LENGTH-journey.elapsed*475):Math.min(REGIONAL_RAIL_LENGTH,journey.elapsed*475);opposing.root.visible=!foot&&Math.abs(oppositeDistance-journey.state.distance)<800;if(opposing.root.visible){positionTrain(opposing,direction===1?0:2,direction,oppositeDistance);opposing.setDoors(0)}
+  const direction=-journey.state.trip.direction,oppositeDistance=direction<0?Math.max(0,REGIONAL_RAIL_LENGTH-journey.elapsed*475):Math.min(REGIONAL_RAIL_LENGTH,journey.elapsed*475);opposing.root.visible=!foot&&Math.abs(oppositeDistance-journey.state.distance)<(interiorMode?235:800);if(opposing.root.visible){positionTrain(opposing,direction===1?0:2,direction,oppositeDistance);opposing.setDoors(0)}
   if(returnTrain){const code=foot?.code??journey.state.trip.to.code;positionTrain(returnTrain,code==='BBS'?2:0,code==='BBS'?-1:1,code==='BBS'?REGIONAL_RAIL_LENGTH:0);returnTrain.setDoors(1,-1)}
-  root.updateMatrixWorld(true)
+  // No full recursive scene update each frame: only moving train roots are dirty.
+  train.root.updateWorldMatrix(true,false)
  }
  function getPosition(){
   if(foot){const y=intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0,controlHeading:terminalPose(foot.code).rotation}}
@@ -40,7 +46,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   if(!journey.state.finished||!journey.canExit())return false
   const code=journey.state.station.code,terminal=code==='BBS'?arrivalYard:puriYard,p=journey.position(),out=new THREE.Vector3(p.x-origin.x,p.y,p.z-origin.z)
   // Step from the actual train doorway onto the adjacent island.
-  out.x-=Math.cos(p.heading)*.95;out.z+=Math.sin(p.heading)*.95
+  out.x-=Math.cos(p.controlHeading??p.heading)*.95;out.z+=Math.sin(p.controlHeading??p.heading)*.95
   const q=terminal.root.worldToLocal(out);foot={code,x:q.x,z:q.z,heading:p.heading}
   if(!intercityYardWalkable(foot.x,foot.z)){foot.x=clamp(foot.x,-55,55);foot.z=journey.state.trip.direction===1?-63:-51}
   exitRequested=false
@@ -54,15 +60,16 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   const ds=2.5*dt
   if(Math.abs(p.x)>.15&&Math.abs(p.z-door)>.15)journey.move(-Math.sign(p.x)*Math.min(Math.abs(p.x),ds),0)
   else if(Math.abs(p.z-door)>.1)journey.move(0,Math.sign(door-p.z)*Math.min(Math.abs(door-p.z),ds))
-  else journey.move(-Math.min(ds,Math.max(0,p.x+1.48)),0)
-  if(journey.canExit()&&p.x<-1.38)leaveTrain()
+  else journey.move(-Math.min(ds,Math.max(0,p.x+1.61)),0)
+  if(journey.canExit()&&p.x<-1.49)leaveTrain()
  }
- function update(dt,{forward=0,side=0,orbit=0}={}){
+ function update(dt,{forward=0,side=0,orbit=0,running=false,inside=false}={}){
   if(released)return null
+  interiorMode=inside
   if(!foot){
    journey.update(dt)
    if(exitRequested)moveExit(dt)
-   else if(!journey.state.furniture){const n=Math.max(1,Math.hypot(forward,side));journey.move((Math.sin(orbit)*forward+Math.cos(orbit)*side)*1.8*dt/n,(Math.cos(orbit)*forward-Math.sin(orbit)*side)*1.8*dt/n)}
+   else if(!journey.state.furniture){const n=Math.max(1,Math.hypot(forward,side));journey.move((Math.sin(orbit)*forward+Math.cos(orbit)*side)*(running?4.8:2.7)*dt/n,(Math.cos(orbit)*forward-Math.sin(orbit)*side)*(running?4.8:2.7)*dt/n)}
   }else{
    const p=terminalPose(foot.code),heading=p.rotation+orbit,wx=(Math.sin(heading)*forward+Math.cos(heading)*side)*2.3*dt,wz=(Math.cos(heading)*forward-Math.sin(heading)*side)*2.3*dt
    const c=Math.cos(p.rotation),s=Math.sin(p.rotation),dx=wx*c-wz*s,dz=wx*s+wz*c
@@ -72,16 +79,25 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   render();return getPosition()
  }
  function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+47.4)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
- function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-1.16,z:door};foot=null;exitRequested=false;render();return true}
+ function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-.85,z:door};foot=null;exitRequested=false;render();return true}
  function passengerCamera(orbit,pitch){
   if(foot)return null
-  const s=journey.state,car= trainCarAt(s.local.z),o=train.cars[car],z=s.local.z-INTERCITY_CAR_OFFSETS[car],sleep=s.furniture?.kind==='sleep'
-  const x=s.furniture?Math.sign(s.local.x)*.15:clamp(s.local.x+Math.sin(orbit)*1.25,-1.24,1.24),cz=clamp(z+Math.cos(orbit)*1.25,-8.85,8.85)
-  const pos=o.localToWorld(new THREE.Vector3(x,clamp(2.43+pitch*.35,1.68,3.15),cz))
-  const target=o.localToWorld(new THREE.Vector3(s.local.x,sleep?INTERCITY_FLOOR+(s.furniture?.level??0)+.12:s.furniture?1.83:2.05,z))
-  return {position:pos,target}
+  const s=journey.state,l=s.local,sleep=s.furniture?.kind==='sleep'
+  let d=0
+  // Sweep the camera inside the actual open aisle; interpolate across
+  // adjoining coach frames instead of snapping to a different car.
+  for(let n=.15;n<=2.4;n+=.10){
+   const x=l.x+Math.sin(orbit)*n,z=l.z+Math.cos(orbit)*n
+   if(!trainWalkable(type,x,z,.085))break;d=n
+  }
+  const x=s.furniture?Math.sign(l.x)*.18:l.x+Math.sin(orbit)*d,z=l.z+Math.cos(orbit)*d
+  const q=journey.localWorld(x,z),p=journey.localWorld(l.x,l.z)
+  const pos=new THREE.Vector3(q.x-origin.x,clamp(2.43+pitch*.60,1.65,3.35),q.z-origin.z)
+  const target=new THREE.Vector3(p.x-origin.x,sleep?INTERCITY_FLOOR+(s.furniture?.level??0)+.12:s.furniture?1.83:2.05,p.z-origin.z)
+  if(d<.20&&!s.furniture){const h=p.heading+orbit;target.copy(pos).add(new THREE.Vector3(Math.sin(h)*3,-pitch,Math.cos(h)*3))}
+  return {position:pos,target,hideAvatar:d<.55&&!s.furniture}
  }
- function status(){const s=journey.state,f=journey.nearFurniture();return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:s.finished&&!foot,intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityMap:{...extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction)}}}
+ function status(){const s=journey.state,f=journey.nearFurniture();return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:s.finished&&!foot,intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityMap:{...extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction)}}}
  render()
- return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:()=>journey.choose('seat'),sleep:()=>journey.choose(type==='blue'?'sleep':'recline'),requestExit(){if(!journey.state.finished||foot)return false;exitRequested=true;return true},boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:()=>journey.choose('seat'),sleep:()=>journey.choose(type==='blue'?'sleep':'recline'),requestExit(){if(!journey.state.finished||foot)return false;exitRequested=true;return true},boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

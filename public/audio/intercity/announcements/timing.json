@@ -1,0 +1,58 @@
+{
+  "blue-out-1": {
+    "segmentSeconds": [
+      9.491,
+      9.195,
+      8.945
+    ],
+    "totalSeconds": 28.431
+  },
+  "blue-out-3": {
+    "segmentSeconds": [
+      9.554,
+      9.323,
+      8.938
+    ],
+    "totalSeconds": 28.616
+  },
+  "blue-back-2": {
+    "segmentSeconds": [
+      9.352,
+      9.185,
+      8.717
+    ],
+    "totalSeconds": 28.054
+  },
+  "vande-out-1": {
+    "segmentSeconds": [
+      9.953,
+      10.049,
+      9.578
+    ],
+    "totalSeconds": 30.38
+  },
+  "vande-out-2": {
+    "segmentSeconds": [
+      10.027,
+      10.038,
+      9.589
+    ],
+    "totalSeconds": 30.454
+  },
+  "vande-out-3": {
+    "segmentSeconds": [
+      10.326,
+      10.081,
+      9.711
+    ],
+    "totalSeconds": 30.917
+  },
+  "vande-back-2": {
+    "segmentSeconds": [
+      9.768,
+      9.985,
+      9.556
+    ],
+    "totalSeconds": 30.108
+  }
+}

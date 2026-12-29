@@ -37,7 +37,7 @@ for(const d of stops){
  assert(Math.hypot(start.x-d.points[0].x,start.z-d.points[0].z)<.15,d.id+' road joins highway')
 }
 assert(HIGHWAY_LENGTH>stops.at(-1).exit,'urban approaches remain reachable beyond Bhubaneswar entry')
-assert.equal(HIGHWAY_CROSS_SECTION.lanesPerSide,2)
+assert.equal(HIGHWAY_CROSS_SECTION.lanesPerSide,3)
 for(const [x,z] of [[0,-100],[500,-15000],[1000,-23900],[4300,-34000],[4500,-44500],[6600,-54600]]){
  const p=compactCoordinate(x,z),s=sourceCoordinate(p.x,p.z);assert(Math.hypot(s.x-x,s.z-z)<1e-6)
 }
@@ -48,7 +48,7 @@ for(const d of stops){
  assert(board&&board.children.length>=3,'physical approach sign '+d.name)
  model.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial)o.material.dispose()});Object.values(materials).forEach(m=>m.dispose())
 }
-assert(REGIONAL_RAIL_LENGTH>60000&&REGIONAL_RAIL_LENGTH<65000,'physical train journey is unchanged')
-assert.equal(REGIONAL_RAIL_STATIONS.length,15)
+assert(REGIONAL_RAIL_LENGTH>10000&&REGIONAL_RAIL_LENGTH<19000,'rail journey uses compact parallel corridor')
+assert.equal(REGIONAL_RAIL_STATIONS.length,5)
 assert(REGIONAL_RAIL_STATIONS.every(s=>Number.isFinite(railToOdisha(s).x)))
-console.log('PASS: NE junction, physical highway and map seam, five ordered corridor turnoffs, all signs, 10.2 km city gateway, unchanged rail gameplay')
+console.log('PASS: NE junction, physical highway and map seam, five ordered corridor turnoffs, all signs, 10.2 km city gateway, shared compact rail gameplay')

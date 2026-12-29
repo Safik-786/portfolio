@@ -82,6 +82,14 @@ export function makeSakhigopalScene(parent){
  // near the gate with clear paths around it.
  column(group,mats.stone,23,.18,0,.66,.36,'Garuda pillar pedestal');column(group,mats.stoneDark,23,1.37,0,.23,2.4,'Garuda pillar');column(group,mats.trim,23,2.64,0,.44,.21,'Garuda pillar capital')
  for(const x of [-23,20])for(const z of [-22,22])vegetation.add(group,'street',x,.08,z,5.6,Math.abs(x*z),true)
+ // High coconut groves around the village and along Temple Road, using
+ // the existing open-source palm asset; one instanced batch per mesh/material.
+ const grove=new THREE.Group();grove.name='Sakhigopal tall coconut groves';root.add(grove)
+ for(let d=80;d<SAKHIGOPAL_LENGTH-95;d+=32)for(const side of [-1,1]){
+  const p=sakhigopalAt(d,side*(14+4*Math.sin(d*.31)));if(Math.hypot(p.x-C.x,p.z-C.z)<52)continue
+  vegetation.add(grove,'palm',p.x-C.x,0,p.z-C.z,12+6*(.5+.5*Math.sin(d*.14+side)),d*.038,true)
+ }
+ for(let x=-57;x<=57;x+=15)for(const z of [-46,46])vegetation.add(grove,'palm',x,0,z,14+4*(.5+.5*Math.sin(x+z)),(x+z)*.13,true)
  // Small public flower stands beside the parking plaza, not inside shrine.
  for(const z of [-9,9]){const g=new THREE.Group();g.position.set(37,0,z);group.add(g);for(const x of [-1.45,1.45])for(const zz of [-1,1])box(g,mats.stone,x,1.1,zz,.12,2.2,.12,'Flower stall post');box(g,mats.vermillion,0,2.28,0,3.35,.13,2.5,'Flower stall canopy');box(g,mats.trim,0,.85,0,2.9,.21,1.1,'Flower market counter');for(let i=0;i<11;i++){const o=new THREE.Mesh(sphere,i%2?mats.brass:mats.vermillion);o.position.set(-1.2+i*.24,1.04,.11);o.scale.set(.13,.11,.13);g.add(o)}}
  // Batch all masonry primitives by material/geometry; default culling is

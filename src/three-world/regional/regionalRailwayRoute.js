@@ -1,5 +1,10 @@
 import data from './data/puri-bhubaneswar-rail.json' with {type:'json'}
-import {toSourceMeters as toRegionalMeters,REGIONAL_ORIGIN} from './regionalRoute.js'
+import {toSourceMeters,highwayAt,nearestHighway,REGIONAL_ORIGIN} from './regionalRoute.js'
+import {OLD_TOWN_BBS} from './oldTownRoute.js'
+import {SAKHIGOPAL_EXIT} from './sakhigopalRoute.js'
+import {PIPILI_EXIT} from './pipiliRoute.js'
+import {DHAULI_EXIT} from './dhauliRoute.js'
+import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 
 // One connected, OSM-derived reference alignment in the very same local
 // metre coordinates as NH316. All three track offsets and services below
@@ -19,7 +24,32 @@ export const REGIONAL_RAIL_TRACKS=Object.freeze([
 // The centre track is reversible by the game dispatcher's reservation
 // rules, never two opposing movements on one track at the same time.
 if(data.origin[0]!==REGIONAL_ORIGIN[0]||data.origin[1]!==REGIONAL_ORIGIN[1])throw new Error('Rail and highway reference origins differ')
-const points=data.points.map(([lat,lon])=>Object.freeze(toRegionalMeters(lat,lon)))
+// Keep the original surveyed alignment as reference only. The game now uses
+// the same compact coordinate space as the existing NH316 road network.
+export const REGIONAL_RAIL_REFERENCE=Object.freeze(data.points.map(([lat,lon])=>Object.freeze(toSourceMeters(lat,lon))))
+const gateway=highwayAt(0),puri={x:gateway.x-360-PURI_HIGHWAY_GATE.x,z:gateway.z-796.5-PURI_HIGHWAY_GATE.z+57}
+const bbs=OLD_TOWN_BBS.center
+const roadEnd=nearestHighway(bbs.x,bbs.z).distance-1200
+// North-monotonic west-side alignment: roads can zigzag at local junctions,
+// but rails stay on the western side and follow only broad bends.
+const roadSamples=Array.from({length:Math.ceil(roadEnd/30)+1},(_,i)=>highwayAt(Math.min(roadEnd,i*30)))
+const control=[puri,{x:puri.x-250,z:puri.z},{x:puri.x-440,z:puri.z-280},{x:puri.x-360,z:puri.z-600}]
+for(let z=-250;z>highwayAt(roadEnd).z;z-=320){
+ const band=roadSamples.filter(p=>Math.abs(p.z-z)<480)
+ const nearest=roadSamples.reduce((a,b)=>Math.abs(a.z-z)<Math.abs(b.z-z)?a:b)
+ const west=Math.min(nearest.x,...band.map(p=>p.x))-180
+ // Preserve a long graceful departure from and approach to stations.
+ const north=-z,t=Math.min(1,north/1400),u=t*t*(3-2*t)
+ const remain=z-bbs.z,v=Math.min(1,Math.max(0,(remain-650)/1900)),w=v*v*(3-2*v)
+ control.push({x:(puri.x*(1-u)+west*u)*w+bbs.x*(1-w),z})
+}
+control.push({x:bbs.x,z:bbs.z+550},bbs)
+function round(input){
+ const out=[input[0]]
+ for(let i=1;i<input.length;i++){const a=input[i-1],b=input[i];out.push({x:a.x*.75+b.x*.25,z:a.z*.75+b.z*.25},{x:a.x*.25+b.x*.75,z:a.z*.25+b.z*.75})}
+ return [...out,input.at(-1)]
+}
+const points=round(round(round(control))).filter((p,i,a)=>!i||Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z)>.05).map(Object.freeze)
 export const REGIONAL_RAIL_CENTERLINE=Object.freeze(points)
 const chain=[0]
 for(let i=1;i<points.length;i++)chain.push(chain[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z))
@@ -55,10 +85,17 @@ export const regionalRailStationPoint=(code,trackIndex=1,direction=1)=>{
  if(!station)throw new RangeError('Unknown station code')
  return regionalRailwayAt(station.distance,trackIndex,direction)
 }
-export const REGIONAL_RAIL_STATIONS=Object.freeze(data.stations.map(s=>{
- const d=s.code==='PURI'?0:s.code==='BBS'?REGIONAL_RAIL_LENGTH:distanceClamp(s.distanceMeters),p=regionalRailwayAt(d)
- return Object.freeze({...s,distance:d,x:p.x,z:p.z,heading:p.heading,passenger:s.type!=='blockHalt'})
-}))
+// Only key stops in the fictional compressed route; the source metadata
+// remains intact for historical/geographic reference.
+export const REGIONAL_RAIL_REFERENCE_STATIONS=Object.freeze(data.stations)
+function stationNearRoad(d){const p=highwayAt(d);return regionalRailwayNearest(p.x,p.z).distance}
+export const REGIONAL_RAIL_STATIONS=Object.freeze([
+ {code:'PURI',name:'Grand Central Railway · Puri',distance:0},
+ {code:'SIL',name:'Sakhigopal',distance:stationNearRoad(SAKHIGOPAL_EXIT)},
+ {code:'PIPILI',name:'Pipili',distance:stationNearRoad(PIPILI_EXIT)},
+ {code:'DHAULI',name:'Dhauli',distance:stationNearRoad(DHAULI_EXIT)},
+ {code:'BBS',name:'Bhubaneswar Railway Station',distance:REGIONAL_RAIL_LENGTH}
+].map(s=>{const p=regionalRailwayAt(s.distance);return Object.freeze({...s,x:p.x,z:p.z,heading:p.heading,passenger:true})}))
 export const REGIONAL_RAIL_PASSENGER_STATIONS=Object.freeze(REGIONAL_RAIL_STATIONS.filter(s=>s.passenger))
 export function regionalRailwayTrip(originCode,destinationCode,{service='local'}={}){
  const from=REGIONAL_RAIL_PASSENGER_STATIONS.find(s=>s.code===originCode),to=REGIONAL_RAIL_PASSENGER_STATIONS.find(s=>s.code===destinationCode)
@@ -67,7 +104,7 @@ export function regionalRailwayTrip(originCode,destinationCode,{service='local'}
  const direction=to.distance>from.distance?1:-1,trackIndex=direction===1?0:2
  const selected=REGIONAL_RAIL_PASSENGER_STATIONS.filter(s=>direction===1?s.distance>=from.distance&&s.distance<=to.distance:s.distance<=from.distance&&s.distance>=to.distance)
  return Object.freeze({from,to,direction,trackIndex,length:Math.abs(to.distance-from.distance),service,
-  stops:Object.freeze(service==='express'?[from,to]:direction===1?selected:[...selected].reverse())})
+  stops:Object.freeze(direction===1?selected:[...selected].reverse())})
 }
 export function regionalRailwayNearest(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z))throw new TypeError('Rail position must be finite')

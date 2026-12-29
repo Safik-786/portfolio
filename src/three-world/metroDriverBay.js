@@ -1,19 +1,19 @@
 import * as THREE from 'three'
-import {METRO_LENGTH,metroPoint,wrapMetroDistance,METRO_STATIONS} from './metroLayout.js'
+import {METRO_LENGTH,metroPoint,wrapMetroDistance,METRO_STATIONS,METRO_PLATFORM_EDGE,METRO_BOARD_LATERAL} from './metroLayout.js'
 export const DRIVER_BAY_OFFSET=-10.8
 const tower=METRO_STATIONS[0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-export const DRIVER_BOARD_POINT=Object.freeze({x:tower.x+DRIVER_BAY_OFFSET+2.24,z:tower.z-6,y:tower.y})
+export const DRIVER_BOARD_POINT=Object.freeze({x:tower.x+DRIVER_BAY_OFFSET+METRO_BOARD_LATERAL,z:tower.z-6,y:tower.y})
 // A single tap is available along the entire parked consist, not just one
 // tiny boarding marker. Only the actual bay deck at platform level qualifies.
 export function driverBayBoardNearby(p){
- return p.x>=-49.24&&p.x<=-44.7&&p.z>=tower.z-30&&p.z<=tower.z+18&&Math.abs(p.y-tower.y)<.75
+ return p.x>=-49.04&&p.x<=-44.7&&p.z>=tower.z-30&&p.z<=tower.z+18&&Math.abs(p.y-tower.y)<.75
 }
 export const DRIVER_BAY_PARTS=Object.freeze([
  {id:'island-extension',x0:-36.65,x1:-34.35,z0:45.5,z1:47.6,y0:0,y1:0},
  {id:'island-ramp',x0:-36.65,x1:-34.35,z0:47.6,z1:59.2,y0:0,y1:5.65},
  {id:'crossing',x0:-47.0,x1:-34.35,z0:59.2,z1:61.5,y0:5.65,y1:5.65},
  {id:'bay-ramp',x0:-47.0,x1:-44.7,z0:47.6,z1:59.2,y0:0,y1:5.65},
- {id:'bay-platform',x0:-49.24,x1:-44.7,z0:-16,z1:47.6,y0:0,y1:0},
+ {id:'bay-platform',x0:-49.04,x1:-44.7,z0:-16,z1:47.6,y0:0,y1:0},
 ])
 export function driverBayHeight(x,z){
  let h=null;for(const q of DRIVER_BAY_PARTS)if(x>=q.x0-1e-6&&x<=q.x1+1e-6&&z>=q.z0-1e-6&&z<=q.z1+1e-6)h=Math.max(h??-Infinity,q.y0+(q.y1-q.y0)*(z-q.z0)/(q.z1-q.z0));return h
@@ -62,16 +62,16 @@ export function makeDriverBay(parent,heightAt){
  const tiles=new THREE.InstancedMesh(cube,joint,seams.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),scale=new THREE.Vector3()
  seams.forEach(([x,z,width,depth],i)=>tiles.setMatrixAt(i,matrix.compose(pos.set(x,tower.y+.001,z),q,scale.set(width,.002,depth))))
  tiles.name='Flush driver platform stone joints';root.add(tiles)
- box(gold,-49.08,tower.y+.015,16,.18,.03,64,'Driver bay tactile edge');for(const [a,b] of [[-16,8.9],[11.1,47.6]]){box(steel,-49.18,tower.y+.56,(a+b)/2,.09,1.12,b-a,'Private bay safety barrier with door gap')}
+ box(gold,-48.88,tower.y+.015,16,.18,.03,64,'Driver bay tactile edge');for(const [a,b] of [[-16,8.9],[11.1,47.6]]){box(steel,-48.98,tower.y+.56,(a+b)/2,.09,1.12,b-a,'Private bay safety barrier with door gap')}
  // Roof over stationary bay, with grounded continuous support columns.
  const canopyY=4.55
  box(dark,midX,tower.y+canopyY+.19,midZ,w+.36,.18,d,'Driver bay solid canopy roof')
- for(const x of [-49.03,-44.91]){
+ for(const x of [-48.83,-44.91]){
   box(steel,x,tower.y+canopyY,midZ,.24,.24,d,'Continuous driver bay stainless eave')
   box(dark,x,tower.y-.18,midZ,.24,.36,d,'Continuous driver bay supporting edge girder')
  }
  for(const z of [-13,-2,5.6,23,35,46]){
-  for(const x of [-49.03,-44.91]){
+  for(const x of [-48.83,-44.91]){
    box(steel,x,tower.y+canopyY/2,z,.20,canopyY,.22,'Anchored driver bay stainless column')
    box(dark,x,tower.y+.035,z,.28,.07,.33,'Bolted driver bay column base')
    box(steel,x,tower.y+canopyY-.09,z,.28,.20,.32,'Connected driver bay column head')

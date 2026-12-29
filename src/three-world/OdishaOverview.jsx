@@ -6,7 +6,6 @@ import {highwayAt,HIGHWAY_LENGTH,highwayMapSegment} from './regional/regionalRou
 import {REGIONAL_DESTINATIONS} from './regional/regionalDestinations.js'
 import {REGIONAL_RAIL_CENTERLINE,REGIONAL_RAIL_PASSENGER_STATIONS} from './regional/regionalRailwayRoute.js'
 import {HELIPAD} from './roofLayout.js'
-import {ROAD_DESTINATIONS} from './cityDirections.js'
 import {CITY_MAP_LANDMARKS} from './cityMapDestinations.js'
 import {METRO_STATIONS} from './metroLayout.js'
 import {TEMPLE_SITE} from './templeSiteLayout.js'
@@ -29,10 +28,6 @@ function fitBounds(points){const [l,t,r,b]=corridorBounds;return [Math.min(l,...
 const extent=b=>[b[0],b[1],b[2]-b[0],b[3]-b[1]]
 const cityCenter=puriToOdisha({x:0,z:30})
 const precinct=puriToOdisha(TEMPLE_SITE)
-const railPuri=railStations.find(s=>s.code==='PURI')
-const railBbs=railStations.find(s=>s.code==='BBS')
-const puriStation=puriToOdisha(ROAD_DESTINATIONS.find(d=>d.id==='railway'))
-const bbsStation=REGIONAL_MAP_ENTRIES.find(d=>d.id==='bhubaneswar-station').center
 const heliPad=puriToOdisha(HELIPAD)
 const labels=[
  ['sakhigopal','Sakhigopal'],['dasia','Dasia Bauri'],['pipili','Pipili Chandua Market'],['dhauli','Dhauli'],['bhubaneswar','Bhubaneswar']
@@ -44,7 +39,7 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   {REGIONAL_DESTINATIONS.filter(d=>!d.mapHidden).map(d=><g key={d.id}><polyline points={poly(d.points)} fill="none" stroke="#d8b67e" strokeWidth="30" strokeLinejoin="round"/>{d.returnPoints&&<polyline points={poly(d.returnPoints)} fill="none" stroke="#c6b19a" strokeWidth="25" strokeDasharray="400 300"/>}</g>)}
   <polyline points={poly(railPoints)} fill="none" stroke="#9ecba7" strokeWidth="35" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>
   <polyline points={poly(railPoints)} fill="none" stroke="#314f46" strokeWidth="8" strokeDasharray="180 160"/>
-  <g stroke="#9ecba7" strokeWidth="170" strokeDasharray="260 220" fill="none" data-testid="odisha-rail-transfer"><title>Game station transfer, not a physical rail extension</title><path d={'M'+puriStation.x+' '+puriStation.z+' L'+railPuri.x+' '+railPuri.z}/><path d={'M'+railBbs.x+' '+railBbs.z+' L'+bbsStation.x+' '+bbsStation.z}/></g>
+
   {railStations.map(s=><circle key={s.code} cx={s.x} cy={s.z} r="72" fill="#9ecba7" stroke="#314f46" strokeWidth="75"><title>{s.name+" railway station"}</title></circle>)}
   <rect x={precinct.x-TEMPLE_SITE.halfWidth} y={precinct.z-TEMPLE_SITE.halfDepth} width={TEMPLE_SITE.halfWidth*2} height={TEMPLE_SITE.halfDepth*2} fill="#9c835d" stroke="#f4dfb5" strokeWidth="5" data-testid="central-temple-precinct"/>
   <polygon points={poly(cityRoad)} fill="none" stroke="#eee2c4" strokeWidth="23"/>

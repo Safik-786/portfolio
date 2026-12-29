@@ -89,3 +89,16 @@ passes every intermediate station in the correct order. The closest
 single OSM track to a station pin is not always the appropriate through
 track, so the selected continuous track is verified against projected
 stations and the official chainage instead of jumping tracks.
+
+## Current gameplay alignment (compact world)
+
+The geographic source above remains for reference and attribution, not the
+active gameplay route. In Explore Odisha the intercity tracks now share the
+same compact coordinate system as the road map. The approximately 16.8 km
+north-monotonic alignment runs west of NH316, with a rounded approach from
+Grand Central Railway and to the mapped Bhubaneswar railway station. Three
+intermediate stops (Sakhigopal, Pipili and Dhauli) replace the long real-world
+detour; both services stop there briefly. The Vande Bharat runs faster.
+Original source points and station metadata remain available as references.
+A lightweight companion route is visible when travelling on either transport
+mode; it is not an additional physics or traffic simulation.

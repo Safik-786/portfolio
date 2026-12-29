@@ -1,3 +1,4 @@
+import {METRO_COACH_BASE_HALF,METRO_COACH_HALF,METRO_COACH_X_SCALE,METRO_CABIN_Y} from './metroCabinDimensions.js'
 import {islandClearance} from './highwayJunctionLayout.js'
 import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
 import {makeDriverBay,metroDriverPoint} from './metroDriverBay.js'
@@ -6,21 +7,20 @@ import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_LIFT_SHAFT_HALF,METRO_LIFT_SHAFT_DEPTH,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
+import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_LIFT_SHAFT_HALF,METRO_LIFT_SHAFT_DEPTH,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from './metroLayout.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
 import {FARE_GATE_Z,FARE_GATE_LEFT,FARE_GATE_RIGHT,FARE_GATE_CENTER,FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS,PLATFORM_WAITING_OFFSETS} from './metroFareGate.js'
 const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&islandClearance(x,z)>r&&!metroAccessContains(x,z,r)
 
-export const METRO_TRAIN_HALF_WIDTH=1.48
+export const METRO_TRAIN_HALF_WIDTH=METRO_COACH_HALF
 export const METRO_TRAIN_FLOOR=.95
 export const METRO_CARRIAGE_LENGTH=16
 export const METRO_COACH_LENGTH_SCALE=METRO_CARRIAGE_LENGTH/13
 // Keep one out of each four of the former 44 m track supports.
 export const METRO_PIER_SPACING=176
-export const METRO_PLATFORM_EDGE=1.56
-export const METRO_PLATFORM_OUTER=7.48
+export {METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER}
 const DOOR_WIDTH=1.86
 const SCREEN_DOOR_WIDTH=DOOR_WIDTH*METRO_COACH_LENGTH_SCALE
 const CAR_OFFSETS=[METRO_DOOR_OFFSET-METRO_CARRIAGE_LENGTH,METRO_DOOR_OFFSET,METRO_DOOR_OFFSET+METRO_CARRIAGE_LENGTH]
@@ -712,7 +712,7 @@ function outerBarrier(g,x,a,b){
 // and rider to look outside through actual windows instead of fake decals.
 function roofSkin(group,z0,z1){
  const positions=[],indices=[],N=20
- const section=(z,i)=>{const a=Math.PI*i/N,x=METRO_TRAIN_HALF_WIDTH*Math.cos(a),y=2.70+.48*Math.sin(a);return [x,y,z]}
+ const section=(z,i)=>{const a=Math.PI*i/N,x=METRO_COACH_BASE_HALF*Math.cos(a),y=2.70+.48*Math.sin(a);return [x,y,z]}
  for(const z of [z0,z1])for(let i=0;i<=N;i++)positions.push(...section(z,i))
  for(let i=0;i<N;i++)indices.push(i,i+1,i+N+1,i+1,i+N+2,i+N+1)
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals()
@@ -729,7 +729,7 @@ function roofSkin(group,z0,z1){
  }
 }
 function sideWall(group,side,z0,z1){
- const len=z1-z0,z=(z0+z1)/2,x=side*(METRO_TRAIN_HALF_WIDTH-.055)
+ const len=z1-z0,z=(z0+z1)/2,x=side*(METRO_COACH_BASE_HALF-.055)
  if(len<.04)return
  box(group,material.trainOrange,x,1.22,z,.12,.54,len,'Solid sculpted lower body')
  box(group,material.trainDark,x+side*.067,1.50,z,.022,.19,len,'Graphite metallic window beltline')
@@ -756,7 +756,7 @@ function sideWall(group,side,z0,z1){
  box(group,material.trainTrim,x,2.07,z1,.12,1.07,.10,'Window end pillar')
 }
 function trainDoor(group,side,doors){
- const x=side*(METRO_TRAIN_HALF_WIDTH-.045)
+ const x=side*(METRO_COACH_BASE_HALF-.045)
  box(group,material.trainTrim,x,1.89,-DOOR_WIDTH/2-.032,.13,1.88,.085,'Train door opening post')
  box(group,material.trainTrim,x,1.89, DOOR_WIDTH/2+.032,.13,1.88,.085,'Train door opening post')
  box(group,material.trainOrange,x,2.79,0,.14,.19,DOOR_WIDTH+.2,'Train door opening header')
@@ -834,7 +834,7 @@ function metroBench(group,side,zValues){
  return zValues.map(z=>({anchor:anchor(group,side*1.10,METRO_TRAIN_FLOOR,z,'Standard metro bench seat location'),heading:-side*Math.PI/2}))
 }
 function triangularHandle(group,side,z){
- const x=side*.79,y=2.32,r=.092
+ const x=side*.95,y=2.435,r=.092
  const points=[v(x,y+r*.83,z),v(x,y+r*.52,z+r*.33),v(x,y-r*.40,z+r),v(x,y-r*.73,z+r*.56),v(x,y-r*.73,z-r*.56),v(x,y-r*.40,z-r),v(x,y+r*.52,z-r*.33)]
  const loop=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points,true,'centripetal'),20,.013,8,true),material.trainGrab);loop.name='Triangular molded passenger grip';group.add(loop)
 }
@@ -920,11 +920,11 @@ function endWall(group,side){
  // Flexible gangway safely connects articulated cars at the inner aisle;
  // no giant wall across the passage.
  for(const x of [-1,1]){
-  box(group,material.trainTrim,x*1.20,1.77,z,.54,1.65,.19,'Carriage gangway side surround',true)
-  box(group,material.rubber,x*.92,1.75,z+side*.10,.095,1.75,.20,'Gangway flexible bellows')
+  box(group,material.trainTrim,x*1.25,1.77,z,.44,1.65,.19,'Carriage gangway side surround',true)
+  box(group,material.rubber,x*1.05,1.75,z+side*.10,.095,1.75,.20,'Gangway flexible bellows')
  }
  box(group,material.trainTrim,0,2.69,z,2.75,.29,.22,'Gangway upper header')
- box(group,material.brushed,0,METRO_TRAIN_FLOOR-.065,z,1.76,.13,.34,'Gangway bridge plate')
+ box(group,material.brushed,0,METRO_TRAIN_FLOOR-.065,z,2.08,.13,.34,'Gangway bridge plate')
 }
 function instrumentMaterial(kind){
  if(typeof document==='undefined')return material.charcoal
@@ -1019,7 +1019,7 @@ function driverCabin(car){
 // Preserve bogies, floor, seats, control reach and the platform datum. Raise
 // the envelope above the window sill to create adult standing headroom.
 // Shared primitive meshes retain their geometry for existing GPU instancing.
-export const metroCoachY=y=>y<=1.75?y:1.75+(y-1.75)*1.50
+export const metroCoachY=METRO_CABIN_Y
 function raiseMetroCoach(body){
  const keep=/seat|bench|upholstery|cushion|headrest|armrest|ventilation|Passenger seat location|seat seam/i
  const box3=new THREE.Box3(),p=new THREE.Vector3()
@@ -1064,21 +1064,22 @@ function makeCarriage(parent,index,offset){
  }
  const z0=index===0?-5.10:-6.44,z1=index===2?5.10:6.44
  roofSkin(body,z0,z1)
- const doors=[],seats=[]
+ const doors=[],seats=[],seatBanks=[]
  for(const side of [-1,1]){
   sideWall(body,side,z0,-DOOR_WIDTH/2-.055)
   sideWall(body,side, DOOR_WIDTH/2+.055,z1)
   trainDoor(body,side,doors)
   const positions=[-4.35,-3.46,-2.57,-1.68,1.68,2.57,3.46,4.35].filter(z=>!(index===2&&z>2.9)&&!(index===0&&z< -4.0))
-  if(index===2)for(const z of positions)seats.push(passengerSeat(body,side,z))
-  else for(const dir of [-1,1])seats.push(...metroBench(body,side,positions.filter(z=>Math.sign(z)===dir)))
+  const bank=new THREE.Group();bank.name='Spacious passenger seat bank';body.add(bank);seatBanks.push({bank,side})
+  if(index===2)for(const z of positions)seats.push(passengerSeat(bank,side,z))
+  else for(const dir of [-1,1])seats.push(...metroBench(bank,side,positions.filter(z=>Math.sign(z)===dir)))
   // Real ceiling handrail and hanging handles; middle aisle remains clear.
-  box(body,material.trainChrome,side*.79,2.58,index===2?-1.3:0,.036,.036,index===2?7.7:10.3,'Long overhead handrail')
+  box(body,material.trainChrome,side*.95,2.69,index===2?-1.3:0,.036,.036,index===2?7.7:10.3,'Long overhead handrail')
   const gripPositions=index===2?[-4.3,-2.35,-1.3,1.3,2.35]:[-4.5,-3.7,-2.9,-2.1,-1.3,1.3,2.1,2.9,3.7,4.5]
   for(const z of gripPositions){
-   box(body,material.trainChrome,side*.79,2.46,z,.03,.23,.028,'Hanging handle stem')
+   box(body,material.trainChrome,side*.95,2.565,z,.03,.23,.028,'Hanging handle stem')
    if(index!==2)triangularHandle(body,side,z)
-   else {const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.trainChrome);loop.position.set(side*.79,2.32,z);loop.rotation.y=Math.PI/2;body.add(loop)}
+   else {const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.trainChrome);loop.position.set(side*.95,2.435,z);loop.rotation.y=Math.PI/2;body.add(loop)}
   }
  }
  if(index===2)makeNose(body,true);else endWall(body,1)
@@ -1087,13 +1088,16 @@ function makeCarriage(parent,index,offset){
  const m=signMat('PURI METRO','Saffix City Line')
  for(const side of [-1,1])sign(body,m,side*1.489,1.27,3.6,2.05,.37,side*Math.PI/2,'Train exterior line emblem')
  raiseMetroCoach(body)
+ for(const {bank,side} of seatBanks){bank.scale.x=.80;bank.position.x=side*.275;bank.updateMatrix();for(const o of bank.children.slice()){o.applyMatrix4(bank.matrix);body.add(o)}bank.removeFromParent()}
+ // Keep standard-gauge wheelset geometry independent of enlarged cabin.
+ for(const o of body.children){if(/Wheelset axle|Steel rail wheel|Rail wheel flange|Steel rail bogie/i.test(o.name)){o.position.x/=METRO_COACH_X_SCALE;o.scale.x/=METRO_COACH_X_SCALE}}
  const windowFrame=body.getObjectByName('Connected cockpit window frame');if(windowFrame)batchStatic(windowFrame,2)
  // Keep the driver cockpit ergonomics intact as the longer shell grows.
  const cabinRoot=new THREE.Group();cabinRoot.name='Human-scale driver cockpit';if(index===2)body.add(cabinRoot)
- cabinRoot.position.z=4.16*(1-1/METRO_COACH_LENGTH_SCALE);cabinRoot.scale.z=1/METRO_COACH_LENGTH_SCALE
+ cabinRoot.position.z=4.16*(1-1/METRO_COACH_LENGTH_SCALE);cabinRoot.scale.z=1/METRO_COACH_LENGTH_SCALE;cabinRoot.scale.x=1/METRO_COACH_X_SCALE
  const cabin=index===2?driverCabin(cabinRoot):null
  if(cabin)batchStatic(cabinRoot)
- body.scale.z=METRO_COACH_LENGTH_SCALE
+ body.scale.set(METRO_COACH_X_SCALE,1,METRO_COACH_LENGTH_SCALE)
  batchStatic(body)
  return {body,offset,doors,seats,cabin}
 }
@@ -1103,20 +1107,22 @@ export function makeTrain(parent,pointAt=metroPoint){
  const cars=CAR_OFFSETS.map((offset,i)=>makeCarriage(root,i,offset))
  const main=cars[1],pilot=cars[2].cabin
  const passengerAnchor=anchor(main.body,0,METRO_TRAIN_FLOOR,0,'Passenger arrival inside middle carriage')
- const boardingAnchor=anchor(main.body,METRO_TRAIN_HALF_WIDTH-.08,METRO_TRAIN_FLOOR,0,'Passenger boarding threshold')
+ const boardingAnchor=anchor(main.body,METRO_COACH_BASE_HALF-.08,METRO_TRAIN_FLOOR,0,'Passenger boarding threshold')
  const passengerSeats=cars.flatMap(c=>c.seats)
+ const delta=new THREE.Vector3(),inverse=new THREE.Quaternion(),rotation=new THREE.Quaternion()
  function update(state){
-  const p=pointAt(state.distance??0),q=headingQuat(p),inv=q.clone().invert()
+  const p=pointAt(state.distance??0),q=headingQuat(p),inv=inverse.copy(q).invert()
   root.position.set(p.x,p.y,p.z);root.quaternion.copy(q)
   for(const car of cars){
    const s=pointAt((state.distance??0)+car.offset),cq=headingQuat(s)
-   car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(cq))
+   car.body.position.copy(delta.set(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(rotation.copy(inv).multiply(cq))
    for(const d of car.doors)d.panel.position.z=d.z+(d.side===(state.doorSide??1)?THREE.MathUtils.smoothstep(state.doors??0,0,1)*d.sign*.91:0)
   }
-  boardingAnchor.position.x=(state.doorSide??1)*(METRO_TRAIN_HALF_WIDTH-.08)
+  boardingAnchor.position.x=(state.doorSide??1)*(METRO_COACH_BASE_HALF-.08)
   pilot.lever.rotation.x=-Math.min(.37,Math.abs(state.speed??0)*.035)
   for(const m of pilot.displays)m.userData.updateMetroInstrument?.(Math.round(Math.abs(state.speed??0)*3.6),Math.max(0,state.station>=0?state.station:state.target??0),state.acceleration??0,state.phase??'ready',state.doors??0,Boolean(state.quickDriver))
-  root.updateMatrixWorld(true)
+  // Renderer updates visible matrices; driver anchors use getWorldPosition.
+  root.updateWorldMatrix(true,false)
  }
  function release(){
   root.removeFromParent();const gs=new Set(),ms=new Set(),shared=new Set(Object.values(material)),ts=new Set();root.traverse(o=>{if(o.geometry&&![cube,rounded,cylinder].includes(o.geometry))gs.add(o.geometry);if(o.material&&!shared.has(o.material)){ms.add(o.material);if(o.material.map&&o.material.map!==cabinReflection)ts.add(o.material.map)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())
@@ -1145,12 +1151,12 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
  const forwardExteriors=Array.from({length:forwardService.trainCount},()=>cloneServiceTrain(root,forwardTrain,DUAL_TRACKS[0].point)),reverseExteriors=Array.from({length:reverseService.trainCount},()=>cloneServiceTrain(root,reverseTrain,DUAL_TRACKS[1].point))
  let reverseSnapshot=[],forwardSnapshot=[]
  const screenState=stations.map(()=>[-1,-1])
- function updateFleet(elapsed,selectedId=null,camera=null,forwardOverride=null){
+ function updateFleet(elapsed,selectedId=null,camera=null,forwardOverride=null,inside=false){
   forwardSnapshot=forwardOverride??fleetSnapshot(forwardService,elapsed);reverseSnapshot=fleetSnapshot(reverseService,elapsed)
   for(const [rows,model,pool,line] of [[forwardSnapshot,forwardTrain,forwardExteriors,DUAL_TRACKS[0]],[reverseSnapshot,reverseTrain,reverseExteriors,DUAL_TRACKS[1]]]){
    const chosen=rows.find(t=>t.id===selectedId);model.root.visible=!!chosen
    if(chosen)model.update({...chosen,doorSide:1})
-   for(let i=0;i<pool.length;i++){const t=rows[i],clone=pool[i];if(!t){clone.root.visible=false;continue}const p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<360);if(clone.root.visible)clone.update({...t,doorSide:1})}
+   for(let i=0;i<pool.length;i++){const t=rows[i],clone=pool[i];if(!t){clone.root.visible=false;continue}const p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<(inside?125:360));if(clone.root.visible)clone.update({...t,doorSide:1})}
   }
   for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i)?.doors??0,r=reverseSnapshot.find(t=>t.station===i)?.doors??0,previous=screenState[i];if(previous[0]!==f){stations[i].setScreen(f);previous[0]=f}if(previous[1]!==r){stations[i].setReverseScreen(r);previous[1]=r}}
   return reverseSnapshot

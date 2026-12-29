@@ -6,7 +6,7 @@ import {compactCoordinate,sourceCoordinate,compactHighwayPoints} from './compact
 const R=6371008.8,rad=Math.PI/180
 export const REGIONAL_ORIGIN=Object.freeze(source.origin)
 export const HIGHWAY_TILE_LENGTH=512
-export const HIGHWAY_CROSS_SECTION=Object.freeze({laneWidth:3.5,lanesPerSide:2,medianHalf:1.2,shoulder:2,halfWidth:10.2,northboundOffset:4.7})
+export const HIGHWAY_CROSS_SECTION=Object.freeze({laneWidth:3.1,lanesPerSide:3,medianHalf:.8,shoulder:1.2,halfWidth:11.3,northboundOffset:4.7})
 export const ROAD_ATTRIBUTION='© OpenStreetMap contributors · ODbL 1.0'
 export function toSourceMeters(lat,lon){
  const [a,b]=REGIONAL_ORIGIN
@@ -32,7 +32,7 @@ function rawAt(distance){
  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
 }
 // The OSM source is the northbound carriageway. Offset toward the median,
-// then build two traffic lanes each side rather than duplicating real lanes.
+// then build three traffic lanes each side rather than duplicating real lanes.
 export function highwayAt(distance,offset=0){
  const d=clamp(distance,0,HIGHWAY_LENGTH),p=rawAt(d),a=rawAt(d-7),b=rawAt(d+7)
  const l=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l

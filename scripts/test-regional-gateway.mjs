@@ -5,6 +5,7 @@ import {canDrive,roadClearance} from '../src/three-world/roadLayout.js'
 import {ROAD_DESTINATIONS,planDrivingRoute} from '../src/three-world/cityDirections.js'
 import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION,atPuriHighwayGate} from '../src/three-world/regional/regionalGateway.js'
 import {makeRegionalDriver,stepRegionalDriver,createRegionalDrive,regionalDriverPose} from '../src/three-world/regional/regionalDriving.js'
+import {highwayElevation} from '../src/three-world/regional/highwayFlyovers.js'
 import {HIGHWAY_LENGTH} from '../src/three-world/regional/regionalRoute.js'
 assert(atPuriHighwayGate(PURI_HIGHWAY_GATE.x,PURI_HIGHWAY_GATE.z,Math.PI));assert(!atPuriHighwayGate(PURI_HIGHWAY_GATE.x,PURI_HIGHWAY_GATE.z,0));assert(!atPuriHighwayGate(PURI_HIGHWAY_GATE.x+9,PURI_HIGHWAY_GATE.z,Math.PI))
 for(let z=PURI_HIGHWAY_JUNCTION.z;z>=PURI_HIGHWAY_GATE.z;z-=1)assert(canDrive(PURI_HIGHWAY_GATE.x-2,z,Math.PI),'drivable city-to-highway gateway '+z)
@@ -23,7 +24,7 @@ car.x=PURI_HIGHWAY_GATE.x;car.z=PURI_HIGHWAY_GATE.z;car.heading=Math.PI;car.spee
 const reg=createRegionalDrive(scene,car,{keepVisible:[avatar]})
 assert.equal(car.rig.parent,reg.root);assert(!drive.group.visible&&!otherScene.visible);assert(avatar.visible)
 for(let i=0;i<1500;i++)reg.update({throttle:1,steer:i%400<200?1:-1},.1)
-assert(reg.driver.distance>1000);assert(Math.abs(car.x)<400&&Math.abs(car.z)<400);assert.equal(car.rig.position.y,.045)
+assert(reg.driver.distance>1000);assert(Math.abs(car.x)<400&&Math.abs(car.z)<400);assert.equal(car.rig.position.y,.045+highwayElevation(reg.driver.distance))
 reg.update({brake:1},.1);assert(car.braking);reg.release()
 assert.equal(car.rig.parent,originalParent);assert(drive.group.visible&&otherScene.visible);assert(!scene.children.includes(reg.root))
 assert.equal(car.x,PURI_HIGHWAY_GATE.returnX);assert.equal(car.z,PURI_HIGHWAY_GATE.returnZ);assert.equal(car.speed,0)

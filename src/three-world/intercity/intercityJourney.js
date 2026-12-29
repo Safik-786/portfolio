@@ -1,5 +1,5 @@
 import {REGIONAL_RAIL_LENGTH,regionalRailwayTrip,regionalRailwayAt} from '../regional/regionalRailwayRoute.js'
-import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR} from './intercityTrainLayout.js'
+import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR,recoverTrainPosition} from './intercityTrainLayout.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function extendedRailPose(distance,track,direction=1){
  const d=clamp(distance,0,REGIONAL_RAIL_LENGTH),p=regionalRailwayAt(d,track,direction)
@@ -18,10 +18,10 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  const spec=TRAIN_TYPES[type];if(!spec)throw Error('Invalid train')
  const trip=regionalRailwayTrip(origin,destination,{service:type==='vande'?'express':'local'})
  // Game travel intentionally compresses distance-time while rail geometry
- // retains true geographical scale. Physical traction audio uses speed/scale.
- const scale=type==='vande'?10:9,peak=spec.speed*scale,accel=type==='vande'?42:65,brake=type==='vande'?55:70
+ // uses the shortened shared virtual map. Physical traction audio uses speed/scale.
+ const scale=type==='vande'?10:9,peak=spec.speed*scale,accel=type==='vande'?90:65,brake=type==='vande'?105:70
  let stopIndex=0,elapsed=0
- const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',local:{x:-1.16,z:-8.2},furniture:null,finished:false,departureRequested:false}
+ const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',walkHeading:0,local:{x:-.85,z:-8.2},furniture:null,finished:false,departureRequested:false}
  const seats=trainFurniture(type)
  function start(){if(state.phase==='boarding'){state.departureRequested=true;state.dwell=Math.min(state.dwell,1.2);return true}return false}
  function update(dt){
@@ -29,7 +29,7 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
   if(state.phase==='boarding'){
    state.dwell=Math.max(0,state.dwell-dt);if(state.dwell===0)state.phase='closing'
   }else if(state.phase==='closing'){
-   state.doors=Math.max(0,state.doors-dt/.9);if(state.doors===0){state.phase='moving';state.station=null;stopIndex++}
+   state.doors=Math.max(0,state.doors-dt/.9);if(!state.furniture)state.local=recoverTrainPosition(type,state.local,{doors:false,side:-1});if(state.doors===0){state.phase='moving';state.station=null;stopIndex++}
   }else if(state.phase==='moving'){
    const target=trip.stops[stopIndex],remaining=Math.max(0,Math.abs(target.distance-state.distance)),old=state.speed
    const vmax=Math.min(peak,Math.sqrt(2*brake*remaining))
@@ -39,7 +39,7 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
    else state.distance+=trip.direction*ds
   }else if(state.phase==='opening'){
    state.doors=Math.min(1,state.doors+dt/.9)
-   if(state.doors===1){state.finished=stopIndex===trip.stops.length-1;state.phase=state.finished?'arrived':'dwell';state.dwell=state.finished?Infinity:5}
+   if(state.doors===1){state.finished=stopIndex===trip.stops.length-1;state.phase=state.finished?'arrived':'dwell';state.dwell=state.finished?Infinity:7.5}
   }else if(state.phase==='dwell'){
    state.dwell=Math.max(0,state.dwell-dt);if(state.dwell===0)state.phase='closing'
   }
@@ -47,20 +47,45 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  }
  function move(dx,dz){
   if(state.furniture)return false
+  state.local=recoverTrainPosition(type,state.local,{doors:state.doors>=.999,side:-1});
+  const before={...state.local};
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05))
-  for(let i=0;i<n;i++){const p=state.local,x=p.x+dx/n,z=p.z+dz/n,opts={doors:state.doors>=.999,side:-1};if(trainWalkable(type,x,z,.24,opts)){p.x=x;p.z=z}else if(trainWalkable(type,x,p.z,.24,opts))p.x=x;else if(trainWalkable(type,p.x,z,.24,opts))p.z=z}
+  for(let i=0;i<n;i++){
+   const p=state.local,x=p.x+dx/n,z=p.z+dz/n,opts={doors:state.doors>=.999,side:-1}
+   if(trainWalkable(type,x,z,.24,opts)){p.x=x;p.z=z}
+   else if(trainWalkable(type,x,p.z,.24,opts)&&Math.abs(dx)>1e-8)p.x=x
+   else if(trainWalkable(type,p.x,z,.24,opts))p.z=z
+   else if(Math.abs(dz)>1e-8){
+    // Walking longitudinally at the vestibule edge naturally follows its
+    // taper instead of freezing until the player discovers the exact axis.
+    const next=recoverTrainPosition(type,{x:p.x,z},opts)
+    if(Math.abs(next.z-z)<.001&&Math.abs(next.x-p.x)<=Math.abs(dz/n)*2+.035&&trainWalkable(type,next.x,next.z,.24,opts)){p.x=next.x;p.z=next.z}
+   }
+  }
+  if(Math.hypot(state.local.x-before.x,state.local.z-before.z)>1e-5)state.walkHeading=Math.atan2(state.local.x-before.x,state.local.z-before.z)
   return true
  }
  function nearFurniture(){return state.furniture??seats.find(s=>Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)<.65)??null}
  function choose(kind='seat'){
   if(state.furniture){state.local={...state.furniture.approach};state.furniture=null;return true}
-  const p=seats.find(s=>s.kind===kind&&Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)<.65)
-  if(!p)return false;state.furniture=p;state.local={x:p.x,z:p.z};return true
+  const p=seats.filter(s=>s.kind===kind).sort((a,b)=>Math.hypot(a.approach.x-state.local.x,a.approach.z-state.local.z)-Math.hypot(b.approach.x-state.local.x,b.approach.z-state.local.z))[0]
+  if(!p||Math.hypot(p.approach.x-state.local.x,p.approach.z-state.local.z)>=.65)return false
+  state.furniture=p;state.local={x:p.x,z:p.z};return true
  }
- function position(){
-  const car=trainCarAt(state.local.z),relative=state.local.z-INTERCITY_CAR_OFFSETS[car],p=extendedRailPose(state.distance+trip.direction*INTERCITY_CAR_OFFSETS[car],trip.trackIndex,trip.direction)
-  return {x:p.x+Math.cos(p.heading)*state.local.x+Math.sin(p.heading)*relative,z:p.z-Math.sin(p.heading)*state.local.x+Math.cos(p.heading)*relative,y:INTERCITY_FLOOR+(state.furniture?.level??0),heading:p.heading+(state.furniture?.heading??0)}
+ function localWorld(x,z){
+  const car=trainCarAt(z),last=type==='blue'?3:4
+  const sample=index=>{const rel=z-INTERCITY_CAR_OFFSETS[index],p=extendedRailPose(state.distance+trip.direction*INTERCITY_CAR_OFFSETS[index],trip.trackIndex,trip.direction)
+   return {x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*rel,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*rel,heading:p.heading}}
+  let p=sample(car)
+  // A continuous interpolated gangway pose follows both adjoining coach
+  // floors on a bend. Avoid a visible avatar snap at the car-number change.
+  for(let i=0;i<last;i++){const seam=(INTERCITY_CAR_OFFSETS[i]+INTERCITY_CAR_OFFSETS[i+1])/2
+   if(Math.abs(z-seam)<1){const a=sample(i),b=sample(i+1),t=(z-seam+1)/2,w=t*t*(3-2*t),angle=Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading));p={x:a.x+(b.x-a.x)*w,z:a.z+(b.z-a.z)*w,heading:a.heading+angle*w};break}
+  }
+  return p
  }
- const canExit=()=>state.station!==null&&state.speed===0&&state.doors>=.999&&!state.furniture&&trainDoorAt(state.local.z,.24)&&state.local.x<-1.1
- return {state,update,start,move,nearFurniture,choose,position,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
+ function position(){const p=localWorld(state.local.x,state.local.z);return {x:p.x,z:p.z,y:INTERCITY_FLOOR+(state.furniture?.level??0),heading:p.heading+(state.furniture?.heading??state.walkHeading),controlHeading:p.heading}
+ }
+ const canExit=()=>state.station!==null&&state.speed===0&&state.doors>=.999&&!state.furniture&&trainDoorAt(state.local.z,.24)&&state.local.x<-1.30
+ return {state,update,start,move,nearFurniture,choose,position,localWorld,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
 }

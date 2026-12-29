@@ -643,7 +643,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   }const tile=new THREE.CanvasTexture(c);tile.colorSpace=THREE.SRGBColorSpace;tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(20,7);tile.anisotropy=4;brickMat.map=tile;brickMat.color.set(0xffffff);textures.push(tile);const small=tile.clone();small.repeat.set(6,8);small.needsUpdate=true;brickSmall.map=small;brickSmall.color.set(0xffffff);textures.push(small)
  }
  const p=.24,w=59,d=28,zc=-18,front=zc+d/2,back=zc-d/2,h=14.2
- box(g,'railStone',0,p/2,zc,w,p,d);surface(g,0,zc,w,d,p);stairs(g,0,front+1.15,19,p,3)
+ box(g,'railStone',0,(p-.06)/2,zc,w,p-.06,d);surface(g,0,zc,w,d,p);stairs(g,0,front+1.15,19,p,3)
  // Walkable public concourse: the doorway cuts are genuine gaps in the
  // front ground wall; only actual walls and furniture obstruct movement.
  // The old solid rear wall becomes three real passages to Platform 1.
@@ -686,9 +686,9 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const x of [-10.8,-3.6,3.6,10.8]){box(g,'railDark',x,p+3.75,front+.7,.18,1.1,1.3);box(g,'amber',x,p+3.34,front+1.26,.40,.62,.38);box(g,'railDark',x,p+3.74,front+1.26,.48,.12,.48)}
  // A well-lit concourse inside, with ticket desks set against the rear
  // and unobstructed approach aisle from the main doors.
- box(g,'railStone',0,p+.025,zc,w-.8,.05,d-.8);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
+ box(g,'railStone',0,p-.03,zc,w,.06,d);for(let x=-28;x<29;x+=2)box(g,'railDark',x,p+.001,zc,.013,.002,d-.15);for(let z=back+1;z<front;z+=2)box(g,'railDark',0,p+.001,z,w-.15,.002,.013);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
  // Reusable four-platform intercity yard, behind the heritage terminal.
- let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-yardDepth/2,INTERCITY_YARD.center,120,yardDepth,50)
+ let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-(yardDepth+.12)/2,INTERCITY_YARD.center,120,Math.max(.03,yardDepth-.12),50)
  const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})
  yard.root.position.x=g.position.x;yard.root.position.z=g.position.z;yard.root.rotation.y=g.rotation.y;yard.root.userData.districtId='central';districtRoot.add(yard.root);intercityYards.push(yard)
  for(const p of INTERCITY_PLATFORMS)surface(g,0,p.z,p.halfLength*2,p.width,p.height)

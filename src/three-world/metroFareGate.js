@@ -1,3 +1,4 @@
+import {METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from './metroLayout.js'
 // Shared physical fare boundary, measured in station-local coordinates.
 // Unpaid concourse is +along; the boarding area is -along.
 export const FARE_GATE_Z=13.6,FARE_GATE_LEFT=4.9,FARE_GATE_RIGHT=6.9,FARE_GATE_CENTER=(FARE_GATE_LEFT+FARE_GATE_RIGHT)/2
@@ -7,7 +8,7 @@ export const PLATFORM_TICKET_OFFSETS=[24.6,26.15,27.7]
 export const PLATFORM_WAITING_OFFSETS=[-27,-15.5,1.5,29.8]
 export const fareGatePassable=amount=>amount>=.96
 export function fareGateBlocks(lateral,along,r,amount){
- if(lateral<1.56-r||lateral>7.48+r)return false
+ if(lateral<METRO_PLATFORM_EDGE-r||lateral>METRO_PLATFORM_OUTER+r)return false
  if(Math.abs(along-FARE_GATE_Z)>.30+r)return false
  return !fareGatePassable(amount)||lateral<FARE_GATE_LEFT+r||lateral>FARE_GATE_RIGHT-r
 }

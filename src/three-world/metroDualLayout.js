@@ -1,7 +1,7 @@
 // Development module for the real island-platform service. Track A uses
 // the existing geographic loop; Track B has its own measured, reverse
 // offset alignment. Both have actual platform-aligned station positions.
-import {METRO_STATIONS,METRO_ROUTE_SAMPLES,METRO_LENGTH,METRO_TRACK_SEPARATION,metroPoint,stationPoint} from './metroLayout.js'
+import {METRO_STATIONS,METRO_ROUTE_SAMPLES,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_BOARD_LATERAL,metroPoint,stationPoint} from './metroLayout.js'
 const OFFSET=METRO_TRACK_SEPARATION
 export const DUAL_TRACK_SEPARATION=OFFSET
 // Track 2 stops 11.5 metres further along its reverse direction, so every
@@ -35,7 +35,7 @@ function createTrack(index){
   const stopDistance=q.distance+(reverse?-TRACK2_STOP_ALONG:0)
   if(reverse){const stop=point(stopDistance),i=points.findIndex(p=>p.distance>stopDistance)
    if(i>0&&Math.abs(points[i-1].distance-stopDistance)>1e-7)points.splice(i,0,{...stop,distance:stopDistance,ref:NaN})}
-  const platform=stationPoint(s,reverse?OFFSET-2.24:2.24,trackDoorAlong(index,-6))
+  const platform=stationPoint(s,reverse?OFFSET-METRO_BOARD_LATERAL:METRO_BOARD_LATERAL,trackDoorAlong(index,-6))
   return {...s,distance:stopDistance,boarding:platform,track:index+1}
  }).sort((a,b)=>a.distance-b.distance)
  function point(d){

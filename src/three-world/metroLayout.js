@@ -1,3 +1,4 @@
+import {METRO_COACH_HALF,METRO_PLATFORM_GAP} from './metroCabinDimensions.js'
 import {TEMPLE_METRO} from './templeSiteLayout.js'
 import {ROOF_HEIGHT} from './towerJourney.js'
 
@@ -57,9 +58,9 @@ export function metroLiftCallNearby(station,x,z,level){
  if(level==='platform')return lateral>=METRO_PLATFORM_EDGE&&lateral<=METRO_PLATFORM_OUTER&&Math.abs(along-METRO_LIFT_OFFSET)<=4.6
  return false
 }
-export const METRO_BOARD_LATERAL=2.24
-export const METRO_PLATFORM_EDGE=1.56
-export const METRO_PLATFORM_OUTER=7.48
+export const METRO_BOARD_LATERAL=2.40
+export const METRO_PLATFORM_EDGE=METRO_COACH_HALF+METRO_PLATFORM_GAP
+export const METRO_PLATFORM_OUTER=METRO_TRACK_SEPARATION-METRO_PLATFORM_EDGE
 export const METRO_LIFT_SHAFT_HALF=1.86
 export const METRO_LIFT_SHAFT_DEPTH=2.30
 export const METRO_STATION_HALF=METRO_PLATFORM_LENGTH/2

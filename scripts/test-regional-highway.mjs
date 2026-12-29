@@ -3,8 +3,8 @@ import * as THREE from 'three'
 import {HIGHWAY_LENGTH,HIGHWAY_TILE_LENGTH,HIGHWAY_TILE_COUNT,HIGHWAY_CROSS_SECTION,highwayTileRange,highwayAt,nearestHighway,toRegionalMeters,toLatLon,floatingOrigin,desiredHighwayTiles} from '../src/three-world/regional/regionalRoute.js'
 import {createRegionalMaterials,makeHighwayTile,createHighwayStreamer} from '../src/three-world/regional/regionalHighwayGeometry.js'
 assert(HIGHWAY_LENGTH>20000&&HIGHWAY_LENGTH<23000)
-assert.equal(HIGHWAY_CROSS_SECTION.lanesPerSide,2)
-assert.equal(HIGHWAY_CROSS_SECTION.laneWidth,3.5)
+assert.equal(HIGHWAY_CROSS_SECTION.lanesPerSide,3)
+assert.equal(HIGHWAY_CROSS_SECTION.laneWidth,3.1)
 assert.equal(highwayTileRange(0).start,0)
 assert.equal(highwayTileRange(HIGHWAY_TILE_COUNT-1).end,HIGHWAY_LENGTH)
 for(let i=1;i<HIGHWAY_TILE_COUNT;i++)assert.equal(highwayTileRange(i-1).end,highwayTileRange(i).start)
@@ -21,7 +21,7 @@ for(const d of [0,512,1130,3262,5108,10000,15000,HIGHWAY_LENGTH]){
 const materials=createRegionalMaterials()
 const a=makeHighwayTile(0,materials),b=makeHighwayTile(1,materials)
 for(const tile of [a,b]){
- assert(tile.children.length<=12,'batched material draws')
+ assert(tile.children.length<=16,'batched material draws')
  for(const mesh of tile.children)assert(mesh.geometry.attributes.position.count>0)
  const road=tile.children.find(o=>o.name==='road');assert(road)
  const normals=road.geometry.attributes.normal
@@ -36,4 +36,4 @@ const tail=streamer.update(HIGHWAY_LENGTH);assert(tail.activeTiles.includes(HIGH
 const reverse=streamer.update(15000,-1);assert.deepEqual(reverse.activeTiles,desiredHighwayTiles(15000,{direction:-1}))
 streamer.release();assert.equal(scene.children.length,0)
 for(const tile of [a,b])tile.traverse(o=>o.geometry?.dispose());for(const m of Object.values(materials))m.dispose()
-console.log('Regional NH316: '+(HIGHWAY_LENGTH/1000).toFixed(3)+'km compact regional and urban alignment, '+HIGHWAY_TILE_COUNT+' streamed tiles, true four lanes, upward road normals, bounded floating-origin transforms and complete route traversal PASS')
+console.log('Regional NH316: '+(HIGHWAY_LENGTH/1000).toFixed(3)+'km compact regional and urban alignment, '+HIGHWAY_TILE_COUNT+' streamed tiles, true six lanes, upward road normals, bounded floating-origin transforms and complete route traversal PASS')

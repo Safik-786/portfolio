@@ -1,3 +1,4 @@
+import {FLYOVER_SERVICE_PATHS} from './regional/highwayFlyovers.js'
 import {memo} from 'react'
 import {highwayMapSegment,HIGHWAY_LENGTH} from './regional/regionalRoute.js'
 import {REGIONAL_DESTINATIONS} from './regional/regionalDestinations.js'
@@ -18,6 +19,7 @@ export default memo(function ConnectedCityRoads({labels=true}){
  return <g data-testid="connected-city-road-extension">
   <polyline points={line(highway)} fill="none" stroke="#17372e" strokeWidth="30" strokeLinejoin="round"/>
   <polyline points={line(highway)} fill="none" stroke="#e0d4b4" strokeWidth="24" strokeLinejoin="round" data-testid="odisha-nh316"/>
+  {FLYOVER_SERVICE_PATHS.map(p=><polyline key={p.id} points={line(p.points)} fill="none" stroke="#b6b8a4" strokeWidth="8" strokeLinejoin="round"/>)}
   {roads.map(d=><g key={d.id}><polyline points={d.path} fill="none" stroke="#e0d4b4" strokeWidth="14" strokeLinejoin="round"/>{d.back&&<polyline points={d.back} fill="none" stroke="#e0d4b4" strokeWidth="12" strokeLinejoin="round"/>}</g>)}
   <polyline points={rail} fill="none" stroke="#9ecba7" strokeWidth="10" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>
   {markers.map(m=><g key={m.id} transform={'translate('+m.position.x+' '+m.position.z+')'}><title>{m.name}</title><circle r="18" fill="#e9c78b" stroke="#17392f" strokeWidth="4"/>{labels&&<text x="35" y="10" fontSize="31" fontWeight="600" fill="#f8e7c9" stroke="#314f46" strokeWidth="7" paintOrder="stroke">{m.name}</text>}</g>)}

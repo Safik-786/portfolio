@@ -15,9 +15,10 @@ import wave
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--model-root", required=True, type=Path)
+parser.add_argument("--target", type=Path, help="Alternative announcement manifest and output directory")
 parser.add_argument("--station", action="append", help="Render only this ID; repeat to select multiple stations")
 args = parser.parse_args()
-target = Path(__file__).resolve().parents[1] / "public" / "audio" / "metro"
+target = args.target or Path(__file__).resolve().parents[1] / "public" / "audio" / "metro"
 manifest = json.loads((target / "announcements.json").read_text())
 sys.path.insert(0, str(args.model_root / "odia"))
 import numpy as np

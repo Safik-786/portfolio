@@ -2,8 +2,8 @@ import {makeBallastTexture} from './ballastTexture.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,intercityYardHeight} from './intercityStationLayout.js'
-const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12)
-const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5}
+const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
+const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4}
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:.8,metalness:name.toLowerCase().includes('steel')?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
@@ -35,8 +35,14 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // Each platform is independent, numbered, barrier protected and has
  // repeated covered seating, lighting and a visible yellow warning strip.
  for(const p of INTERCITY_PLATFORMS){
-  box('brick',0,p.height/2,p.z,112,p.height,p.width)
-  box('stone',0,p.height-.055,p.z,112,.11,p.width+.04)
+  // Base and finished slab have no overlapping coplanar faces. All four
+  // walking surfaces are at the same actual height as the train floor.
+  const slab=.18
+  box('brick',0,(p.height-slab)/2,p.z,112,p.height-slab,p.width)
+  box('stone',0,p.height-slab/2,p.z,112,slab,p.width)
+  for(let x=-54;x<=54;x+=2)box('joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
+  for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box('joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
+  for(const side of [-1,1])box('edge',0,p.height-.15,p.z+side*(p.width/2-.025),112,.30,.05)
   for(const side of [-1,1]){
    const z=p.z+side*(p.width/2-.28)
    box('tactile',0,p.height+.012,z,111.8,.024,.30)
@@ -44,6 +50,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   }
   for(let x=-48;x<=26;x+=12){
    pole('steel',x,p.height+1.9,p.z,.13,3.8);box('roofTrim',x,p.height+.12,p.z,.46,.24,.46)
+   if(x%24===0){box('edge',x,p.height+.20,p.z,.80,.40,.80);box('soil',x,p.height+.407,p.z,.69,.025,.69);for(let k=0;k<8;k++){const a=k*Math.PI/4,dx=Math.cos(a)*.28,dz=Math.sin(a)*.28;add(plantGeo,'leaf',x+dx,p.height+.51,p.z+dz,.13,.16,.13);add(plantGeo,k%3?'flower':'flowerWhite',x+dx,p.height+.65,p.z+dz,.064,.065,.064)}}
    box('roof',x,p.height+3.78,p.z,12.04,.16,p.width-.24)
    box('lamp',x,p.height+3.66,p.z,.08,.06,3.2)
    box('wood',x+3,p.height+.44,p.z+.38,2.65,.18,.73)
@@ -51,10 +58,11 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    for(const xx of [-.93,.93])box('steel',x+3+xx,p.height+.22,p.z+.38,.11,.44,.56)
   }
   for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI)}
+  if(p.number<=2)sign((p.number===1?'12321 • PURI–BBS EXPRESS':'12323 • VANDE BHARAT'),-8,p.height+2.9,p.z+.06,5.4,.62)
  }
  // Continuous rear concourse connection to first platform. Raised stone
  // slope from terminal floor, not a wall or rail crossing.
- beam('stone',[-0.0,.24,-32],[0,.92,-34.85],109,.11)
+ beam('stone',[0,.24-.055,-32],[0,.92-.055,-34.8],109,.11);box('stone',0,.105,-31.9,109,.21,.2)
  // Three-track overhead electric catenary gantries. Rails, masts and wire
  // appear in the actual 3D scene, with room for trains in both directions.
  for(let x=-58;x<=58;x+=29){
