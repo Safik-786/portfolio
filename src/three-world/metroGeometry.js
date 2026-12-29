@@ -44,9 +44,11 @@ const material={
  trainSteel:new THREE.MeshPhysicalMaterial({name:'Satin stainless steel interior',color:0xb6c9d7,metalness:.86,roughness:.23,clearcoat:.42,clearcoatRoughness:.17,envMap:cabinReflection,envMapIntensity:1.35}),
  trainChrome:new THREE.MeshPhysicalMaterial({name:'Polished stainless steel trim',color:0xc3dfec,metalness:.94,roughness:.14,clearcoat:1,envMap:cabinReflection,envMapIntensity:1.4}),
  trainCeiling:new THREE.MeshPhysicalMaterial({name:'Silver ceiling panels',color:0xc9d9e6,metalness:.58,roughness:.31,clearcoat:.34,envMap:cabinReflection,envMapIntensity:1.1}),
- trainSeat:surface(0xca581d,{name:'Saffron leather upholstery',roughness:.54,metalness:.03}),
+ trainSeat:surface(0xf8e7c9,{name:'Champagne executive upholstery',roughness:.57,metalness:.02}),
+ trainBench:new THREE.MeshPhysicalMaterial({name:'Glossy teal molded metro bench',color:0x168e87,metalness:.08,roughness:.17,clearcoat:1,clearcoatRoughness:.12,envMap:cabinReflection,envMapIntensity:1.0,side:THREE.DoubleSide}),
+ trainGrab:new THREE.MeshPhysicalMaterial({name:'Teal triangular passenger grab handle',color:0x208d85,metalness:.04,roughness:.22,clearcoat:.8,envMap:cabinReflection,envMapIntensity:.85}),
  trainSeatShell:surface(0x363b3f,{name:'Executive charcoal seat shell',roughness:.39}),
- trainSeatAccent:surface(0xc7c3b8,{name:'Champagne seat headrest',roughness:.58}),
+ trainSeatAccent:surface(0xf6f3eb,{name:'Ivory executive headrest',roughness:.58}),
  trainFloor:surface(0x50585e,{name:'Smoke grey non-slip cabin floor',roughness:.69,metalness:.12}),
  trainWarm:new THREE.MeshBasicMaterial({name:'Warm integrated cabin LEDs',color:0xffd5a0}),
  trainTrim:surface(0x182429,{metalness:.25,roughness:.39}),rubber:surface(0x202425,{roughness:.89}),
@@ -543,16 +545,63 @@ function passengerSeat(group,side,z){
  const x=side*1.06
  box(group,material.trainSteel,x,1.11,z,.42,.31,.74,'Executive seat stainless pedestal',true)
  box(group,material.trainSeatShell,x,1.34,z,.53,.16,.78,'Executive seat shell',true)
- box(group,material.trainSeat,x-side*.015,1.43,z,.49,.15,.72,'Saffron premium passenger cushion',true)
+ box(group,material.trainSeat,x-side*.015,1.43,z,.49,.15,.72,'Champagne premium passenger cushion',true)
  box(group,material.trainSeatShell,x+side*.235,1.79,z,.16,.74,.78,'Executive upright backrest shell',true)
- box(group,material.trainSeat,x+side*.144,1.75,z,.10,.53,.71,'Saffron premium passenger backrest',true)
- box(group,material.trainSeatAccent,x+side*.13,2.095,z,.085,.20,.51,'Premium champagne headrest',true)
+ box(group,material.trainSeat,x+side*.144,1.75,z,.10,.53,.71,'Champagne premium passenger backrest',true)
+ box(group,material.trainSeatAccent,x+side*.13,2.095,z,.085,.20,.51,'Premium ivory headrest',true)
  for(const n of [-1,1]){
   box(group,material.trainChrome,x-side*.14,1.61,z+n*.38,.31,.056,.065,'Polished stainless armrest',true)
   box(group,material.trainSeatShell,x-side*.16,1.649,z+n*.38,.22,.03,.055,'Armrest comfort pad',true)
  }
  box(group,material.trainSeatShell,x+side*.07,1.44,z,.028,.045,.072,'Individual seat seam')
  return {anchor:anchor(group,x,METRO_TRAIN_FLOOR,z,'Passenger seat location'),heading:-side*Math.PI/2}
+}
+// The standard coaches follow the supplied contemporary metro reference:
+// continuous sculpted teal benches, stainless support rails, scalloped seat
+// wells and open gangways. No separate furniture boxes split each seat.
+function metroBench(group,side,zValues){
+ if(!zValues.length)return []
+ const start=zValues[0]-.43,end=zValues.at(-1)+.43,len=end-start
+ const profile=[[.73,1.36],[.71,1.40],[.75,1.45],[.82,1.47],[.96,1.45],[1.08,1.45],[1.17,1.49],[1.22,1.59],[1.27,1.75],[1.29,1.87],[1.32,1.91],[1.35,1.88],[1.36,1.77],[1.35,1.58],[1.32,1.42],[1.26,1.35],[.92,1.33],[.78,1.34]]
+ const pos=[],indices=[],rows=zValues.length*14,N=profile.length
+ for(let i=0;i<=rows;i++){
+  const t=i/rows,z=start+t*len,center=zValues.reduce((best,q)=>Math.abs(q-z)<Math.abs(best-z)?q:best,zValues[0])
+  const dip=.5+.5*Math.cos(Math.min(1,Math.abs(z-center)/.445)*Math.PI)
+  const endRounded=Math.max(0,1-Math.min(i,rows-i)/2)*.035
+  for(let k=0;k<N;k++){
+   let [x,y]=profile[k]
+   if(k>=2&&k<=7){y-=.025*dip;x+=.008*dip}
+   if(k>=7&&k<=11){x+=.015*dip;y-=.016*dip}
+   x+=(1.08-x)*endRounded/.20
+   pos.push(side*x,y,z)
+  }
+ }
+ const push=(a,b,c)=>side>0?indices.push(a,b,c):indices.push(a,c,b)
+ for(let i=0;i<rows;i++)for(let k=0;k<N;k++){const a=i*N+k,b=i*N+(k+1)%N,c=a+N,d=b+N;push(a,c,b);push(b,c,d)}
+ for(const row of [0,rows]){
+  const c=pos.length/3;pos.push(side*1.075,1.53,row===0?start:end)
+  for(let k=0;k<N;k++){const a=row*N+k,b=row*N+(k+1)%N;if(row===0)push(c,b,a);else push(c,a,b)}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);geo.computeVertexNormals()
+ const shell=new THREE.Mesh(geo,material.trainBench);shell.name='Continuous scalloped glossy teal molded bench';group.add(shell)
+ const mid=(start+end)/2
+ box(group,material.trainSteel,side*1.15,1.14,mid,.34,.37,len-.09,'Stainless continuous bench base',true)
+ box(group,material.trainTrim,side*.963,1.16,mid,.025,.13,len-.23,'Bench ventilation recess',true)
+ for(let z=start+.18;z<end-.10;z+=.20)box(group,material.trainChrome,side*.944,1.16,z,.013,.10,.024,'Perforated bench ventilation trim')
+ // Bent floor-to-ceiling dividers, with rounded stainless hand grips
+ // and a second curved member that frames the end of each bench.
+ for(const dir of [-1,1]){
+  const z=dir<0?start-.040:end+.040
+  const pole=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*.73,.96,z),v(side*.73,1.45,z),v(side*.73,2.13,z),v(side*.79,2.54,z),v(side*.95,2.69,z)]),22,.026,10,false),material.trainChrome);pole.name='Continuous curved stainless standing divider';group.add(pole)
+  const guard=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*1.31,2.51,z),v(side*1.32,1.64,z),v(side*1.26,1.42,z),v(side*.94,1.38,z),v(side*.73,1.47,z)]),18,.022,10,false),material.trainChrome);guard.name='Curved stainless end-seat handrail';group.add(guard)
+  cyl(group,material.trainChrome,side*.73,.966,z,.045,.034,'Divider floor fitting')
+ }
+ return zValues.map(z=>({anchor:anchor(group,side*1.06,METRO_TRAIN_FLOOR,z,'Standard metro bench seat location'),heading:-side*Math.PI/2}))
+}
+function triangularHandle(group,side,z){
+ const x=side*.79,y=2.32,r=.092
+ const points=[v(x,y+r*.83,z),v(x,y+r*.52,z+r*.33),v(x,y-r*.40,z+r),v(x,y-r*.73,z+r*.56),v(x,y-r*.73,z-r*.56),v(x,y-r*.40,z-r),v(x,y+r*.52,z-r*.33)]
+ const loop=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points,true,'centripetal'),20,.013,8,true),material.trainGrab);loop.name='Triangular molded passenger grip';group.add(loop)
 }
 function makeNose(group,front){
  // Shaped end bonnet, low collision bumper, wide swept-back windshield.
@@ -700,18 +749,16 @@ function makeCarriage(parent,index,offset){
   sideWall(body,side,z0,-DOOR_WIDTH/2-.055)
   sideWall(body,side, DOOR_WIDTH/2+.055,z1)
   trainDoor(body,side,doors)
-  for(const z of [-4.35,-3.46,-2.57,-1.68,1.68,2.57,3.46,4.35]){
-   if(index===2&&z>2.9)continue
-   if(index===0&&z< -4.0)continue
-   seats.push(passengerSeat(body,side,z))
-  }
+  const positions=[-4.35,-3.46,-2.57,-1.68,1.68,2.57,3.46,4.35].filter(z=>!(index===2&&z>2.9)&&!(index===0&&z< -4.0))
+  if(index===2)for(const z of positions)seats.push(passengerSeat(body,side,z))
+  else for(const dir of [-1,1])seats.push(...metroBench(body,side,positions.filter(z=>Math.sign(z)===dir)))
   // Real ceiling handrail and hanging handles; middle aisle remains clear.
   box(body,material.trainChrome,side*.79,2.58,index===2?-1.3:0,.036,.036,index===2?7.7:10.3,'Long overhead handrail')
-  for(const z of [-4.3,-2.35,-1.3,1.3,2.35,4.3]){
-   if(index===2&&z>2.6)continue
+  const gripPositions=index===2?[-4.3,-2.35,-1.3,1.3,2.35]:[-4.5,-3.7,-2.9,-2.1,-1.3,1.3,2.1,2.9,3.7,4.5]
+  for(const z of gripPositions){
    box(body,material.trainChrome,side*.79,2.46,z,.03,.23,.028,'Hanging handle stem')
-   const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.trainChrome)
-   loop.position.set(side*.79,2.32,z);loop.rotation.y=Math.PI/2;body.add(loop)
+   if(index!==2)triangularHandle(body,side,z)
+   else {const loop=new THREE.Mesh(new THREE.TorusGeometry(.074,.014,6,16),material.trainChrome);loop.position.set(side*.79,2.32,z);loop.rotation.y=Math.PI/2;body.add(loop)}
   }
  }
  if(index===2)makeNose(body,true);else endWall(body,1)

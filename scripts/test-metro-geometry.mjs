@@ -13,13 +13,16 @@ const eps=.018
 function near(a,b,tolerance=eps,msg='aligned'){assert.ok(Math.abs(a-b)<=tolerance,`${msg}: ${a} vs ${b}`)}
 assert.equal(stations.length,8)
 assert.equal(train.cars.length,3)
-for(const car of train.cars){
+for(const [index,car] of train.cars.entries()){
  const materials=new Map();car.body.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.set(m.name,m)})
  assert.equal(materials.get('Saffron orange enamel coachwork').color.getHex(),0xeb6616)
  assert.equal(materials.get('Graphite metallic coachwork').color.getHex(),0x30373d)
  assert(materials.get('Satin stainless steel interior').metalness>.8)
  assert(materials.get('Polished stainless steel trim').roughness<.2)
- assert(materials.has('Saffron leather upholstery')&&materials.has('Champagne seat headrest')&&materials.has('Warm integrated cabin LEDs'))
+ assert(materials.has('Warm integrated cabin LEDs'))
+ if(index===2){assert.equal(materials.get('Champagne executive upholstery').color.getHex(),0xf8e7c9);assert(materials.has('Ivory executive headrest'))}
+ else{assert(materials.has('Glossy teal molded metro bench')&&materials.has('Teal triangular passenger grab handle'));assert(!materials.has('Champagne executive upholstery'))}
+ assert(!materials.has('Saffron leather upholstery'),'no orange seats')
 }
 assert.ok(track.instances>4000&&track.instances<20000,'mobile batched rail network')
 assert.ok(track.layer.children.every(o=>o.isInstancedMesh&&o.boundingSphere),'guideway frustum-cullable instancing')

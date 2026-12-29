@@ -13,6 +13,8 @@ import {
   Target,
 } from 'lucide-react';
 import { futureGoals, roadmapEras } from '../constants/portfolioData';
+import EditorialHero from '../components/EditorialHero';
+import roadmapHero from '../assets/roadmap-hero-cutout.webp';
 
 export default function RoadmapPage() {
   const [activeIndex, setActiveIndex] = useState(roadmapEras.length - 1);
@@ -20,23 +22,25 @@ export default function RoadmapPage() {
   const progressPct = ((activeIndex + 1) / roadmapEras.length) * 100;
 
   return (
-    <div className="min-h-screen pt-28 pb-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-12">
+    <div className="min-h-screen pt-20 pb-24 px-4 sm:px-6 lg:px-8 lg:pt-28">
+      <div className="max-w-7xl mx-auto space-y-12">
+        <EditorialHero eyebrow="My journey · 2020 to now" lead="Every milestone shapes" accent="what’s next."
+          description="From the first line of code to building real products, explore the progress behind each chapter."
+          image={roadmapHero} alt="Safik planning his next steps with an open notebook and architectural models">
+          <button type="button" onClick={()=>document.getElementById('roadmap-milestones')?.scrollIntoView({behavior:'smooth'})}
+            className="inline-flex items-center gap-2 rounded-full bg-[#0a3d2e] px-6 py-3 text-xs font-semibold uppercase tracking-wider text-[#F8E7C9] shadow-md transition-colors hover:bg-[#06261d]">
+            Explore my roadmap <ArrowRight className="h-4 w-4"/>
+          </button>
+        </EditorialHero>
         {/* ── Metro Track Milestone Scrubber ── */}
-        <section className="rounded-3xl bg-[#fffdf8] border-2 border-[#0a3d2e]/20 p-6 sm:p-10 shadow-sm space-y-8">
+        <section id="roadmap-milestones" className="scroll-mt-24 rounded-3xl bg-[#F8E7C9]/60 border border-[#0a3d2e]/20 p-6 sm:p-10 shadow-sm space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#0a3d2e]">
                 <Compass className="w-3.5 h-3.5" />
-                Release Changelog · v1.0 → v6.0
+                My milestones · v1.0 → v6.0
               </span>
-              <h1 className="text-4xl sm:text-5xl font-medium text-[#132a22] tracking-tight">
-                Engineering Roadmap & Milestones
-              </h1>
-              <p className="text-sm sm:text-base text-[#3d5a50] leading-relaxed">
-                Navigate station-by-station through each phase of my journey — styled like a
-                product release changelog with skills unlocked at every milestone.
-              </p>
+              <h2 className="font-cursive-lead text-3xl sm:text-4xl font-normal text-[#132a22]">The chapters so far</h2>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
