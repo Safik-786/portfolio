@@ -22,7 +22,7 @@ const fromPlatform=level=>level==='platform'
 const validLevel=level=>level==='platform'||level==='street'
 const liftY=(lift,floor)=>floor==='platform'?lift.platformY:lift.streetY
 function makeLift(station,terrainHeight){
- const p=metroStreetPoint(station),streetY=terrainHeight(p.x,p.z)
+ const p=metroStreetPoint(station),streetY=terrainHeight(p.x,p.z,station)
  return {station:station.index,streetY:Number.isFinite(streetY)?streetY:0,platformY:station.y,
   floor:'street',target:'street',requested:null,y:Number.isFinite(streetY)?streetY:0,velocity:0,doors:1,phase:'open',occupied:false}
 }

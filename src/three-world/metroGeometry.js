@@ -1,7 +1,7 @@
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {METRO_STATIONS,METRO_LENGTH,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint} from './metroLayout.js'
+import {METRO_STATIONS,METRO_LENGTH,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 
@@ -436,8 +436,8 @@ function makeStation(parent,station,index,heightAt){
  sign(g,fareMat,out-.025,2.45,gateZ,3.2,.73,-Math.PI/2,'Ticket gate signage')
  // Street-level lift, floor/ceiling cabin and dual-ended doors. Elevation
  // follows real terrain rather than floating off the expanded map.
- const street=stationPoint(station,METRO_STREET_OFFSET,shaftZ),ground=heightAt(street.x,street.z)+.085
- const streetHeight=Math.min(station.y-3.2,ground)
+ const street=stationPoint(station,METRO_STREET_OFFSET,shaftZ)
+ const streetHeight=metroStreetLandingHeight(station,heightAt)
  const travel=station.y-streetHeight
  const shaft=new THREE.Group();shaft.name='Panoramic station lift shaft';shaft.position.set(shaftX,0,shaftZ);g.add(shaft)
  for(const x of [-1,1])for(const z of [-1,1]){
@@ -472,6 +472,13 @@ function makeStation(parent,station,index,heightAt){
  const liftCabin=new THREE.Group();liftCabin.name='Moving station lift cabin';liftCabin.position.y=-travel;shaft.add(liftCabin)
  box(liftCabin,luxuryLift.blackTrim,0,-.19,0,2.34,.16,2.54,'Luxury lift floor base')
  box(liftCabin,luxuryLift.cabinStone,0,-.055,0,2.30,.11,2.52,'Solid lift floor')
+ // Dark polished border and bright bronze door sill contrast with the
+ // cream street landing; the central stone walking plane stays at y=0.
+ for(const side of [-1,1]){
+  box(liftCabin,luxuryLift.darkPanel,side*1.055,.009,0,.15,.018,2.48,'Dark contrasting lift floor border')
+  box(liftCabin,luxuryLift.satinBronze,side*1.135,.013,0,.05,.026,2.48,'Bronze lift threshold sill')
+  box(liftCabin,luxuryLift.darkPanel,0,.009,side*1.17,2.0,.018,.12,'Dark contrasting lift floor edge')
+ }
  for(const s of [-1,1]){
   box(liftCabin,luxuryLift.satinBronze,s*1.02,.009,0,.045,.018,2.27,'Bronze marble floor inlay')
   box(liftCabin,luxuryLift.satinBronze,0,.009,s*1.09,2.02,.018,.045,'Bronze marble floor inlay')
@@ -503,9 +510,21 @@ function makeStation(parent,station,index,heightAt){
  const streetLanding=new THREE.Group();streetLanding.name=station.name+' street lift entrance';streetLanding.position.y=-travel;g.add(streetLanding)
  // The landing starts at the lift threshold and never overlaps the
  // moving cabin floor. Slab and finish occupy distinct height layers.
- const landingStart=shaftX+1.15,landingEnd=shaftX+4.075,landingWidth=landingEnd-landingStart,landingMid=(landingEnd+landingStart)/2
- box(streetLanding,material.concrete,landingMid,-.186,shaftZ,landingWidth,.268,3.65,'Street lift foundation')
+ const landingStart=shaftX+1.15,landingEnd=METRO_STREET_LANDING_END,landingWidth=landingEnd-landingStart,landingMid=(landingEnd+landingStart)/2
+ box(streetLanding,material.concrete,landingMid,-.26,shaftZ,landingWidth,.416,3.65,'Raised street lift foundation')
  box(streetLanding,material.stone,landingMid,-.026,shaftZ,landingWidth,.052,3.65,'Street access floor')
+ box(streetLanding,luxuryLift.darkPanel,landingStart+.065,.009,shaftZ,.13,.018,3.55,'Contrasting street lift sill')
+ box(streetLanding,luxuryLift.satinBronze,landingStart+.015,.012,shaftZ,.03,.024,3.55,'Street lift bronze threshold')
+ box(streetLanding,material.charcoal,landingEnd-.035,-.064,shaftZ,.075,.128,3.65,'Visible raised street landing edge')
+ // Continuous accessibility transition for uneven terrain by the entrance.
+ const rampVertices=[],rampIndices=[],rampSections=8
+ for(let i=0;i<=rampSections;i++){
+  const x=landingEnd+(METRO_STREET_RAMP_END-landingEnd)*i/rampSections
+  for(const side of [-1,1]){const z=shaftZ+side*METRO_STREET_LANDING_HALF_DEPTH;rampVertices.push(x,metroStreetRampHeight(station,x,z,streetHeight,heightAt)-streetHeight,z)}
+  if(i<rampSections){const k=i*2;rampIndices.push(k,k+1,k+2,k+1,k+3,k+2)}
+ }
+ const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVertices,3));rampGeo.setIndex(rampIndices);rampGeo.computeVertexNormals()
+ const ramp=new THREE.Mesh(rampGeo,material.stone);ramp.name='Raised lift entrance access ramp';ramp.receiveShadow=true;streetLanding.add(ramp)
  box(streetLanding,luxuryLift.blackTrim,shaftX+2.05,2.8,shaftZ,4.0,.18,3.65,'Finished street entrance canopy')
  box(streetLanding,luxuryLift.satinBronze,shaftX+2.05,2.68,shaftZ,3.87,.075,3.52,'Bronze street entrance soffit')
  box(streetLanding,luxuryLift.warmLight,shaftX+2.05,2.63,shaftZ,2.8,.025,.07,'Warm street entrance light')

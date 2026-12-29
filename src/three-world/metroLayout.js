@@ -9,6 +9,36 @@ export const METRO_DOOR_OFFSET=-6
 export const METRO_LIFT_OFFSET=20
 export const METRO_LIFT_LATERAL=6.1
 export const METRO_STREET_OFFSET=8.5
+export const METRO_STREET_LANDING_RISE=.15
+export const METRO_STREET_LANDING_END=10.175
+export const METRO_STREET_RAMP_END=13.0
+export const METRO_STREET_LANDING_HALF_DEPTH=1.825
+export function metroStreetRampHeight(station,lateral,along,landingHeight,heightAt){
+ const frac=Math.max(0,Math.min(1,(lateral-METRO_STREET_LANDING_END)/(METRO_STREET_RAMP_END-METRO_STREET_LANDING_END)))
+ const a=stationPoint(station,METRO_STREET_RAMP_END,METRO_LIFT_OFFSET-METRO_STREET_LANDING_HALF_DEPTH),b=stationPoint(station,METRO_STREET_RAMP_END,METRO_LIFT_OFFSET+METRO_STREET_LANDING_HALF_DEPTH)
+ const za=Math.max(0,Math.min(1,(along-METRO_LIFT_OFFSET+METRO_STREET_LANDING_HALF_DEPTH)/(2*METRO_STREET_LANDING_HALF_DEPTH)))
+ const endpoint=(heightAt(a.x,a.z)*(1-za)+heightAt(b.x,b.z)*za)+.025
+ return landingHeight+(endpoint-landingHeight)*frac
+}
+// Raised landing height is measured over the entire cabin and vestibule,
+// not just the call point. Prevent terrain or adjacent paving hiding the floor.
+export function metroStreetLandingHeight(station,heightAt){
+ let height=-Infinity
+ for(const lateral of [4.82,5.5,6.1,6.7,7.4,8.5,9.5,10.175])for(const along of [18.175,19,20,21,21.825]){
+  const p=stationPoint(station,lateral,along),y=heightAt(p.x,p.z)
+  if(Number.isFinite(y))height=Math.max(height,y)
+ }
+ return Math.min(station.y-3.2,(Number.isFinite(height)?height:0)+METRO_STREET_LANDING_RISE)
+}
+export function metroLiftCallNearby(station,x,z,level){
+ const dx=x-station.x,dz=z-station.z,h=station.heading
+ const lateral=(dx*Math.cos(h)-dz*Math.sin(h))*station.side,along=dx*Math.sin(h)+dz*Math.cos(h)
+ // Call anywhere on the approach and to either side of the doorway. Entry
+ // itself still requires the exact unobstructed boarding point/interlock.
+ if(level==='street')return lateral>=6.9&&lateral<=14.1&&Math.abs(along-METRO_LIFT_OFFSET)<=4.6
+ if(level==='platform')return lateral>=METRO_PLATFORM_EDGE&&lateral<=METRO_PLATFORM_OUTER&&Math.abs(along-METRO_LIFT_OFFSET)<=4.6
+ return false
+}
 export const METRO_BOARD_LATERAL=2.24
 export const METRO_PLATFORM_EDGE=1.56
 export const METRO_PLATFORM_OUTER=7.48

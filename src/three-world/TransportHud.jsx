@@ -41,7 +41,7 @@ export default function TransportHud({transport,commands,mobile,hidden}){
   {t.stationId==='heritage'&&<button className={primary} onClick={()=>commands.current?.goTemple()}><Navigation size={16}/>Jagannath Temple</button>}
   {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Board jet</button>}
   {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>Private jet</button>}
-  {!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={16}/>Station lift</button>}
+  {!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={16}/>Go to lift</button>}
   {liftAction}
  </div></>
  if(t.zone==='platform')return <>
