@@ -34,6 +34,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const metro=makeMetro(scene,{terrainHeight:ground}),state=makeMetroTransit(streetY)
  const jet=airport.jet,flight=jet.flight??jet.state
  let zone=null,station=0,leavingRoof=false,signature='',lastNotice=null,trainSignature='',liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,driveRequested=false,lastVisibility=-Infinity,trainCameraHeading=null,cameraStep=1/60
+ // A local visual hint, not a notification or a change to the interlock.
+ let blockedThrottle=false,doorHintRemaining=0,doorHintSerial=0
  const s=()=>METRO_STATIONS[station]
  const gate=()=>metro.stations[station].gate??stationPoint(s(),5.6,0)
  const board=()=>metro.stations[station].board??metroBoardPoint(s())
@@ -46,7 +48,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   const data={zone,location:zone?{x:Math.round(player.x/4)*4,z:Math.round(player.z/4)*4,heading:zone==='train'?metroPoint(state.distance).heading:zone==='jet'?flight.heading:avatar.root.rotation.y}:undefined,stationId:st.id,stationName:zone==='jet'?'Executive Jet':st.name,role,stations:METRO_STATIONS.map(({id,name})=>({id,name})),
    speed:zone==='jet'?Math.round(Math.abs(flight.speed)*3.6):status.speedKmh,altitude:zone==='jet'?Math.round(jetAltitude(flight)):0,stage:zone==='jet'?flight.stage:status.phase,
    parking:zone==='jet'&&flight.parking,interiorView,nearGate,hasTicket:state.ticket?.station===station,gateOpen:state.gate===station,
-   doorsOpen:status.doors>=.999,canBoard:nearBoard&&metroCanBoard(state,station)&&!driveRequested,canDrive:nearBoard&&metroCanDrive(state,station),
+   doorsOpen:status.doors>=.999,doorHint:zone==='train'&&role==='driver'&&doorHintRemaining>0?doorHintSerial:0,canBoard:nearBoard&&metroCanBoard(state,station)&&!driveRequested,canDrive:nearBoard&&metroCanDrive(state,station),
    driveAvailable:zone==='platform'&&station===0&&role==='none',driveRequested,
    canDoor:role==='driver'&&((status.phase==='ready'&&state.doors<.001)||status.phase==='dwelling'),nextName:status.target?.name,
    canExit:zone==='jet'?canExitJet(flight):metroCanLeave(state),
@@ -127,7 +129,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   const index=METRO_STATIONS.findIndex(x=>x.id===dest)
   if(!driver&&index<0){tell('Choose a destination on the metro map.');return}
   if(!boardMetro(state,station,{driver,destination:index<0?null:index})){tell(driver?'Driving is available only at Saffix Tower Central.':'Get and scan a ticket, then wait for open train doors.');return}
-  driveRequested=false;stop();zone='train';leavingRoof=false;interiorView=driver;trainCameraHeading=null
+  driveRequested=false;stop();zone='train';leavingRoof=false;interiorView=driver;trainCameraHeading=null;blockedThrottle=false;doorHintRemaining=0
   metro.update(state)
   const a=driver?metro.train.driverAnchor:metro.train.passengerAnchor
   player.copy(wp(a));avatar.root.quaternion.copy(a.getWorldQuaternion(new THREE.Quaternion()))
@@ -135,12 +137,12 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  function metroDoors(){
   if(zone!=='train'||state.role!=='driver')return
-  if(state.doors>.99)closeMetroDoors(state);else openMetroDoors(state)
+  if(state.doors>.99){if(closeMetroDoors(state))doorHintRemaining=0}else openMetroDoors(state)
   publish()
  }
  function metroExit(){
   if(zone!=='train'||!metroCanLeave(state)){tell('Wait for the train to stop and the doors to open.');return}
-  const at=state.station;leaveMetro(state,at);station=at;zone='platform';interiorView=false;trainCameraHeading=null
+  const at=state.station;leaveMetro(state,at);station=at;zone='platform';interiorView=false;trainCameraHeading=null;blockedThrottle=false;doorHintRemaining=0
   stop();setPosition(metroBoardPoint(s()),s().y);restoreWalking(s().heading);publish()
  }
  function goStationLift(){
@@ -218,6 +220,14 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  function step(dt,input,time){
   cameraStep=Math.min(.10,Math.max(0,dt))
+  // Trigger once per attempted acceleration (keyboard or mobile hold).
+  // Holding throttle cannot spam or extend the brief hint indefinitely.
+  doorHintRemaining=Math.max(0,doorHintRemaining-dt)
+  const waitingForDoors=zone==='train'&&state.role==='driver'&&(state.phase==='dwelling'||state.phase==='opening')
+  const blocked=waitingForDoors&&Number(input.throttle??input.accelerate??0)>.05
+  if(blocked&&!blockedThrottle){doorHintRemaining=1.8;doorHintSerial++}
+  blockedThrottle=blocked
+  if(!waitingForDoors)doorHintRemaining=0
   stepMetroTransit(state,dt,zone==='train'?input:{})
   const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed].join(':')
   if(trainKey!==trainSignature){metro.update(state);trainSignature=trainKey}

@@ -64,7 +64,7 @@ try {
   assert.match(metro({zone:'platform',stationId:'tower',driveAvailable:true,driveRequested:true}),/Waiting for train/)
   assert.doesNotMatch(metro({zone:'platform',stationId:'coastal',driveAvailable:false}),/Drive metro/)
   const train=metro({zone:'train',role:'driver',doorsOpen:true,canDoor:true,interiorView:true})
-  assert.match(train,/Close doors/);assert.match(train,/Accelerate train/);assert.match(train,/Brake train/);assert.match(train,/Switch to exterior train view/)
+  assert.doesNotMatch(train,/Please close the doors/);assert.match(metro({zone:'train',role:'driver',doorsOpen:true,doorHint:1}),/Please close the doors/);assert.match(train,/Close doors/);assert.match(train,/Accelerate train/);assert.match(train,/Brake train/);assert.match(train,/Switch to exterior train view/)
   console.log('Vehicle HUD regression: parked, forward, reverse, exit lockout, jetski, flight and compact named minimap PASS')
 } finally {
   await vite.close()
