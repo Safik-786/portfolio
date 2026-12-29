@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import {captureRidePose,restoreRidePose,applyRiderPose,footGroundCorrection,collectSoleContacts,captureSkiFootPlant} from './riderPose.js'
 import {makeNaturalGait} from './naturalGait.js'
 import {makeRelaxedHands} from './relaxedHands.js'
+import {createTempleAttire} from './templeAttire.js'
 
 // Re-style the original rigged CC0 mesh without changing its skeleton or clips.
 // The source has shorts: re-material the lower-leg triangles as denim, and
@@ -125,15 +126,17 @@ export function makePlayer() {
   part(fallback,skin,0,1.58,0,.25,.29,.24)
   part(fallback,hair,0,1.73,-.015,.27,.13,.26)
   const fallbackCap=makeCap();fallbackCap.scale.setScalar(.51);fallbackCap.position.set(0,1.735,-.015);fallback.add(fallbackCap)
+  const fallbackKurta=part(fallback,shirt,0,.91,0,.43,.49,.25);fallbackKurta.visible=false
   const limbs=[]
   for(const side of [-1,1]){
     const arm=new THREE.Group();arm.position.set(side*.25,1.37,0);fallback.add(arm)
     part(arm,shirt,0,-.16,0,.14,.32,.14);part(arm,skin,0,-.4,0,.105,.23,.105)
     const leg=new THREE.Group();leg.position.set(side*.105,.82,0);fallback.add(leg)
-    part(leg,jeans,0,-.35,0,.197,.71,.205);part(leg,shoes,0,-.75,.075,.20,.14,.31);part(leg,mat(0x1d3555),0,-.80,.075,.201,.035,.311);part(leg,mat(0xbc303b),side*.10,-.745,.025,.012,.025,.105)
-    limbs.push({arm,leg,side})
+    part(leg,jeans,0,-.35,0,.197,.71,.205);const sneaker=part(leg,shoes,0,-.75,.075,.20,.14,.31),sole=part(leg,mat(0x1d3555),0,-.80,.075,.201,.035,.311),trim=part(leg,mat(0xbc303b),side*.10,-.745,.025,.012,.025,.105)
+    const bare=part(leg,skin,0,-.755,.064,.13,.112,.24);bare.visible=false
+    limbs.push({arm,leg,side,footwear:[sneaker,sole,trim],bare})
   }
-  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,lastState='Idle',strideScale=1,groundOffset=0
+  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,lastState='Idle',strideScale=1,groundOffset=0,templeAttire=false,templeVariant=null
   const actions={}
   const releaseModel=obj=>{
     obj.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})
@@ -154,6 +157,17 @@ export function makePlayer() {
     naturalGait?.apply(state,0)
     handRelaxer?.apply(state,state==='Run'?3.6:state==='Walk'?1.65:0,0,true)
   }
+  function setTempleAttire(value){
+    value=Boolean(value);if(value===templeAttire)return false
+    templeAttire=value
+    shirt.color.setHex(value?0xe5781a:0xf9f9f6);jeans.color.setHex(value?0xf6f2e8:0x4978ac)
+    fallbackKurta.visible=value;fallbackCap.visible=!value
+    for(const l of limbs){for(const o of l.footwear)o.visible=!value;l.bare.visible=value}
+    templeVariant?.set(value)
+    if(model&&!templeVariant){model.visible=!value;fallback.visible=value}
+    groundOffset=0
+    return true
+  }
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   function installModel(gltf,detail){
     if(released){releaseModel(gltf.scene);return}
@@ -163,10 +177,11 @@ export function makePlayer() {
     const bounds=new THREE.Box3().setFromObject(model,true),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
     if(!Number.isFinite(size.y)||size.y<.001){releaseModel(model);model=null;if(detail)loadLegacy();return}
     const scale=1.78/size.y;strideScale=scale
+    templeVariant=detail?createTempleAttire(model):null
     if(!detail)attachCap(model)
     model.scale.multiplyScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}})
-    root.add(model);model.updateMatrixWorld(true);fallback.visible=false
+    root.add(model);model.updateMatrixWorld(true);fallback.visible=templeAttire&&!templeVariant;model.visible=!fallback.visible;templeVariant?.set(templeAttire)
     restPose=captureRidePose(model)
     naturalGait=detail?makeNaturalGait(model,root):null
     handRelaxer=detail?makeRelaxedHands(model,root):null
@@ -207,10 +222,10 @@ export function makePlayer() {
   }
   function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
   loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
-  return {root,resetLocomotion,update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
+  return {root,resetLocomotion,setTempleAttire,get templeAttire(){return templeAttire},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>(realistic?(lastState==='Run'?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state
-    if(mixer){
+    if(mixer&&!(templeAttire&&!templeVariant)){
       if(rideTargets&&actions.Sitting){
         if(!ridePose){
           resetLocomotion('Sitting');mixer.update(.4);model.updateMatrixWorld(true);ridePose=captureRidePose(model)
@@ -229,7 +244,7 @@ export function makePlayer() {
       handRelaxer?.apply(state,speed,dt)
       if(surface&&!seated){
         root.updateMatrixWorld(true)
-        const target=footGroundCorrection(model,surface,soleContacts,realistic&&state==='Run'?.025:null)
+        const target=footGroundCorrection(model,surface,templeAttire&&templeVariant?.contacts.length?templeVariant.contacts:soleContacts,realistic&&state==='Run'?.025:null)
         // On descent, soften the correction instead of dropping the pelvis
         // by a frame-sized jump. Always honor upward sole clearance at a step.
         const blended=THREE.MathUtils.lerp(groundOffset,target,1-Math.exp(-dt*22))
@@ -242,5 +257,5 @@ export function makePlayer() {
       for(const l of limbs){l.leg.rotation.x=seated||rideTargets?-Math.PI/2:Math.sin(phase)*amp*l.side;l.arm.rotation.x=rideTargets?-1.15:seated?-.45:-Math.sin(phase)*amp*l.side*.75}
       fallback.position.y=seated||rideTargets?-.39:state==='Idle'?0:Math.abs(Math.sin(phase))*.025
     }
-  },release(){released=true;mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model)}}
+  },release(){released=true;templeVariant?.release();mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model)}}
 }

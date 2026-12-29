@@ -21,6 +21,7 @@ import { Sky } from 'three/addons/objects/Sky.js'
 import { roomAt, roomById, roomSpawn, roomHeading } from './worldData.js'
 import { canWalk, findPath, safePoint } from './navigation.js'
 import {createTransportController} from './transportController.js'
+import {templeAttireAt} from './districtLayout.js'
 
 const clamp = THREE.MathUtils.clamp
 function dispose(root) {
@@ -534,6 +535,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           avatar.root.rotation.y+=Math.atan2(Math.sin(desired-avatar.root.rotation.y),Math.cos(desired-avatar.root.rotation.y))*Math.min(1,dt*14)
         }
         const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride):vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
+        avatar.setTempleAttire(templeAttireAt(player.x,player.z,{onFoot:!vehicle&&!seated&&!transport.mounted(),street:transport.zone==='street'||outdoors,wasInside:avatar.templeAttire}))
         avatar.update(dt,transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.

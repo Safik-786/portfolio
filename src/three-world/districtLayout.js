@@ -15,3 +15,18 @@ export function districtReserved(x,z,margin=0){
   return Math.abs(lx)<d.span[0]/2+margin+6&&Math.abs(lz)<d.span[1]/2+margin+9
  })
 }
+
+
+// The physical Meghanada Prachira bounds match the authored outer wall.
+export const TEMPLE_COMPOUND={halfWidth:45,halfDepth:54}
+export function insideTempleCompound(x,z,wasInside=false){
+ const [cx,cz,yaw]=DISTRICT_PLACEMENTS.temple,dx=x-cx,dz=z-cz,c=Math.cos(yaw),s=Math.sin(yaw)
+ const tolerance=wasInside ? .18 : 0
+ return Math.abs(dx*c-dz*s)<=TEMPLE_COMPOUND.halfWidth+tolerance&&Math.abs(dx*s+dz*c)<=TEMPLE_COMPOUND.halfDepth+tolerance
+}
+
+
+// Travel above the temple, or being aboard a vehicle, is not temple entry.
+export function templeAttireAt(x,z,{onFoot=false,street=false,wasInside=false}={}){
+ return onFoot&&street&&insideTempleCompound(x,z,wasInside)
+}

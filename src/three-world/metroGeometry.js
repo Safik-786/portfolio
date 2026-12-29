@@ -252,15 +252,19 @@ function integratedStationBuilding(parent,station,index,heightAt){
  return hub
 }
 const zSign=(side,l)=>side*l/2
+// One shared elevated station kit is used at every stop. Terrain height,
+// name, direction and the roof connection are placement data, not separate
+// station designs. Surrounding through-buildings remain independent scenery.
+export const STANDARD_STATION_TEMPLATE='Saffix elevated station / lift access'
 function makeStation(parent,station,index,heightAt){
- const group=new THREE.Group();group.name=station.name;group.position.set(station.x,station.y,station.z);group.rotation.y=station.heading;parent.add(group)
+ const group=new THREE.Group();group.name=station.name;group.userData.template=STANDARD_STATION_TEMPLATE;group.position.set(station.x,station.y,station.z);group.rotation.y=station.heading;parent.add(group)
  const g=new THREE.Group();g.scale.x=station.side;group.add(g)
  const groundFootprints=[]
  const half=METRO_PLATFORM_LENGTH/2,edge=METRO_PLATFORM_EDGE,out=METRO_PLATFORM_OUTER
  const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=1.29,shaftDepth=1.37
  const stationFloor=(x0,x1,z0,z1)=>{
   if(x1<=x0||z1<=z0)return
-  box(g,material.slab,(x0+x1)/2,-.25,(z0+z1)/2,x1-x0,.50,z1-z0,'Solid station platform')
+  box(g,material.slab,(x0+x1)/2,-.275,(z0+z1)/2,x1-x0,.45,z1-z0,'Solid station platform')
   box(g,material.stone,(x0+x1)/2,-.025,(z0+z1)/2,x1-x0,.05,z1-z0,'Polished station walking surface')
  }
  // Actual shaft opening (no slab clipping through a moving lift cabin).
@@ -305,9 +309,9 @@ function makeStation(parent,station,index,heightAt){
  for(let i=0;i<profile.length-1;i++)canopyGeo.addGroup(i*6,6,i===2?1:0)
  const canopy=new THREE.Mesh(canopyGeo,[canopyMat,glass(0xa9ccd3,.36)]);canopy.name='Connected sweeping station canopy with panoramic skylight';g.add(canopy)
  for(const [x,y] of [profile[0],profile.at(-1)])box(g,material.bronze,x,y,0,.092,.12,METRO_PLATFORM_LENGTH+.55,'Continuous canopy edge fascia')
- // Glazed building facades at inner-city hubs and the airport terminus.
- // Their train portals remain completely open.
- if([4,6,7].includes(index))for(const [a,b] of outerSpans){
+ // Use the same panoramic glazed facade at every elevated station.
+ // The Saffix Tower rooftop opening is retained for direct lift access.
+ for(const [a,b] of outerSpans){
   const len=b-a,n=Math.max(1,Math.ceil(len/3.6))
   for(let i=0;i<n;i++){const width=len/n,z=a+(i+.5)*width
    box(g,material.platformGlass,out,3.0,z,.045,2.56,width-.07,'Panoramic station facade glazing')
@@ -334,7 +338,7 @@ function makeStation(parent,station,index,heightAt){
  for(const z of [-16,15,24])ticketMachine(g,out-.44,z)
  // Compact spaced turnstiles beside the primary arrival aisle; the
  // central gate lane remains wide and is intentionally traversable.
- const gateZ=index===0?9.7:15.5
+ const gateZ=0
  for(const x of [4.2,6.55]){
   box(g,material.brushed,x,.58,gateZ,.40,1.16,1.05,'Contactless access gate',true)
   box(g,material.charcoal,x,1.17,gateZ,.36,.07,.80,'Reader housing',true)
@@ -354,7 +358,7 @@ function makeStation(parent,station,index,heightAt){
    groundFootprints.push({x:wp.x,z:wp.z,r:1.53})
   }
  }
- const signMaterial=signMat(station.name,'SAFIK CITY METRO  /  ELEVATED LINE',String(index+1).padStart(2,'0'))
+ const signMaterial=signMat(station.name,'SAFFIX CITY METRO  /  ELEVATED LINE',String(index+1).padStart(2,'0'))
  for(const z of [-18,0,18]){
   box(g,material.jade,edge+.15,3.38,z,.12,.8,4.65,'Station name board',true)
   sign(g,signMaterial,edge+.226,3.38,z,4.60,.78,Math.PI/2,'Station name signage')
@@ -401,11 +405,18 @@ function makeStation(parent,station,index,heightAt){
  }
  const liftMarker=anchor(liftCabin,0,0,0,'Lift passenger floor position')
  const streetLanding=new THREE.Group();streetLanding.name=station.name+' street lift entrance';streetLanding.position.y=-travel;g.add(streetLanding)
- box(streetLanding,material.concrete,shaftX+1.5,-.16,shaftZ,5.15,.32,3.65,'Street lift foundation')
- box(streetLanding,material.stone,shaftX+1.5,-.026,shaftZ,5.15,.052,3.65,'Street access floor')
+ // The landing starts at the lift threshold and never overlaps the
+ // moving cabin floor. Slab and finish occupy distinct height layers.
+ const landingStart=shaftX+1.15,landingEnd=shaftX+4.075,landingWidth=landingEnd-landingStart,landingMid=(landingEnd+landingStart)/2
+ box(streetLanding,material.concrete,landingMid,-.186,shaftZ,landingWidth,.268,3.65,'Street lift foundation')
+ box(streetLanding,material.stone,landingMid,-.026,shaftZ,landingWidth,.052,3.65,'Street access floor')
  box(streetLanding,material.jade,shaftX+1.1,2.8,shaftZ,2.8,.18,3.36,'Street entrance canopy')
  for(const s of [-1,1])box(streetLanding,material.bronze,shaftX+2.4,1.4,shaftZ+s*1.55,.11,2.8,.11)
  sign(streetLanding,signMaterial,shaftX+2.5,2.52,shaftZ,2.75,.65,Math.PI/2,'Street-level station sign')
+ const liftUpMat=signMat('LIFT ↑','Elevated platform')
+ const liftDownMat=signMat('LIFT ↓','Street entrance')
+ sign(streetLanding,liftUpMat,shaftX+2.55,2.01,shaftZ+1.22,1.22,.46,Math.PI/2,'Shared street lift directions')
+ sign(g,liftDownMat,shaftX-.1,2.90,shaftZ-1.40,2.25,.55,Math.PI,'Shared platform lift directions')
  const boarding=anchor(g,METRO_BOARD_LATERAL,0,METRO_DOOR_OFFSET,'Metro boarding point')
  const access=anchor(g,5.6,0,0,'Station entrance / ticket point')
  const topLift=anchor(g,shaftX,0,shaftZ,'Platform lift point')

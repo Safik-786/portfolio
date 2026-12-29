@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {makeMetro,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
+import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
 import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint} from '../src/three-world/metroLayout.js'
 
@@ -23,6 +23,9 @@ let renderedMeshes=0;metro.root.traverse(o=>{if(o.isMesh)renderedMeshes++})
 assert.ok(renderedMeshes<1450,'bounded full network draw objects')
 for(const s of METRO_STATIONS){
  const i=s.index,g=stations[i]
+ assert.equal(g.group.userData.template,STANDARD_STATION_TEMPLATE)
+ const required=['Connected sweeping station canopy with panoramic skylight','Panoramic station lift shaft','Moving station lift cabin','Shared street lift directions','Shared platform lift directions']
+ for(const name of required)assert.ok(g.group.getObjectByName(name),'Reusable station feature: '+name)
  assert.ok(!metro.groundContains(g.streetExit.x,g.streetExit.z,.25),'street lift exit access remains clear')
  metro.update({distance:s.distance,station:i,doorSide:s.side,doors:1,speed:0});root.updateMatrixWorld(true)
  const rail=metroPoint(s.distance+METRO_DOOR_OFFSET),passenger=world(train.passengerAnchor)

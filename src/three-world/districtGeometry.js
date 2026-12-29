@@ -3,7 +3,7 @@ import {heightAt as terrainHeight} from './coastalLandscape.js'
 import {metroStreetPoint} from './metroLayout.js'
 import {roadReserved} from './roadLayout.js'
 import {makeGrandRoyalMall} from './royalMallGeometry.js'
-import {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS} from './districtLayout.js'
+import {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS,TEMPLE_COMPOUND} from './districtLayout.js'
 export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
 
 // Original, fictional civic landmarks. Jagannath's heritage architecture is
@@ -105,7 +105,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
    }
   }
  }
- enclosure(45,54,3.55,1.12,7.6,true)
+ enclosure(TEMPLE_COMPOUND.halfWidth,TEMPLE_COMPOUND.halfDepth,3.55,1.12,7.6,true)
  enclosure(35,36,2.65,.83,6.8,false)
  // Gate names follow Puri's cardinal layout; local +Z is the east approach.
  function gateLabel(text,x,z,yaw){const label=new THREE.Group();label.position.set(x,0,z).applyMatrix4(g.matrix);label.rotation.y=g.rotation.y+yaw;label.updateMatrix();sign(label,text,0,4.5,0,6.9,.55)}
