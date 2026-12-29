@@ -57,6 +57,12 @@ try {
   assert.match(indoorMini,/Expand city map/)
   assert.doesNotMatch(indoorMini,/aria-label="Return to tower"/)
   assert.doesNotMatch(indoorMini,/aria-label="Look at tower"/)
+  for(const [stationId,currentPlace,x,z] of [['airport','Executive Airport',-752,-540],['railway','Grand Central Railway',-340,-855],['heritage','Jagannath Heritage',600,85],['jet','Executive Jet',1300,-1450]]){
+    const mini=renderToStaticMarkup(createElement(CoastalMap,{mobile:true,compact:true,stationId,currentPlace,location:{x,z,heading:0}}))
+    assert.match(mini,/persistent-city-minimap/);assert(mini.includes(currentPlace));assert(mini.includes('translate('+x+' '+z+')'),'marker not clamped to obsolete perimeter')
+    const full=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},stationId,currentPlace,location:{x,z,heading:0}}))
+    assert(full.includes('translate('+x+' '+z+')'),'full map marker tracks actual position')
+  }
   const indoorFull=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},location:{x:4,z:26,heading:.7},currentPlace:'Ground Reception · G'}))
   assert.match(indoorFull,/You are here · Ground Reception · G/)
   assert.match(indoorFull,/city-player-marker" transform="translate\(4 26\)/)
@@ -80,6 +86,7 @@ try {
   assert.doesNotMatch(boostOn,/Hold to sprint/)
   const metro=(t)=>renderToStaticMarkup(createElement(TransportHud,{transport:t,commands,mobile:true}))
   assert.match(metro({zone:'platform',stationId:'tower',driveAvailable:true,canDrive:false}),/Drive metro/)
+  for(const zone of ['platform','street','airport','lift','train','jet'])assert.doesNotMatch(metro({zone}),/Expand city map/,'single shared minimap; no duplicate transport map')
   assert.match(metro({zone:'platform',nearLift:true}),/Call lift/)
   assert.match(metro({zone:'street',nearLift:true}),/Call lift/)
   assert.match(metro({zone:'street',nearLift:false}),/Go to lift/)
