@@ -1,3 +1,5 @@
+import {DUAL_TRACKS} from './metroDualLayout.js'
+import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -617,8 +619,8 @@ function makeStation(parent,station,index,heightAt){
  const building=integratedStationBuilding(g,station,index,heightAt)
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
  for(const d of [...doors,...reverseDoors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
- function setScreen(amount,track2=0){for(const [list,value] of [[doors,amount],[reverseDoors,track2]])for(const d of list)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
+ function setScreen(amount,track2=null){for(const [list,value] of [[doors,amount],[reverseDoors,track2]])if(value!==null)for(const d of list)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)}
+ return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setReverseScreen:value=>{for(const d of reverseDoors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)},setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))
@@ -1020,7 +1022,7 @@ function makeCarriage(parent,index,offset){
  return {body,offset,doors,seats,cabin}
 }
 const headingQuat=p=>new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??Math.atan2(p.ty??0,Math.hypot(p.tx??0,p.tz??1))),p.heading,0,'YXZ'))
-function makeTrain(parent){
+function makeTrain(parent,pointAt=metroPoint){
  const root=new THREE.Group();root.name='Rideable three-car Saffix saffron luxury metro train';parent.add(root)
  const cars=CAR_OFFSETS.map((offset,i)=>makeCarriage(root,i,offset))
  const main=cars[1],pilot=cars[2].cabin
@@ -1028,10 +1030,10 @@ function makeTrain(parent){
  const boardingAnchor=anchor(main.body,METRO_TRAIN_HALF_WIDTH-.08,METRO_TRAIN_FLOOR,0,'Passenger boarding threshold')
  const passengerSeats=cars.flatMap(c=>c.seats)
  function update(state){
-  const p=metroPoint(state.distance??0),q=headingQuat(p),inv=q.clone().invert()
+  const p=pointAt(state.distance??0),q=headingQuat(p),inv=q.clone().invert()
   root.position.set(p.x,p.y,p.z);root.quaternion.copy(q)
   for(const car of cars){
-   const s=metroPoint((state.distance??0)+car.offset),cq=headingQuat(s)
+   const s=pointAt((state.distance??0)+car.offset),cq=headingQuat(s)
    car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(cq))
    for(const d of car.doors)d.panel.position.z=d.z+(d.side===(state.doorSide??1)?THREE.MathUtils.smoothstep(state.doors??0,0,1)*d.sign*.91:0)
   }
@@ -1040,11 +1042,44 @@ function makeTrain(parent){
   for(const m of pilot.displays)m.userData.updateMetroInstrument?.(Math.round(Math.abs(state.speed??0)*3.6),Math.max(0,state.station>=0?state.station:state.target??0),state.acceleration??0,state.phase??'ready',state.doors??0)
   root.updateMatrixWorld(true)
  }
- return {root,cars,passengerAnchor,boardingAnchor,passengerSeats,cockpitCamera:pilot.cockpitCamera,driverAnchor:pilot.driverAnchor,driverGrips:pilot.driverGrips,driverFeet:pilot.driverFeet,update}
+ return {root,cars,pointAt,passengerAnchor,boardingAnchor,passengerSeats,cockpitCamera:pilot.cockpitCamera,driverAnchor:pilot.driverAnchor,driverGrips:pilot.driverGrips,driverFeet:pilot.driverFeet,update}
+}
+// A light exterior consist for distant service. A single full-detail
+// reverse train takes over the exact same timetable pose near boarding
+// or when occupied, so mobile devices need not render nine interiors.
+function makeServiceExterior(parent,pointAt){
+ const root=new THREE.Group();root.name='Scheduled orange metro service';parent.add(root)
+ const cars=CAR_OFFSETS.map((offset,index)=>{
+  const body=new THREE.Group();body.name='Service coach';root.add(body)
+  box(body,material.trainOrange,0,1.95,0,2.96,2.65,15.75,'Saffron enamel metro body',true)
+  box(body,material.trainDark,0,3.22,0,2.69,.32,15.55,'Graphite aerodynamic roof',true)
+  box(body,material.trainTrim,0,.41,0,2.56,.45,15.4,'Metro underframe',true)
+  for(const side of [-1,1]){
+   for(const z of [-5.7,-3.4,3.4,5.7])box(body,material.darkGlass,side*1.49,2.25,z,.045,1.12,1.89,'Coach window',true)
+   for(const z of [-.59,.59])box(body,material.trainSteel,side*1.51,1.88,z,.06,2.29,1.1,'Coach sliding door')
+  }
+  if(index===0||index===2)box(body,material.trainDark,0,2.23,index===0?-7.85:7.85,2.55,1.7,.11,'Panoramic windshield',true)
+  for(const z of [-4.8,4.8])for(const side of [-1,1]){const w=cyl(body,material.rail,side*.72,.33,z,.33,.16,'Rail wheels');w.rotation.z=Math.PI/2}
+  batchStatic(body,2);return {body,offset}
+ })
+ function update(state){const p=pointAt(state.distance),q=headingQuat(p),inv=q.clone().invert();root.position.set(p.x,p.y,p.z);root.quaternion.copy(q)
+  for(const car of cars){const s=pointAt(state.distance+car.offset);car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(headingQuat(s)))}
+ }
+ return {root,cars,update}
 }
 export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
  const root=new THREE.Group();root.name='Saffix Puri elevated metropolitan rail network';parent.add(root)
  const track=makeTrack(root,terrainHeight),stations=METRO_STATIONS.map((s,i)=>makeStation(root,s,i,terrainHeight)),train=makeTrain(root)
+ const reverseService=FLEET_SERVICES[1],reverseTrain=makeTrain(root,DUAL_TRACKS[1].point);reverseTrain.root.name='Boardable Track 2 service train';reverseTrain.root.visible=false
+ const reverseExteriors=Array.from({length:reverseService.trainCount},()=>makeServiceExterior(root,DUAL_TRACKS[1].point))
+ let reverseSnapshot=[]
+ function updateFleet(elapsed,selectedId=null,camera=null){
+  reverseSnapshot=fleetSnapshot(reverseService,elapsed);const chosen=reverseSnapshot.find(t=>t.id===selectedId);reverseTrain.root.visible=!!chosen
+  if(chosen)reverseTrain.update({...chosen,doorSide:1})
+  for(let i=0;i<reverseSnapshot.length;i++){const t=reverseSnapshot[i],model=reverseExteriors[i],p=DUAL_TRACKS[1].point(t.distance);model.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<380);if(model.root.visible)model.update(t)}
+  for(let i=0;i<stations.length;i++){const t=reverseSnapshot.find(t=>t.station===i);stations[i].setReverseScreen(t?.doors??0)}
+  return reverseSnapshot
+ }
  function update(state){
   if(!state)return
   train.update(state)
@@ -1063,5 +1098,5 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
   for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)for(const p of groundGrid.get(i+':'+j)||[])if(Math.hypot(x-p.x,z-p.z)<p.r+r)return true
   return false
  }
- return {root,track,stations,train,update,setLift,groundContains}
+ return {root,track,stations,train,reverseTrain,reverseExteriors,reverseService,updateFleet,get reverseSnapshot(){return reverseSnapshot},update,setLift,groundContains}
 }

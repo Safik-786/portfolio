@@ -1,7 +1,7 @@
 // Deterministic automatic-service timetable over each actual dual-track
 // alignment. Positions, doors and ETA derive from the same clock.
 import {DUAL_TRACKS} from './metroDualLayout.js'
-const MAX_SPEED=24.65,SERVICE_ACCEL=1.0,SERVICE_BRAKE=1.35,DWELL=6,DOOR_TIME=1.2
+const MAX_SPEED=24.65,SERVICE_ACCEL=1.0,SERVICE_BRAKE=1.35,DWELL=12,DOOR_TIME=1.2
 export const FLEET_TRAIN_LENGTH=48
 export const FLEET_MIN_GAP=76
 export const FLEET_WAIT_TARGET=60

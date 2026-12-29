@@ -27,7 +27,7 @@ function createTrack(index){
   const ref=reverse&&s.distance===0?METRO_LENGTH:s.distance
   const q=points.find(p=>Math.abs(p.ref-ref)<1e-6)
   if(!q)throw new Error('Metro station midpoint missing on track '+index)
-  const platform=stationPoint(s,reverse?OFFSET-2.24:2.24,reverse?6:-6)
+  const platform=stationPoint(s,reverse?OFFSET-2.24:2.24,reverse?-10:-6)
   return {...s,distance:q.distance,boarding:platform,track:index+1}
  }).sort((a,b)=>a.distance-b.distance)
  function point(d){
