@@ -1,3 +1,4 @@
+import {INTERCITY_YARD} from './intercity/intercityStationLayout.js'
 // Reserved authored city lots; no procedural skyline buildings may collide
 // with a plaza, heritage landmark or its station-access promenade.
 export const DISTRICT_DEFINITIONS=[
@@ -9,7 +10,10 @@ export const DISTRICT_DEFINITIONS=[
  {id:'central',title:'Grand Central Railway',span:[124,88],station:'railway'},
 ]
 export const DISTRICT_PLACEMENTS={coastal:[250,84,0],temple:[580,-113.5,0],mosque:[851.5,-330,-Math.PI/2],innovation:[470,-866.5,0],royal:[70,-776.5,Math.PI],central:[-360,-796.5,Math.PI]}
+export function railwayYardLocal(x,z){const [cx,cz,yaw]=DISTRICT_PLACEMENTS.central,dx=x-cx,dz=z-cz;return {x:dx*Math.cos(yaw)-dz*Math.sin(yaw),z:dx*Math.sin(yaw)+dz*Math.cos(yaw)}}
+export function railwayYardReserved(x,z,margin=0){const p=railwayYardLocal(x,z);return Math.abs(p.x)<INTERCITY_YARD.halfLength+margin&&p.z>=INTERCITY_YARD.back-margin&&p.z<=INTERCITY_YARD.front+margin}
 export function districtReserved(x,z,margin=0){
+ if(railwayYardReserved(x,z,margin+6))return true
  return DISTRICT_DEFINITIONS.some(d=>{
   const [a,b,h]=DISTRICT_PLACEMENTS[d.id],dx=x-a,dz=z-b,c=Math.cos(h),s=Math.sin(h),lx=dx*c-dz*s,lz=dx*s+dz*c
   return Math.abs(lx)<d.span[0]/2+margin+6&&Math.abs(lz)<d.span[1]/2+margin+9

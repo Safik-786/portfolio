@@ -200,9 +200,9 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             const stop=()=>{clearInput();stopPath();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
             const nearbySeat=()=>{
         if(seated)return seated
-        if(ride||transport?.zone&&transport.zone!=='platform'||outdoors&&!transport?.zone)return null
+        if(ride||transport?.zone&&!transport.waitingSeats().length||outdoors&&!transport?.zone)return null
         const currentRoom=roomAt(player.x,player.z)
-        const candidates=transport?.zone==='platform'?transport.waitingSeats():journey.phase==='complete'?(currentRoom==='agency'?world.agencySeats:currentRoom==='cafe'?world.cafeSeats:currentRoom==='entrance'?world.entranceSeats:[]):isGround(journey)&&player.z<34&&!isMovingLift(journey)?tower.seats:[]
+        const candidates=transport?.zone?transport.waitingSeats():journey.phase==='complete'?(currentRoom==='agency'?world.agencySeats:currentRoom==='cafe'?world.cafeSeats:currentRoom==='entrance'?world.entranceSeats:[]):isGround(journey)&&player.z<34&&!isMovingLift(journey)?tower.seats:[]
         let nearest=null,distance=1.13
         for(const item of candidates){
           const d=Math.hypot(player.x-item.approach[0],player.z-item.approach[1])
@@ -433,7 +433,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const select=()=>{
         if(region?.onFoot){if(region.board()){avatar.setReligiousAttire(null);engineAudio.start(car);clearInput();publishBeach()}return}
         if(vehicleDoor)return
-        if(transport?.zone){if(seated||transport.zone==='platform'&&nearbySeat()){actSeat();return}transport.interact();return}
+        if(transport?.zone){if(seated||nearbySeat()){actSeat();return}transport.interact();return}
         if(heli){dismountHeli();return}
         if(isRoofLanding(journey)){const a=helicopterApproach(tower.roof.heli.flight);if(Math.hypot(player.x-a[0],player.z-a[1])<2.2){mountHeli();return}}
         if(ride){dockSki();return}

@@ -1,3 +1,5 @@
+import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
+import {intercityYardWalkable,intercityYardHeight,intercityWaitingSeats} from './intercity/intercityStationLayout.js'
 import {roofBridgeHeight,roofBridgeBarrier,roofBridgeEntry} from './metroRoofBridge.js'
 import {createPassengerJourney} from './metroPassengerJourney.js'
 import {DUAL_TRACKS} from './metroDualLayout.js'
@@ -184,6 +186,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  function recognizeStreetLift(isOutdoors){
   if(zone||!isOutdoors)return false
+  if(railwayYardReserved(player.x,player.z,0)){station=METRO_STATIONS.findIndex(v=>v.id==='railway');zone='street';publish();return true}
   const st=METRO_STATIONS.find(st=>metroLiftCallNearby(st,player.x,player.z,'street')&&Math.abs(player.y-ground(player.x,player.z))<1.2)
   if(!st)return false
   station=st.index;zone=st.id==='airport'?'airport':'street';driveRequested=false;pendingLiftEnter=false;publish();return true
@@ -339,6 +342,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function parkJetAction(){if(zone!=='jet')return;if(flight.parking)cancelJetPark(flight);else parkJet(flight);publish()}
  const mounted=()=>['train','jet','lift'].includes(zone)
  function walkable(x,z,r=.25){
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return intercityYardWalkable(p.x,p.z,r)}
   const lift=state.lifts[station]
   if(zone==='lift'){
    if(liftTransfer)return false
@@ -371,6 +375,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return false
  }
  function outdoorWalkable(x,z,r=.25){
+  if(railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return intercityYardWalkable(p.x,p.z,r)}
   // Walk from the new road-side temple drop-off into the real precinct.
   const temple=district.districts.find(d=>d.id==='temple')
   const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
@@ -379,6 +384,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return Boolean((inTemple||inDistrict||approach||tourismWalkable(x,z,r)||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
  }
  function onFootHeight(x,z){
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),h=intercityYardHeight(p.x,p.z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z);if(h!==null)return base+h;return Math.max(base,ground(x,z))}
   if(zone==='lift')return state.lifts[station].y
   if(zone==='platform')return s().y+(station===0?(roofBridgeHeight(x,z)??0):0)
   if(['street','airport'].includes(zone)&&metroLiftCanEnter(state,station,'street')&&
@@ -520,7 +526,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(zone==='airport'&&near(player,jetApproach(flight),3.1)){mountJet();return true}
   return false
  }
- return {waitingSeats:()=>zone==='platform'?metro.stations[station].waitingSeats:[],get zone(){return zone},get heading(){return zone==='train'?(passenger.position()?.heading??metroPoint(state.distance).heading):zone==='jet'?flight.heading:s().heading},
+ return {waitingSeats:()=>{if(zone==='platform')return metro.stations[station].waitingSeats;if(zone==='street'&&s().id==='railway'){const d=district.districts.find(v=>v.id==='central');return intercityWaitingSeats().map(v=>({...v,x:d.x-v.x,z:d.z-v.z,heading:v.heading+Math.PI,floorY:d.y+v.floorY,approach:[d.x-v.approach[0],d.z-v.approach[1]],camera:[d.x-v.camera[0],d.z-v.camera[1]]}))}return []},get zone(){return zone},get heading(){return zone==='train'?(passenger.position()?.heading??metroPoint(state.distance).heading):zone==='jet'?flight.heading:s().heading},
   get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:(x,z,r=.25)=>metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
   fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,goTicketMachine,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,goStationLift,metroCallLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){tourism.release();district.release?.();fuel.release?.();airport.release?.();accessPaths.removeFromParent();const mats=new Set();accessPaths.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material)}});for(const m of mats)m.dispose()}}
 }

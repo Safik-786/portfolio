@@ -1,3 +1,5 @@
+import {makeIntercityRailYard} from './intercity/intercityStationGeometry.js'
+import {INTERCITY_YARD,INTERCITY_PLATFORMS} from './intercity/intercityStationLayout.js'
 import * as THREE from 'three'
 import {heightAt as terrainHeight} from './coastalLandscape.js'
 import {metroStreetPoint} from './metroLayout.js'
@@ -16,7 +18,7 @@ export const TEMPLE_PLATFORM_HEIGHT=1.8
 const definitions=DISTRICT_DEFINITIONS
 const coord=(s,k)=>Number(s[k])
 export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null}={}){
- const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[]
+ const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[],intercityYards=[]
  const unitBox=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,16),sphere=new THREE.SphereGeometry(1,16,10),cone=new THREE.ConeGeometry(1,1,16)
  const foliageLow=new THREE.SphereGeometry(1,10,6)
  geometries.push(unitBox,cyl,sphere,cone,foliageLow)
@@ -622,7 +624,9 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  box(g,'railStone',0,p/2,zc,w,p,d);surface(g,0,zc,w,d,p);stairs(g,0,front+1.15,19,p,3)
  // Walkable public concourse: the doorway cuts are genuine gaps in the
  // front ground wall; only actual walls and furniture obstruct movement.
- box(g,'railBrick',0,p+h/2,back,w,h,.75);block(g,0,back,w,.75,h+p)
+ // The old solid rear wall becomes three real passages to Platform 1.
+ for(const [a,b] of [[-w/2,-9.45],[-3.13,-3.0],[3.0,3.13],[9.45,w/2]]){box(g,'railBrick',(a+b)/2,p+h/2,back,b-a,h,.75);block(g,(a+b)/2,back,b-a,.75,h+p)}
+ box(g,'railBrick',0,p+(4.3+h)/2,back,18.9,h-4.3,.75)
  for(const side of [-1,1]){box(g,'railBrick',side*w/2,p+h/2,zc,.75,h,d);block(g,side*w/2,zc,.75,d,h+p);box(g,'railBrick',side*19.45,p+2.15,front,20.1,4.3,.82);block(g,side*19.45,front,20.1,.82,4.3+p)}
  box(g,'railBrick',0,p+(4.3+h)/2,front,w,h-4.3,.82);box(g,'railSlate',0,p+h+.20,zc,w+.7,.4,d+.6);districtFootprints.push({...rect(g,0,zc,w,d),h:g.position.y+p+h+.4})
  // Sandstone horizontal courses and cornices, stone pilasters and jambs.
@@ -632,6 +636,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  const ringCache=new Map()
  function roundArch(x,y,z,width,height,depth,fill=false){const key=[width,height,depth,fill].join('/');if(!ringCache.has(key)){const r=width/2,s=height-r,shape=new THREE.Shape();shape.moveTo(-r,0);shape.lineTo(r,0);shape.lineTo(r,s);shape.absarc(0,s,r,0,Math.PI,false);shape.lineTo(-r,0);shape.closePath();if(!fill){const hole=new THREE.Path(),th=.24,rr=r-th;hole.moveTo(-rr,.02);hole.lineTo(-rr,s);hole.absarc(0,s,rr,Math.PI,0,true);hole.lineTo(rr,.02);hole.closePath();shape.holes.push(hole)}const geo=fill?new THREE.ShapeGeometry(shape,8):new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:6});geometries.push(geo);ringCache.set(key,geo)}add(g,ringCache.get(key),fill?'railGlass':'railStone',x,y,z,1,1,1)}
  for(const x of [-6.25,0,6.25]){roundArch(x,p,front+.45,5.75,4.27,.16,false);box(g,'railDark',x,p+4.12,front+.81,5.22,.13,.18)}
+ for(const x of [-6.25,0,6.25]){roundArch(x,p,back-.65,5.75,4.27,.16,false);sign(g,'PLATFORMS',x,p+4.5,back+.42,4.8,.48)}
  // Corner towers are symmetrical, with slate-grey hipped/pyramidal roofs.
  const roofGeo=new THREE.ConeGeometry(1,1,4);roofGeo.rotateY(Math.PI/4);geometries.push(roofGeo)
  for(const side of [-1,1]){const x=side*36.25,z=-16.2,tw=14.1,td=22.0,th=21.6
@@ -660,6 +665,13 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // A well-lit concourse inside, with ticket desks set against the rear
  // and unobstructed approach aisle from the main doors.
  box(g,'railStone',0,p+.025,zc,w-.8,.05,d-.8);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
+ // Reusable four-platform intercity yard, behind the heritage terminal.
+ let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-yardDepth/2,INTERCITY_YARD.center,120,yardDepth,50)
+ const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})
+ yard.root.position.x=g.position.x;yard.root.position.z=g.position.z;yard.root.rotation.y=g.rotation.y;yard.root.userData.districtId='central';districtRoot.add(yard.root);intercityYards.push(yard)
+ for(const p of INTERCITY_PLATFORMS)surface(g,0,p.z,p.halfLength*2,p.width,p.height)
+ surface(g,0,INTERCITY_YARD.center,INTERCITY_YARD.halfLength*2,INTERCITY_YARD.front-INTERCITY_YARD.back,0)
+
  }
 
  function coastal(g){plaza(g,54,21);for(const side of [-1,1]){commercial(g,side*16,-4,15,8,4.6,side<0?'Seaside Café':'Beach Rentals');garden(g,side*25,2,3.4,13);bench(g,side*13,5)}sign(g,'Puri Golden Beach • Promenade',0,2.1,6.4,19,1.8);plazaFurniture(g,54,21)}
@@ -675,5 +687,5 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  const edge=new THREE.Vector3(0,0,d/2).applyMatrix4(g.matrix);const vx=edge.x-ex,vz=edge.z-ez,len=Math.hypot(vx,vz);if(len>0.1&&len<200){const connector=new THREE.Group();const segments=Math.ceil(len/3);for(let i=0;i<segments;i++){const t=(i+.5)/segments,xx=ex+vx*t,zz=ez+vz*t,top=Math.max(heightAt(xx,zz)+.14,THREE.MathUtils.lerp(heightAt(ex,ez)+.16,y,t));if(roadReserved(xx,zz,3.2))continue;connector.position.set(xx,top,zz);connector.rotation.y=Math.atan2(vx,vz);connector.updateMatrix();const thickness=Math.max(.20,top-heightAt(xx,zz)+.12);box(connector,'ivory',0,-thickness/2,0,6,thickness,len/segments+.18);surface(connector,0,0,6,len/segments+.18,0)}}
  }
  for(const {geo,mat,items,districtId} of batches.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.userData.districtId=districtId;districtRoot.add(mesh)}
- return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,release(){districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}
+ return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,intercityYards,release(){for(const y of intercityYards)y.release();districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}
 }
