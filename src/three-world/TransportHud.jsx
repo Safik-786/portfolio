@@ -1,6 +1,6 @@
 import {searchMetroDestinations} from './metroFareGate.js'
 import {useState,createElement} from 'react'
-import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin} from 'lucide-react'
+import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#142c26]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary='flex items-center justify-center gap-1.5 rounded-lg bg-[#e9c78b] px-3 py-2 text-xs font-semibold text-[#142c26] shadow-md disabled:opacity-40'
@@ -10,7 +10,7 @@ function Hold({Icon,label,k,commands}){
  const up=e=>{e.preventDefault();commands.current?.key(k,false)}
  return <button type="button" aria-label={label} title={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className="flex size-[clamp(48px,8vh,72px)] touch-none items-center justify-center rounded-full border-2 border-white/55 bg-black/40 text-white shadow-lg active:bg-[#e9c78b]/70">{createElement(Icon,{size:32})}</button>
 }
-export default function TransportHud({transport,commands,mobile,hidden}){
+export default function TransportHud({transport,seatInfo,commands,mobile,hidden}){
  const [selected,setSelected]=useState(''),[ticketQuery,setTicketQuery]=useState('')
  if(!transport?.zone||hidden)return null
  const t=transport,route=t.stations??[],ticketMatches=searchMetroDestinations(route,t.stationId,ticketQuery)
@@ -43,7 +43,7 @@ export default function TransportHud({transport,commands,mobile,hidden}){
   
   <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[65vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17} className="shrink-0 text-[#e9c78b]"/><span className="truncate">{t.stationName}</span><span className="border-l border-white/20 pl-2">{t.doorsOpen?'Boarding':'Platform'}</span></div>
   {t.gateOpen&&t.arrivalEta!==null&&t.arrivalEta!==undefined&&<div role="status" className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 flex -translate-x-1/2 items-center gap-2 px-3 py-2 text-xs'}><TrainFront size={16} className="text-[#e9c78b]"/><span>Track {t.arrivalTrack} · {t.arrivalDirection}</span><strong className="tabular-nums text-[#f8e7c9]">{t.arrivalEta===0?'Boarding':t.arrivalEta+'s'}</strong></div>}
-  {(t.nearTicket&&!t.hasTicket&&!t.driveRequested||t.nearGate&&t.hasTicket&&!t.gateOpen||t.nearGate&&t.fareGateMoving||t.canBoard||t.driveAvailable)&&<div className={panel+' absolute bottom-14 left-1/2 z-30 w-[min(90vw,375px)] -translate-x-1/2 p-2'}>
+  {!seatInfo?.seated&&(t.nearTicket&&!t.hasTicket&&!t.driveRequested||t.nearGate&&t.hasTicket&&!t.gateOpen||t.nearGate&&t.fareGateMoving||t.canBoard||t.driveAvailable)&&<div className={panel+' absolute bottom-14 left-1/2 z-30 w-[min(90vw,375px)] -translate-x-1/2 p-2'}>
    {t.nearTicket&&!t.hasTicket&&!t.driveRequested&&<div className="space-y-1.5">
     <input type="search" aria-label="Search metro destinations" value={ticketQuery} onChange={e=>{setTicketQuery(e.target.value);setSelected('')}} placeholder="Search destination" className="w-full rounded bg-[#284840] px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-[#e9c78b]"/>
     <div className="flex gap-2"><select aria-label="Metro ticket destination" value={selected} onChange={e=>setSelected(e.target.value)} className="min-w-0 flex-1 rounded bg-[#284840] px-2 py-1.5 text-xs"><option value="">{ticketMatches.length?'Choose destination':'No stations found'}</option>{ticketMatches.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button className={primary} onClick={()=>commands.current?.metroTicket(selected)} disabled={!ticketMatches.some(s=>s.id===selected)}><Ticket size={16}/>Buy ticket</button></div>
@@ -53,7 +53,8 @@ export default function TransportHud({transport,commands,mobile,hidden}){
    {t.canBoard&&<button className={primary+' w-full'} onClick={()=>commands.current?.metroBoard(t.ticketDestination,false)} disabled={!t.ticketDestination}><TrainFront size={16}/>Board · {route.find(s=>s.id===t.ticketDestination)?.name??'Train'}</button>}
    {t.driveAvailable&&<button className={primary+' w-full '+(t.canBoard||t.nearTicket&&!t.hasTicket?'mt-2':'')} onClick={()=>commands.current?.requestMetroDrive()}><Navigation size={15}/>{t.driveRequested?'Waiting for train · Cancel':'Drive metro'}</button>}
   </div>}
-  <div className="absolute bottom-3 right-3 z-30 flex flex-wrap justify-end gap-2">{!t.hasTicket&&!t.nearTicket&&<button className={button} onClick={()=>commands.current?.goTicketMachine()}><Ticket size={15}/>Tickets</button>}<button className={button} onClick={()=>commands.current?.goStationBoarding()}><TrainFront size={16}/>Platform</button>{!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={15}/>Lift</button>}{liftAction}{t.stationId==='tower'&&<button className={button} onClick={()=>commands.current?.metroBackToRoof()}>Roof</button>}</div>
+  {seatInfo&&<button className={primary+' absolute bottom-[clamp(84px,17vh,144px)] right-3 z-40'} onClick={()=>commands.current?.seatAction()}><Armchair size={16}/>{seatInfo.seated?'Stand up':'Sit down'}</button>}
+  {!seatInfo?.seated&&<div className="absolute bottom-3 right-3 z-30 flex flex-wrap justify-end gap-2">{!t.hasTicket&&!t.nearTicket&&<button className={button} onClick={()=>commands.current?.goTicketMachine()}><Ticket size={15}/>Tickets</button>}<button className={button} onClick={()=>commands.current?.goStationBoarding()}><TrainFront size={16}/>Platform</button>{!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={15}/>Lift</button>}{liftAction}{t.stationId==='tower'&&<button className={button} onClick={()=>commands.current?.metroBackToRoof()}>Roof</button>}</div>}
  </>
  return null
 }

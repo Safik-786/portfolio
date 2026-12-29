@@ -78,6 +78,7 @@ for(const s of METRO_STATIONS){
  }
  const seatFloorPoints=[stationPoint(s,2.7,-8),stationPoint(s,4.4,5),stationPoint(s,6.8,-20)]
  for(const p of seatFloorPoints){ray.set(new THREE.Vector3(p.x,s.y+.08,p.z),down);ray.far=.16;const hits=ray.intersectObject(g.group,true);assert.ok(hits.length,'solid real station walking floor');near(hits[0].point.y,s.y,.035,'platform surface elevation')}
+ assert.equal(g.waitingSeats.length,12);for(const chair of g.waitingSeats){assert.equal(chair.floorY,s.y);const p=chair.approach;assert(Math.hypot(chair.x-p[0],chair.z-p[1])>.9)}
  assert.equal(g.platformTickets.length,3);assert.equal(g.streetTickets.length,0)
  assert(g.liftCabin.getObjectByName('Saffix luxury lift ceiling ring'),'shared luxury ring')
  metro.setLift(i,0,1);root.updateMatrixWorld(true)
