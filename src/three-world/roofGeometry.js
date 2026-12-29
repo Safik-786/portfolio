@@ -25,7 +25,7 @@ export function makeRoofDeck(parent){
  box(metal,0,3.42,36.0,5.28,.18,.38)
  const canopy=box(slab,0,3.53,36.8,5.55,.18,2.00);canopy.name='Rooftop lift canopy'
  const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=128
- const ctx=signCanvas.getContext('2d');ctx.fillStyle='#122a24';ctx.fillRect(0,0,768,128);ctx.fillStyle='#f2e2c2';ctx.font='bold 47px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('ROOFTOP  /  HELIPAD',384,64)
+ const ctx=signCanvas.getContext('2d');ctx.fillStyle='#122a24';ctx.fillRect(0,0,768,128);ctx.fillStyle='#f2e2c2';ctx.font='bold 47px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 37px Arial';ctx.fillText('ROOFTOP / METRO + HELIPAD',384,64)
  const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.8,.58),new THREE.MeshBasicMaterial({map:signTexture}));sign.position.set(0,3.22,35.65);sign.rotation.y=Math.PI;root.add(sign)
  const marker=new THREE.Mesh(new THREE.RingGeometry(CALL_MARKER.radius*.83,CALL_MARKER.radius,60),new THREE.MeshBasicMaterial({color:0xf6cc85,side:THREE.DoubleSide,transparent:true,opacity:.88}));marker.rotation.x=-Math.PI/2;marker.position.set(CALL_MARKER.x,.022,CALL_MARKER.z);root.add(marker)

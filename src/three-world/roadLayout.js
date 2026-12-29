@@ -1,4 +1,5 @@
 import {advanceTransmission,driveProfile} from './drivetrain.js'
+import {FUEL_STOP,FUEL_COLLIDERS} from './fuelStationLayout.js'
 // A continuous rounded city boulevard: the beach/tower is the start and
 // finish, with the route passing all around the inland urban district.
 export const ROAD_STRAIGHT=602,ROAD_RADIUS=48,ROAD_HALF=7.6
@@ -43,7 +44,18 @@ export function roadOffset(x,z){
 }
 export function inParking(x,z,margin=0){return x>=PARK.minX-margin&&x<=PARK.maxX+margin&&z>=PARK.minZ-margin&&z<=PARK.maxZ+margin}
 export function streetDistance(x,z){let d=Infinity;for(const r of CITY_STREETS){const dx=r.x1-r.x0,dz=r.z1-r.z0,t=clamp(((x-r.x0)*dx+(z-r.z0)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-r.x0-dx*t,z-r.z0-dz*t))}return d}
-export function roadClearance(x,z){return Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z))}
+export function roadClearance(x,z){
+ const a=FUEL_STOP.apron,bay=Math.min(x-a.minX,a.maxX-x,z-a.minZ,a.maxZ-z)
+ let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay)
+ // Pump islands and canopy piers are physical exclusions, not pass-through
+ // scenery; keep the connected driving surface around them.
+ if(x>a.minX-10&&x<a.maxX+10&&z>a.minZ-10&&z<a.maxZ+10)for(const b of FUEL_COLLIDERS){
+  const dx=Math.max(b[0]-x,0,x-b[1]),dz=Math.max(b[2]-z,0,z-b[3])
+  const outside=Math.hypot(dx,dz),signed=outside>0?outside:-Math.min(x-b[0],b[1]-x,z-b[2],b[3]-z)
+  clearance=Math.min(clearance,signed)
+ }
+ return clearance
+}
 export function onRoad(x,z,margin=0){return roadClearance(x,z)>=-margin}
 export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)
 export function boardwalkX(z,dockStart){

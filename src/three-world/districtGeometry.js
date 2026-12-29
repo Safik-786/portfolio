@@ -1,0 +1,266 @@
+import * as THREE from 'three'
+import {heightAt as terrainHeight} from './coastalLandscape.js'
+import {metroStreetPoint} from './metroLayout.js'
+import {roadReserved} from './roadLayout.js'
+import {makeGrandRoyalMall} from './royalMallGeometry.js'
+import {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS} from './districtLayout.js'
+export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
+
+// Original, fictional civic landmarks. Jagannath's heritage architecture is
+// inspired by Odisha's Kalinga traditions; Pearl Mosque by Mughal courtyard
+// mosques. They are not replicas of real-world places of worship.
+const palette={infocityRose:0xbb6c5c,infocityEdge:0xd69a82,templeRoof:0x715744,templeRib:0x957353,templeCornice:0xb8956b,mosqueInlay:0x668071,mosquePetal:0xbb9e82,mosqueBlue:0x7d99ad,sand:0xc7a580,cut:0xb08a60,stone:0x92734f,cream:0xf6efe1,marble:0xf5f3eb,ivory:0xd9d9ce,bronze:0xa18050,black:0x283036,glass:0x315a70,blue:0x6c9daa,green:0x3c7155,grass:0x739768,water:0x5897a8,roof:0x466d71,copper:0x7a5943,red:0x8f302e,amber:0xffd19b,white:0xffffff}
+export const TEMPLE_MAIN_HEIGHT=56*.3048
+export const TEMPLE_PLATFORM_HEIGHT=.95
+const definitions=DISTRICT_DEFINITIONS
+const coord=(s,k)=>Number(s[k])
+export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null}={}){
+ const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[]
+ const unitBox=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,16),sphere=new THREE.SphereGeometry(1,16,10),cone=new THREE.ConeGeometry(1,1,16)
+ geometries.push(unitBox,cyl,sphere,cone)
+ const mat=(name)=>materials[name]||=new THREE.MeshStandardMaterial({color:palette[name]??0xffffff,roughness:name==='glass'||name==='water'?.25:.76,metalness:name==='bronze'||name==='glass'?.42:.06,emissive:name==='amber'?0xc78530:0,emissiveIntensity:name==='amber'?.38:0})
+ const batches=new Map(),dummy=new THREE.Object3D();let districtId=''
+ const districtRoot=new THREE.Group();districtRoot.name='City landmark precincts';root.add(districtRoot)
+ const add=(g,geo,name,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(w,h,d);dummy.updateMatrix();const m=new THREE.Matrix4().multiplyMatrices(g.matrix,dummy.matrix);const key=districtId+geo.uuid+name;if(!batches.has(key))batches.set(key,{geo,mat:mat(name),items:[],districtId});batches.get(key).items.push(m)}
+ const box=(g,m,x,y,z,w,h,d)=>add(g,unitBox,m,x,y,z,w,h,d)
+ const pillar=(g,m,x,y,z,r,h)=>add(g,cyl,m,x,y,z,r,h,r)
+ const round=(g,m,x,y,z,w,h,d)=>add(g,sphere,m,x,y,z,w,h,d)
+ function rect(g,x,z,w,d){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);const a=g.rotation.y,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));return {x:p.x,z:p.z,w:w*c+d*s,d:w*s+d*c}}
+ function block(g,x,z,w,d,h=0){const b=rect(g,x,z,w,d);coastalObstacles.push([b.x-b.w/2,b.x+b.w/2,b.z-b.d/2,b.z+b.d/2]);if(h>0)districtFootprints.push({...b,h:g.position.y+h})}
+ function surface(g,x,z,w,d,y){coastalSurfaces.push({...rect(g,x,z,w,d),y:g.position.y+y})}
+ function plaza(g,w,d){const b=rect(g,0,0,w,d);let bottom=g.position.y-.3;for(let i=0;i<=5;i++)for(let j=0;j<=5;j++)bottom=Math.min(bottom,heightAt(b.x+(i/5-.5)*b.w,b.z+(j/5-.5)*b.d)-.2);const depth=g.position.y-bottom;box(g,'ivory',0,-depth/2,0,w,depth,d);surface(g,0,0,w,d,0)
+ // Low contrast paving bands, no expensive full-resolution texture.
+ for(let x=-w/2+4;x<w/2;x+=8)box(g,'cream',x,.012,0,.13,.025,d-.2);for(let z=-d/2+4;z<d/2;z+=8)box(g,'cream',0,.014,z,w-.2,.028,.13)}
+ function sign(g,text,x,y,z,w=20,h=2.6){box(g,'black',x,y,z,w+.3,h+.3,.14);if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#172f2c';ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#b99b64';ctx.lineWidth=4;ctx.strokeRect(8,8,1008,144);ctx.fillStyle='#fff5e5';ctx.font='600 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,79,960);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,h);geometries.push(geo);const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));mesh.position.set(x,y,z+.08);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.matrix.premultiply(g.matrix);mesh.matrixWorldNeedsUpdate=true;mesh.userData.districtId=districtId;districtRoot.add(mesh)}
+ function bench(g,x,z){box(g,'copper',x,.48,z,2.4,.15,.60);box(g,'black',x-.85,.23,z,.12,.46,.45);box(g,'black',x+.85,.23,z,.12,.46,.45);box(g,'copper',x,.85,z-.25,2.4,.55,.11);block(g,x,z,2.5,.7)}
+ function tree(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add){vegetation.add(root,'street',p.x,g.position.y,p.z,7.5+i%3,i*.71,true)}else{pillar(g,'copper',x,2.5,z,.19,5);round(g,'green',x,5.6,z,2,2.8,2)}block(g,x,z,.8,.8)}
+ function garden(g,x,z,w,d){box(g,'stone',x,.18,z,w,.36,d);box(g,'grass',x,.365,z,w-.45,.06,d-.45);block(g,x,z,w,d);for(let i=0;i<Math.max(2,Math.floor(d/9));i++)tree(g,x,z-d/2+2.5+i*(d-5)/Math.max(1,Math.floor(d/9)-1),i)}
+ function lamp(g,x,z){pillar(g,'black',x,2.3,z,.105,4.6);round(g,'amber',x,4.7,z,.32,.34,.32);block(g,x,z,.42,.42)}
+ function plazaFurniture(g,w,d){for(const side of [-1,1])for(let z=-d/2+8;z<d/2-2;z+=14){lamp(g,side*(w/2-3),z);if(z%2===0)bench(g,side*(w/2-6),z+3)}}
+ function stairs(g,x,z,w,top,steps=5){for(let i=1;i<=steps;i++){const h=top*i/steps,zz=z-(i-.5)*.48;box(g,'stone',x,h/2,zz,w,h,.49);surface(g,x,zz,w,.50,h)}}
+ const archCache=new Map()
+ function arch(g,x,y,z,w,h,depth,material='marble',yaw=0){const key=[w,h,depth].join('/');if(archCache.has(key)){add(g,archCache.get(key),material,x,y,z,1,1,1,0,yaw);return}
+ const shape=new THREE.Shape(),r=w/2,shoulder=h*.58;shape.moveTo(-r,0);shape.lineTo(-r,shoulder);shape.quadraticCurveTo(-r,h*.84,0,h);shape.quadraticCurveTo(r,h*.84,r,shoulder);shape.lineTo(r,0);shape.closePath();const hole=new THREE.Path(),inset=.32;hole.moveTo(-r+inset,.02);hole.lineTo(-r+inset,shoulder);hole.quadraticCurveTo(-r+inset,h*.78,0,h-inset);hole.quadraticCurveTo(r-inset,h*.78,r-inset,shoulder);hole.lineTo(r-inset,.02);hole.closePath();shape.holes.push(hole);const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12});geometries.push(geo);archCache.set(key,geo);add(g,geo,material,x,y,z,1,1,1,0,yaw)}
+ function lathe(g,profile,m,x,y,z,segments=28){const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),segments);geometries.push(geo);add(g,geo,m,x,y,z,1,1,1)}
+ function temple(g){plaza(g,100,124);plazaFurniture(g,100,124);garden(g,-39,12,12,72);garden(g,39,12,12,72)
+ // Three axially attached structures: shrine, assembly hall, and front mandapa.
+ // All building heights reference the common plinth's top (not terrain).
+ const base=TEMPLE_PLATFORM_HEIGHT,main=TEMPLE_MAIN_HEIGHT
+ box(g,'cut',0,base/2,-2,17.6,base,34.5);surface(g,0,-2,17.6,34.5,base);box(g,'templeCornice',0,.17,-2,17.85,.24,34.75);box(g,'templeCornice',0,base-.13,-2,17.9,.19,34.8);stairs(g,0,17.75,7.4,base,6)
+ const halls=[{z:-11.45,w:10.4,d:10.8,wall:5.15,peak:main},{z:-1.35,w:9.8,d:9.5,wall:4.35,peak:10.8},{z:6.5,w:8.2,d:6.4,wall:3.65,peak:7.6}]
+ // Original geometric stone relief: stepped pilaster capitals, plinth
+ // courses, lozenge/chamfer band and recessed framed entries. No depictions
+ // of sacred icons, nor source photography applied as a texture.
+ function decoratedHall({z,w,d,wall,peak},front=false){
+  const a=base,doorW=front?2.15:2.5,doorH=front?2.6:3.0,face=z+d/2
+  box(g,'sand',0,a+wall/2,z-.20,w,wall,d-.4)
+  // Recess the entrance into the stone frontage; actual dark doorway panel
+  // sits behind both carved jambs, rather than pasted over a solid face.
+  box(g,'stone',0,a+.30+doorH/2,face-.26,doorW,doorH,.05)
+  for(const side of [-1,1]){box(g,'sand',side*(doorW+(w-doorW)/2)/2,a+wall/2,face-.02,(w-doorW)/2,wall,.36);box(g,'templeRib',side*(doorW/2+.15),a+doorH/2,face+.20,.30,doorH,.34);box(g,'cut',side*(doorW/2+.15),a+doorH+.10,face+.20,.49,.23,.53)}
+  box(g,'cut',0,a+doorH+.24,face+.18,doorW+.59,.29,.43);box(g,'sand',0,a+(wall+doorH+.4)/2,face-.015,doorW,wall-doorH-.4,.35)
+  block(g,0,z,w+.42,d+.42,a+peak)
+  // Four sides of the body have horizontal moulded stone banding.
+  for(const [h,thickness,m] of [[.18,.26,'templeRoof'],[.43,.12,'templeCornice'],[.63,.17,'templeRib'],[wall-.82,.13,'cut'],[wall-.58,.19,'templeCornice'],[wall-.30,.15,'templeRoof']])box(g,m,0,a+h,z,w+.40,thickness,d+.40)
+  // Carved wall panels and shallow miniature pediment reliefs on the sides.
+  for(const side of [-1,1]){
+   for(let i=-2;i<=2;i++){const zz=z+i*d/5;box(g,'cut',side*(w/2+.08),a+wall*.53,zz,.22,wall*.70,.35);box(g,'templeCornice',side*(w/2+.19),a+wall-.90,zz,.36,.27,.52);box(g,'templeRib',side*(w/2+.16),a+.91,zz,.32,.29,.47)}
+   for(let i=-4;i<=4;i++){const zz=z+i*d/10;add(g,unitBox,'templeCornice',side*(w/2+.19),a+wall-.60,zz,.10,.15,.15,Math.PI/4);box(g,'templeRoof',side*(w/2+.1),a+1.3,zz,.12,.11,.45)}
+   for(let i=1;i<=3;i++){const xx=side*(doorW/2+(w-doorW)*i/8);box(g,'cut',xx,a+wall*.50,face+.10,.23,wall*.70,.22);box(g,'templeCornice',xx,a+wall-.96,face+.23,.37,.21,.32)}
+  }
+ }
+ halls.forEach((h,i)=>decoratedHall(h,i===2))
+ // Dark stepped pyramidal pidha roofs: different tier groups and heights
+ // produce the middle assembly and smaller entrance hall silhouettes.
+ function pidha(h,n){const roofH=h.peak-h.wall-.48;for(let i=0;i<n;i++){
+  const t=(i+.2)/n,step=roofH/n,yy=base+h.wall+(i+.5)*step,w=h.w*(1.06-t*.81),d=h.d*(1.08-t*.80)
+  box(g,'templeRoof',0,yy,h.z,w,step*.96,d);box(g,'templeRib',0,yy+step*.37,h.z,w+.09,step*.17,d+.09);if(i%3===0)box(g,'templeCornice',0,yy-step*.36,h.z,w+.11,.055,d+.11)
+  // Vertical corner ribbing follows each individual stepped roof moulding.
+  for(const side of [-1,1]){box(g,'templeRib',side*w*.49,yy,h.z,.10,step*.8,d*.45);box(g,'templeRib',0,yy,h.z+side*d*.49,w*.45,step*.8,.10)}
+ }
+ const top=base+h.peak-.48;lathe(g,[[0,0],[.48,0],[.55,.11],[.43,.23],[.17,.34],[0,.34]],'templeCornice',0,top,h.z,20);round(g,'templeRoof',0,top+.39,h.z,.16,.09,.16)
+ }
+ pidha(halls[1],15);pidha(halls[2],11)
+ // The rear rekha deul is not a simple pyramid. Its lower profile stays
+ // broad and vertical, then curves towards the crown, with deeply offset
+ // central and flanking rib channels running through 40 stone courses.
+ const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-1.36,n=41,dy=(bodyTop-roofY)/n
+ for(let i=0;i<n;i++){
+  const t=(i+.5)/n,w=shrine.w*(1-.73*Math.pow(t,2.35)),d=shrine.d*(1-.73*Math.pow(t,2.35)),y=roofY+(i+.5)*dy
+  box(g,'templeRoof',0,y,shrine.z,w,dy+.016,d)
+  for(const side of [-1,1]){
+   box(g,'templeRib',side*(w/2+.09),y,shrine.z,.29,dy+.018,d*.40);box(g,'templeRib',0,y,shrine.z+side*(d/2+.09),w*.40,dy+.018,.29)
+   for(const k of [-1,1]){box(g,'templeRib',side*(w/2+.028),y,shrine.z+k*d*.33,.13,dy+.012,d*.13);box(g,'templeRib',k*w*.33,y,shrine.z+side*(d/2+.028),w*.13,dy+.012,.13)}
+   if(i%2===0){box(g,'templeCornice',side*(w/2+.15),y+dy*.42,shrine.z,.21,.036,d*.40);box(g,'templeCornice',0,y+dy*.42,shrine.z+side*(d/2+.15),w*.40,.036,.21)}
+  }
+  if(i%4===0)box(g,'templeRib',0,y-dy*.38,shrine.z,w+.17,.065,d+.17)
+ }
+ // The amalaka crown, tapering kalasha finial and uppermost mast are
+ // dimensioned to an exact 56 feet (17.0688 m) above the platform.
+ lathe(g,[[0,0],[1.28,0],[1.43,.17],[1.33,.37],[1.0,.52],[.45,.61],[0,.61]],'templeCornice',0,bodyTop,shrine.z,32)
+ for(let i=0;i<24;i++){const a=i*Math.PI/12;box(g,'templeRib',Math.cos(a)*1.41,bodyTop+.24,shrine.z+Math.sin(a)*1.41,.10,.25,.10)}
+ lathe(g,[[0,0],[.37,0],[.43,.11],[.26,.25],[.10,.34],[0,.34]],'templeRoof',0,bodyTop+.61,shrine.z,24)
+ const peak=base+main,mastBottom=bodyTop+.95;pillar(g,'bronze',0,(peak+mastBottom)/2,shrine.z,.025,peak-mastBottom);box(g,'red',.37,peak-.13,shrine.z,.73,.24,.035)
+ // Modest gated forecourt, separated from the temple shrine architecture.
+ for(const side of [-1,1]){box(g,'sand',side*8,2.1,35,8,4.2,3.2);block(g,side*8,35,8,3.2,4.2);box(g,'cut',side*8,4.45,35,8.8,.5,3.7)}box(g,'cut',0,4.9,35,9.2,1.2,3.4);sign(g,'Jagannath Heritage Temple',0,4.95,36.79,9,1.1)
+
+ }
+
+ function mosque(g){plaza(g,108,124);plazaFurniture(g,108,124)
+ // Original Pearl Mosque precinct: a large white marble sahan (courtyard),
+ // repeated open colonnades, an axial prayer hall and a family of domes.
+ // Inspired by the Sheikh Zayed Grand Mosque, with original proportions and
+ // floral pattern instead of copying that site's commissioned mosaic artworks.
+ const p=.65;box(g,'marble',0,p/2,-4,90,p,104);surface(g,0,-4,90,104,p);stairs(g,0,50,24,p,4)
+ const hallW=68,hallD=28,hallZ=-35.5,hallH=15.2,front=hallZ+hallD/2
+ box(g,'marble',0,p+hallH/2,hallZ,hallW,hallH,hallD);block(g,0,hallZ,hallW,hallD,p+hallH)
+ for(const side of [-1,1]){box(g,'ivory',side*(hallW/2-.4),p+hallH*.92,hallZ,1.25,.75,hallD+.55);for(let i=0;i<5;i++){const z=hallZ-11+i*5.5;box(g,'ivory',side*(hallW/2+.05),p+7,z,.18,11,.66);box(g,'mosqueBlue',side*(hallW/2+.1),p+9.1,z,.15,3.9,1.7)}}
+ const profile=[[0,0],[.86,0],[.94,.10],[1.05,.24],[1.09,.41],[1.01,.58],[.80,.79],[.49,.99],[.20,1.17],[.07,1.25],[0,1.30]]
+ const domeGeos=new Map(),crescentGeo=new THREE.TorusGeometry(.38,.075,5,12,Math.PI*1.58);geometries.push(crescentGeo)
+ function dome(x,z,r,level,drumH=1.75){const radius=r*.86;pillar(g,'ivory',x,level+drumH/2,z,radius,drumH);for(let i=0;i<12;i++){const t=i*Math.PI/6;add(g,unitBox,'mosqueBlue',x+Math.cos(t)*(radius+.026),level+drumH*.54,z+Math.sin(t)*(radius+.026),.08,drumH*.49,r*.12,0,-t)}pillar(g,'marble',x,level+drumH-.05,z,radius+.16,.24)
+  if(!domeGeos.has(r)){const geo=new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*r)),r>6?32:20);geometries.push(geo);domeGeos.set(r,geo)}add(g,domeGeos.get(r),'marble',x,level+drumH,z,1,1,1)
+  const crown=level+drumH+r*1.30;pillar(g,'bronze',x,crown+.28,z,.075,.56);round(g,'bronze',x,crown+.35,z,.18,.20,.18);add(g,crescentGeo,'bronze',x,crown+.86,z,r>6?1.25:.70,r>6?1.25:.70,r>6?1.25:.70,0,0,-Math.PI*.76)
+ }
+ // Main tall central dome and matching two flanking domes, with windowed drums.
+ dome(0,hallZ-1,12.4,p+hallH,3.0);for(const side of [-1,1]){dome(side*22,hallZ,8.3,p+hallH,2.35);for(const z of [-47,-24])dome(side*30,z,3.25,p+hallH,1.0)}
+ box(g,'ivory',0,p+hallH-.22,hallZ,hallW+.75,.52,hallD+.75);box(g,'marble',0,p+hallH+.15,hallZ,hallW+.4,.23,hallD+.4)
+ // Recessed central arch, a wide projecting entry canopy and a repeating
+ // sequence of smaller tall arches with colored inset panels.
+ for(let i=-4;i<=4;i++){const x=i*7.0,w=i===0?6.5:5.25,h=i===0?12.3:9.8;box(g,'mosqueBlue',x,p+h*.45,front+.06,w*.80,h*.75,.10);arch(g,x,p,front+.16,w,h,.36,'ivory');for(const side of [-1,1])box(g,'bronze',x+side*w*.47,p+h*.40,front+.59,.10,h*.79,.08)}
+ box(g,'marble',0,p+13.9,front+.5,hallW+.8,.56,1.35);box(g,'bronze',0,p+13.47,front+1.14,hallW*.93,.09,.08);box(g,'ivory',0,p+12.38,front+.52,7.2,.52,.95)
+ // Each side gallery is accessible. A line of colonnades looks into the
+ // courtyard, with no full solid collision wall blocking the entrance.
+ const arcadeStart=-15,arcadeEnd=41,bays=10,bay=(arcadeEnd-arcadeStart)/bays
+ for(const side of [-1,1]){
+  const x=side*36.2,innerX=x-side*3.7,outerX=x+side*3.7,heading=side*Math.PI/2
+  box(g,'marble',x,p+6.4,(arcadeStart+arcadeEnd)/2,8.1,.54,arcadeEnd-arcadeStart+.8);box(g,'ivory',x,p+6.78,(arcadeStart+arcadeEnd)/2,8.4,.24,arcadeEnd-arcadeStart+1.1)
+  for(let i=0;i<=bays;i++){const z=arcadeStart+i*bay;for(const xx of [innerX,outerX]){box(g,'ivory',xx,p+.19,z,.74,.38,.74);pillar(g,'marble',xx,p+1.85,z,.28,3.4);pillar(g,'bronze',xx,p+3.53,z,.39,.24);block(g,xx,z,.73,.73,6.5)}}
+  for(let i=0;i<bays;i++){const z=arcadeStart+(i+.5)*bay;for(const [xx,a] of [[innerX,-heading],[outerX,heading]]){arch(g,xx,p+.12,z,bay,5.96,.23,'marble',a);box(g,'bronze',xx,p+5.88,z,.15,.08,bay*.68)}if(i%2===0)dome(x,z,2.35,p+6.86,.65)}
+ }
+ // Four distinct tall minarets with square plinth, octagonal lower base,
+ // circular upper shaft, layered balcony rings and crown/gold crescent.
+ const oct=new THREE.CylinderGeometry(1,1,1,8);geometries.push(oct)
+ for(const x of [-43,43])for(const z of [-47,43]){const h=46.8;block(g,x,z,3.7,3.7,p+h);box(g,'ivory',x,p+.40,z,3.7,.80,3.7);box(g,'marble',x,p+2.25,z,2.9,3,2.9);add(g,oct,'marble',x,p+10,z,1.52,12.5,1.52);pillar(g,'marble',x,p+25,z,1.11,19.5);pillar(g,'marble',x,p+38,z,.83,8.2)
+  for(const [y,r] of [[15.8,1.95],[30.9,1.55],[41.75,1.28]]){pillar(g,'ivory',x,p+y,z,r,.50);pillar(g,'marble',x,p+y+.51,z,r-.13,.46);pillar(g,'bronze',x,p+y+.78,z,r-.10,.08);for(let i=0;i<12;i++){const a=i*Math.PI/6;pillar(g,'ivory',x+Math.cos(a)*(r-.13),p+y+.33,z+Math.sin(a)*(r-.13),.045,.61)}}
+  pillar(g,'ivory',x,p+43.9,z,.91,2.5);lathe(g,profile.map(([r,y])=>[r*.92,y*.85]),'marble',x,p+45.15,z,24);pillar(g,'bronze',x,p+46.5,z,.05,.52);add(g,crescentGeo,'bronze',x,p+46.81,z,.72,.72,.72,0,0,-Math.PI*.76)
+ }
+ // Marble inlay designed specifically for this fictional mosque: slender
+ // winding vines at the courtyard edges and geometric floral rosettes.
+ // All art is original procedural geometry, flat enough for walking.
+ const petal=new THREE.CircleGeometry(1,12);geometries.push(petal)
+ function ellipse(x,z,rx,rz,color,yaw=0){add(g,petal,color,x,p+.024,z,rx,rz,1,-Math.PI/2,0,yaw)}
+ for(let i=0;i<7;i++)for(const side of [-1,1]){const z=-14+i*8.3,x=side*(21.3+2.1*Math.sin(i*.88)),c='mosqueInlay';for(let k=0;k<8;k++){const a=k*Math.PI/4;ellipse(x+Math.cos(a)*.64,z+Math.sin(a)*.64,.35,.71,k%2?'mosquePetal':'mosqueBlue',a)}ellipse(x,z,.25,.25,'bronze');for(let k=0;k<7;k++){const t=k/7,xx=side*(21.3+2.1*Math.sin((i+t)*.88)),zz=z+(t*8.3);ellipse(xx,zz,.095,.73,c,side*.14*Math.cos(i));if(k%2===0)ellipse(xx+side*.49,zz,.24,.54,c,side*.66)}}
+ // Pale fine-pattern stone joints across the open court stay nearly flush.
+ for(let x=-29;x<=29;x+=4.2)box(g,'ivory',x,p+.009,11.6,.035,.015,56.7)
+ for(let z=-16;z<=40;z+=4.2)box(g,'ivory',0,p+.009,z,58.5,.015,.035)
+ for(const side of [-1,1]){garden(g,side*50,10,4.3,68);bench(g,side*27,44)}
+ sign(g,'Pearl Mosque',0,2.1,55.6,17,2.2)
+ }
+
+ function tower(g,x,z,w,d,h,i){box(g,'ivory',x,h/2,z,w,h,d);block(g,x,z,w,d,h);const n=Math.floor(h/3.6);for(let j=0;j<n;j++){const y=2+j*3.6;for(const side of [-1,1]){box(g,'glass',x,y,z+side*(d/2+.05),w*.92,2.9,.09);box(g,'blue',x+side*(w/2+.05),y,z,.09,2.9,d*.92)}}for(let k=-2;k<=2;k++){box(g,'ivory',x+k*w/5,h/2,z+d/2+.14,.21,h,.28);box(g,'ivory',x+k*w/5,h/2,z-d/2-.14,.21,h,.28)}box(g,'black',x,h+.45,z,w+.45,.9,d+.45);box(g,'green',x,h+.95,z,w*.67,.14,d*.62);box(g,'ivory',x,h+2.3,z,w*.35,2.7,d*.32);if(i%2===0)box(g,'bronze',x,h+4.1,z,.15,3.5,.15)}
+ function commercial(g,x,z,w,d,h,title){box(g,'cream',x,h/2,z,w,h,d);block(g,x,z,w,d,h);box(g,'glass',x,h*.43,z+d/2+.08,w-.75,h*.69,.15);for(let i=0;i<Math.floor(w/3);i++)box(g,'bronze',x-w/2+1.5+i*3,h*.45,z+d/2+.21,.12,h*.76,.25);box(g,'black',x,h-.45,z+d/2+.21,w+.45,1,.5);box(g,'ivory',x,h+.3,z,w+.55,.6,d+.55);sign(g,title,x,h-.43,z+d/2+.5,Math.min(w*.8,24),.8)}
+ function innovation(g){plaza(g,144,145);plazaFurniture(g,144,145)
+ // Matching corporate twin towers anchor the complex; adjacent buildings
+ // vary in floor count. The main pedestrian axis remains unobstructed.
+ tower(g,-40,-27,30,31,90,0);tower(g,40,-27,30,31,90,0);tower(g,-35,22,24,25,48,2);tower(g,36,22,23,25,58,3);commercial(g,0,-52,32,22,12,'Innovation Exchange');commercial(g,0,-25,23,16,9,'The Galleria');garden(g,-55,44,12,30);garden(g,55,44,12,30);box(g,'ivory',0,.20,15,13,.4,13);box(g,'water',0,.42,15,11,.05,11);block(g,0,15,13,13);pillar(g,'water',0,2.0,15,.22,3.2)
+ // Original Infocity-inspired red sandstone entrance: two intersecting
+ // elliptical swept beams share a sculptural crown and clearly frame the
+ // broad entrance. Concrete bases collide; there is no invisible gate wall.
+ function sweptArch(x0,z0,x1,z1,rise,thick,beamWidth){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,nx=-uz,nz=ux,positions=[],indices=[],N=44
+  for(let i=0;i<=N;i++){const t=i*Math.PI/N,cx=(x0+x1)/2-ux*l*.5*Math.cos(t),cz=(z0+z1)/2-uz*l*.5*Math.cos(t),cy=.75+rise*Math.sin(t),du=l*.5*Math.sin(t),dy=rise*Math.cos(t),norm=Math.hypot(du,dy),sx=-dy/norm*ux,sz=-dy/norm*uz,sy=du/norm
+   for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]])positions.push(cx+a*thick/2*sx+b*beamWidth/2*nx,cy+a*thick/2*sy,cz+a*thick/2*sz+b*beamWidth/2*nz)
+  }
+  for(let i=0;i<N;i++)for(let k=0;k<4;k++){const a=i*4+k,b=i*4+(k+1)%4,c=(i+1)*4+(k+1)%4,d=(i+1)*4+k;indices.push(a,b,c,a,c,d)}indices.push(0,3,2,0,2,1,N*4,N*4+1,N*4+2,N*4,N*4+2,N*4+3);const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();geometries.push(geo);add(g,geo,'infocityRose',0,0,0,1,1,1)
+  for(const [x,z] of [[x0,z0],[x1,z1]]){box(g,'infocityEdge',x,.38,z,2.7,.76,2.7);block(g,x,z,2.7,2.7,1.2)}
+ }
+ sweptArch(-18.5,53.5,18.5,66,12.8,1.05,1.75);sweptArch(-18.5,66,18.5,53.5,13.65,1.05,1.75)
+ // Sign plate fixed to the shared crown by slender short hanging supports.
+ for(const side of [-1,1])box(g,'bronze',side*1.5,12.4,59.78,.09,1.65,.09)
+ sign(g,'INFOCITY · Innovation City',0,11.5,60.15,17.7,1.3)
+ const palmLeaf=new THREE.SphereGeometry(1,8,4);geometries.push(palmLeaf)
+ function palm(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add)vegetation.add(root,'palm',p.x,g.position.y,p.z,7.5,i*.7,true);else{pillar(g,'copper',x,3.0,z,.22,6);for(let j=0;j<8;j++){const a=j*Math.PI/4;add(g,palmLeaf,'green',x+1.30*Math.sin(a),6.0,z+1.30*Math.cos(a),.34,.12,1.55,-.24,a,0)}}block(g,x,z,.65,.65)}
+ for(const side of [-1,1]){garden(g,side*30,62,9,12);for(let i=0;i<2;i++)palm(g,side*(26+i*8),63,i)}
+ // Low masonry / bronze-rail boundary, real colliders on each solid run;
+ // 40m front entrance and 24m rear opening stay open to city access.
+ function fence(x,z,w,d){box(g,'ivory',x,.32,z,w,.64,d);box(g,'bronze',x,1.25,z,w,.10,d);const span=Math.max(w,d),n=Math.max(2,Math.round(span/2.4)),horizontal=w>d;for(let i=0;i<=n;i++){const t=i/n-.5;box(g,'bronze',x+(horizontal?t*w:0),.95,z+(horizontal?0:t*d),.13,.67,.13)}block(g,x,z,w,d,1.35)}
+ for(const side of [-1,1]){fence(side*70.8,0,.50,141);fence(side*45.4,70.8,50.8,.50);fence(side*41.4,-70.8,58.8,.50)}
+ }
+
+ function royal(g){plaza(g,126,122);plazaFurniture(g,126,122);makeGrandRoyalMall(g,{box,pillar,round,arch,sign,block,surface,add,unitBox,mat,geometries,textures});commercial(g,34,-18,37,24,19,'ROYAL • THEATRE');tower(g,0,-36,28,26,57,1);sign(g,'Royal Hotel',0,6,-22.65,18,1.6)
+ // Art-deco fins, stepped gold cornice and rounded theatre marquee create
+ // a separate entertainment architectural language, not a betting interface.
+ for(const [x,h] of [[34,19]]){for(let i=-3;i<=3;i++){box(g,'bronze',x+i*4.7,h*.49,-5.77,.30,h*.91,.37);box(g,'cream',x+i*4.7,h*.49,-5.95,.15,h*.87,.10)}for(let k=0;k<3;k++)box(g,k%2?'bronze':'cream',x,h+.65+k*.42,-5.55,36-k*2,.34,1.05)}
+ box(g,'black',34,5.3,-3.95,24,.6,5.1);box(g,'bronze',34,5.66,-1.44,24,.6,.24);sign(g,'GRAND THEATRE',34,5.68,-1.29,20,.65);for(let i=-6;i<=6;i++)round(g,'amber',34+i*1.65,5.05,-1.38,.13,.13,.13)
+ for(const side of [-1,1]){pillar(g,'bronze',34+side*10,2.5,-2,.23,5);block(g,34+side*10,-2,.48,.48);commercial(g,side*33,20,30,15,8,side<0?'The Terrace Bar':'Grand Café');garden(g,side*49,36,9,24);for(let i=0;i<4;i++){const x=side*(23+i*7),z=34;pillar(g,'bronze',x,.65,z,.11,1.3);pillar(g,'cream',x,1.3,z,.83,.09);for(const d of [-1,1]){bench(g,x,z+d*1.6)}block(g,x,z,1.7,1.7)}}
+ box(g,'black',0,1.6,2,24,3.2,1.2);block(g,0,2,24,1.2);sign(g,'Royal Entertainment',0,1.8,2.61,22,2.0);for(let i=0;i<9;i++)round(g,'amber',-10+i*2.5,3.4,2,.22,.22,.22)}
+ function central(g){plaza(g,124,88)
+ // Original heritage railway terminal. The ground-level entrance building
+ // is distinct from the elevated metro platform and its street lift.
+ // Procedural masonry tile is generated here, never copied from a photo.
+ const brickMat=new THREE.MeshStandardMaterial({color:0xa45642,roughness:.96}),brickSmall=brickMat.clone(),mortar=new THREE.MeshStandardMaterial({color:0xd8b695,roughness:.93})
+ materials.railBrick=brickMat;materials.railBrickSmall=brickSmall;materials.railStone=mortar;materials.railSlate=new THREE.MeshStandardMaterial({color:0x414c59,roughness:.71,metalness:.12});materials.railSlateRim=new THREE.MeshStandardMaterial({color:0x68737a,roughness:.73});materials.railClock=new THREE.MeshStandardMaterial({color:0xf2e6d0,roughness:.64});materials.railGlass=new THREE.MeshStandardMaterial({color:0x263d48,roughness:.26,metalness:.30});materials.railDark=new THREE.MeshStandardMaterial({color:0x252b2d,roughness:.60,metalness:.40})
+ for(const side of [-1,1])for(const z of [-30,-10,10,30]){pillar(g,'railDark',side*58,2.2,z,.095,4.4);box(g,'amber',side*58,4.5,z,.29,.34,.29);block(g,side*58,z,.4,.4)}
+ if(typeof document!=='undefined'){
+  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#a99a87';ctx.fillRect(0,0,256,256);for(let row=-1;row<16;row++)for(let col=-1;col<8;col++){
+   const x=col*36+(row%2?18:0),y=row*16,variation=((Math.imul(row+41,19)^Math.imul(col+17,29))>>>0)%19;ctx.fillStyle=`rgb(${151+variation},${74+variation*.56},${55+variation*.44})`;ctx.fillRect(x+1,y+1,34,14);ctx.fillStyle='rgba(255,225,188,.11)';ctx.fillRect(x+2,y+1,33,1)
+  }const tile=new THREE.CanvasTexture(c);tile.colorSpace=THREE.SRGBColorSpace;tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(20,7);tile.anisotropy=4;brickMat.map=tile;brickMat.color.set(0xffffff);textures.push(tile);const small=tile.clone();small.repeat.set(6,8);small.needsUpdate=true;brickSmall.map=small;brickSmall.color.set(0xffffff);textures.push(small)
+ }
+ const p=.24,w=59,d=28,zc=-18,front=zc+d/2,back=zc-d/2,h=14.2
+ box(g,'railStone',0,p/2,zc,w,p,d);surface(g,0,zc,w,d,p);stairs(g,0,front+1.15,19,p,3)
+ // Walkable public concourse: the doorway cuts are genuine gaps in the
+ // front ground wall; only actual walls and furniture obstruct movement.
+ box(g,'railBrick',0,p+h/2,back,w,h,.75);block(g,0,back,w,.75,h+p)
+ for(const side of [-1,1]){box(g,'railBrick',side*w/2,p+h/2,zc,.75,h,d);block(g,side*w/2,zc,.75,d,h+p);box(g,'railBrick',side*19.45,p+2.15,front,20.1,4.3,.82);block(g,side*19.45,front,20.1,.82,4.3+p)}
+ box(g,'railBrick',0,p+(4.3+h)/2,front,w,h-4.3,.82);box(g,'railSlate',0,p+h+.20,zc,w+.7,.4,d+.6);districtFootprints.push({...rect(g,0,zc,w,d),h:g.position.y+p+h+.4})
+ // Sandstone horizontal courses and cornices, stone pilasters and jambs.
+ for(const [y,t] of [[.55,.18],[4.28,.34],[8.42,.20],[13.45,.34],[14.0,.39]]){if(y<1){for(const side of [-1,1])box(g,'railStone',side*19.45,p+y,front+.47,20.1,t,.22)}else box(g,'railStone',0,p+y,front+.47,w+.3,t,.22);for(const side of [-1,1])box(g,'railStone',side*(w/2+.48),p+y,zc,.20,t,d+.2)}
+ // Three full-height open entrance doorways. Jambs stand on real pedestals.
+ for(const x of [-9.45,-3.13,3.13,9.45]){box(g,'railStone',x,p+2.23,front+.52,.74,4.46,.73);box(g,'railStone',x,p+.26,front+.55,.96,.52,.96);block(g,x,front+.37,.92,.92,4.8+p)}
+ const ringCache=new Map()
+ function roundArch(x,y,z,width,height,depth,fill=false){const key=[width,height,depth,fill].join('/');if(!ringCache.has(key)){const r=width/2,s=height-r,shape=new THREE.Shape();shape.moveTo(-r,0);shape.lineTo(r,0);shape.lineTo(r,s);shape.absarc(0,s,r,0,Math.PI,false);shape.lineTo(-r,0);shape.closePath();if(!fill){const hole=new THREE.Path(),th=.24,rr=r-th;hole.moveTo(-rr,.02);hole.lineTo(-rr,s);hole.absarc(0,s,rr,Math.PI,0,true);hole.lineTo(rr,.02);hole.closePath();shape.holes.push(hole)}const geo=fill?new THREE.ShapeGeometry(shape,8):new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:6});geometries.push(geo);ringCache.set(key,geo)}add(g,ringCache.get(key),fill?'railGlass':'railStone',x,y,z,1,1,1)}
+ for(const x of [-6.25,0,6.25]){roundArch(x,p,front+.45,5.75,4.27,.16,false);box(g,'railDark',x,p+4.12,front+.81,5.22,.13,.18)}
+ // Corner towers are symmetrical, with slate-grey hipped/pyramidal roofs.
+ const roofGeo=new THREE.ConeGeometry(1,1,4);roofGeo.rotateY(Math.PI/4);geometries.push(roofGeo)
+ for(const side of [-1,1]){const x=side*36.25,z=-16.2,tw=14.1,td=22.0,th=21.6
+  box(g,'railBrickSmall',x,p+th/2,z,tw,th,td);block(g,x,z,tw,td,p+th+6.2);box(g,'railStone',x,p+.35,z,tw+.35,.70,td+.35)
+  for(const y of [4.4,8.45,13.45,17.1,20.6,21.55])box(g,'railStone',x,p+y,z,tw+.48,.24,td+.48)
+  for(const xx of [-1,1]){box(g,'railStone',x+xx*(tw/2-.36),p+th*.50,z+td/2+.10,.57,th,.28);for(let i=0;i<12;i++)box(g,'railBrickSmall',x+xx*(tw/2-.35),p+.9+i*1.65,z+td/2+.23,.88,.72,.32)}
+  for(let i=0;i<3;i++)for(const xx of [-1,1]){const px=x+xx*3.0,y=p+2.1+i*5.75,f=z+td/2+.045;roundArch(px,y,f,3.2,4.25,.07,true);roundArch(px,y,f+.14,3.82,4.58,.20,false);box(g,'railDark',px,y+1.78,f+.19,.09,3.52,.12);box(g,'railDark',px,y+1.95,f+.19,2.9,.10,.12)}
+  box(g,'railSlateRim',x,p+th+.13,z,tw+.82,.25,td+.82);add(g,roofGeo,'railSlate',x,p+th+3.0,z,(tw+.52)/Math.SQRT2,6.0,(td+.52)/Math.SQRT2);pillar(g,'railDark',x,p+th+6.08,z,.095,.38)
+ }
+ // Tall arched fanlight over the main entrance, with an original curved
+ // brick pediment and prominent central round analogue clock.
+ const ped=new THREE.Shape();ped.moveTo(-13.6,0);ped.lineTo(13.6,0);ped.lineTo(13.6,2.4);ped.lineTo(10.3,2.4);ped.lineTo(10.3,3.2);ped.lineTo(7.2,3.2);ped.quadraticCurveTo(5.5,8.0,0,8.0);ped.quadraticCurveTo(-5.5,8.0,-7.2,3.2);ped.lineTo(-10.3,3.2);ped.lineTo(-10.3,2.4);ped.lineTo(-13.6,2.4);ped.closePath();const pedGeo=new THREE.ExtrudeGeometry(ped,{depth:1.4,bevelEnabled:false,curveSegments:12});geometries.push(pedGeo);add(g,pedGeo,'railBrickSmall',0,p+h-.25,front-.40,1,1,1);add(g,pedGeo,'railStone',0,p+h-0.12,front+1.04,1.015,1.025,.08)
+ // Thin brick inset over the broad sandstone pediment rim.
+ add(g,pedGeo,'railBrickSmall',0,p+h+.11,front+1.18,.96,.94,.10)
+ roundArch(0,p+5.0,front+.49,13.0,9.12,.16,true);roundArch(0,p+4.77,front+.69,13.8,9.62,.22,false)
+ for(const x of [-4.3,-2.15,0,2.15,4.3]){const yy=5+2.0+Math.sqrt(Math.max(0,6.35**2-x*x))*.48;box(g,'railDark',x,p+(5+yy)/2,front+.88,.13,yy-5,.12)}for(const y of [p+7.3,p+9.5,p+11.5])box(g,'railDark',0,y,front+.88,12.1,.13,.14)
+ for(const side of [-1,1])for(let i=0;i<3;i++){const x=side*(12.2+i*5.6),y=p+5.3;roundArch(x,y,front+.50,3.85,6.35,.08,true);roundArch(x,y-.1,front+.62,4.33,6.62,.20,false);box(g,'railDark',x,y+2.8,front+.85,.12,5.4,.12);box(g,'railDark',x,y+2.4,front+.85,3.6,.12,.12)}
+ const clockY=p+h+4.6,clockZ=front+1.46;add(g,cyl,'railDark',0,clockY,clockZ,2.56,.26,2.56,Math.PI/2);add(g,cyl,'railClock',0,clockY,clockZ+.16,2.34,.14,2.34,Math.PI/2);for(let i=0;i<12;i++){const a=i*Math.PI/6;add(g,unitBox,'railDark',Math.sin(a)*1.90,clockY+Math.cos(a)*1.90,clockZ+.25,.13,i%3===0?.35:.22,.08,0,0,-a)}
+ for(const [a,length,width] of [[-Math.PI/3,1.2,.16],[Math.PI/3,1.65,.11]])add(g,unitBox,'railDark',Math.sin(a)*length/2,clockY+Math.cos(a)*length/2,clockZ+.27,width,length,.09,0,0,-a);add(g,cyl,'railDark',0,clockY,clockZ+.30,.16,.09,.16,Math.PI/2)
+ // Cantilevered dark steel curved canopy over all three open entrances.
+ // There are no freestanding posts across the pedestrian route.
+ const half=10.9,z0=front+.8,z1=front+10.2,sections=26,cy=x=>5.0+1.25*Math.sqrt(Math.max(0,1-(x/half)**2)),verts=[],idx=[];for(let i=0;i<=sections;i++){const x=-half+2*half*i/sections,y=p+cy(x);verts.push(x,y,z0,x,y,z1,x,y-.12,z0,x,y-.12,z1)}for(let i=0;i<sections;i++){const j=i*4,k=j+4;idx.push(j,k,j+1,j+1,k,k+1,j+2,j+3,k+2,j+3,k+3,k+2,j,j+2,k,j+2,k+2,k,j+1,k+1,j+3,j+3,k+1,k+3)}const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));canopyGeo.setIndex(idx);canopyGeo.computeVertexNormals();geometries.push(canopyGeo);add(g,canopyGeo,'railSlate',0,0,0,1,1,1)
+ for(let i=0;i<=10;i++){const x=-half+i*2*half/10;box(g,'railDark',x,p+cy(x)-.08,(z0+z1)/2,.10,.17,z1-z0+.05)}for(const z of [z0,z1])for(let i=0;i<26;i++){const a=-half+2*half*i/26,b=a+2*half/26,ya=cy(a),yb=cy(b);add(g,unitBox,'railDark',(a+b)/2,p+(ya+yb)/2,z,Math.hypot(b-a,yb-ya)+.03,.20,.16,0,0,Math.atan2(yb-ya,b-a))}
+ sign(g,'GRAND CENTRAL RAILWAY',0,p+5.60,z1+.12,17.5,1.0)
+ for(const x of [-10.8,-3.6,3.6,10.8]){box(g,'railDark',x,p+3.75,front+.7,.18,1.1,1.3);box(g,'amber',x,p+3.34,front+1.26,.40,.62,.38);box(g,'railDark',x,p+3.74,front+1.26,.48,.12,.48)}
+ // A well-lit concourse inside, with ticket desks set against the rear
+ // and unobstructed approach aisle from the main doors.
+ box(g,'railStone',0,p+.025,zc,w-.8,.05,d-.8);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
+ }
+
+ function coastal(g){plaza(g,54,21);for(const side of [-1,1]){commercial(g,side*16,-4,15,8,4.6,side<0?'Seaside Café':'Beach Rentals');garden(g,side*25,2,3.4,13);bench(g,side*13,5)}sign(g,'Seaside Railway • Promenade',0,2.1,6.4,19,1.8);plazaFurniture(g,54,21)}
+ const builders={coastal,temple,mosque,innovation,royal,central}
+ for(const def of definitions){const stationId={temple:'heritage',royal:'entertainment',central:'railway'}[def.id]??def.id;const s=stations.find(s=>s.id===stationId);if(!s)continue
+ const exit=Number.isFinite(s.heading)?metroStreetPoint(s):s;const ex=Number.isFinite(coord(s,'exitX'))?coord(s,'exitX'):Number(s.exit?.x??exit.x),ez=Number.isFinite(coord(s,'exitZ'))?coord(s,'exitZ'):Number(s.exit?.z??exit.z);if(!Number.isFinite(ex)||!Number.isFinite(ez))continue
+ // Default faces the station along the outward station-to-exit vector.
+ let dx=ex-s.x,dz=ez-s.z;if(!Math.hypot(dx,dz)){dx=0;dz=-1}const outward=Math.atan2(dx,dz),placement=DISTRICT_PLACEMENTS[def.id],yaw=Number.isFinite(s.districtYaw)?s.districtYaw:placement?.[2]??outward+Math.PI
+ const [w,d]=def.span,offset=d/2+10,x=Number.isFinite(s.districtX)?s.districtX:placement?.[0]??ex-Math.sin(yaw)*offset,z=Number.isFinite(s.districtZ)?s.districtZ:placement?.[1]??ez-Math.cos(yaw)*offset
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;g.updateMatrix();const bounds=rect(g,0,0,w,d);let y=heightAt(x,z)+.25;for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)y=Math.max(y,heightAt(bounds.x+(i/8-.5)*bounds.w,bounds.z+(j/8-.5)*bounds.d)+.18);g.position.y=y;g.updateMatrix();districtId=def.id;builders[def.id](g)
+ const front=new THREE.Vector3(0,0,d/2-4).applyMatrix4(g.matrix);districts.push({id:def.id,title:def.title,station:s.id??s.name,x,z,y,w:bounds.w,d:bounds.d,entrance:{x:front.x,z:front.z,y},yaw})
+ // A grounded, broad connector crosses the station/precinct gap.
+ const edge=new THREE.Vector3(0,0,d/2).applyMatrix4(g.matrix);const vx=edge.x-ex,vz=edge.z-ez,len=Math.hypot(vx,vz);if(len>0.1&&len<200){const connector=new THREE.Group();const segments=Math.ceil(len/3);for(let i=0;i<segments;i++){const t=(i+.5)/segments,xx=ex+vx*t,zz=ez+vz*t,top=Math.max(heightAt(xx,zz)+.14,THREE.MathUtils.lerp(heightAt(ex,ez)+.16,y,t));if(roadReserved(xx,zz,3.2))continue;connector.position.set(xx,top,zz);connector.rotation.y=Math.atan2(vx,vz);connector.updateMatrix();const thickness=Math.max(.20,top-heightAt(xx,zz)+.12);box(connector,'ivory',0,-thickness/2,0,6,thickness,len/segments+.18);surface(connector,0,0,6,len/segments+.18,0)}}
+ }
+ for(const {geo,mat,items,districtId} of batches.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.userData.districtId=districtId;districtRoot.add(mesh)}
+ return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,release(){districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}
+}

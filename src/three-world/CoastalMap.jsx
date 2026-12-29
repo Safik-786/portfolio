@@ -16,6 +16,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    <path d={outline} fill="none" stroke="#142b28" strokeWidth={ROAD_HALF*2+16}/>
    <path d={outline} fill="none" stroke="#e2d6b9" strokeWidth={ROAD_HALF*2+8}/>
    {CITY_STREETS.map((s,i)=><line key={i} x1={s.x0} x2={s.x1} y1={s.z0} y2={s.z1} stroke="#e2d6b9" strokeWidth={STREET_HALF*2+7} strokeLinecap="round"/>)}
+   <g transform="translate(47.5 -248)"><title>Coastal Energy fuel station</title><circle r="29" fill="#245e4d" stroke="#f7d69f" strokeWidth="5"/><path d="M-10 14V-14h18v28m-14-23h10v9h-10m14-7l7 6v10q0 4 4 4t4-4v-11l-5-5" fill="none" stroke="#f7d69f" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/></g>
    <circle cx="0" cy="30" r="39" fill="#17443a" stroke="#f7d69f" strokeWidth="8"/>
    <rect x="-16" y="3" width="32" height="54" rx="5" fill="#f7d69f"/>
    <path d="M-13 17H13M-13 30H13M-13 43H13" stroke="#17443a" strokeWidth="5"/>

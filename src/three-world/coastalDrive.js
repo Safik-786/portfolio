@@ -4,6 +4,7 @@ import {createCarBadges,placeBadge,plateMaterial} from './carBadges.js'
 import {buildCarShell,buildCarCanopy,sweepTrim,rodBetween,headlampPatch} from './vehicleSurfaces.js'
 import {makeCarContactFx} from './carContactFx.js'
 import {makeGuardrails} from './guardrails.js'
+import {FUEL_STOP} from './fuelStationLayout.js'
 import {finishGWagon} from './gwagonExterior.js'
 import {finishAventador} from './aventadorModel.js'
 import {finishAudi} from './audiExterior.js'
@@ -121,6 +122,10 @@ export function makeCoastalDrive(root){
  curvedBorder(-.035,ivory,.039,.10,'Rounded lane edge paint')
  curvedBorder(SIDEWALK-.12,kerb,.008,.18,'Rounded outside footpath border')
  patch('Coastal supercar hire parking',asphalt,PARK.minX,PARK.maxX,PARK.minZ,PARK.maxZ,.012)
+ const fuel=FUEL_STOP.apron
+ patch('Continuous drive-through fuel forecourt',asphalt,fuel.minX,fuel.maxX,fuel.minZ,fuel.maxZ,.013)
+ for(const x of [30.8,39,55,63.8])patch('Fuel lane markings',ivory,x-.045,x+.045,-258,-237,.035,.8)
+
  for(let i=0;i<Math.floor((ROAD_HALF+SIDEWALK)*2/.76);i++){const z=BEACH_ROAD_Z-ROAD_HALF-SIDEWALK+.14+i*.76;patch('Pedestrian crossing',ivory,CROSS_X-1.17,CROSS_X+1.17,z,z+.36,.035,.45)}
  for(const car of CAR_HOMES){for(const s of [-1,1])patch('Parking bay line',ivory,car.x+s*2.55-.04,car.x+s*2.55+.04,45,52.2,.037,.7);patch('Parking bay line',ivory,car.x-2.55,car.x+2.55,44.92,45.02,.037,.7)}
  // Low, original sculpted supercars with functional suspension, steering

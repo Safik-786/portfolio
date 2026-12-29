@@ -9,7 +9,7 @@ export const RECEPTION_START=[0,27.4]
 export const LIFT_FLOORS=[
  {id:'G',label:'Ground Reception',short:'Ground',height:GROUND_HEIGHT,stable:'waiting'},
  {id:'20',label:'Floor 20 · Portfolio',short:'Floor 20',height:TOWER_HEIGHT,stable:'complete'},
- {id:'H',label:'Rooftop Helipad',short:'Helipad',height:ROOF_HEIGHT,stable:'roof'}
+ {id:'H',label:'Rooftop Metro & Helipad',short:'Rooftop',height:ROOF_HEIGHT,stable:'roof'}
 ]
 export const floorById=Object.fromEntries(LIFT_FLOORS.map(f=>[f.id,f]))
 const ease=t=>t*t*(3-2*t)
@@ -76,7 +76,7 @@ export function liftLabel(j,p){
  const info={
   waiting:[floor.label,'Walk onto the glowing circle to call the lift.'],
   complete:['Grand Entrance','Stand on the lift circle to visit the roof or ground.'],
-  roof:['Rooftop Helipad','Explore the terrace. Return to the lift circle to change floors.'],
+  roof:['Rooftop Metro & Helipad','Explore the terrace, metro station or helipad.'],
   calling:['Lift approaching','The empty cabin is travelling to your floor.'],
   opening:['Doors opening','Wait until the doors open fully.'],
   board:['Lift ready','Enter the cabin and stand on the lit circle. Choose a destination.'],

@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from './roadLayout.js'
+import {METRO_STATIONS,metroReserved} from './metroLayout.js'
+import {fuelStopReserved} from './fuelStationLayout.js'
+import {districtReserved} from './districtLayout.js'
 
 // A resort landscape built for the moving lift's elevated perspective.
 // The land, buildings, foliage and ocean are geometry; the sky and sand
@@ -22,6 +25,18 @@ export function sampledCoastalHeight(x,z){
  const a=heightAt(x0,z0),b=heightAt(x0,z0+dz),c=heightAt(x0+dx,z0+dz),d=heightAt(x0+dx,z0)
  return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
 }
+// Exact sampling on the expanded far terrain for station streets, support
+// columns and the airport approach; never clamp distant players to the
+// nearest edge of the original detailed beach surface.
+const farTerrainY=(x,z)=>heightAt(x,z)-THREE.MathUtils.lerp(.75,.04,smooth(0,40,Math.max(Math.abs(x)-700,-817-z)))
+export function worldGroundHeight(x,z){
+ if(x>=-700&&x<=700&&z>=-817&&z<=183)return sampledCoastalHeight(x,z)
+ const dx=2640/132,dz=1510/76,gx=THREE.MathUtils.clamp((x+1320)/dx,0,132),gz=THREE.MathUtils.clamp((z+1345)/dz,0,76)
+ const ix=Math.min(131,Math.floor(gx)),iz=Math.min(75,Math.floor(gz)),fx=gx-ix,fz=gz-iz
+ const x0=-1320+ix*dx,z0=-1345+iz*dz,a=farTerrainY(x0,z0),b=farTerrainY(x0,z0+dz),c=farTerrainY(x0+dx,z0+dz),d=farTerrainY(x0+dx,z0)
+ return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
+}
+const transportReserved=(x,z,margin=0)=>fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
 export function makeCoastalLandscape(root,vegetation=null){
  const coastalObstacles=[],coastalSurfaces=[]
  // Explicit compact collision volumes for furnishings and tree trunks,
@@ -342,7 +357,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  // footprint inside its building lot instead of a district-wide slab.
  function foundationBottom(x,z,w,d,top){
   let bottom=top-.32
-  for(let ix=0;ix<=4;ix++)for(let iz=0;iz<=4;iz++)bottom=Math.min(bottom,sampledCoastalHeight(x+(ix/4-.5)*w,z+(iz/4-.5)*d)-.08)
+  for(let ix=0;ix<=4;ix++)for(let iz=0;iz<=4;iz++)bottom=Math.min(bottom,worldGroundHeight(x+(ix/4-.5)*w,z+(iz/4-.5)*d)-.08)
   return bottom
  }
  function cityPedestal(x,z,w,d,top=cityY){
@@ -414,7 +429,7 @@ export function makeCoastalLandscape(root,vegetation=null){
   [70,-45,16,14,29],[100,-46,15,18,49],[131,-46,18,17,76],[163,-43,15,15,45],
   [72,22,12,12,18],[112,21,14,13,28],[146,22,12,14,22],
  ]
- blocks.forEach((b,i)=>{if(!roadReserved(b[0],b[1]-84,Math.hypot(b[2]+4,b[3]+4)*.5+.75))modernBuilding(...b,i)})
+ blocks.forEach((b,i)=>{if(!roadReserved(b[0],b[1]-84,Math.hypot(b[2]+4,b[3]+4)*.5+.75)&&!transportReserved(b[0],b[1]-84,Math.hypot(b[2]+4,b[3]+4)*.5))modernBuilding(...b,i)})
  // Low-rise contemporary houses with roof terraces, timber privacy screens
  // and landscaped courtyards transition the city toward the beachfront.
  function smallHouse(x,z,rot,i){
@@ -434,7 +449,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  for(const side of [-1,1])for(let i=0;i<8;i++){
   const x=side*(59+i*13.1),z=36+(i%2)*5.5
   if(blocks.some(b=>Math.abs(x-b[0])<b[2]/2+5&&Math.abs(z-b[1])<b[3]/2+5))continue
-  if(!roadReserved(x,z-84,7))smallHouse(x,z,side*(i%3-1)*.11,i+(side===1?8:0))
+  if(!roadReserved(x,z-84,7)&&!transportReserved(x,z-84,7))smallHouse(x,z,side*(i%3-1)*.11,i+(side===1?8:0))
  }
 
  // Mid-distance and far skyline fill the lateral view past the existing
@@ -447,8 +462,8 @@ export function makeCoastalLandscape(root,vegetation=null){
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const skylineFootprints=[]
  function skylineBlock(x,z,w,d,h,i){
-  if(roadReserved(x,z,Math.hypot(w+5,d+5)*.5+.75))return
-  const y=heightAt(x,z)+.12,shell=distanceFacades[i%4],glass=distanceGlazing[i%3]
+  if(roadReserved(x,z,Math.hypot(w+5,d+5)*.5+.75)||transportReserved(x,z,Math.hypot(w+5,d+5)*.5))return
+  const y=worldGroundHeight(x,z)+.12,shell=distanceFacades[i%4],glass=distanceGlazing[i%3]
   const g=new THREE.Group();g.name='Distant district building '+i;g.position.set(x,y,z);distantBuildings.add(g)
   skylineFootprints.push({x,z,w,d,h})
   const bottom=foundationBottom(x,z,w+5,d+5,y+.11)-y
@@ -490,6 +505,17 @@ export function makeCoastalLandscape(root,vegetation=null){
    const h=20+random()*61+((col+row)%6===0?40:0)
    skylineBlock(x,z,14+random()*11,16+random()*13,h,skylineIndex++)
   }
+ }
+ // Extend the inhabited skyline well beyond the original driving loop.
+ // Reserved station/district parcels remain clear for their designed buildings.
+ for(const side of [-1,1])for(let col=0;col<4;col++)for(let row=0;row<15;row++){
+  const x=side*(825+col*61+(random()-.5)*14),z=-75-row*76+(random()-.5)*15
+  const w=20+random()*16,d=16+random()*17,h=12+random()*52
+  skylineBlock(x,z,w,d,h,skylineIndex++)
+ }
+ for(let col=0;col<16;col++)for(let row=0;row<3;row++){
+  const x=-660+col*87+(random()-.5)*16,z=-910-row*83+(random()-.5)*14
+  skylineBlock(x,z,21+random()*15,19+random()*14,14+random()*44,skylineIndex++)
  }
  // No duplicate elevated skyline road mesh. The real city grid supplies
  // the continuous avenues, markings and sidewalks at the driving height.
