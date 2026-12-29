@@ -40,6 +40,12 @@ try{
  assert(avatar.setTempleAttire(false));assert(!avatar.templeAttire)
  assert(initial.every(({o,material,visible})=>o.material===material&&o.visible===visible),'exact original wardrobe restored');assert.equal(model.getObjectByName('mesh_0').geometry,originalSkin,'exact original skin geometry restored')
  assert(panels.every(o=>!o.visible)&&feet.every(o=>!o.visible))
+ assert(avatar.setReligiousAttire('mosque'));assert.equal(avatar.religiousAttire,'mosque');assert(!avatar.templeAttire)
+ const cap=model.getObjectByName('Mosque rounded prayer cap'),shirt=initial.find(({o})=>o.material.name==='Mosque white kurta')
+ assert(cap?.isSkinnedMesh&&cap.visible);assert(shirt);assert.equal(shirt.o.material.color.getHex(),0xfcfcf8)
+ assert.equal(jeans.o.material.color.getHex(),0xfcfcf8);assert(shoes.every(({o})=>!o.visible));assert(feet.every(o=>o.visible))
+ assert(avatar.setReligiousAttire('temple'));assert(!cap.visible);assert.equal(jeans.o.material.color.getHex(),0xf6f2e8)
+ assert(avatar.setReligiousAttire(null));assert(!cap.visible);assert(initial.every(({o,material,visible})=>o.material===material&&o.visible===visible))
  avatar.setTempleAttire(true);avatar.resetLocomotion();assert(feet.every(o=>o.visible));avatar.release()
 }finally{GLTFLoader.prototype.load=originalLoad}
 console.log('Temple wardrobe: four gate boundaries, hysteresis, skinned orange kurta and white cloth, bare feet, gait, original exact outfit restoration PASS.')

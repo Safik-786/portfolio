@@ -30,3 +30,18 @@ export function insideTempleCompound(x,z,wasInside=false){
 export function templeAttireAt(x,z,{onFoot=false,street=false,wasInside=false}={}){
  return onFoot&&street&&insideTempleCompound(x,z,wasInside)
 }
+
+// Mosque entrance opens onto a raised marble precinct. Change into prayer
+// clothes on pedestrian arrival, never while riding a vehicle or elevated rail.
+export const MOSQUE_COMPOUND={halfWidth:45,front:48,back:-56}
+export function insideMosqueCompound(x,z,wasInside=false){
+ const [cx,cz,yaw]=DISTRICT_PLACEMENTS.mosque,dx=x-cx,dz=z-cz,c=Math.cos(yaw),s=Math.sin(yaw)
+ const lx=dx*c-dz*s,lz=dx*s+dz*c,tolerance=wasInside?.18:0
+ return Math.abs(lx)<=MOSQUE_COMPOUND.halfWidth+tolerance&&lz>=MOSQUE_COMPOUND.back-tolerance&&lz<=MOSQUE_COMPOUND.front+tolerance
+}
+export function religiousAttireAt(x,z,{onFoot=false,street=false,previous=null}={}){
+ if(!onFoot||!street)return null
+ if(insideTempleCompound(x,z,previous==='temple'))return 'temple'
+ if(insideMosqueCompound(x,z,previous==='mosque'))return 'mosque'
+ return null
+}

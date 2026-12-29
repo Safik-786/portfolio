@@ -125,13 +125,38 @@ export function createTempleAttire(model){
     })
     nailColor.side=THREE.DoubleSide
   }
-  let active=false
-  function set(value){
-    value=Boolean(value);if(value===active)return
-    active=value
+  // Fitted white rounded taqiyah, made in the same bind pose as the clothing.
+  // Use the original hair bounds, so the cap cannot float over the head.
+  const head=ids.get('Head'),hair=all.find(o=>o.material.name==='Hair')
+  const capMat=new THREE.MeshStandardMaterial({name:'White woven prayer cap',color:0xfcfcf8,roughness:.95,side:THREE.DoubleSide})
+  const seamMat=new THREE.MeshStandardMaterial({name:'White prayer cap embroidery',color:0xe1e2de,roughness:.9,side:THREE.DoubleSide})
+  let cap=null,capEmbroidery=null
+  if(head!==undefined&&hair){
+    const bounds=new THREE.Box3(),point=new THREE.Vector3(),hp=hair.geometry.attributes.position
+    for(let i=0;i<hp.count;i++){hair.getVertexPosition(i,point);hair.localToWorld(point);bounds.expandByPoint(point)}
+    const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3())
+    const rx=size.x/2+.007,rz=size.z/2+.007,bottom=bounds.min.y+size.y*.15,top=bounds.max.y+.012
+    const profile=[[1,0],[1,.14],[.99,.82],[.94,.97],[.70,1],[.35,1.014],[0,1.017]]
+    cap=make('Mosque rounded prayer cap',capMat,(v,q)=>rings(v,q,profile.length,48,(t,u)=>{
+      const [r,h]=profile[Math.round(t*(profile.length-1))],a=u*Math.PI*2
+      return [center.x+rx*r*Math.sin(a),THREE.MathUtils.lerp(bottom,top,h),center.z+rz*r*Math.cos(a),u,t,[head],[1]]
+    }))
+    capEmbroidery=make('Mosque cap woven bands',seamMat,(v,q)=>{
+      for(const height of [.13,.27,.73,.86])rings(v,q,3,48,(t,u)=>{const a=u*Math.PI*2,r=1.008;return [center.x+rx*r*Math.sin(a),THREE.MathUtils.lerp(bottom,top,height+(t-.5)*.021),center.z+rz*r*Math.cos(a),u,t,[head],[1]]})
+    })
+  }
+  let active=false,mode=null
+  function set(value,style='temple'){
+    value=Boolean(value);const next=value?style:null;if(value===active&&next===mode)return
+    active=value;mode=next
+    const mosque=mode==='mosque',cloth=mosque?0xfcfcf8:orange
+    orangeFabric.color.setHex(cloth);bandFabric.color.setHex(mosque?0xe5e4df:0xc76316)
+    for(const [o,m] of shirtMaterials){const trousers=o.material.name.includes('denim')||m.name.includes('trousers');m.color.setHex(trousers?(mosque?0xfcfcf8:ivory):cloth);m.name=trousers?(mosque?'Mosque white trousers':'Temple white trousers'):(mosque?'Mosque white kurta':'Temple orange kurta')}
+
     for(const {o,material,visible,hide} of normal){o.visible=value&&hide?false:visible;o.material=value?(shirtMaterials.get(o)??material):material}
     skin.geometry=value?templeSkinGeometry:originalSkinGeometry
     for(const o of added)o.visible=value
+    if(cap)cap.visible=mosque;if(capEmbroidery)capEmbroidery.visible=mosque
   }
   // The normal shoe soles are not usable barefoot; use actual skin points.
   model.updateMatrixWorld(true)
@@ -140,5 +165,5 @@ export function createTempleAttire(model){
     for(let i=0;i<p.count;i++){const v=new THREE.Vector3();mesh.getVertexPosition(i,v);mesh.localToWorld(v);if(v.y<.012)list.push({mesh,index:i,x:v.x,z:v.z,y:v.y})}
     const bins=new Map();for(const c of list){const key=Math.floor(c.z/.035);const curr=bins.get(key);if(!curr||c.y<curr.y)bins.set(key,c)}contacts.push(...bins.values())
   }
-  return {set,get active(){return active},contacts,meshes:added,release(){set(false);templeSkinGeometry.dispose();for(const m of shirtMaterials.values())m.dispose()}}
+  return {set,get active(){return active},contacts,meshes:added,release(){set(false);templeSkinGeometry.dispose();for(const m of shirtMaterials.values())m.dispose();capMat.dispose();seamMat.dispose()}}
 }

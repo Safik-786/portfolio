@@ -1,0 +1,16 @@
+<!doctype html><style>body{margin:0}canvas{display:block}</style><script type="module">
+import * as THREE from 'three'
+import {makeDistrictGeometry} from '../src/three-world/districtGeometry.js'
+import {METRO_STATIONS} from '../src/three-world/metroLayout.js'
+import {makePlayer} from '../src/three-world/player.js'
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe5eef0)
+const d=makeDistrictGeometry(scene,METRO_STATIONS.filter(s=>s.id==='mosque'))
+const m=d.districts[0],yaw=m.yaw
+const world=(x,y,z)=>new THREE.Vector3(x,y,z).applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(new THREE.Vector3(m.x,m.y,m.z))
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.append(renderer.domElement)
+scene.add(new THREE.HemisphereLight(0xfffef9,0xaab7c3,2.4));const sun=new THREE.DirectionalLight(0xfff6e3,2.0);sun.position.copy(world(15,30,10));sun.target.position.copy(world(0,0,-35));scene.add(sun,sun.target)
+const camera=new THREE.PerspectiveCamera(69,innerWidth/innerHeight,.05,250)
+const avatar=makePlayer();scene.add(avatar.root);avatar.root.position.copy(world(0,.70,-28));avatar.root.rotation.y=yaw+Math.PI;avatar.setReligiousAttire('mosque')
+window.view=(mode)=>{if(mode==='outfit'){camera.position.copy(world(0,2.0,-31.4));camera.lookAt(world(0,1.65,-28));camera.fov=45}else{camera.position.copy(world(0,2.4,-23));camera.lookAt(world(0,6.5,-48));camera.fov=80}camera.updateProjectionMatrix();renderer.render(scene,camera)}
+window.view('hall');let n=0;const loop=()=>{avatar.update(1/60,0,false,false,null,()=>m.y+.70);window.view(window.mode||'hall');if(++n<500)requestAnimationFrame(loop)};loop();window.ready=true
+</script>

@@ -126,6 +126,7 @@ export function makePlayer() {
   part(fallback,skin,0,1.58,0,.25,.29,.24)
   part(fallback,hair,0,1.73,-.015,.27,.13,.26)
   const fallbackCap=makeCap();fallbackCap.scale.setScalar(.51);fallbackCap.position.set(0,1.735,-.015);fallback.add(fallbackCap)
+  const prayerCap=new THREE.Mesh(new RoundedBoxGeometry(.278,.105,.27,5,.045),mat(0xfcfcf8));prayerCap.position.set(0,1.735,-.015);prayerCap.visible=false;fallback.add(prayerCap)
   const fallbackKurta=part(fallback,shirt,0,.91,0,.43,.49,.25);fallbackKurta.visible=false
   const limbs=[]
   for(const side of [-1,1]){
@@ -136,7 +137,7 @@ export function makePlayer() {
     const bare=part(leg,skin,0,-.755,.064,.13,.112,.24);bare.visible=false
     limbs.push({arm,leg,side,footwear:[sneaker,sole,trim],bare})
   }
-  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,lastState='Idle',strideScale=1,groundOffset=0,templeAttire=false,templeVariant=null
+  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,lastState='Idle',strideScale=1,groundOffset=0,templeAttire=false,templeVariant=null,religiousAttire=null
   const actions={}
   const releaseModel=obj=>{
     obj.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})
@@ -157,17 +158,21 @@ export function makePlayer() {
     naturalGait?.apply(state,0)
     handRelaxer?.apply(state,state==='Run'?3.6:state==='Walk'?1.65:0,0,true)
   }
-  function setTempleAttire(value){
-    value=Boolean(value);if(value===templeAttire)return false
+  function setReligiousAttire(style){
+    const next=style==='temple'||style==='mosque'?style:null
+    if(next===religiousAttire)return false
+    religiousAttire=next
+    const value=Boolean(next),mosque=next==='mosque'
     templeAttire=value
-    shirt.color.setHex(value?0xe5781a:0xf9f9f6);jeans.color.setHex(value?0xf6f2e8:0x4978ac)
-    fallbackKurta.visible=value;fallbackCap.visible=!value
+    shirt.color.setHex(next==='temple'?0xe5781a:mosque?0xfcfcf8:0xf9f9f6);jeans.color.setHex(value?(mosque?0xfcfcf8:0xf6f2e8):0x4978ac)
+    fallbackKurta.visible=value;fallbackCap.visible=!value;prayerCap.visible=mosque
     for(const l of limbs){for(const o of l.footwear)o.visible=!value;l.bare.visible=value}
-    templeVariant?.set(value)
+    templeVariant?.set(value,next)
     if(model&&!templeVariant){model.visible=!value;fallback.visible=value}
     groundOffset=0
     return true
   }
+  function setTempleAttire(value){return setReligiousAttire(value?'temple':null)}
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   function installModel(gltf,detail){
     if(released){releaseModel(gltf.scene);return}
@@ -181,7 +186,7 @@ export function makePlayer() {
     if(!detail)attachCap(model)
     model.scale.multiplyScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}})
-    root.add(model);model.updateMatrixWorld(true);fallback.visible=templeAttire&&!templeVariant;model.visible=!fallback.visible;templeVariant?.set(templeAttire)
+    root.add(model);model.updateMatrixWorld(true);fallback.visible=templeAttire&&!templeVariant;model.visible=!fallback.visible;templeVariant?.set(templeAttire,religiousAttire)
     restPose=captureRidePose(model)
     naturalGait=detail?makeNaturalGait(model,root):null
     handRelaxer=detail?makeRelaxedHands(model,root):null
@@ -222,7 +227,7 @@ export function makePlayer() {
   }
   function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
   loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
-  return {root,resetLocomotion,setTempleAttire,get templeAttire(){return templeAttire},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
+  return {root,resetLocomotion,setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>(realistic?(lastState==='Run'?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state
     if(mixer&&!(templeAttire&&!templeVariant)){
