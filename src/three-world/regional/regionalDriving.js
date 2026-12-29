@@ -18,7 +18,8 @@ export function stepRegionalDriver(state,input,dt,profile=driveProfile(0)){
  const branch=regionalDestination(state.route),requested=state.exitRequested?(regionalDestination(state.exitId)??upcomingDestination(state.distance)??REGIONAL_DESTINATIONS[0]):null
  if(branch){
   const stop=branch.stops?.[state.stopIndex??0],targetDistance=stop?.distance??branch.length
-  const max=13.5,remaining=Math.max(0,state.returning?state.branchDistance:targetDistance-state.branchDistance)
+  const directedReturn=state.returning&&branch.returnAt, endpoint=directedReturn?branch.returnLength:targetDistance
+  const max=13.5,remaining=Math.max(0,state.returning&&!directedReturn?state.branchDistance:endpoint-state.branchDistance)
   const desired=Math.min(max,Math.sqrt(2*5.5*Math.max(0,remaining-.14)))
   if(brake>0)state.speed=Math.max(0,state.speed-brake*7*dt)
   else if(state.speed>desired)state.speed=Math.max(desired,state.speed-7*dt)
@@ -26,8 +27,8 @@ export function stepRegionalDriver(state,input,dt,profile=driveProfile(0)){
   state.lateralVelocity+=(steer*Math.min(1.6,state.speed*.15)-state.lateralVelocity)*(1-Math.exp(-dt*5.5))
   state.lateral=clamp(state.lateral+state.lateralVelocity*dt,-1.35,1.35)
   const travel=Math.min(remaining,(speed+state.speed)*.5*dt)
-  state.branchDistance+=state.returning?-travel:travel
-  if(remaining-travel<.35&&state.speed<1){state.speed=0;state.lateralVelocity=0;state.branchDistance=state.returning?0:targetDistance;state.atParking=!state.returning;state.atMerge=state.returning}
+  state.branchDistance+=state.returning&&!directedReturn?-travel:travel
+  if(remaining-travel<.35&&state.speed<1){state.speed=0;state.lateralVelocity=0;state.branchDistance=state.returning&&!directedReturn?0:endpoint;state.atParking=!state.returning;state.atMerge=state.returning}
   return state
  }
  if(brake>0)state.speed=Math.max(0,speed-brake*7*dt)
@@ -38,7 +39,7 @@ export function stepRegionalDriver(state,input,dt,profile=driveProfile(0)){
   const limit=Math.sqrt(10**2+2*5.5*remaining)
   if(state.speed>limit)state.speed=Math.max(limit,state.speed-7*dt)
  }
- const target=state.exitRequested?clamp((-5.7-state.lateral)*2,-2.5,2.5):steer*Math.min(2.7,state.speed*.21)
+ const target=state.exitRequested?clamp(((requested?.entryLateral??-5.7)-state.lateral)*2,-2.5,2.5):steer*Math.min(2.7,state.speed*.21)
  state.lateralVelocity+=(target-state.lateralVelocity)*(1-Math.exp(-dt*5.5))
  const next=clamp(state.lateral+state.lateralVelocity*dt,-7.15,-2.55)
  if(next===-7.15||next===-2.55)state.lateralVelocity=0
@@ -49,8 +50,8 @@ export function stepRegionalDriver(state,input,dt,profile=driveProfile(0)){
  return state
 }
 export function regionalDriverPose(state){
- const branch=regionalDestination(state.route),p=branch?branch.at(state.branchDistance,state.lateral):highwayAt(state.distance,state.lateral)
- if(branch&&state.returning)p.heading+=Math.PI
+ const branch=regionalDestination(state.route),p=branch?(state.returning&&branch.returnAt?branch.returnAt:branch.at)(state.branchDistance,state.lateral):highwayAt(state.distance,state.lateral)
+ if(branch&&state.returning&&!branch.returnAt)p.heading+=Math.PI
  // Lateral rate rotates the car a small, bounded amount during lane changes.
  return {...p,heading:p.heading-Math.atan2(state.lateralVelocity,Math.max(4,state.speed))}
 }
@@ -84,22 +85,23 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[]}={}){
  function currentStop(){const branch=regionalDestination(driver.route);return branch?.stops?.[driver.stopIndex??0]??branch}
  function enterFoot(){if(!driver.atParking||driver.speed>.01||onFoot)return false
   const pose=regionalDriverPose(driver)
-  const choices=[{x:pose.x-2.7,z:pose.z},{x:pose.x+2.7,z:pose.z},{x:pose.x,z:pose.z+3}]
-  const branch=currentStop();if(!branch)return false;const q=choices.find(p=>branch.walkable(p.x,p.z,.32));if(!q)return false
+  const choices=[{x:pose.x-2.7,z:pose.z},{x:pose.x+2.7,z:pose.z},{x:pose.x,z:pose.z+3},{x:pose.x,z:pose.z-3}]
+  const branch=currentStop();if(!branch)return false;const q=choices.find(p=>branch.walkable(p.x,p.z,.32)&&Math.abs((branch.walkHeight?.(p.x,p.z)??.08)-(pose.y??.045))<.25);if(!q)return false
   visitor={...q,heading:-Math.PI/2};onFoot=true;return true
  }
  function walk(input,dt){if(!onFoot)return null
   const branch=currentStop()
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
-  for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n;if(branch.walkable(x,z,.28)&&Math.hypot(x-mapCar().x,z-mapCar().z)>2.25){visitor.x=x;visitor.z=z;if(Math.hypot(dx,dz)>.01)visitor.heading=Math.atan2(dx,dz);}}
+  for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n;if(branch.walkable(x,z,.28)&&Math.abs((branch.walkHeight?.(x,z)??.08)-(branch.walkHeight?.(visitor.x,visitor.z)??.08))<=.25&&Math.hypot(x-mapCar().x,z-mapCar().z)>2.25){visitor.x=x;visitor.z=z;if(Math.hypot(dx,dz)>.01)visitor.heading=Math.atan2(dx,dz);}}
   return {x:visitor.x-streamer.origin.x,y:branch.walkHeight?.(visitor.x,visitor.z)??.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch.inside(visitor.x,visitor.z)}
  }
  const mapCar=()=>regionalDriverPose(driver)
  function board(){if(!onFoot||Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)>4.5)return false;onFoot=false;visitor=null;return true}
  function continueDistrict(){const b=regionalDestination(driver.route);if(onFoot||!driver.atParking||driver.returning||!b?.stops||driver.stopIndex>=b.stops.length-1)return false;driver.stopIndex++;driver.atParking=false;driver.speed=0;return true}
- function returnToHighway(){if(onFoot||!driver.atParking)return false;driver.atParking=false;driver.returning=true;driver.speed=0;return true}
- function continueHighway(){if(onFoot||!driver.atMerge)return false;const branch=regionalDestination(driver.route);if(!branch)return false;driver.atMerge=false;driver.returning=false;driver.route='highway';driver.distance=branch.exit+1;driver.lateral=-5.7;driver.speed=0;updatePose();return true}
- return {root,driver,get onFoot(){return onFoot},get canBoard(){return onFoot&&Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)<4.5},get canExit(){return driver.atParking&&!onFoot},get canTakeExit(){return driver.route==='highway'&&!!upcomingDestination(driver.distance)},get upcoming(){return driver.route==='highway'?upcomingDestination(driver.distance):null},get destination(){return currentStop()??null},get nextStop(){const b=regionalDestination(driver.route);return !driver.returning?b?.stops?.[(driver.stopIndex??0)+1]??null:null},mapPosition,beginExit,enterFoot,walk,board,continueDistrict,returnToHighway,continueHighway,update(input,dt){
+ function canReturn(){const b=regionalDestination(driver.route);return driver.atParking&&(!b?.returnAt||driver.stopIndex===b.stops.length-1)}
+ function returnToHighway(){if(onFoot||!canReturn())return false;const b=regionalDestination(driver.route);driver.atParking=false;driver.returning=true;driver.speed=0;if(b.returnAt){driver.branchDistance=0;driver.lateral=0}return true}
+ function continueHighway(){if(onFoot||!driver.atMerge)return false;const branch=regionalDestination(driver.route);if(!branch)return false;driver.atMerge=false;driver.returning=false;driver.route='highway';driver.distance=(branch.merge??branch.exit)+1;driver.lateral=-5.7;driver.speed=0;updatePose();return true}
+ return {root,driver,get onFoot(){return onFoot},get canBoard(){return onFoot&&Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)<4.5},get canExit(){return driver.atParking&&!onFoot},get canTakeExit(){return driver.route==='highway'&&!!upcomingDestination(driver.distance)},get upcoming(){return driver.route==='highway'?upcomingDestination(driver.distance):null},get destination(){return currentStop()??null},get canReturn(){return !onFoot&&canReturn()},get nextStop(){const b=regionalDestination(driver.route);return !driver.returning?b?.stops?.[(driver.stopIndex??0)+1]??null:null},mapPosition,beginExit,enterFoot,walk,board,continueDistrict,returnToHighway,continueHighway,update(input,dt){
   if(released)throw Error('regional drive released')
   const old=regionalDriverPose(driver);stepRegionalDriver(driver,input,dt,profile)
   vehicle.steer=clamp(input.steer??0,-1,1);vehicle.braking=(input.brake??0)>.05;vehicle.speed=driver.speed

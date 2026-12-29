@@ -111,3 +111,16 @@ both alternative access links and mapped heritage boundaries.
 - Geotagged photos used as independent *camera-location checks* (no
   photo assets copied): [Lingaraj eastern entrance](https://commons.wikimedia.org/wiki/File:Lingaraj_Temple_Entrance.jpg)
   and [Bhubaneswar station west entrance](https://commons.wikimedia.org/wiki/File:Bhubaneswar_railway_station_entry_%26_exit_(January_2019)_1.jpg).
+
+## Playable district
+
+- The NH316 turnoff is at chainage 50.802 km (Lewis Road); scenic route 9.077 km, directed public return 6.787 km. Seven consecutive car stops, parking/exit/reboard flow and persistent searchable map. Stops are game-authored stopping bays at mapped public road anchors, not surveyed public car parks.
+- Lingaraj exterior: the main sandstone rekha deul is 54.864 m (180 ft), with four east-west aligned halls and a mapped laterite boundary. Subsidiary shrines and stone carving motifs are original architectural interpretations, not an exact inventory. The authorized public viewing platform is modeled outside the northern wall, with walkable 43-step stair and guarded deck; no sacred interiors or religious-entry exceptions are simulated.
+- Bindu Sagar: actual mapped water and island outlines, original stone ghat bands, public southeast shoreline; water and island are non-walkable.
+- Ravi Talkies and Kalpana Square: mapped road junction stops and generic scenic urban frontage, not surveyed street-level storefronts.
+- Odisha State Museum: exterior and landscaped public forecourt inspired by the official [State Museum RTI disclosure](https://www.rtiodisha.gov.in/Pages/getDisclouser/office_id%3A277/section_id%3A2); no claim of surveyed gallery interiors.
+- Bhubaneswar Railway Station: arrival at mapped west forecourt, with the existing four-platform terminal architecture reused for the visual exterior. Intercity train travel currently operates in its existing separate rail mode; the road-to-rail in-station transfer remains a future task.
+- Licensed CC0 sedan/SUV and vegetation assets reused; generic stalls, landscaped frontage and buildings are authored. City structures are spatially batched; actual route edges drawn only once.
+- Architecture references: [Odisha Tourism Lingaraj](https://odishatourism.gov.in/en/places/lingaraj-temple), [Incredible India Lingaraj](https://www.incredibleindia.gov.in/en/odisha/bhubaneswar/lingaraj-temple), [Odisha Annual Reference 2014 p.104](https://magazines.odisha.gov.in/orissaannualreference/2014/pdf/ora-2014.pdf#page=104).
+
+Validation: `node scripts/test-old-town-route.mjs` verifies actual OSM graph continuity and sources; `node scripts/test-old-town-visit.mjs` verifies rendered asphalt along the outbound and return paths, measured main tower height, no sacred/water access, walking up/down the public platform and seven-stop drive/exit/reboard/return flow.

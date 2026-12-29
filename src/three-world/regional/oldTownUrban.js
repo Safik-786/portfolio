@@ -4,7 +4,7 @@ import {createVegetation} from '../vegetation.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const m=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...opts})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,nearRoad}){
+export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,nearRoad,network,amenities=[]}){
  const root=new THREE.Group();root.name='Bhubaneswar Old Town mapped street corridor';parent.add(root)
  const road=m(0x53575b),side=m(0xbbac92),line=m(0xebeadf),field=m(0x9ba68a),wall=m(0xd7d0bb),wall2=m(0xbbab91),wall3=m(0xdddcd0),window=m(0x7a9b9f,{roughness:.4}),roof=m(0x8e7963),brick=m(0xa56b4b),dark=m(0x585849),leaf=m(0x617d50),gold=m(0xe1a543),orange=m(0xd67a39),white=m(0xf0e9dd),steel=m(0xa0a9a8,{metalness:.5,roughness:.45})
  const cube=new THREE.BoxGeometry(),batches=new Map(),geos=new Map(),vegetation=typeof document!=='undefined'?createVegetation():{add(){},release(){}},loader=new GLTFLoader()
@@ -15,11 +15,28 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
   for(let i=0;i<=n;i++){const d=from+(to-from)*i/n;for(const off of [l,r]){const p=at(d,off);pos.push(p.x-origin.x,y,p.z-origin.z)}if(i<n){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();let a=batches.get(mat);if(!a)batches.set(mat,a=[]);a.push(g)
  }
- ribbon(-23,23,-.13,field,0,length,8)
- ribbon(-5.7,5.7,.015,side,0,length,2)
- ribbon(-3.8,3.8,.035,road,0,length,2)
- for(let s of [-1,1])ribbon(s*3.4-.04,s*3.4+.04,.047,line,0,length,3)
- for(let d=15;d<length-10;d+=14)ribbon(-.045,.045,.05,line,d,d+4,3)
+ // Draw each mapped road edge only once (the scenic route includes
+ // legitimate U-turns and overlapping return segments).
+ if(network?.length){
+  const joints=new Map()
+  for(const e of network){
+   for(let j=1;j<e.points.length;j++){
+    const a=e.points[j-1],b=e.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.01)continue
+    const cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,ang=Math.atan2(-dz,dx),nx=-dz/len,nz=dx/len
+    box(side,cx,.010,cz,len+.05,.028,11.4,'Mapped pavement verge',ang)
+    box(road,cx,.031,cz,len+.08,.028,7.6,'Mapped asphalt road',ang)
+    for(const off of [-3.35,3.35])box(line,cx+nx*off,.055,cz+nz*off,len,.014,.075,'Road edge marking',ang)
+    for(let d=3;d<len-4;d+=13)box(line,a.x+dx*d/len,.059,a.z+dz*d/len,Math.min(3,len-d),.012,.09,'Dashed center lane marking',ang)
+    for(const p of [a,b])joints.set(p.x+':'+p.z,p)
+   }
+  }
+  const disk=new THREE.CylinderGeometry(3.8,3.8,.025,12)
+  for(const p of joints.values()){const geom=disk.clone();geom.translate(p.x-origin.x,.043,p.z-origin.z);let a=geos.get(road)||[];a.push(geom);geos.set(road,a)}disk.dispose()
+ }else{
+  ribbon(-5.7,5.7,.015,side,0,length,2);ribbon(-3.8,3.8,.035,road,0,length,2)
+  for(let s of [-1,1])ribbon(s*3.4-.04,s*3.4+.04,.047,line,0,length,3)
+  for(let d=15;d<length-10;d+=14)ribbon(-.045,.045,.05,line,d,d+4,3)
+ }
  // Small street frontage buildings, outside the mapped visitor precincts
  // and carriageway. They are generic urban infill, not surveyed facades.
  const buildings=[]
@@ -35,7 +52,7 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
    for(let floor=1.8;floor<h-1;floor+=3.0)for(let j=-1;j<=1;j++){
     for(let side of [-1,1])box(window,p.x+nx*side*(w/2+.045)+tx*j*1.65,floor,p.z+nz*side*(w/2+.045)+tz*j*1.65,.12,1.32,1.23,'Rectangular street window',angle)
    }
-   if(d%3<1.5)vegetation.add(root,'street',p.x-origin.x,.04,p.z-origin.z,4.4,d,true)
+   if(d%3<1.5){const tree=at(d+4,s*8.5);if(!pointBlocked(tree.x,tree.z,2)&&nearRoad(tree.x,tree.z)>5.2)vegetation.add(root,'street',tree.x-origin.x,.04,tree.z-origin.z,4.4,d,true)}
   }
  }
  // Distinct stop signs with small paved lay-by markings and real tree/
@@ -47,7 +64,7 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
   const local=(x,z)=>({x:p.x+cp*x+sp*z,z:p.z-sp*x+cp*z})
   const lay=local(0,0);box(road,lay.x,.052,lay.z,5.3,.08,9.2,'Simulation stopping bay',hd)
   for(const x of [-2.2,2.2]){const a=local(x,0);box(line,a.x,.101,a.z,.09,.013,8.0,'Visitor stop marking',hd)}
-  const q=local(3.9,3)
+  const q=local(5.9,3)
   const labelGroup=new THREE.Group();labelGroup.name='Public wayfinding '+stop.name;labelGroup.position.set(q.x-origin.x,0,q.z-origin.z);labelGroup.rotation.y=hd;root.add(labelGroup)
   for(const x of [-.9,.9]){const pole=new THREE.Mesh(cube,steel);pole.position.set(x,1.1,0);pole.scale.set(.085,2.2,.085);labelGroup.add(pole)}
   if(typeof document!=='undefined'){
@@ -56,11 +73,35 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
   }
   for(const [x,z] of [[7,7],[-7,8]]){const a=local(x,z);if(!pointBlocked(a.x,a.z,2)&&nearRoad(a.x,a.z)>5)vegetation.add(root,'street',a.x-origin.x,.05,a.z-origin.z,5.5,stop.distance*.15,true)}
  }
+ // Reuse licensed CC0 sedan/SUV, plus original roadside flower and
+ // refreshment stands. All furnishings match the collision rectangles.
+ for(const [i,a] of amenities.entries()){
+  const g=new THREE.Group();g.name=a.kind==='car'?'Parked visitor car':a.kind==='flowers'?'Temple flower shop':'Roadside refreshments';g.position.set(a.x-origin.x,.065,a.z-origin.z);g.rotation.y=a.heading;root.add(g)
+  if(a.kind==='car'){
+   box(side,a.x,.039,a.z,5.2,.06,5.0,'Simulation parking apron')
+   if(typeof window!=='undefined'){
+    const url=i%2?new URL('../assets/suv.glb',import.meta.url).href:new URL('../assets/sedan.glb',import.meta.url).href
+    loader.loadAsync(url).then(({scene})=>{if(released){scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});return}
+     scene.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(scene),v=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),p=new THREE.Group();p.position.set(-c.x,-b.min.y,-c.z);p.add(scene);const k=new THREE.Group();k.scale.set(1.85/v.x,(i%2?1.78:1.45)/v.y,4.4/v.z);k.add(p);g.add(k)
+    }).catch(()=>{})
+   }
+  }else{
+   // Axis-aligned shop footprints are deliberately kept off the road.
+   g.rotation.y=0
+   const add=(mat,x,y,z,w,h,d)=>{const o=new THREE.Mesh(cube,mat);o.position.set(x,y,z);o.scale.set(w,h,d);g.add(o)}
+   for(const x of [-1.48,1.48])for(const z of [-1.13,1.13])add(steel,x,1.15,z,.12,2.3,.12)
+   add(a.kind==='flowers'?orange:roof,0,2.35,0,3.35,.16,2.6);add(wall2,0,.72,.35,2.9,1.44,.84);add(white,0,1.47,.35,3.0,.12,.92)
+   for(let k=0;k<10;k++)add(k%3===0?orange:k%3===1?gold:white,-1.22+k*.25,1.65,.33,.22,.22,.26)
+  }
+ }
  const grounds=[...batches,...geos]
  for(const [mat,gs] of grounds){if(!gs.length)continue
-  // Ribbon geometry has no UV, whereas boxes do. Merge within these
-  // independent material batches, with the two sources kept separate.
-  const model=new THREE.Mesh(mergeGeometries(gs),mat);model.name=mat===road?'Mapped Old Town road surface':'Old Town urban scenery';mat.side=THREE.DoubleSide;root.add(model);gs.forEach(g=>g.dispose())
+  // Spatial batches keep distant city blocks out of mobile draw calls.
+  // Road and building surfaces are merged within 384m cells, never across
+  // the entire 9km corridor.
+  const cells=new Map(),v=new THREE.Vector3()
+  for(const g of gs){g.computeBoundingBox();g.boundingBox.getCenter(v);const key=Math.floor(v.x/384)+':'+Math.floor(v.z/384);let a=cells.get(key);if(!a)cells.set(key,a=[]);a.push(g)}
+  for(const cell of cells.values()){const model=new THREE.Mesh(mergeGeometries(cell),mat);model.name=mat===road?'Mapped Old Town road surface':'Old Town urban scenery';mat.side=THREE.DoubleSide;model.geometry.computeBoundingSphere();root.add(model);cell.forEach(g=>g.dispose())}
  }
  return {root,buildings,release(){released=true;vegetation.release();root.removeFromParent();const gs=new Set(),ms=new Set(),ts=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){ms.add(o.material);if(o.material.map)ts.add(o.material.map)}});gs.add(cube);gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}}
 }
