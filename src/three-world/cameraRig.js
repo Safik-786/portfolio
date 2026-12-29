@@ -12,7 +12,8 @@ export function cameraLook(yaw,pitch,dx,dy,touch=false,outdoors=false){
 // A bounded, wrapped transport look state prevents exterior rotations from
 // accumulating into unreachable interior clamp values. A train cockpit
 // can pan through a complete 360° without moving outside its cabin.
-export function transportCameraLook(yaw,pitch,dx,dy,touch=false,interior=false){
+export function transportCameraLook(yaw,pitch,dx,dy,touch=false,interior=false,lift=false){
+ if(lift){const sensitivity=touch?.006:.0038;const next=yaw-dx*sensitivity;return {yaw:Math.atan2(Math.sin(next),Math.cos(next)),pitch:clamp(pitch+dy*sensitivity,-1.22,1.22)}}
  const next=cameraLook(yaw,pitch,dx,dy,touch,true)
  return {yaw:Math.atan2(Math.sin(next.yaw),Math.cos(next.yaw)),pitch:clamp(next.pitch,interior?-.90:-.75,interior?.75:.8)}
 }

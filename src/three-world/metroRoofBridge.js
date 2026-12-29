@@ -4,7 +4,7 @@ export const ROOF_BRIDGE_RISE=5.65
 export const ROOF_BRIDGE_PARTS=[
  {id:'tower-ramp',x0:-28.9,x1:-26.7,z0:9.8,z1:21,y0:0,y1:ROOF_BRIDGE_RISE},
  {id:'crossing',x0:-36.65,x1:-26.7,z0:21,z1:23.1,y0:ROOF_BRIDGE_RISE,y1:ROOF_BRIDGE_RISE},
- {id:'island-ramp',x0:-36.65,x1:-34.35,z0:23.1,z1:33.8,y0:ROOF_BRIDGE_RISE,y1:0},
+ {id:'island-ramp',x0:-36.65,x1:-34.35,z0:23.1,z1:32.4,y0:ROOF_BRIDGE_RISE,y1:0},
 ]
 export function roofBridgeHeight(x,z){
  let h=null
