@@ -1,4 +1,4 @@
-import {METRO_STATIONS,METRO_LENGTH,metroPoint,metroDistanceAhead,wrapMetroDistance,metroStreetPoint,metroSpeedLimit} from './metroLayout.js'
+import {METRO_STATIONS,METRO_LENGTH,metroPoint,metroDistanceAhead,wrapMetroDistance,metroStreetPoint,metroSpeedLimit,METRO_PRIVATE_MAX_SPEED} from './metroLayout.js'
 
 // Metro driving is expressed in physical metres/seconds, not animation
 // frames. Protection remains active in both passenger and manual modes.
@@ -10,6 +10,10 @@ export const METRO_JERK=1.05
 export const METRO_DOOR_TIME=1.2
 export const METRO_DWELL=5
 export const METRO_DRIVER_DWELL=10
+export const PRIVATE_DRIVER_DWELL=.7
+export const PRIVATE_DRIVER_DOOR_TIME=.38
+const PRIVATE_ACCEL=3.2,PRIVATE_BRAKE=4.2,PRIVATE_JERK=7.0
+export const PRIVATE_SKIP_RANGE=350
 const METRO_DEPARTURE_ASSIST_SPEED=3
 export const METRO_LIFT_SPEED=5.2
 const STOP_SPEED=.025,STOP_DISTANCE=.035,TRAIN_STOP_DISTANCE=.006
@@ -29,7 +33,7 @@ function makeLift(station,terrainHeight){
 }
 export function makeMetroTransit(terrainHeight=()=>0){
  return {distance:0,speed:0,acceleration:0,doors:1,doorSide:METRO_STATIONS[0].side,station:0,target:1,phase:'dwelling',role:'none',
-  dwell:0,departureAssist:false,alignment:null,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
+  dwell:0,departureAssist:false,alignment:null,quickDriver:false,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
   lifts:METRO_STATIONS.map(s=>makeLift(s,terrainHeight)),activeLift:null,elapsed:0}
 }
 export function metroCanBoard(s,index){return validStation(index)&&s.role==='none'&&s.activeLift===null&&opened(s)&&s.station===index&&s.gate===index&&s.ticket?.station===index}
@@ -58,19 +62,20 @@ export function setMetroDestination(s,index){
  return true
 }
 export function boardMetro(s,index,options={}){
- const {driver=false,destination=null}=options
+ const {driver=false,destination=null,quickDriver=false}=options
  if(driver?!metroCanDrive(s,index):!metroCanBoard(s,index))return false
  if(!driver&&destination!==null&&(!validStation(destination)||destination===index))return false
  if(!driver&&s.ticket?.destination!=null&&destination!==null&&destination!==s.ticket.destination)return false
- s.role=driver?'driver':'passenger';s.service=true;s.requested=null
+ s.role=driver?'driver':'passenger';s.quickDriver=driver&&quickDriver;s.service=true;s.requested=null
  s.destination=driver?null:(s.ticket?.destination??destination??nextStation(index))
  s.ticket=null;s.gate=null
  s.dwell=driver?0:1.6;s.departureAssist=false
+ if(s.quickDriver)s.phase='closing' // cockpit entry closes doors; throttle remains manual
  return true
 }
 export function leaveMetro(s,index=s.station){
  if(!metroCanLeave(s,index))return false
- const driver=s.role==='driver';s.role='none';s.destination=null;s.requested=null;s.departureAssist=false
+ const driver=s.role==='driver';s.role='none';s.quickDriver=false;s.destination=null;s.requested=null;s.departureAssist=false
  // Once a rider leaves, the train returns to continuous automatic service
  // and can be called or boarded by another visitor.
  s.dwell=METRO_DWELL;s.service=true
@@ -153,12 +158,24 @@ export function metroLiftEta(s,index,floor){
 function arriveTrain(s){
  const target=METRO_STATIONS[s.target],driver=s.role==='driver'
  s.distance=target.distance;s.speed=0;s.acceleration=0;s.station=s.target;s.target=nextStation(s.station)
- s.phase=driver?'stationStop':'opening';s.doorSide=target.side;s.dwell=driver?0:METRO_DWELL
+ s.phase=driver&&!s.quickDriver?'stationStop':'opening';s.doorSide=target.side;s.dwell=driver?0:METRO_DWELL
  s.departureAssist=false;s.alignment=null;s.stationStops++
  if(s.station===0)s.tripCount++
 }
+export function canSkipMetroStation(s){
+ const remaining=metroDistanceAhead(s.distance,METRO_STATIONS[s.target].distance)
+ return s.role==='driver'&&s.quickDriver&&s.phase==='moving'&&s.doors<1e-6&&remaining>8&&remaining<=PRIVATE_SKIP_RANGE
+}
+export function skipMetroStation(s,expectedTarget){
+ if(!canSkipMetroStation(s)||expectedTarget!==s.target)return false
+ s.target=nextStation(s.target);s.alignment=null
+ return true
+}
 function trainStep(s,dt,input){
  s.elapsed+=dt
+ const quick=s.role==='driver'&&s.quickDriver,doorTime=quick?PRIVATE_DRIVER_DOOR_TIME:METRO_DOOR_TIME,
+  accel=quick?PRIVATE_ACCEL:METRO_ACCELERATION,serviceBrake=quick?PRIVATE_BRAKE:METRO_SERVICE_BRAKE,
+  jerk=quick?PRIVATE_JERK:METRO_JERK,maxSpeed=quick?METRO_PRIVATE_MAX_SPEED:METRO_MAX_SPEED
  // A driver who brakes within the displayed zero-metre zone should not
  // be stranded a few centimetres short of the screen doors. Gently dock
  // the final half metre, then enable the interlocked door button.
@@ -173,8 +190,8 @@ function trainStep(s,dt,input){
  }
  // Open and close doors only at an exact platform stop.
  if(s.phase==='opening'){
-  s.doors=Math.min(1,s.doors+dt/METRO_DOOR_TIME)
-  if(s.doors>=1){s.phase='dwelling';s.dwell=s.role==='driver'?METRO_DRIVER_DWELL:METRO_DWELL}
+  s.doors=Math.min(1,s.doors+dt/doorTime)
+  if(s.doors>=1){s.phase='dwelling';s.dwell=s.role==='driver'?(quick?PRIVATE_DRIVER_DWELL:METRO_DRIVER_DWELL):METRO_DWELL}
   return
  }
  if(s.phase==='dwelling'){
@@ -189,7 +206,7 @@ function trainStep(s,dt,input){
  }
  if(s.phase==='closing'){
   if(Number(input.brake??0)>0)s.departureAssist=false
-  s.doors=Math.max(0,s.doors-dt/METRO_DOOR_TIME)
+  s.doors=Math.max(0,s.doors-dt/doorTime)
   if(s.doors===0)s.phase='ready'
   return
  }
@@ -217,31 +234,31 @@ function trainStep(s,dt,input){
  // abrupt clamp at the entrance to a bend. Near the platform, target speed
  // decays continuously to zero rather than snapping to a stop at line speed.
  const oldSpeed=s.speed,lookAhead=Math.max(4,oldSpeed*1.45)
- const comfortBrake=.95,reserve=comfortBrake*2.25
+ const comfortBrake=quick?3.0:.95,reserve=comfortBrake*(quick?.55:2.25)
  const stopLimit=Math.max(0,Math.sqrt(reserve*reserve+2*comfortBrake*Math.max(0,remaining))-reserve)
- const safeSpeed=Math.min(METRO_MAX_SPEED-.35,metroSpeedLimit(s.distance),metroSpeedLimit(s.distance+lookAhead),stopLimit,Number.isFinite(input.speedCap)?Math.max(0,input.speedCap):Infinity)
- const traction=driver?(brake>0?-METRO_SERVICE_BRAKE*brake:throttle>0?METRO_ACCELERATION*throttle:-.04):METRO_ACCELERATION
+ const safeSpeed=Math.min(maxSpeed-.35,metroSpeedLimit(s.distance,quick),metroSpeedLimit(s.distance+lookAhead,quick),stopLimit,Number.isFinite(input.speedCap)?Math.max(0,input.speedCap):Infinity)
+ const traction=driver?(brake>0?-serviceBrake*brake:throttle>0?accel*throttle:-.04):accel
  // Speed-smoothing controller is independent of input, including full
  // manual traction. It brakes comfortably before curves and every station.
- const regulation=clamp((safeSpeed-oldSpeed)*2.15,-METRO_SERVICE_BRAKE,METRO_ACCELERATION)
+ const regulation=clamp((safeSpeed-oldSpeed)*2.15,-serviceBrake,accel)
  let desired=Math.min(traction,regulation)
  if(desired<0)desired=Math.max(desired,-oldSpeed*2.4)
- if(driver&&brake>0&&s.acceleration<0&&oldSpeed<=s.acceleration*s.acceleration/(2*METRO_JERK)+.025)desired=0
+ if(driver&&brake>0&&s.acceleration<0&&oldSpeed<=s.acceleration*s.acceleration/(2*jerk)+.025)desired=0
  if(oldSpeed<STOP_SPEED&&driver&&brake>0)desired=0
- const delta=clamp(desired-s.acceleration,-METRO_JERK*dt,METRO_JERK*dt)
- s.acceleration=clamp(s.acceleration+delta,-METRO_SERVICE_BRAKE,METRO_ACCELERATION)
- s.speed=clamp(oldSpeed+s.acceleration*dt,0,Math.min(METRO_MAX_SPEED,Number.isFinite(input.hardSpeedCap)?Math.max(0,input.hardSpeedCap):METRO_MAX_SPEED))
+ const delta=clamp(desired-s.acceleration,-jerk*dt,jerk*dt)
+ s.acceleration=clamp(s.acceleration+delta,-serviceBrake,accel)
+ s.speed=clamp(oldSpeed+s.acceleration*dt,0,Math.min(maxSpeed,Number.isFinite(input.hardSpeedCap)?Math.max(0,input.hardSpeedCap):maxSpeed))
  if(s.speed<STOP_SPEED&&driver&&brake>0){s.speed=0;s.acceleration=0}
  const distance=(oldSpeed+s.speed)*.5*dt
  // Clamped swept distance never crosses a platform. Stop only at low
  // speed and within centimetres of the exact aligned doorway position.
  if(remaining<=TRAIN_STOP_DISTANCE+distance&&s.speed<.02){
   arriveTrain(s)
- }else if(driver&&remaining<=METRO_FINAL_ALIGN_RANGE&&s.speed<=.14){
+ }else if(driver&&remaining<=(quick?1.8:METRO_FINAL_ALIGN_RANGE)&&s.speed<=(quick?.22:.14)){
   const left=Math.max(0,remaining-distance)
   s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
   if(left<=TRAIN_STOP_DISTANCE)arriveTrain(s)
-  else{s.phase='aligning';s.alignment={start:s.distance,distance:left,elapsed:0,duration:Math.max(.45,Math.sqrt(left)*2.25)};s.departureAssist=false}
+  else{s.phase='aligning';s.alignment={start:s.distance,distance:left,elapsed:0,duration:quick?Math.max(.22,Math.sqrt(left)*.85):Math.max(.45,Math.sqrt(left)*2.25)};s.departureAssist=false}
  }else{
   s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
  }
@@ -259,7 +276,7 @@ export function stepMetroTransit(s,dt,input={}){
 export function metroStatus(s){
  const st=validStation(s.station)?METRO_STATIONS[s.station]:null,target=METRO_STATIONS[s.target]
  return {role:s.role,phase:s.phase,station:st,target,destination:s.destination===null?null:METRO_STATIONS[s.destination],speed:s.speed,
-  speedKmh:Math.round(s.speed*3.6),speedLimitKmh:Math.round(metroSpeedLimit(s.distance)*3.6),doors:s.doors,doorSide:s.doorSide,
+  speedKmh:Math.round(s.speed*3.6),speedLimitKmh:Math.round(metroSpeedLimit(s.distance,s.role==='driver'&&s.quickDriver)*3.6),doors:s.doors,doorSide:s.doorSide,
   doorWaitSeconds:s.role==='driver'&&s.phase==='dwelling'?Math.max(0,Math.ceil(s.dwell-1e-6)):0,
   point:metroPoint(s.distance),remaining:metroDistanceAhead(s.distance,target.distance),
   canBoard:!!st&&metroCanBoard(s,st.index),canDrive:!!st&&metroCanDrive(s,st.index),canLeave:metroCanLeave(s),activeLift:s.activeLift===null?null:s.lifts[s.activeLift]}

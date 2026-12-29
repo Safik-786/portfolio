@@ -8,6 +8,11 @@ export function radialStick(x,y,radius){
   const strength=(magnitude-.12)/.88
   return {x:x/distance*strength,y:y/distance*strength}
 }
+// Walking on the wide rooftop/platform keeps real-time pace during
+// moderate FPS dips; resume jumps stay bounded and sweeps remain 16 cm.
+export function footSimulationDelta(elapsed,wideDeck=false){
+ return Math.min(wideDeck?.10:.05,Math.max(0,Number.isFinite(elapsed)?elapsed:0))
+}
 export const WALK_SPEED=1.7, SPRINT_SPEED=3.6, BOOST_SPEED=12, BOOST_ACCELERATION=15
 export function approachVelocity(current,target,dt,acceleration=5.2,braking=8.8){
  const delta=target-current,limit=(Math.abs(target)<Math.abs(current)||current*target<0?braking:acceleration)*Math.max(0,dt)

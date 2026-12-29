@@ -10,7 +10,7 @@ function stateFrom(t){
 }
 function rows(states){return states.map(({id,track,state:s})=>({id,track,distance:s.distance,speed:s.speed,acceleration:s.acceleration,station:s.station,doors:s.doors,doorSide:1,phase:s.phase==='dwelling'?'dwelling':s.phase}))}
 function spacing(distance,other){return other.reduce((d,o)=>Math.min(d,gap(distance,o.distance)),METRO_LENGTH)}
-function limits(distance,others,dt){const clear=Math.max(0,spacing(distance,others)-FLEET_MIN_GAP);return {speedCap:Math.sqrt(2*.85*clear),hardSpeedCap:clear/Math.max(dt,.001)}}
+function limits(distance,others,dt,braking=.85){const clear=Math.max(0,spacing(distance,others)-FLEET_MIN_GAP);return {speedCap:Math.sqrt(2*braking*clear),hardSpeedCap:clear/Math.max(dt,.001)}}
 // Use the normal timetable until a private train reserves the forward
 // line. Thereafter each real service train advances under a measured
 // block-spacing constraint, rather than running through the driver.
@@ -30,7 +30,7 @@ export function createForwardMetroFleet(){
    else {if(!states)states=others.map(stateFrom);reserved=true}
   }
   waiting=false
-  return {...input,...limits(driver.distance,snapshot(),dt)}
+  return {...input,...limits(driver.distance,snapshot(),dt,driver.quickDriver?2.2:.85)}
  }
  function update(dt,time,driver){
   now=time;if(!states)return snapshot()

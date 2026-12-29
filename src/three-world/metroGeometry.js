@@ -49,7 +49,7 @@ const cabinReflection=neutralSteelReflection()
 const luxuryLift=createLiftFinishes()
 for(const m of [luxuryLift.satinBronze,luxuryLift.railMat,luxuryLift.blackTrim])m.envMap=cabinReflection
 const material={
- concrete:surface(0xa6adaa),slab:surface(0xc1c7c6),stone:surface(0xe3dfd5,{roughness:.62}),
+ concrete:surface(0xa6adaa),slab:surface(0xc1c7c6),stone:surface(0xe3dfd5,{roughness:.62}),platformStone:surface(0xc9ccca,{name:'Satin honed station stone',roughness:.71}),platformJoint:surface(0x909c9b,{name:'Fine sealed platform joints',roughness:.84}),
  rail:steel(0xbac7ce,{metalness:.72}),tie:surface(0x454a4b),pier:surface(0xa1aaa9),base:surface(0x777f80),
  bronze:steel(0x8f7860,{metalness:.66,roughness:.26}),brushed:steel(0xbfc8ca,{metalness:.61,roughness:.38}),charcoal:surface(0x293332),
  stationSteel:steel(0xa9bdc5,{name:'Neutral satin structural stainless steel',metalness:.74,roughness:.28,envMap:cabinReflection,envMapIntensity:1.05}),stationDark:surface(0x34414a,{name:'Steel structural connection plates',metalness:.38,roughness:.53}),cabCowl:surface(0x171e23,{name:'Matte graphite anti-glare cowl',metalness:.06,roughness:.84}),
@@ -334,8 +334,13 @@ function makeStation(parent,station,index,heightAt){
  const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=METRO_LIFT_SHAFT_HALF,shaftDepth=METRO_LIFT_SHAFT_DEPTH
  const stationFloor=(x0,x1,z0,z1)=>{
   if(x1<=x0||z1<=z0)return
-  box(g,material.slab,(x0+x1)/2,-.275,(z0+z1)/2,x1-x0,.45,z1-z0,'Solid station platform')
-  box(g,material.stone,(x0+x1)/2,-.025,(z0+z1)/2,x1-x0,.05,z1-z0,'Polished station walking surface')
+  // Structural slab and unbroken finish reach the exact walking datum.
+  // Hairline sealed joints sit on top; the actual slab has no physical gaps.
+  box(g,material.slab,(x0+x1)/2,-.35,(z0+z1)/2,x1-x0,.60,z1-z0,'Solid station platform')
+  box(g,material.platformStone,(x0+x1)/2,-.025,(z0+z1)/2,x1-x0,.05,z1-z0,'Solid honed stone walking surface')
+  const tile=1.2
+  for(let x=Math.ceil((x0+.02)/tile)*tile;x<x1-.02;x+=tile)box(g,material.platformJoint,x,.0005,(z0+z1)/2,.012,.001,z1-z0,'Flush longitudinal stone joint')
+  for(let z=Math.ceil((z0+.02)/tile)*tile;z<z1-.02;z+=tile)box(g,material.platformJoint,(x0+x1)/2,.0005,z,x1-x0,.001,.012,'Flush transverse stone joint')
  }
  const tileMatA=material.stationSteel,tileMatB=material.brushed
  function liftTiles(parent,x0,x1,z0,z1,y=0){
@@ -433,7 +438,7 @@ function makeStation(parent,station,index,heightAt){
  for(const [x,y] of [profile[0],profile.at(-1)])box(g,material.stationSteel,x,y,0,.092,.12,METRO_PLATFORM_LENGTH+.55,'Continuous canopy edge fascia')
  // Finished portal end caps and roof fascia visually close the exposed
  // structural frame, without reducing the verified rolling-stock envelope.
- for(const z of [-half-.24,half+.24]){
+ for(const z of (index===0?[-half-.24,3.3,19,half+.24]:[-half-.24,half+.24])){
   for(let i=1;i<profile.length;i++){
    const [ax,ay]=profile[i-1],[bx,by]=profile[i]
    between(g,material.stationSteel,[ax,ay,z],[bx,by,z],.14,.16,'Finished steel canopy end fascia')
@@ -875,16 +880,26 @@ function makeNose(group,front){
  // tapered wraparound front windshield; rail operations visibility
  const p=[v(-1.16,1.48,s*6.53),v(1.16,1.48,s*6.53),v(1.29,2.46,s*6.14),v(-1.29,2.46,s*6.14)]
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p.flatMap(v=>v.toArray()),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();const window=new THREE.Mesh(g,material.windshield);window.name='Wide sloped driver windshield';group.add(window)
+ const windowFrame=new THREE.Group();windowFrame.name='Connected cockpit window frame';group.add(windowFrame)
  for(const side of [-1,1]){
-  between(group,material.trainTrim,[side*1.15,1.48,s*6.53],[side*1.29,2.46,s*6.14],.10,.10,'Windshield A-pillar')
+  // Match frame vertices to the actual glass corner coordinates.
+  // Closed junction covers and continuous upper/lower corner rails
+  // form one neat frame instead of disconnected floating bars.
+  const frontBottom=[side*1.16,1.48,s*6.53],frontTop=[side*1.29,2.46,s*6.14],
+   sideBottom=[side*1.45,1.63,s*5.02],sideTop=[side*1.45,2.45,s*5.02]
+  between(windowFrame,material.trainTrim,frontBottom,frontTop,.095,.095,'Windshield A-pillar')
+  between(windowFrame,material.trainTrim,frontBottom,sideBottom,.085,.075,'Continuous cockpit window lower sill')
+  between(windowFrame,material.trainTrim,frontTop,sideTop,.085,.075,'Continuous cockpit window upper header')
+  between(windowFrame,material.trainTrim,sideBottom,sideTop,.09,.09,'Connected cockpit rear window post')
+  for(const [x,y,z] of [frontBottom,frontTop,sideBottom,sideTop])box(windowFrame,material.trainTrim,x,y,z,.115,.105,.115,'Closed cockpit frame corner joint',true)
   const lower=box(group,material.trainOrange,side*1.30,1.15,s*5.76,.25,.62,1.45,'Tapered solid carriage cheek',true);lower.rotation.y=side*s*.16
   // Angular corner glazing follows the tapered cheek behind the windshield.
-  const cornerGeo=new THREE.BufferGeometry();cornerGeo.setAttribute('position',new THREE.Float32BufferAttribute([side*1.45,1.63,s*5.02,side*1.45,2.45,s*5.02,side*1.27,2.46,s*6.14,side*1.15,1.48,s*6.53],3));cornerGeo.setIndex([0,1,2,0,2,3]);cornerGeo.computeVertexNormals();const corner=new THREE.Mesh(cornerGeo,material.darkGlass);corner.name='Driver panoramic corner window';group.add(corner)
+  const cornerGeo=new THREE.BufferGeometry();cornerGeo.setAttribute('position',new THREE.Float32BufferAttribute([side*1.45,1.63,s*5.02,side*1.45,2.45,s*5.02,side*1.29,2.46,s*6.14,side*1.16,1.48,s*6.53],3));cornerGeo.setIndex([0,1,2,0,2,3]);cornerGeo.computeVertexNormals();const corner=new THREE.Mesh(cornerGeo,material.darkGlass);corner.name='Driver panoramic corner window';group.add(corner)
   const light=box(group,front?material.led:material.red,side*.75,1.19,z+s*.18,.46,.09,.06,'Metro headlight / tail light',true)
   light.rotation.y=side*s*.09
  }
- between(group,material.trainTrim,[-1.18,1.48,s*6.53],[1.18,1.48,s*6.53],.065,.07,'Windshield cowl')
- between(group,material.trainTrim,[-1.29,2.46,s*6.14],[1.29,2.46,s*6.14],.065,.075,'Windshield top border')
+ between(windowFrame,material.trainTrim,[-1.18,1.48,s*6.53],[1.18,1.48,s*6.53],.065,.07,'Windshield cowl')
+ between(windowFrame,material.trainTrim,[-1.29,2.46,s*6.14],[1.29,2.46,s*6.14],.065,.075,'Windshield top border')
  // Working-looking paired black wiper arms set against the sloped glass.
  for(const side of [-1,1]){
   const base=[side*.92,1.53,s*6.48],tip=[side*.82,2.12,s*6.22]
@@ -912,16 +927,16 @@ function endWall(group,side){
 function instrumentMaterial(kind){
  if(typeof document==='undefined')return material.charcoal
  const c=document.createElement('canvas');c.width=640;c.height=300;const ctx=c.getContext('2d');if(!ctx)return material.charcoal
- const draw=(speed=0,current=0,accel=0,phase='ready',doors=0)=>{
+ const draw=(speed=0,current=0,accel=0,phase='ready',doors=0,quick=false)=>{
  ctx.fillStyle='#0b1b24';ctx.fillRect(0,0,640,300);ctx.strokeStyle='#476779';ctx.lineWidth=3;ctx.strokeRect(9,9,622,282)
  const label=(str,x,y,size=22,col='#a3c5cc')=>{ctx.fillStyle=col;ctx.font='600 '+size+'px Arial';ctx.fillText(str,x,y)}
  const status=phase==='aligning'?'ALIGNING':phase==='stationStop'?'STOPPED':doors>.01?'DOORS OPEN':phase==='moving'?'DRIVING':'READY'
  if(kind===0){
   label('SPEED',28,44,24,'#a3c5cc')
   ctx.lineWidth=13;ctx.strokeStyle='#2b4858';ctx.beginPath();ctx.arc(146,187,98,Math.PI*1.05,Math.PI*1.95);ctx.stroke()
-  const a=Math.PI*(1.05+.9*THREE.MathUtils.clamp(speed/90,0,1));ctx.strokeStyle='#6ce6bd';ctx.beginPath();ctx.arc(146,187,98,Math.PI*1.05,a);ctx.stroke()
+  const a=Math.PI*(1.05+.9*THREE.MathUtils.clamp(speed/(quick?144:90),0,1));ctx.strokeStyle='#6ce6bd';ctx.beginPath();ctx.arc(146,187,98,Math.PI*1.05,a);ctx.stroke()
   label(String(speed).padStart(2,'0'),speed>99?79:102,174,67,'#f1fbfd');label('km/h',113,221,23,'#a3c5cc')
-  label('PURI METRO',315,74,31,'#f1fbfd');label(status,315,130,28,doors>.01?'#ffcf85':'#8ee5bc');label('LIMIT 90 km/h',315,194,25);label('DRIVE / LINE 01',315,248,21)
+  label('PURI METRO',315,74,31,'#f1fbfd');label(status,315,130,28,doors>.01?'#ffcf85':'#8ee5bc');label(quick?'LIMIT 144 km/h':'LIMIT 90 km/h',315,194,25);label('DRIVE / LINE 01',315,248,21)
  }else if(kind===1){
   label('ROUTE 01',28,44,25,'#a3c5cc')
   label(METRO_STATIONS[current]?.name??'Saffix Tower',28,97,33,'#f1fbfd')
@@ -930,16 +945,16 @@ function instrumentMaterial(kind){
   label('TRACK 01',28,235,23);label(status,335,235,25,'#87e5b5')
  }else{
   label('TRACTION / BRAKE',28,45,28,'#f1fbfd')
-  const values=[Math.max(0,Math.min(1,accel)),Math.max(0,Math.min(1,-accel/1.35)),Math.max(0,Math.min(1,doors))]
+  const values=[Math.max(0,Math.min(1,accel/(quick?3.2:1))),Math.max(0,Math.min(1,-accel/(quick?4.2:1.35))),Math.max(0,Math.min(1,doors))]
   for(let i=0;i<3;i++){const z=80+i*63;ctx.fillStyle='#2b4858';ctx.fillRect(207,z,375,32);ctx.fillStyle=['#75e0b5','#ffbc77','#85bdc7'][i];ctx.fillRect(207,z,375*values[i],32);label(['POWER','BRAKE','DOORS'][i],28,z+26,23);label(Math.round(values[i]*100)+'%',525,z+25,22,'#f1fbfd')}
  }
  }
  draw()
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})
  let last=''
- m.userData.updateMetroInstrument=(speed,station,acceleration=0,phase='ready',doors=0)=>{
-  const a=Math.round(acceleration*10)/10,d=Math.round(doors*10)/10,k=[speed,station,a,phase,d].join(':')
-  if(k!==last){last=k;draw(speed,station,a,phase,d);t.needsUpdate=true}
+ m.userData.updateMetroInstrument=(speed,station,acceleration=0,phase='ready',doors=0,quick=false)=>{
+  const a=Math.round(acceleration*10)/10,d=Math.round(doors*10)/10,k=[speed,station,a,phase,d,quick].join(':')
+  if(k!==last){last=k;draw(speed,station,a,phase,d,quick);t.needsUpdate=true}
  }
  return m
 }
@@ -1070,6 +1085,7 @@ function makeCarriage(parent,index,offset){
  const m=signMat('PURI METRO','Saffix City Line')
  for(const side of [-1,1])sign(body,m,side*1.489,1.27,3.6,2.05,.37,side*Math.PI/2,'Train exterior line emblem')
  raiseMetroCoach(body)
+ const windowFrame=body.getObjectByName('Connected cockpit window frame');if(windowFrame)batchStatic(windowFrame,2)
  // Keep the driver cockpit ergonomics intact as the longer shell grows.
  const cabinRoot=new THREE.Group();cabinRoot.name='Human-scale driver cockpit';if(index===2)body.add(cabinRoot)
  cabinRoot.position.z=4.16*(1-1/METRO_COACH_LENGTH_SCALE);cabinRoot.scale.z=1/METRO_COACH_LENGTH_SCALE
@@ -1097,7 +1113,7 @@ export function makeTrain(parent,pointAt=metroPoint){
   }
   boardingAnchor.position.x=(state.doorSide??1)*(METRO_TRAIN_HALF_WIDTH-.08)
   pilot.lever.rotation.x=-Math.min(.37,Math.abs(state.speed??0)*.035)
-  for(const m of pilot.displays)m.userData.updateMetroInstrument?.(Math.round(Math.abs(state.speed??0)*3.6),Math.max(0,state.station>=0?state.station:state.target??0),state.acceleration??0,state.phase??'ready',state.doors??0)
+  for(const m of pilot.displays)m.userData.updateMetroInstrument?.(Math.round(Math.abs(state.speed??0)*3.6),Math.max(0,state.station>=0?state.station:state.target??0),state.acceleration??0,state.phase??'ready',state.doors??0,Boolean(state.quickDriver))
   root.updateMatrixWorld(true)
  }
  function release(){

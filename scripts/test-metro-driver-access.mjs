@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {DRIVER_BOARD_POINT} from '../src/three-world/metroDriverBay.js'
 import {transportCameraLook} from '../src/three-world/cameraRig.js'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {newJourney, liftAction, beginLift, ROOF_HEIGHT, CAB_MARKER} from '../src/three-world/towerJourney.js'
@@ -25,7 +26,12 @@ t.requestMetroDrive();assert.equal(ui.driveRequested,false,'explicit cancel')
 t.requestMetroDrive()
 for(let i=0;i<8;i++)step()
 assert(goal,'authorized driver route after real gate opens')
-player.x=goal[0];player.z=goal[1];step();step()
+// Cancel guided path, walk near a different coach, then tap Drive once.
+t.requestMetroDrive();assert.equal(ui.driveRequested,false)
+player.set(DRIVER_BOARD_POINT.x+.9,ROOF_HEIGHT,DRIVER_BOARD_POINT.z+13)
+step();assert(ui.canDrive,'direct drive action is available along the parked train')
+t.requestMetroDrive();assert.equal(goal,null,'nearby tap does not queue a walk')
+assert.equal(ui.stage,'closing','entry immediately starts the quick door-close cycle')
 assert.equal(ui.role,'driver');assert.equal(t.zone,'train');assert(ui.interiorView)
 const cockpit=t.cameraPose(0,0)
 assert(cockpit.hideAvatar&&cockpit.position.every(Number.isFinite))
@@ -62,37 +68,24 @@ for(let cycle=0;cycle<3;cycle++){
 }
 
 
-assert.equal(ui.doorsOpen,true)
-assert.equal(ui.doorHint,0,'no unsolicited hint')
+// It is already in the cockpit and the door-close interlock completes
+// automatically. Throttle must be explicit, and cannot move open doors.
+assert.equal(ui.doorsOpen,false)
+assert.equal(ui.speed,0,'no automatic driving')
 step({...idle,throttle:1})
-const firstHint=ui.doorHint;assert(firstHint>0,'attempt shows close-door hint')
-for(let i=0;i<12;i++)step({...idle,throttle:1})
-assert.equal(ui.speed,0,'door interlock')
-assert.equal(ui.doorHint,0,'hint expires even while throttle held')
-step();step({...idle,throttle:1})
-assert(ui.doorHint>firstHint,'a fresh throttle press retriggers the one-line hint')
-assert.equal(ui.speed,0)
-
-t.metroDoors()
-assert.equal(ui.doorHint,0,'closing clears hint immediately')
-for(let i=0;i<55;i++)step({...idle,throttle:1})
-for(let i=0;i<172&&ui.speed<=20;i++)step({...idle,throttle:1})
-assert(ui.speed>20,'manual traction accelerates after the clear-track merge')
+for(let i=0;i<240&&ui.speed<=25;i++)step({...idle,throttle:1})
+assert(ui.speed>25,'manual traction accelerates after the clear-track merge')
 const accelerated=ui.speed
-for(let i=0;i<80;i++)step({...idle,brake:1})
-assert(ui.speed<accelerated,'manual braking works')
-assert.equal(ui.canExit,false,'not at platform')
-for(let i=0;i<850;i++){step({...idle,throttle:1});if(ui.stage==='stationStop')break}
-assert.equal(ui.stage,'stationStop','manual driver reaches Puri at the stop marker')
-assert.equal(ui.stopName,'Puri Golden Beach');assert.equal(ui.speed,0);assert(!ui.doorsOpen);assert(ui.canDoor)
-step();step({...idle,throttle:1});assert.equal(ui.doorHintText,'Please open the doors')
-t.metroDoors()
-for(let i=0;i<10;i++){step();if(ui.doorsOpen)break}
-assert(ui.canExit,'exit available when doors opened');assert(ui.doorWaitSeconds>0);assert.equal(ui.canDoor,false)
+for(let i=0;i<24;i++)step({...idle,brake:1})
+assert(ui.speed<accelerated,'fast manual braking works')
+assert(!ui.canExit,'no exit between stations')
+for(let i=0;i<850&&ui.stage!=='dwelling';i++)step({...idle,throttle:1})
+assert.equal(ui.stage,'dwelling','private train automatically stops and opens doors at Puri')
+assert.equal(ui.stopName,'Puri Golden Beach');assert.equal(ui.speed,0);assert(ui.doorsOpen&&ui.canExit)
 t.metroExit()
 assert.equal(ui.stationId,'coastal')
 assert.equal(ui.driveAvailable,false,'driving can only begin at own tower')
 t.requestMetroDrive()
 assert.equal(t.zone,'platform')
 t.release()
-console.log('Roof lift proximity, always-visible tower drive action, walk-to-board, cancellation, default cockpit, traction, braking, station exit and tower-only permission PASS')
+console.log('Roof lift proximity, guided approach, broad nearby one-tap drive, cancellation, default cockpit, fast traction and braking, automatic aligned doors, station exit and tower-only permission PASS')
