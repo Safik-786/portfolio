@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {metroAccessContains} from '../src/three-world/metroAccess.js'
+import {LANDMARK_RAIL_OPENINGS,landmarkRailOpening} from '../src/three-world/landmarkRoads.js'
 import {makeGuardrailLayout,makeGuardrails} from '../src/three-world/guardrails.js'
 import {CITY_STREETS,ROAD_HALF,SIDEWALK,BEACH_ROAD_Z,CROSS_X,roadPoint,roadClearance,ROAD_LENGTH,STREET_HALF} from '../src/three-world/roadLayout.js'
 
@@ -29,7 +30,7 @@ for(const r of CITY_STREETS){
  let found=0,total=0
  for(let k=1;k<40;k++)for(const s of [-1,1]){
   const x=r.x0+dx*k/40+s*dz/l*(STREET_HALF+SIDEWALK),z=r.z0+dz*k/40-s*dx/l*(STREET_HALF+SIDEWALK)
-  if(Math.abs(roadClearance(x,z))>.01||metroAccessContains(x,z,1.7))continue
+  if(Math.abs(roadClearance(x,z))>.01||metroAccessContains(x,z,1.7)||landmarkRailOpening(x,z,2))continue
   total++;if(contains(x,z,.25))found++
  }
  assert.ok(found>=total*.67,`street rail coverage ${found}/${total}`)
@@ -37,6 +38,14 @@ for(const r of CITY_STREETS){
 // 2.2m clear pedestrian crossing; no fence through the parking lot.
 for(let x=CROSS_X-1.1;x<=CROSS_X+1.1;x+=.2)for(let z=BEACH_ROAD_Z-12;z<=BEACH_ROAD_Z+12;z+=.2)assert.ok(!contains(x,z,.25),'zebra crossing blocked')
 for(let x=20;x<48;x+=.5)for(let z=42;z<60;z+=.5)assert.ok(!contains(x,z,.25),'parking access blocked')
+// Each public opening is fully clear across the entire frontage,
+// including collision end caps, not just the path centre.
+for(const p of LANDMARK_RAIL_OPENINGS){
+ for(let dx=-p.radius;dx<=p.radius;dx+=.5)for(let dz=-p.radius;dz<=p.radius;dz+=.5){
+  if(Math.hypot(dx,dz)>p.radius)continue
+  assert(!contains(p.x+dx,p.z+dz,.25),p.id+' landmark frontage blocked')
+ }
+}
 const root=new THREE.Group(),rails=makeGuardrails(root,(x,z)=>Math.sin(x*.01)*.1+Math.cos(z*.01)*.1)
 const meshes=rails.group.children.filter(m=>!m.isInstancedMesh),vertices=meshes.reduce((s,m)=>s+m.geometry.attributes.position.count,0),tris=meshes.reduce((s,m)=>s+m.geometry.index.count/3,0)
 assert.ok(meshes.length>10&&meshes.length<200,'bounded frustum-cullable tiles')
