@@ -5,7 +5,7 @@ export const AIRPORT_BOUNDS={minX:-910,maxX:-735,minZ:-1090,maxZ:-470}
 export const RUNWAY={x:-850,minZ:-1060,maxZ:-500,halfWidth:14,y:AIRPORT_Y,width:28,length:560}
 export const AIRPORT_HOME={x:-850,z:-535,heading:Math.PI}
 export const AIRPORT_TERMINAL={x:-796,z:-540,w:44,d:28}
-export const AIRPORT_STATION={x:-752,z:-540,spawn:[-760.5,-520]}
+export const AIRPORT_STATION={x:-769,z:-540,spawn:[-760.5,-520]}
 export const AIRPORT_HANGAR={x:-795,z:-600,w:40,d:34}
 const between=(v,a,b,r=0)=>v>=a+r&&v<=b-r
 export function airportReserved(x,z,margin=0){

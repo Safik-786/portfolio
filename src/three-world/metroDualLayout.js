@@ -1,8 +1,8 @@
 // Development module for the real island-platform service. Track A uses
 // the existing geographic loop; Track B has its own measured, reverse
 // offset alignment. Both have actual platform-aligned station positions.
-import {METRO_STATIONS,METRO_ROUTE_SAMPLES,METRO_LENGTH,metroPoint,stationPoint} from './metroLayout.js'
-const OFFSET=9.04
+import {METRO_STATIONS,METRO_ROUTE_SAMPLES,METRO_LENGTH,METRO_TRACK_SEPARATION,metroPoint,stationPoint} from './metroLayout.js'
+const OFFSET=METRO_TRACK_SEPARATION
 export const DUAL_TRACK_SEPARATION=OFFSET
 export const DUAL_STATIONS=METRO_STATIONS.map(st=>({...st,side:1}))
 const wrap=(x,l)=>((x%l)+l)%l

@@ -1,7 +1,7 @@
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {METRO_STATIONS,METRO_LENGTH,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
+import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
@@ -111,19 +111,21 @@ function makeTrack(root,heightAt){
   append(kind,m,cube,center.x,center.y,center.z,q,v(w,h,len+overlap))
  }
  const n=Math.ceil(METRO_LENGTH/3.0)
+ for(const offset of [0,METRO_TRACK_SEPARATION]){
  for(let i=0;i<n;i++){
-  const d0=i*METRO_LENGTH/n,d1=(i+1)*METRO_LENGTH/n,a=metroPoint(d0),b=metroPoint(d1)
+  const d0=i*METRO_LENGTH/n,d1=(i+1)*METRO_LENGTH/n,a=metroPoint(d0,offset),b=metroPoint(d1,offset)
   segment('Precast viaduct deck',material.concrete,a,b,3.96,.42,-.52)
   segment('Viaduct central box girder',material.pier,a,b,1.58,.72,-1.04)
   for(const side of [-1,1]){
-   const p=metroPoint(d0,side*.718),q=metroPoint(d1,side*.718)
+   const p=metroPoint(d0,offset+side*.718),q=metroPoint(d1,offset+side*.718)
    segment('Continuous polished rail head',material.rail,p,q,.082,.12,-.06)
    segment('Steel rail flange',material.rail,p,q,.145,.042,-.137)
-   const s0=metroPoint(d0,side*1.82),s1=metroPoint(d1,side*1.82)
+   const s0=metroPoint(d0,offset+side*1.82),s1=metroPoint(d1,offset+side*1.82)
    segment('Guideway raised outer kerb',material.base,s0,s1,.11,.14,-.25)
   }
  }
- for(let d=0;d<METRO_LENGTH;d+=1.72){const p=metroPoint(d),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??0),p.heading,0,'YXZ'));append('Rail sleepers',material.tie,cube,p.x,p.y-.201,p.z,q,v(2.57,.12,.20))}
+ for(let d=0;d<METRO_LENGTH;d+=1.72){const p=metroPoint(d,offset),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??0),p.heading,0,'YXZ'));append('Rail sleepers',material.tie,cube,p.x,p.y-.201,p.z,q,v(2.57,.12,.20))}
+ }
  // Distribute the reduced piers evenly around the closed route so the
  // seam does not create a noticeably short spacing at the loop closure.
  const pierCount=Math.max(1,Math.round(METRO_LENGTH/METRO_PIER_SPACING))
@@ -132,11 +134,11 @@ function makeTrack(root,heightAt){
   const p=metroPoint(d),top=p.y-1.19,q=new THREE.Quaternion().setFromAxisAngle(v(0,1,0),p.heading)
   const right={x:Math.cos(p.heading),z:-Math.sin(p.heading)}
   const roadside=l=>({x:p.x+right.x*l,z:p.z+right.z*l,l})
-  let supports=[roadside(0)]
+  let supports=[roadside(METRO_TRACK_SEPARATION/2)]
   // Road-crossing portal frames remain outside sidewalks; for a long
   // boulevard alignment, adjust the support along the guideway instead
   // of placing a column on a road or leaving an extra-long visual gap.
-  if(!clearPierGround(p.x,p.z,2.2)){
+  if(!clearPierGround(supports[0].x,supports[0].z,2.2)){
    supports=[]
    for(const side of [-1,1])for(let n=3;n<=30;n+=.5){const a=roadside(n*side);if(clearPierGround(a.x,a.z,2.2)){supports.push(a);break}}
   }
@@ -158,7 +160,7 @@ function makeTrack(root,heightAt){
    append('Circular grounded pier foundation',material.base,cylinder,a.x,ground+.11,a.z,q,v(1.95,.48,1.95))
    pierFootprints.push({x:a.x,z:a.z,r:2.0,d})
   }
-  const min=Math.min(0,...supports.map(a=>a.l)),max=Math.max(0,...supports.map(a=>a.l)),cap=roadside((min+max)/2)
+  const min=Math.min(0,...supports.map(a=>a.l)),max=Math.max(METRO_TRACK_SEPARATION,...supports.map(a=>a.l)),cap=roadside((min+max)/2)
   append('Viaduct pier head / clear portal crosshead',material.concrete,cube,cap.x,top-.02,cap.z,q,v(max-min+3.84,.90,3.48))
  }
  let instances=0
@@ -218,7 +220,7 @@ function ticketMachine(g,x,z,rotation=0){
 function integratedStationBuilding(parent,station,index,heightAt){
  if(index!==4&&index!==6)return null
  const hub=new THREE.Group();hub.name=station.name+' · rail-through station building';hub.userData.groundRects=[];parent.add(hub)
- const innovation=index===4,levels=innovation?9:7,base=5.48,step=3.17,length=innovation?36:42,width=innovation?14.0:16.8,cx=2.0
+ const innovation=index===4,levels=innovation?9:7,base=5.48,step=3.17,length=innovation?36:42,width=innovation?18.6:21.4,cx=4.52
  const facade=innovation?surface(0x46727d,{metalness:.40,roughness:.24}):surface(0x789293,{metalness:.27,roughness:.37})
  const structure=innovation?steel(0xb7c5c7,{metalness:.51,roughness:.31}):surface(0xc6bca5,{roughness:.58})
  const dark=innovation?surface(0x1a373f,{metalness:.30,roughness:.41}):surface(0x574e42,{roughness:.55})
@@ -235,7 +237,7 @@ function integratedStationBuilding(parent,station,index,heightAt){
  // building envelope around the wide open rail/platform tunnel. The
  // lift-side wing stops before the street-to-lift door corridor.
  const wings=[{a:xLeft,b:-2.58,spans:[[-length/2,length/2]]},
-  {a:METRO_PLATFORM_OUTER+.20,b:xRight,spans:[[-length/2,Math.min(length/2,METRO_LIFT_OFFSET-3.4)]]}]
+  {a:METRO_TRACK_SEPARATION+2.6,b:xRight,spans:[[-length/2,Math.min(length/2,METRO_LIFT_OFFSET-3.4)]]}]
  for(const {a,b,spans} of wings){
   if(b-a<.40)continue
   for(const [z0,z1] of spans){
@@ -325,7 +327,7 @@ function makeStation(parent,station,index,heightAt){
  for(let z=-half+1;z<half;z+=2.4)box(g,material.brushed,edge+.265,.013,z,.14,.018,.068,'Tactile warning studs')
  // Elegant glass platform screen; three paired doors align exactly with
  // the articulated train carriage centres, including the principal zone.
- const doors=[]
+ const doors=[],reverseDoors=[]
  const doorCenters=CAR_OFFSETS.filter(z=>Math.abs(z)<half-2)
  let z0=-half
  for(const center of doorCenters){
@@ -334,6 +336,14 @@ function makeStation(parent,station,index,heightAt){
   platformScreenDoors(g,center,doors);z0=center+SCREEN_DOOR_WIDTH/2
  }
  if(z0<half)screenSpan(g,edge,z0,half)
+ // The second track's three matching door openings face the island.
+ const opposite=new THREE.Group();opposite.name='Track 2 island platform safety screen';opposite.position.x=METRO_TRACK_SEPARATION;opposite.scale.set(-1,1,-1);g.add(opposite)
+ let reverseStart=-half
+ for(const center of doorCenters){const end=center-SCREEN_DOOR_WIDTH/2;if(end>reverseStart+.08)screenSpan(opposite,edge,reverseStart,end);platformScreenDoors(opposite,center,reverseDoors);reverseStart=center+SCREEN_DOOR_WIDTH/2}
+ if(reverseStart<half)screenSpan(opposite,edge,reverseStart,half)
+ box(g,material.line,out-.26,.006,0,.22,.012,METRO_PLATFORM_LENGTH,'Track 2 tactile boarding line')
+ for(let z=-half+1;z<half;z+=2.4)box(g,material.brushed,out-.265,.013,z,.14,.018,.068,'Track 2 tactile warning studs')
+
  // Track-level stopping stripe at the leading nose, plus a visible STOP
  // plate just outside the train envelope. No new walking/rail collider.
  const stopMarker=new THREE.Group();stopMarker.name='Exact metro front stop marker';stopMarker.position.z=METRO_STOP_MARK_OFFSET;g.add(stopMarker)
@@ -344,7 +354,7 @@ function makeStation(parent,station,index,heightAt){
 
  // Outer glazed barrier, with the tower-side connector opening left clear.
  const outerSpans=index===0?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
- for(const [a,b] of outerSpans)if(b-a>.05)outerBarrier(g,out,a,b)
+ for(const [a,b] of [[-half,half]])outerBarrier(g,METRO_TRACK_SEPARATION+2.46,a,b)
  for(const side of [-1,1]){
   const z=side*half
   box(g,material.bronze,xMid,.73,z,out-edge,.095,.07,'Platform end rail')
@@ -353,11 +363,11 @@ function makeStation(parent,station,index,heightAt){
  // Structural steel portal frames are fixed to a continuous deck edge;
  // no track-side post ends in empty air. The maintenance ledge is outside
  // the train envelope, connected down to the viaduct by transverse beams.
- const roofY=4.45,leftPost=-2.18,rightPost=out-.17
+ const roofY=4.45,leftPost=-2.18,rightPost=METRO_TRACK_SEPARATION+2.18
  const frame=new THREE.Group();frame.name='Connected stainless station structural frame';g.add(frame)
- box(frame,material.stationSteel,-2.21,-.30,0,1.03,.36,METRO_PLATFORM_LENGTH+.25,'Trackside continuous cantilever maintenance deck')
+ for(const x of [-2.21,METRO_TRACK_SEPARATION+2.21])box(frame,material.stationSteel,x,-.30,0,1.03,.36,METRO_PLATFORM_LENGTH+.25,'Trackside continuous cantilever maintenance deck')
  box(frame,material.stationDark,-2.21,-.64,0,.68,.68,METRO_PLATFORM_LENGTH+.25,'Continuous trackside steel edge girder')
- for(const [a,b] of outerSpans)box(frame,material.stationDark,rightPost,-.70,(a+b)/2,.40,.68,b-a,'Continuous platform steel edge girder')
+ box(frame,material.stationDark,rightPost,-.70,0,.40,.68,METRO_PLATFORM_LENGTH+.25,'Continuous outer steel edge girder')
  box(frame,material.stationSteel,-2.21,-.098,0,1.02,.05,METRO_PLATFORM_LENGTH+.25,'Trackside stainless base sill')
  const roofEdgeY=roofY-.13
  for(const x of [leftPost,rightPost])box(frame,material.stationSteel,x,roofEdgeY,0,.24,.26,METRO_PLATFORM_LENGTH+.35,'Continuous steel roof eave beam')
@@ -371,17 +381,17 @@ function makeStation(parent,station,index,heightAt){
   box(frame,material.stationDark,rightPost,-1.11,z,.42,.63,.36,'Platform girder connection web')
   for(const x of [leftPost,rightPost]){
    // Preserve the broad existing rooftop and lift openings.
-   if(x===rightPost&&(index===0&&Math.abs(z)<8||Math.abs(z-shaftZ)<shaftDepth+.30))continue
+   // Columns are outboard of both moving trains.
    box(frame,material.stationSteel,x,roofEdgeY/2,z,.23,roofEdgeY,.25,'Grounded steel portal column',true)
    box(frame,material.stationDark,x,.025,z,.40,.09,.39,'Bolted steel column foot plate')
    box(frame,material.stationSteel,x,roofEdgeY-.035,z,.32,.18,.36,'Continuous steel column head connection')
   }
-  const curve=[[leftPost,roofY-.16,z],[-1.75,roofY+.18,z],[.45,roofY+.49,z],[2.7,roofY+.56,z],[5.2,roofY+.43,z],[rightPost,roofY-.13,z]]
+  const curve=[[leftPost,roofY-.16,z],[-1.75,roofY+.18,z],[.45,roofY+.49,z],[2.7,roofY+.56,z],[5.2,roofY+.56,z],[8.5,roofY+.43,z],[rightPost,roofY-.13,z]]
   for(let i=1;i<curve.length;i++)between(frame,material.stationSteel,curve[i-1],curve[i],.15,.17,'Connected stainless canopy rib')
  }
  // Instance the repeated ribs and columns without exceeding the mobile draw budget.
  batchStatic(frame,2)
- const profile=[[-2.24,roofY-.10],[-1.75,roofY+.18],[.45,roofY+.49],[2.7,roofY+.56],[5.2,roofY+.43],[out+.10,roofY-.13]]
+ const profile=[[-2.24,roofY-.10],[-1.75,roofY+.18],[.45,roofY+.49],[2.7,roofY+.56],[5.2,roofY+.56],[8.5,roofY+.43],[rightPost+.06,roofY-.13]]
  const roofPos=[],roofIdx=[]
  for(const z of [-half-.25,half+.25])for(const [x,y] of profile)roofPos.push(x,y,z)
  for(let i=0;i<profile.length-1;i++){const k=i+profile.length;roofIdx.push(i,k,i+1,k,k+1,i+1)}
@@ -407,13 +417,13 @@ function makeStation(parent,station,index,heightAt){
 
  // Use the same panoramic glazed facade at every elevated station.
  // The Saffix Tower rooftop opening is retained for direct lift access.
- for(const [a,b] of outerSpans){
-  const len=b-a,n=Math.max(1,Math.ceil(len/3.6))
-  for(const y of [.055,1.70,4.27])box(g,material.stationSteel,out,y,(a+b)/2,.095,.095,len,'Connected facade horizontal steel rail')
-  box(g,material.stationSteel,out,2.14,b,.085,4.28,.09,'Facade terminal steel mullion')
+ for(const [a,b] of [[-half,half]]){
+  const facadeX=rightPost+.28;const len=b-a,n=Math.max(1,Math.ceil(len/3.6))
+  for(const y of [.055,1.70,4.27])box(g,material.stationSteel,facadeX,y,(a+b)/2,.095,.095,len,'Connected facade horizontal steel rail')
+  box(g,material.stationSteel,facadeX,2.14,b,.085,4.28,.09,'Facade terminal steel mullion')
   for(let i=0;i<n;i++){const width=len/n,z=a+(i+.5)*width
-   box(g,material.platformGlass,out,3.0,z,.045,2.56,width-.07,'Panoramic station facade glazing')
-   box(g,material.stationSteel,out,3.0,z-width/2,.085,2.64,.08,'Station facade steel mullion')
+   box(g,material.platformGlass,facadeX,3.0,z,.045,2.56,width-.07,'Panoramic station facade glazing')
+   box(g,material.stationSteel,facadeX,3.0,z-width/2,.085,2.64,.08,'Station facade steel mullion')
   }
  }
  for(const x of [edge+.4,4.35,out-.5])box(g,material.lamp,x,roofY-.07,0,.045,.035,METRO_PLATFORM_LENGTH-.85,'Continuous warm ceiling lighting')
@@ -425,6 +435,8 @@ function makeStation(parent,station,index,heightAt){
   box(g,material.slab,1.98,2.14,z,.35,4.28,.48,'Rail portal right jamb',true)
   box(g,material.slab,-.20,4.27,z,4.68,.35,.55,'Open train clearance portal',true)
   box(g,material.stationSteel,-.20,4.08,z+s*.28,4.35,.045,.075,'Portal steel reveal')
+  for(const x of [METRO_TRACK_SEPARATION-1.98,METRO_TRACK_SEPARATION+2.34])box(g,material.slab,x,2.14,z,.35,4.28,.48,'Track 2 open portal jamb')
+  box(g,material.slab,METRO_TRACK_SEPARATION+.20,4.27,z,4.68,.35,.55,'Track 2 open train clearance portal')
  }
  // A station building with luxury upholstered seating and visible ticket
  // infrastructure, leaving the central route wide enough for players.
@@ -604,9 +616,9 @@ function makeStation(parent,station,index,heightAt){
  setLift(1,0)
  const building=integratedStationBuilding(g,station,index,heightAt)
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
- for(const d of [...doors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
- function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(amount,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
+ for(const d of [...doors,...reverseDoors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
+ function setScreen(amount,track2=0){for(const [list,value] of [[doors,amount],[reverseDoors,track2]])for(const d of list)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)}
+ return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))
