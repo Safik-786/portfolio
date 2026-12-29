@@ -13,7 +13,7 @@ const idle={throttle:0,brake:0,steer:0,vertical:0,handbrake:false}
 const step=(dt=.25)=>{time+=dt*1000;t.step(dt,idle,time)}
 t.goMetro();t.goTicketMachine();t.metroTicket('heritage');t.metroGate();t.metroGate();for(let i=0;i<320&&!ui.canBoard;i++)step();assert(ui.canBoard,'public metro reached platform');t.metroBoard('heritage',false);t.afterWalk();assert.equal(t.zone,'train')
 for(let i=0;i<2400;i++){step();if(ui.canExit&&Math.hypot(player.x-TEMPLE_METRO.x,player.z-TEMPLE_METRO.z)<32)break}
-assert.ok(ui.canExit,'metro arrived');t.metroExit();assert.equal(ui.stationId,'heritage');t.goStationLift();for(let i=0;i<8;i++)step();t.metroCallLift();for(let i=0;i<120;i++)step()
+assert.ok(ui.canExit,'metro arrived');t.metroExit();for(let i=0;i<50&&t.zone==='train';i++){t.movePassengerWalk(0,0,.2,0);step(.2)}assert.equal(ui.stationId,'heritage');t.goStationLift();for(let i=0;i<8;i++)step();t.metroCallLift();for(let i=0;i<120;i++)step()
 t.metroEnterLift();for(let i=0;i<4;i++)step();t.metroTravelLift('street');for(let i=0;i<140;i++){step();if(ui.canExitLift)break}
 assert.ok(ui.canExitLift);t.metroLeaveLift();for(let i=0;i<4;i++)step();assert.equal(t.zone,'street')
 t.goTemple();

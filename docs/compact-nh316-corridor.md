@@ -37,3 +37,33 @@ by browsers for native fullscreen and the subsequent orientation lock.
 If the browser does not allow automatic entry after loading, the loading
 screen offers one enter-landscape action; Settings → Landscape On/Off
 persists the player's preference. The lock is always released on exit.
+
+## Free-driving extension and one city map
+
+The original city's swept car-footprint collision and drivetrain also control
+cars on the extended NH and existing destination roads. Both carriageways
+work in both directions; braking can transition to reverse, and planted
+dividers have paved turning gaps. No turnoff confirmation or fixed lane
+progress is required. The same car pose is preserved across the Puri
+boundary when returning, and the original city remains visible within
+the exterior fog range. Geometry still streams to protect mobile performance.
+
+The city map draws the extended road, all existing regional road branches,
+railway and destination markers in the original city's coordinate system.
+It is the same persistent map and destination list everywhere on the road.
+Bidirectional road-graph routing handles missed turns and return journeys.
+
+## Metro passenger and private driving
+
+The automatic service shifts Track 2's docking point so all six boarding
+doors are on the paid side of the moved fare gate, clear of the lift.
+The station still has a real animated ticket barrier before the boarding
+area. The rooftop bridge passes above the fare boundary; its endpoint
+remains in the unpaid concourse.
+
+Passengers begin inside a clear vestibule, never get trapped by closing
+doors, and can walk through all three coaches, select all 42 seats and
+stand again. The cabin camera has character, exterior and eye-level views.
+While driving the private metro, Track 1 is exclusively reserved for it.
+Public operation continues on Track 2, and Track 1 resumes its normal
+timetable when the private consist returns to the Saffix Tower bay.

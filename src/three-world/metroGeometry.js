@@ -1,7 +1,7 @@
 import {islandClearance} from './highwayJunctionLayout.js'
 import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
 import {makeDriverBay,metroDriverPoint} from './metroDriverBay.js'
-import {DUAL_TRACKS} from './metroDualLayout.js'
+import {DUAL_TRACKS,TRACK2_STOP_ALONG} from './metroDualLayout.js'
 import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
@@ -10,7 +10,7 @@ import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
-import {FARE_GATE_Z,FARE_GATE_LEFT,FARE_GATE_RIGHT,FARE_GATE_CENTER,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS} from './metroFareGate.js'
+import {FARE_GATE_Z,FARE_GATE_LEFT,FARE_GATE_RIGHT,FARE_GATE_CENTER,FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS,PLATFORM_WAITING_OFFSETS} from './metroFareGate.js'
 const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&islandClearance(x,z)>r&&!metroAccessContains(x,z,r)
 
 export const METRO_TRAIN_HALF_WIDTH=1.48
@@ -373,7 +373,7 @@ function makeStation(parent,station,index,heightAt){
  // The second track's three matching door openings face the island.
  const opposite=new THREE.Group();opposite.name='Track 2 island platform safety screen';opposite.position.x=METRO_TRACK_SEPARATION;opposite.scale.set(-1,1,-1);g.add(opposite)
  let reverseStart=-half
- for(const center of doorCenters){const end=center-SCREEN_DOOR_WIDTH/2;if(end>reverseStart+.08)screenSpan(opposite,edge,reverseStart,end);platformScreenDoors(opposite,center,reverseDoors);reverseStart=center+SCREEN_DOOR_WIDTH/2}
+ for(const center of doorCenters.map(z=>z-TRACK2_STOP_ALONG)){const end=center-SCREEN_DOOR_WIDTH/2;if(end>reverseStart+.08)screenSpan(opposite,edge,reverseStart,end);platformScreenDoors(opposite,center,reverseDoors);reverseStart=center+SCREEN_DOOR_WIDTH/2}
  if(reverseStart<half)screenSpan(opposite,edge,reverseStart,half)
  box(g,material.line,out-.26,.006,0,.22,.012,METRO_PLATFORM_LENGTH,'Track 2 tactile boarding line')
  for(let z=-half+1;z<half;z+=2.4)box(g,material.brushed,out-.265,.013,z,.14,.018,.068,'Track 2 tactile warning studs')
@@ -386,6 +386,7 @@ function makeStation(parent,station,index,heightAt){
  box(stopMarker,material.red,edge+.28,2.28,0,.91,.56,.09,'Red station stop board',true)
  const stopFace=sign(stopMarker,signMat('STOP','',null),edge+.28,2.28,-.054,.80,.45,Math.PI,'STOP face');stopFace.scale.x*=station.side
 
+ const reverseStop=stopMarker.clone(true);reverseStop.name='Exact Track 2 front stop marker';reverseStop.position.set(METRO_TRACK_SEPARATION,0,TRACK2_STOP_ALONG-METRO_STOP_MARK_OFFSET);reverseStop.rotation.y=Math.PI;g.add(reverseStop)
  // Outer glazed barrier, with the tower-side connector opening left clear.
  const outerSpans=index===0?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
  for(const [a,b] of [[-half,half]])outerBarrier(g,METRO_TRACK_SEPARATION+2.46,a,b)
@@ -478,7 +479,7 @@ function makeStation(parent,station,index,heightAt){
  // A station building with luxury upholstered seating and visible ticket
  // infrastructure, leaving the central route wide enough for players.
  const waitingSeats=[]
- for(const z of [-27,-15.5,14.5,28]){
+ for(const z of PLATFORM_WAITING_OFFSETS){
   for(const dz of [-.84,0,.84]){const p=stationPoint(station,out-1.08,z+dz),a=stationPoint(station,out-2.10,z+dz),c=stationPoint(station,out-3.1,z+dz+1.1);waitingSeats.push({id:station.id+'-waiting-'+z+'-'+dz,label:'Metro waiting seat',x:p.x,z:p.z,heading:station.heading-station.side*Math.PI/2,approach:[a.x,a.z],camera:[c.x,c.z],work:false,level:.08,floorY:station.y})}
   box(g,material.jade,out-1.08,.45,z,.73,.18,2.60,'Station lounge bench',true)
   box(g,material.leather,out-.72,.82,z,.20,.62,2.65,'Premium upholstered backrest',true)
@@ -489,13 +490,13 @@ function makeStation(parent,station,index,heightAt){
  // automatic glass speed gate. The only entrance to the paid boarding area
  // is the clear central lane, with a physically animated ticket reader.
  const gateZ=FARE_GATE_Z,gateAssembly=new THREE.Group();gateAssembly.name='Animated contactless fare gate';g.add(gateAssembly)
- for(const x of [4.2,6.55]){
+ for(const x of [FARE_GATE_LEFT-.22,FARE_GATE_RIGHT+.22]){
   box(gateAssembly,material.stationSteel,x,.58,gateZ,.40,1.16,1.05,'Grounded stainless fare gate pedestal',true)
   box(gateAssembly,material.trainTrim,x,1.17,gateZ,.36,.07,.80,'Reader housing',true)
   box(gateAssembly,material.trainTrim,x,1.212,gateZ+.24,.22,.012,.25,'Contactless card reader',true)
  }
- const gateLight=box(gateAssembly,material.red,4.2,1.215,gateZ+.26,.17,.015,.12,'Fare reader red / green status')
- for(const [a,b] of [[edge,4.0],[6.75,out]]){
+ const gateLight=box(gateAssembly,material.red,FARE_GATE_LEFT-.22,1.215,gateZ+.26,.17,.015,.12,'Fare reader red / green status')
+ for(const [a,b] of [[edge,FARE_GATE_LEFT-.43],[FARE_GATE_RIGHT+.43,out]]){
   box(gateAssembly,material.platformGlass,(a+b)/2,.70,gateZ,b-a,1.24,.045,'Fixed fare partition safety glazing')
   for(const y of [.09,1.36])box(gateAssembly,material.stationSteel,(a+b)/2,y,gateZ,b-a,.09,.08,'Connected fare partition steel rail')
   for(const x of [a+.033,b-.033])box(gateAssembly,material.stationSteel,x,.70,gateZ,.075,1.4,.08,'Grounded fare partition post')
@@ -670,7 +671,7 @@ function makeStation(parent,station,index,heightAt){
  sign(streetLanding,liftUpMat,shaftX+2.55,2.01,shaftZ+1.22,1.22,.46,Math.PI/2,'Shared street lift directions')
  sign(g,liftDownMat,shaftX-.1,2.90,shaftZ-2.32,2.25,.55,Math.PI,'Shared platform lift directions')
  const boarding=anchor(g,METRO_BOARD_LATERAL,0,METRO_DOOR_OFFSET,'Metro boarding point')
- const access=anchor(g,FARE_GATE_CENTER,0,FARE_GATE_APPROACH,'Station unpaid ticket scanner approach')
+ const access=anchor(g,FARE_GATE_APPROACH_LATERAL,0,FARE_GATE_APPROACH,'Station unpaid ticket scanner approach')
  const topLift=anchor(g,shaftX,0,shaftZ,'Platform lift point')
  const groundLift=anchor(g,METRO_STREET_OFFSET,-travel,shaftZ,'Street entrance point')
  function setLift(fraction=1,amount=0){
@@ -684,7 +685,7 @@ function makeStation(parent,station,index,heightAt){
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
  for(const d of [...doors,...reverseDoors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
  function setScreen(amount,track2=null){for(const [list,value] of [[doors,amount],[reverseDoors,track2]])if(value!==null)for(const d of list)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setReverseScreen:value=>{for(const d of reverseDoors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)},setFareGate,gateAssembly,fareLeaves}
+ return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setReverseScreen:value=>{for(const d of reverseDoors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)},setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))
@@ -776,7 +777,7 @@ function trainDoor(group,side,doors){
  box(group,material.brushed,x-side*.05,METRO_TRAIN_FLOOR-.015,0,.22,.03,DOOR_WIDTH+.10,'Flush boarding threshold')
 }
 function passengerSeat(group,side,z){
- const x=side*1.06
+ const x=side*1.10
  box(group,material.trainSteel,x,1.11,z,.42,.31,.74,'Executive seat stainless pedestal',true)
  box(group,material.trainSeatShell,x,1.34,z,.53,.16,.78,'Executive seat shell',true)
  box(group,material.trainSeat,x-side*.015,1.43,z,.49,.15,.72,'Champagne premium passenger cushion',true)
@@ -796,7 +797,7 @@ function passengerSeat(group,side,z){
 function metroBench(group,side,zValues){
  if(!zValues.length)return []
  const start=zValues[0]-.43,end=zValues.at(-1)+.43,len=end-start
- const profile=[[.73,1.36],[.71,1.40],[.75,1.45],[.82,1.47],[.96,1.45],[1.08,1.45],[1.17,1.49],[1.22,1.59],[1.27,1.75],[1.29,1.87],[1.32,1.91],[1.35,1.88],[1.36,1.77],[1.35,1.58],[1.32,1.42],[1.26,1.35],[.92,1.33],[.78,1.34]]
+ const profile=[[.83,1.36],[.82,1.40],[.84,1.45],[.89,1.47],[.96,1.45],[1.08,1.45],[1.17,1.49],[1.22,1.59],[1.27,1.75],[1.29,1.87],[1.32,1.91],[1.35,1.88],[1.36,1.77],[1.35,1.58],[1.32,1.42],[1.26,1.35],[.97,1.33],[.86,1.34]]
  const pos=[],indices=[],rows=zValues.length*14,N=profile.length
  for(let i=0;i<=rows;i++){
   const t=i/rows,z=start+t*len,center=zValues.reduce((best,q)=>Math.abs(q-z)<Math.abs(best-z)?q:best,zValues[0])
@@ -826,11 +827,11 @@ function metroBench(group,side,zValues){
  // and a second curved member that frames the end of each bench.
  for(const dir of [-1,1]){
   const z=dir<0?start-.040:end+.040
-  const pole=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*.73,.96,z),v(side*.73,1.45,z),v(side*.73,2.13,z),v(side*.79,2.54,z),v(side*.95,2.69,z)]),22,.026,10,false),material.trainChrome);pole.name='Continuous curved stainless standing divider';group.add(pole)
-  const guard=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*1.31,2.51,z),v(side*1.32,1.64,z),v(side*1.26,1.42,z),v(side*.94,1.38,z),v(side*.73,1.47,z)]),18,.022,10,false),material.trainChrome);guard.name='Curved stainless end-seat handrail';group.add(guard)
-  cyl(group,material.trainChrome,side*.73,.966,z,.045,.034,'Divider floor fitting')
+  const pole=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*.85,.96,z),v(side*.85,1.45,z),v(side*.85,2.13,z),v(side*.88,2.54,z),v(side*.95,2.69,z)]),22,.026,10,false),material.trainChrome);pole.name='Continuous curved stainless standing divider';group.add(pole)
+  const guard=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(side*1.31,2.51,z),v(side*1.32,1.64,z),v(side*1.26,1.42,z),v(side*.94,1.38,z),v(side*.85,1.47,z)]),18,.022,10,false),material.trainChrome);guard.name='Curved stainless end-seat handrail';group.add(guard)
+  cyl(group,material.trainChrome,side*.85,.966,z,.045,.034,'Divider floor fitting')
  }
- return zValues.map(z=>({anchor:anchor(group,side*1.06,METRO_TRAIN_FLOOR,z,'Standard metro bench seat location'),heading:-side*Math.PI/2}))
+ return zValues.map(z=>({anchor:anchor(group,side*1.10,METRO_TRAIN_FLOOR,z,'Standard metro bench seat location'),heading:-side*Math.PI/2}))
 }
 function triangularHandle(group,side,z){
  const x=side*.79,y=2.32,r=.092
@@ -919,11 +920,11 @@ function endWall(group,side){
  // Flexible gangway safely connects articulated cars at the inner aisle;
  // no giant wall across the passage.
  for(const x of [-1,1]){
-  box(group,material.trainTrim,x*1.10,1.77,z,.70,1.65,.19,'Carriage gangway side surround',true)
-  box(group,material.rubber,x*.62,1.75,z+side*.10,.095,1.75,.20,'Gangway flexible bellows')
+  box(group,material.trainTrim,x*1.20,1.77,z,.54,1.65,.19,'Carriage gangway side surround',true)
+  box(group,material.rubber,x*.92,1.75,z+side*.10,.095,1.75,.20,'Gangway flexible bellows')
  }
  box(group,material.trainTrim,0,2.69,z,2.75,.29,.22,'Gangway upper header')
- box(group,material.brushed,0,METRO_TRAIN_FLOOR-.065,z,1.2,.13,.20,'Gangway bridge plate')
+ box(group,material.brushed,0,METRO_TRAIN_FLOOR-.065,z,1.76,.13,.34,'Gangway bridge plate')
 }
 function instrumentMaterial(kind){
  if(typeof document==='undefined')return material.charcoal
@@ -1149,7 +1150,7 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
   for(const [rows,model,pool,line] of [[forwardSnapshot,forwardTrain,forwardExteriors,DUAL_TRACKS[0]],[reverseSnapshot,reverseTrain,reverseExteriors,DUAL_TRACKS[1]]]){
    const chosen=rows.find(t=>t.id===selectedId);model.root.visible=!!chosen
    if(chosen)model.update({...chosen,doorSide:1})
-   for(let i=0;i<rows.length;i++){const t=rows[i],clone=pool[i],p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<360);if(clone.root.visible)clone.update({...t,doorSide:1})}
+   for(let i=0;i<pool.length;i++){const t=rows[i],clone=pool[i];if(!t){clone.root.visible=false;continue}const p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<360);if(clone.root.visible)clone.update({...t,doorSide:1})}
   }
   for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i)?.doors??0,r=reverseSnapshot.find(t=>t.station===i)?.doors??0,previous=screenState[i];if(previous[0]!==f){stations[i].setScreen(f);previous[0]=f}if(previous[1]!==r){stations[i].setReverseScreen(r);previous[1]=r}}
   return reverseSnapshot

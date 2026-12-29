@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {BYPASS_ISLAND_CENTER as C,BYPASS_ISLAND_OUTLINE as outline,BYPASS_SLIP_LENGTH,BYPASS_SLIP_HALF,bypassSlipAt,islandClearance} from './highwayJunctionLayout.js'
+import {BYPASS_ISLAND_CENTER as C,BYPASS_ISLAND_OUTLINE as outline,BYPASS_SLIP_LENGTH,BYPASS_SLIP_HALF,bypassSlipAt,islandClearance,CITY_NH_MEDIAN_RANGES} from './highwayJunctionLayout.js'
 
 export function makeHighwayJunction(parent,roadHeight,{asphalt,pavement,ivory,yellow}){
  const root=new THREE.Group();root.name='Puri bypass channelized three-way junction';parent.add(root)
@@ -57,5 +57,16 @@ export function makeHighwayJunction(parent,roadHeight,{asphalt,pavement,ivory,ye
  const foliage=new THREE.InstancedMesh(sphere,bushMat,plants.length),flowers=new THREE.InstancedMesh(sphere,flowerMat,plants.length)
  plants.forEach((p,i)=>{const y=roadHeight(p.x,p.z)+.20;dummy.position.set(p.x,y+.48,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(.9,.62,.88);dummy.updateMatrix();foliage.setMatrixAt(i,dummy.matrix);dummy.position.y=y+.97;dummy.scale.set(.24,.20,.24);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix)})
  foliage.computeBoundingSphere();flowers.computeBoundingSphere();root.add(foliage,flowers)
+ // Same planted divider continues down the city-side four-lane approach.
+ const hedge=[],verts=[],tri=[]
+ for(const [a,b] of CITY_NH_MEDIAN_RANGES){
+  const n=Math.ceil((b-a)/2),start=verts.length/3
+  for(let i=0;i<=n;i++){const z=a+(b-a)*i/n;for(const x of [602-.84,602+.84])verts.push(x,roadHeight(x,z)+.10,z);if(i<n){const j=start+i*2;tri.push(j,j+2,j+1,j+1,j+2,j+3)}}
+  for(let z=a+2;z<b-2;z+=4)hedge.push({x:602,z})
+ }
+ const medianGeo=new THREE.BufferGeometry();medianGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));medianGeo.setIndex(tri);medianGeo.computeVertexNormals()
+ const median=new THREE.Mesh(medianGeo,grass);median.name='City NH316 planted median';root.add(median)
+ const hedges=new THREE.InstancedMesh(sphere,bushMat,hedge.length);hedges.name='Continuous planted divider shrubs'
+ hedge.forEach((p,i)=>{dummy.position.set(p.x,roadHeight(p.x,p.z)+.48,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(.65,.46,.8);dummy.updateMatrix();hedges.setMatrixAt(i,dummy.matrix)});hedges.computeBoundingSphere();root.add(hedges)
  return root
 }

@@ -1,4 +1,4 @@
-import {NH_APPROACH_HALF,BYPASS_SLIP_HALF,slipDistance,islandClearance,junctionReserved,nhApproachClearance} from './highwayJunctionLayout.js'
+import {NH_APPROACH_HALF,BYPASS_SLIP_HALF,slipDistance,islandClearance,junctionReserved,nhApproachClearance,cityMedianClearance} from './highwayJunctionLayout.js'
 import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION} from './regional/regionalGateway.js'
 import {TEMPLE_DROP_OFF,TEMPLE_METRO_DROP_OFF} from './templeSiteLayout.js'
 import {advanceTransmission,driveProfile} from './drivetrain.js'
@@ -64,10 +64,10 @@ export function roadClearance(x,z){
   const outside=Math.hypot(dx,dz),signed=outside>0?outside:-Math.min(x-b[0],b[1]-x,z-b[2],b[3]-z)
   clearance=Math.min(clearance,signed)
  }
- return Math.min(clearance,islandClearance(x,z))
+ return Math.min(clearance,islandClearance(x,z),cityMedianClearance(x,z))
 }
 export function onRoad(x,z,margin=0){return roadClearance(x,z)>=-margin}
-export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)||junctionReserved(x,z,margin)
+export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)||junctionReserved(x,z,margin)||cityMedianClearance(x,z)<=margin
 export function boardwalkX(z,dockStart){
  const t=clamp((z-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK))/(dockStart-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK)),0,1)
  return CROSS_X+3.6*Math.sin(Math.PI*t)*Math.sin(2*Math.PI*t)
@@ -118,16 +118,16 @@ export function nearestCar(cars,x,z){
 }
 const ROAD_TOLERANCE=.018,VEHICLE_GAP=.07,SWEEP_STEP=.28
 const dot=(ax,az,bx,bz)=>ax*bx+az*bz
-function roadNormal(px,pz,fallbackX,fallbackZ){
+function roadNormal(px,pz,fallbackX,fallbackZ,clearanceAt=roadClearance){
  const h=.13
- let nx=roadClearance(px+h,pz)-roadClearance(px-h,pz),nz=roadClearance(px,pz+h)-roadClearance(px,pz-h)
+ let nx=clearanceAt(px+h,pz)-clearanceAt(px-h,pz),nz=clearanceAt(px,pz+h)-clearanceAt(px,pz-h)
  let n=Math.hypot(nx,nz)
  if(n<1e-7){
   // At a seam between road reservations, the signed clearance gradient can
   // cancel. Pick the strongest local inward direction before falling back.
-  let best=roadClearance(px,pz)
+  let best=clearanceAt(px,pz)
   for(let i=0;i<8;i++){
-   const a=i*Math.PI/4,x=Math.cos(a),z=Math.sin(a),clearance=roadClearance(px+x*h,pz+z*h)
+   const a=i*Math.PI/4,x=Math.cos(a),z=Math.sin(a),clearance=clearanceAt(px+x*h,pz+z*h)
    if(clearance>best){best=clearance;nx=x;nz=z}
   }
   n=Math.hypot(nx,nz)
@@ -162,14 +162,15 @@ function vehicleContact(x,z,heading,w,l,other){
 // concave sidewalk reservations. All samples stay on the drivable surface.
 export function driveContact(x,z,heading,cars=[],self=null){
  const c=Math.cos(heading),s=Math.sin(heading),w=self?.halfWidth??.99,l=self?.halfLength??2.17
+ const clearanceAt=self?.roadClearance??roadClearance
  let worst=null
  const count=Math.max(4,Math.ceil(2*l/.87))
  for(const lx of [-w,0,w])for(let i=0;i<=count;i++){
   const lz=-l+2*l*i/count
-  const px=x+c*lx+s*lz,pz=z-s*lx+c*lz,clearance=roadClearance(px,pz)+ROAD_TOLERANCE
+  const px=x+c*lx+s*lz,pz=z-s*lx+c*lz,clearance=clearanceAt(px,pz)+ROAD_TOLERANCE
   if(clearance<0&&(!worst||-clearance>worst.depth))worst={kind:'road',depth:-clearance,pointX:px,pointZ:pz,localX:lx,localZ:lz}
  }
- if(worst){const [nx,nz]=roadNormal(worst.pointX,worst.pointZ,x-worst.pointX,z-worst.pointZ);return {...worst,normalX:nx,normalZ:nz}}
+ if(worst){const [nx,nz]=roadNormal(worst.pointX,worst.pointZ,x-worst.pointX,z-worst.pointZ,clearanceAt);return {...worst,normalX:nx,normalZ:nz}}
  for(const car of cars)if(car!==self){
   const contact=vehicleContact(x,z,heading,w,l,car)
   if(contact&&(!worst||contact.depth>worst.depth))worst=contact

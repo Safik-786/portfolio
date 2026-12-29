@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeMetro,METRO_TRAIN_HALF_WIDTH} from '../src/three-world/metroGeometry.js'
 import {METRO_STATIONS,stationPoint,METRO_TRACK_SEPARATION} from '../src/three-world/metroLayout.js'
-import {DUAL_TRACKS} from '../src/three-world/metroDualLayout.js'
+import {DUAL_TRACKS,TRACK2_STOP_ALONG} from '../src/three-world/metroDualLayout.js'
 const root=new THREE.Group(),metro=makeMetro(root,{terrainHeight:()=>0})
 root.updateMatrixWorld(true)
 for(const st of metro.stations){
@@ -17,7 +17,7 @@ for(const st of metro.stations){
  for(const d of st.reverseDoors)assert(Math.abs(d.panel.position.z-d.z)>1,'real second side doors slide')
  st.setScreen(1,0)
  for(const d of st.reverseDoors)assert.equal(d.panel.position.z,d.z,'second side independently interlocked')
- const station=DUAL_TRACKS[1].stations.find(t=>t.id===s.id),p=DUAL_TRACKS[1].point(station.distance-6),b=stationPoint(s,METRO_TRACK_SEPARATION,6)
+ const station=DUAL_TRACKS[1].stations.find(t=>t.id===s.id),p=DUAL_TRACKS[1].point(station.distance-6),b=stationPoint(s,METRO_TRACK_SEPARATION,TRACK2_STOP_ALONG+6)
  assert(Math.hypot(p.x-b.x,p.z-b.z)<.02,'track2 middle carriage aligns with island gate')
  const [p0,p1]=[2.24,METRO_TRACK_SEPARATION-2.24].map(x=>stationPoint(s,x,-10))
  for(const p of [p0,p1]){

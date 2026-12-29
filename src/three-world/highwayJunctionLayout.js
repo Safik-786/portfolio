@@ -42,3 +42,13 @@ export function nhApproachClearance(x,z,sidewalk=0){
  if(z>J.z+15||z<G.z-30||Math.abs(x-G.x)>25)return -Infinity
  return NH_APPROACH_HALF+sidewalk-distanceToSegment(x,z,{x:G.x,z:G.z-5},J)
 }
+
+// The original city-side NH approach also has a planted center divider.
+// Wide breaks align with the bypass merger and vehicle turnaround areas.
+export const CITY_NH_MEDIAN_RANGES=Object.freeze([[-1308,-1190],[-1156,-1050],[-1016,-920],[-886,-852]])
+export function cityMedianClearance(x,z){
+ if(Math.abs(x-G.x)>5||z>-840||z<-1320)return Infinity
+ let distance=Infinity
+ for(const [a,b] of CITY_NH_MEDIAN_RANGES){const qx=Math.abs(x-G.x)-.84,qz=Math.max(a-z,z-b);const signed=Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0);distance=Math.min(distance,signed)}
+ return distance
+}

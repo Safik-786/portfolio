@@ -1,3 +1,5 @@
+import ConnectedCityRoads,{connectedRoutePath,regionalMapPoint} from './ConnectedCityRoads.jsx'
+import {planOpenRoadGuide,openRoadTarget} from './regional/openRoadNavigation.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
 import {useState,useMemo,useRef} from 'react'
 import {planDrivingRoute,routeSvgPath,followDrivingRoute} from './cityDirections.js'
@@ -16,19 +18,21 @@ const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join
 const highwayOutline=highwayMapSegment(0,HIGHWAY_LENGTH).map(odishaToPuri).map(p=>p.x+','+p.z).join(' ')
 const railOutline=METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(p=>p.x+','+p.z).join(' ')
 const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat().filter(({x,z})=>!districtReserved(x+30,z+23,38))
-export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road"}){
+export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null}){
  const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null)
  const destination=selectedDestination===undefined?localDestination:selectedDestination,setDestination=onDestination??setLocalDestination
- const x=location.x??0,z=location.z??30,heading=location.heading??0
- const routeX=Math.round(x/8)*8,routeZ=Math.round(z/8)*8
+ const p=regionalPosition?odishaToPuri(regionalPosition):location,x=p.x??0,z=p.z??30,heading=p.heading??0
+ const routeX=regionalPosition?PURI_HIGHWAY_GATE.x:Math.round(x/8)*8,routeZ=regionalPosition?PURI_HIGHWAY_GATE.z:Math.round(z/8)*8
+ const rx=regionalPosition?Math.round(regionalPosition.x/12)*12:null,rz=regionalPosition?Math.round(regionalPosition.z/12)*12:null
  const route=useMemo(()=>{
-  if(!destination){routeCache.current=null;return null}
+  if(!destination||regionalPosition&&destination.regionalId){routeCache.current=null;return null}
   const origin={x:routeX,z:routeZ},cached=routeCache.current
   if(cached?.destination.id===destination.id){const remaining=followDrivingRoute(origin,cached);if(remaining)return remaining}
   const next=planDrivingRoute(origin,destination);routeCache.current=next;return next
- },[destination,routeX,routeZ])
- const width=LOCAL_MAP_WIDTH,height=LOCAL_MAP_HEIGHT,viewBox=`0 0 ${width} ${height}`,indicator=mapTargetOffset(x,z,destination??(!compact?PURI_HIGHWAY_GATE:null))
- const bounds=[-6000,-6000,6000,6000]
+ },[destination,routeX,routeZ,!!regionalPosition])
+ const regionalGuide=useMemo(()=>destination?.regionalId?planOpenRoadGuide(rx==null?openRoadTarget('puri-gateway'):{x:rx,z:rz},destination.regionalId):rx!=null&&destination?planOpenRoadGuide({x:rx,z:rz},'puri-gateway'):null,[destination,rx,rz])
+ const width=LOCAL_MAP_WIDTH,height=LOCAL_MAP_HEIGHT,viewBox=`0 0 ${width} ${height}`,indicator=mapTargetOffset(x,z,(destination?.regionalId?regionalMapPoint(destination.regionalId):destination)??(!compact?PURI_HIGHWAY_GATE:null))
+ const bounds=[-50000,-50000,50000,50000]
  const followStyle={transform:mapTranslation(x,z),transition:reducedMotion?'none':'transform 110ms linear'}
 
  return <><div className={`pointer-events-auto absolute left-[max(.65rem,env(safe-area-inset-left))] z-20 overflow-hidden rounded-xl border border-white/25 bg-[#122a24]/90 shadow-xl backdrop-blur-sm ${compact?"top-[max(.65rem,env(safe-area-inset-top))] w-[clamp(88px,17vw,132px)] sm:w-[132px]":mobile?"top-[max(.55rem,env(safe-area-inset-top))] w-[clamp(100px,17vw,148px)]":"top-[max(.65rem,env(safe-area-inset-top))] w-[clamp(126px,19vw,195px)]"}`} data-testid="persistent-city-minimap" aria-label="Saffix Tower city minimap">
@@ -39,7 +43,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    <rect x={bounds[0]} y="52" width={bounds[2]-bounds[0]} height="25" fill="#aa9875"/>
    {blocks.map(({x,z})=><rect key={x+','+z} x={x} y={z} width="60" height="46" fill="#85988b" opacity=".43" rx="7"/>)}
    <rect x={TEMPLE_SITE.x-TEMPLE_SITE.halfWidth} y={TEMPLE_SITE.z-TEMPLE_SITE.halfDepth} width={TEMPLE_SITE.halfWidth*2} height={TEMPLE_SITE.halfDepth*2} fill="#ad9771" stroke="#f4dfb5" strokeWidth="4" rx="5"><title>Jagannath Temple precinct</title></rect>
-   <polyline points={highwayOutline} fill="none" stroke="#e2d6b9" strokeWidth="24" strokeLinejoin="round"/>
+   <ConnectedCityRoads labels={false}/>
    <path d={outline} fill="none" stroke="#142b28" strokeWidth={ROAD_HALF*2+16}/>
    <path d={outline} fill="none" stroke="#e2d6b9" strokeWidth={ROAD_HALF*2+8}/>
    {CITY_STREETS.map((s,i)=><line key={i} x1={s.x0} x2={s.x1} y1={s.z0} y2={s.z1} stroke="#e2d6b9" strokeWidth={(s.half??STREET_HALF)*2+7} strokeLinecap="round"/>)}
@@ -52,15 +56,16 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    <path d="M-13 17H13M-13 30H13M-13 43H13" stroke="#17443a" strokeWidth="5"/>
    <g transform={`translate(${PURI_HIGHWAY_GATE.x} ${PURI_HIGHWAY_GATE.z})`} data-testid="nh316-minimap-gateway"><title>NH316 Bhubaneswar Gateway</title><rect x="-17" y="-17" width="34" height="34" rx="6" fill="#55c7ff" stroke="#103756" strokeWidth="4"/><path d="M0 10V-9M-8 -1L0 -9L8 -1" fill="none" stroke="#102d35" strokeWidth="4" strokeLinecap="round"/><text y="-24" textAnchor="middle" fontSize="22" fontWeight="bold" fill="#e0f4ff" stroke="#214039" strokeWidth="2" paintOrder="stroke">NH316</text></g>
    {route&&<><path d={routeSvgPath(route)} fill="none" stroke="#133b52" strokeWidth="24" strokeLinejoin="round" strokeLinecap="round"/><path d={routeSvgPath(route)} fill="none" stroke="#55c7ff" strokeWidth="13" strokeLinejoin="round" strokeLinecap="round"/><circle cx={destination.x} cy={destination.z} r="24" fill="#55c7ff" stroke="white" strokeWidth="5"/></>}
+   {regionalGuide&&<path d={connectedRoutePath(regionalGuide)} fill="none" stroke="#55c7ff" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round"/>}
    </g>
    {indicator&&<g data-testid="minimap-target-bearing" transform={`translate(${indicator.x} ${indicator.z}) rotate(${indicator.rotation})`}><circle r="19" fill="#55c7ff" stroke="#103756" strokeWidth="4"/><path d="M0 -13L9 7L0 3L-9 7Z" fill="#fff"/></g>}
    <g data-testid="minimap-player-marker" data-world-position={`${x} ${z}`} transform={`translate(${width/2} ${height/2}) rotate(${180-heading*180/Math.PI})`}><circle r="18" stroke="#f8ffff" strokeWidth="3" fill="#069ec1"/><path d="M0 -21L12 13L0 7L-12 13Z" fill="#fff" stroke="#073d4b" strokeWidth="2" strokeLinejoin="round"/></g>
   </svg></button>
   {compact&&currentPlace&&<div className="truncate border-t border-white/15 px-1 py-1 text-center text-[9px] text-[#f8e7c9]" title={currentPlace}>{currentPlace}</div>}
-  {!compact&&<><div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">{destination?(route?(route.length/1000).toFixed(2)+' km · '+destination.name:'Route unavailable'):(currentPlace||'Puri Golden Beach')}</div>
+  {!compact&&<><div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">{destination?(route||regionalGuide?(((route?.length??0)+(regionalGuide?.length??0))/1000).toFixed(2)+' km · '+destination.name:'Route unavailable'):(currentPlace||'Puri Golden Beach')}</div>
   <div className="grid grid-cols-2 divide-x divide-white/20 border-t border-white/20">
    <button type="button" aria-label="Return to tower" title="Return to tower" disabled={disabled} className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10 disabled:opacity-50" onClick={returnToTower}><Building2 size={16}/></button>
    <button type="button" aria-label="Look at tower" title="Look at tower" className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10" onClick={lookAtTower}><LocateFixed size={16}/></button>
   </div>
- </>}</div><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={location} destination={destination} route={route} onDestination={setDestination}/></>
+ </>}</div><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} onDestination={setDestination}/></>
 }

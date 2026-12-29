@@ -25,7 +25,7 @@ for(let k=0;k<60*300;k++){
  const dt=1/60,input=fleet.driverInput(s,{throttle:1},dt,s.elapsed),prev=s.distance
  tick(s,input,dt);const others=fleet.update(dt,s.elapsed,s)
  if(fleet.reserved&&s.phase==='moving'){
-  for(const o of others)minGap=Math.min(minGap,metroDistanceAhead(s.distance,o.distance))
+  assert.equal(others.length,0,'private driver track exclusive');for(const o of others)minGap=Math.min(minGap,metroDistanceAhead(s.distance,o.distance))
   assert(metroDistanceAhead(prev,s.distance)<.70,'no distance teleport')
  }
  if(!skipped&&canSkipMetroStation(s)){
@@ -35,6 +35,6 @@ for(let k=0;k<60*300;k++){
  if(s.stationStops){assert.equal(s.station,2,'skipped Puri and stopped at Jagannath');assert.equal(s.speed,0);assert.equal(s.distance,METRO_STATIONS[2].distance);arrived=true;break}
  lastDistance=s.distance
 }
-assert(skipped&&arrived,'skip works with actual public fleet');assert(minGap>=FLEET_MIN_GAP-.25,'train spacing preserved '+minGap)
+assert(skipped&&arrived,'skip works with exclusive private track');assert(minGap>=FLEET_MIN_GAP-.25,'train spacing preserved '+minGap)
 assert(!canSkipMetroStation(s),'cannot skip stopped train');const passenger=makeMetroTransit();assert(!skipMetroStation(passenger,1))
 console.log('Private game-driver stop:',normal.time.toFixed(1),'→',fast.time.toFixed(1),'s, peak',Math.round(normal.peak*3.6),'→',Math.round(fast.peak*3.6),'km/h; actual fleet gap',minGap.toFixed(1),'m; skip/doors PASS')

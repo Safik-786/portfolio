@@ -1,9 +1,11 @@
+import {stepCar,findCarExit} from '../roadLayout.js'
+import {openRoadClearance,locateOpenRoad,closestVisitorStop,freeRoadInitialPose} from './openRoadLayout.js'
 import * as THREE from 'three'
 import {advanceTransmission,driveProfile} from '../drivetrain.js'
 import {HIGHWAY_LENGTH,highwayAt} from './regionalRoute.js'
 import {createHighwayStreamer} from './regionalHighwayGeometry.js'
 import {REGIONAL_DESTINATIONS,regionalDestination,upcomingDestination} from './regionalDestinations.js'
-import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
+import {PURI_MAP_OFFSET,odishaToPuri} from '../odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 import {createRasulgarhShuttle} from './rasulgarhMetro.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -52,30 +54,33 @@ export function stepRegionalDriver(state,input,dt,profile=driveProfile(0)){
  return state
 }
 export function regionalDriverPose(state){
+ if(state.freePose)return {...state.freePose}
  const branch=regionalDestination(state.route),p=branch?(state.returning&&branch.returnAt?branch.returnAt:branch.at)(state.branchDistance,state.lateral):highwayAt(state.distance,state.lateral)
  if(branch&&state.returning&&!branch.returnAt)p.heading+=Math.PI
  // Lateral rate rotates the car a small, bounded amount during lane changes.
  return {...p,heading:p.heading-Math.atan2(state.lateralVelocity,Math.max(4,state.speed))}
 }
-export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=null}={}){
+export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=null,freeDrive=false}={}){
  const root=new THREE.Group();root.name='Explore Odisha regional highway';scene.add(root)
  const preserved=new Set([root,...keepVisible]),hidden=[]
  for(const obj of scene.children)if(!preserved.has(obj)&&!obj.isLight){hidden.push([obj,obj.visible]);obj.visible=false}
- const parent=vehicle.rig.parent,driver=makeRegionalDriver(vehicle.speed)
+ const parent=vehicle.rig.parent,driver=makeRegionalDriver(vehicle.speed),freeCar=freeDrive?{...vehicle,...freeRoadInitialPose(vehicle),roadClearance:openRoadClearance}:null
+ if(freeCar){driver.freePose={x:freeCar.x,z:freeCar.z,heading:freeCar.heading,y:.045};driver.speed=freeCar.speed}
  driver.lateral=clamp(vehicle.x-PURI_HIGHWAY_GATE.x,-7.15,-2.55)
  root.add(vehicle.rig);vehicle.rig.visible=true
  const backdropPosition=cityBackdrop?.root.position.clone(),streamer=createHighwayStreamer(root,{signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}),profile=driveProfile(vehicle.index)
- let lastDistance=-Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null
+ let lastDistance=-Infinity,lastFreeX=Infinity,lastFreeZ=Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null
  function updatePose(){
-  if(Math.abs(driver.distance-lastDistance)>16||lastDistance===-Infinity){streamer.update(driver.distance);lastDistance=driver.distance}
-  const p=regionalDriverPose(driver),origin=streamer.origin
-  if(cityBackdrop){const visible=driver.route==='highway'&&driver.distance<300;cityBackdrop.root.visible=visible;if(visible)cityBackdrop.root.position.set(backdropPosition.x+PURI_MAP_OFFSET.x-origin.x,backdropPosition.y+cityBackdrop.yOffset,backdropPosition.z+PURI_MAP_OFFSET.z-origin.z)}
-  const nearby=regionalDestination(driver.route)??REGIONAL_DESTINATIONS.find(d=>!d.connectedOnly&&Math.abs(driver.distance-d.exit)<700)
+  const p=regionalDriverPose(driver)
+  if(Math.abs(driver.distance-lastDistance)>16||lastDistance===-Infinity||freeCar&&Math.hypot(p.x-lastFreeX,p.z-lastFreeZ)>16){streamer.update(driver.distance,freeCar&&Math.cos(freeCar.heading)>0?-1:1,freeCar?p:null);lastDistance=driver.distance;lastFreeX=p.x;lastFreeZ=p.z}
+  const origin=streamer.origin
+  if(cityBackdrop){const visible=driver.route==='highway'&&driver.distance<650;cityBackdrop.root.visible=visible;if(visible)cityBackdrop.root.position.set(backdropPosition.x+PURI_MAP_OFFSET.x-origin.x,backdropPosition.y+cityBackdrop.yOffset,backdropPosition.z+PURI_MAP_OFFSET.z-origin.z)}
+  const nearby=regionalDestination(driver.route)??REGIONAL_DESTINATIONS.find(d=>!d.connectedOnly&&Math.abs(driver.distance-d.exit)<(freeDrive?300:700))
   if(site&&siteId!==nearby?.id){site.release();site=null;siteId=null;shuttle=null}
   if(nearby&&!site){site=nearby.makeScene(root);siteId=nearby.id;if(site.updateMetro)shuttle=createRasulgarhShuttle()}
   site?.setOrigin(origin)
   vehicle.x=p.x-origin.x;vehicle.z=p.z-origin.z;vehicle.heading=p.heading;vehicle.speed=driver.speed
-  vehicle.rig.position.set(vehicle.x,p.y??.045,vehicle.z);vehicle.rig.rotation.set(-(p.grade??0)*(driver.returning?-1:1),p.heading,0,'YXZ')
+  vehicle.rig.position.set(vehicle.x,p.y??.045,vehicle.z);vehicle.rig.rotation.set(-(p.grade??0)*(freeDrive?1:driver.returning?-1:1),p.heading,0,'YXZ')
   vehicle.body.rotation.set(0,0,vehicle.steer*Math.min(.025,Math.abs(vehicle.speed)*.0015))
   vehicle.steering.rotation.z=-vehicle.steer*.4
   for(const w of vehicle.wheels){w.spin.rotation.x=vehicle.wheelSpin*.36/vehicle.wheelRadius;if(w.front)w.pivot.rotation.y=-vehicle.steer*.26}
@@ -85,9 +90,18 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
  }
  updatePose()
  const mapPosition=()=>onFoot?{...visitor}:regionalDriverPose(driver)
- function beginExit(id=null){const d=upcomingDestination(driver.distance);if(driver.route!=='highway'||!d||id&&id!==d.id)return false;driver.exitRequested=true;driver.exitId=d.id;return true}
+ function beginExit(id=null){if(freeDrive)return false;const d=upcomingDestination(driver.distance);if(driver.route!=='highway'||!d||id&&id!==d.id)return false;driver.exitRequested=true;driver.exitId=d.id;return true}
  function currentStop(){const branch=regionalDestination(driver.route);return (onFoot&&visitor?.stopId?branch?.stops?.find(s=>s.id===visitor.stopId):null)??branch?.stops?.[driver.stopIndex??0]??branch}
- function enterFoot(){if(!driver.atParking||driver.speed>.01||onFoot)return false
+ function enterFoot(){
+  if(freeDrive){
+   if(Math.abs(driver.speed)>.15||onFoot)return false
+   const pose=regionalDriverPose(driver),branch=currentStop()
+   const walkable=(x,z,r=.25)=>(branch?.walkable?.(x,z,r)||openRoadClearance(x,z)>=.15)
+   const q=findCarExit({...freeCar,x:pose.x,z:pose.z},walkable)
+   if(!q)return false
+   visitor={x:q[0],z:q[1],heading:freeCar.heading,level:0,stopId:branch?.id??null};liftTrip=null;site?.setLiftPose?.(0,1,branch?.id);onFoot=true;return true
+  }
+  if(!driver.atParking||driver.speed>.01||onFoot)return false
   const pose=regionalDriverPose(driver)
   const choices=[{x:pose.x-2.7,z:pose.z},{x:pose.x+2.7,z:pose.z},{x:pose.x,z:pose.z+3},{x:pose.x,z:pose.z-3}]
   const branch=currentStop();if(!branch)return false;const q=choices.find(p=>branch.walkable(p.x,p.z,.32)&&Math.abs((branch.walkHeight?.(p.x,p.z)??.08)-(pose.y??.045))<.25);if(!q)return false
@@ -121,10 +135,10 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
    const y=(t.from+(t.target-t.from)*smooth)*(branch.liftHeight??5.6),door=t.elapsed<.5?1-t.elapsed/.5:t.elapsed>t.duration-.5?clamp((t.elapsed-t.duration+.5)/.5,0,1):0
    site?.setLiftPose?.(y,door,branch.id)
    if(t.elapsed>=t.duration){visitor.level=t.target;liftTrip=null}
-   return {x:visitor.x-streamer.origin.x,y:y+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch.inside(visitor.x,visitor.z)}
+   return {x:visitor.x-streamer.origin.x,y:y+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch?.inside?.(visitor.x,visitor.z)??false}
   }
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
-  const allowed=(x,z)=>(level!==branch.metroLevel||shuttle?.ticket||!branch.metroPaidZone?.(x,z))&&branch.walkable(x,z,.28,level)&&Math.abs((branch.walkHeight?.(x,z,level)??.08)-(branch.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||Math.hypot(x-mapCar().x,z-mapCar().z)>2.25)
+  const allowed=(x,z)=>(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||freeDrive&&level===0&&openRoadClearance(x,z)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||Math.hypot(x-mapCar().x,z-mapCar().z)>2.25)
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){
    const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n
    if(allowed(x,z)){visitor.x=x;visitor.z=z}
@@ -132,27 +146,42 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
    else if(allowed(visitor.x,z))visitor.z=z
    if(Math.hypot(dx,dz)>.01)visitor.heading=Math.atan2(dx,dz)
   }
-  return {x:visitor.x-streamer.origin.x,y:branch.walkHeight?.(visitor.x,visitor.z,level)??.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch.inside(visitor.x,visitor.z)}
+  return {x:visitor.x-streamer.origin.x,y:branch?.walkHeight?.(visitor.x,visitor.z,level)??.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch?.inside?.(visitor.x,visitor.z)??false}
  }
  const mapCar=()=>regionalDriverPose(driver)
  function board(){if(!onFoot||liftTrip||shuttle?.ride||visitor.level>0||Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)>4.5)return false;onFoot=false;visitor=null;return true}
- function continueDistrict(id=null){const b=regionalDestination(driver.route);if(onFoot||!driver.atParking||driver.returning||!b?.stops)return false
+ function continueDistrict(id=null){if(freeDrive)return false;const b=regionalDestination(driver.route);if(onFoot||!driver.atParking||driver.returning||!b?.stops)return false
   if(driver.stopIndex>=b.stops.length-1){if(!b.nextDistrict)return false;const next=id??b.nextDistrict;if(!(b.nextDistricts??[b.nextDistrict]).includes(next))return false;const d=regionalDestination(next);if(!d)return false;driver.route=d.id;driver.branchDistance=0;driver.stopIndex=0;driver.lateral=0;driver.atParking=false;driver.speed=0;driver.arrived=false;updatePose();return true}
   driver.stopIndex++;driver.atParking=false;driver.speed=0;return true}
- function canReturn(){const b=regionalDestination(driver.route);return driver.atParking&&(!b?.returnAt||driver.stopIndex===b.stops.length-1)}
+ function canReturn(){if(freeDrive)return false;const b=regionalDestination(driver.route);return driver.atParking&&(!b?.returnAt||driver.stopIndex===b.stops.length-1)}
  function returnToHighway(){if(onFoot||!canReturn())return false;const b=regionalDestination(driver.route);driver.atParking=false;driver.returning=true;driver.speed=0;if(b.returnAt){driver.branchDistance=0;driver.lateral=0}return true}
- function continueHighway(){if(onFoot||!driver.atMerge)return false;const branch=regionalDestination(driver.route);if(!branch)return false;driver.atMerge=false;driver.returning=false;if(branch.returnTarget){const target=regionalDestination(branch.returnTarget);if(!target)return false;driver.route=target.id;driver.distance=target.exit;driver.branchDistance=target.length;driver.stopIndex=target.stops.length-1;driver.atParking=true;driver.speed=0;driver.lateral=0;updatePose();return true}driver.route='highway';driver.distance=Math.min(HIGHWAY_LENGTH,(branch.merge??branch.exit)+1);driver.lateral=branch.entryLateral??-5.7;driver.arrived=driver.distance>=HIGHWAY_LENGTH-.01;driver.speed=0;updatePose();return true}
- return {root,driver,get onFoot(){return onFoot},get canBoard(){return onFoot&&!liftTrip&&!shuttle?.ride&&visitor.level===0&&Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)<4.5},get canExit(){return driver.atParking&&!onFoot},get canTakeExit(){return driver.route==='highway'&&!!upcomingDestination(driver.distance)},get upcoming(){return driver.route==='highway'?upcomingDestination(driver.distance):null},get destination(){return currentStop()??null},get canReturn(){return !onFoot&&canReturn()},get nextDistricts(){const b=regionalDestination(driver.route);return !driver.returning&&b?.stops&&driver.stopIndex===b.stops.length-1?b.nextDistricts?.map(id=>({id,name:regionalDestination(id)?.stops?.[0]?.name??id}))??[]:[]},get returnLabel(){return regionalDestination(driver.route)?.returnLabel??'Return to NH316'},get nextStop(){const b=regionalDestination(driver.route);return !driver.returning?(b?.stops?.[(driver.stopIndex??0)+1]??(b?.nextDistrict?regionalDestination(b.nextDistrict)?.stops?.[0]:null)):null},mapPosition,beginExit,enterFoot,walk,board,requestLiftFloor,liftStatus,metroStatus,metroCamera,metroTicket,metroScan,metroBoard,metroSeat,metroExit,continueDistrict,returnToHighway,continueHighway,update(input,dt){
+ function continueHighway(){if(freeDrive)return false;if(onFoot||!driver.atMerge)return false;const branch=regionalDestination(driver.route);if(!branch)return false;driver.atMerge=false;driver.returning=false;if(branch.returnTarget){const target=regionalDestination(branch.returnTarget);if(!target)return false;driver.route=target.id;driver.distance=target.exit;driver.branchDistance=target.length;driver.stopIndex=target.stops.length-1;driver.atParking=true;driver.speed=0;driver.lateral=0;updatePose();return true}driver.route='highway';driver.distance=Math.min(HIGHWAY_LENGTH,(branch.merge??branch.exit)+1);driver.lateral=branch.entryLateral??-5.7;driver.arrived=driver.distance>=HIGHWAY_LENGTH-.01;driver.speed=0;updatePose();return true}
+ return {root,driver,freeDrive,get shouldReturnCity(){if(!freeCar||onFoot)return false;const local=odishaToPuri(freeCar);return Math.abs(local.x-PURI_HIGHWAY_GATE.x)<13&&local.z>PURI_HIGHWAY_GATE.z+8},get onFoot(){return onFoot},get canBoard(){return onFoot&&!liftTrip&&!shuttle?.ride&&visitor.level===0&&Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)<4.5},get canExit(){return freeDrive?Math.abs(driver.speed)<.15&&!onFoot:driver.atParking&&!onFoot},get canTakeExit(){return !freeDrive&&driver.route==='highway'&&!!upcomingDestination(driver.distance)},get upcoming(){return !freeDrive&&driver.route==='highway'?upcomingDestination(driver.distance):null},get destination(){return currentStop()??null},get canReturn(){return !onFoot&&canReturn()},get nextDistricts(){if(freeDrive)return [];const b=regionalDestination(driver.route);return !driver.returning&&b?.stops&&driver.stopIndex===b.stops.length-1?b.nextDistricts?.map(id=>({id,name:regionalDestination(id)?.stops?.[0]?.name??id}))??[]:[]},get returnLabel(){return regionalDestination(driver.route)?.returnLabel??'Return to NH316'},get nextStop(){if(freeDrive)return null;const b=regionalDestination(driver.route);return !driver.returning?(b?.stops?.[(driver.stopIndex??0)+1]??(b?.nextDistrict?regionalDestination(b.nextDistrict)?.stops?.[0]:null)):null},mapPosition,beginExit,enterFoot,walk,board,requestLiftFloor,liftStatus,metroStatus,metroCamera,metroTicket,metroScan,metroBoard,metroSeat,metroExit,continueDistrict,returnToHighway,continueHighway,update(input,dt){
   if(released)throw Error('regional drive released')
   site?.updateAnimals?.(dt)
+  if(freeCar){
+   const throttle=clamp((input.throttle??0)-(input.brake??0),-1,1)
+   stepCar(freeCar,throttle,input.steer??0,dt,[],input.handbrake??false)
+   const loc=locateOpenRoad(freeCar.x,freeCar.z,driver.route)
+   if(loc){driver.route=loc.id;driver.branchDistance=loc.id==='highway'?0:loc.along;driver.returning=loc.returnPath;driver.distance=loc.id==='highway'?loc.along:regionalDestination(loc.id)?.exit??driver.distance
+    const d=regionalDestination(loc.id),park=closestVisitorStop(loc.id,freeCar.x,freeCar.z);if(park&&d?.stops)driver.stopIndex=Math.max(0,d.stops.findIndex(s=>s.id===park.stopId))
+    const p=d?(loc.returnPath&&d.returnAt?d.returnAt:d.at)(loc.along):null
+    const grade=p?.grade??0
+    driver.freePose={x:freeCar.x,z:freeCar.z,heading:freeCar.heading,y:p?.y??.045,grade:grade*Math.cos(freeCar.heading-(p?.heading??freeCar.heading))}
+    driver.atParking=!!park&&park.distance<7&&Math.abs(freeCar.speed)<.15
+   }else driver.freePose={...driver.freePose,x:freeCar.x,z:freeCar.z,heading:freeCar.heading}
+   driver.speed=freeCar.speed;driver.arrived=driver.distance>=HIGHWAY_LENGTH-1
+   for(const k of ['steer','braking','wheelSpin','rpm','lastGear','shiftLock','shiftHold','flame','contact','lastImpact','impactId','damageEpoch'])vehicle[k]=freeCar[k]
+   updatePose();if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket);return driver
+  }
   const old=regionalDriverPose(driver);stepRegionalDriver(driver,input,dt,profile)
   vehicle.steer=clamp(input.steer??0,-1,1);vehicle.braking=(input.brake??0)>.05;vehicle.speed=driver.speed
   vehicle.wheelSpin=(vehicle.wheelSpin??0)+Math.hypot(regionalDriverPose(driver).x-old.x,regionalDriverPose(driver).z-old.z)/.36
   advanceTransmission(vehicle,clamp(input.throttle??0,0,1),dt);updatePose();if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket)
   return driver
- },release(){
+ },release(seamless=false){
   if(released)return;released=true
-  parent.add(vehicle.rig);vehicle.x=PURI_HIGHWAY_GATE.returnX;vehicle.z=PURI_HIGHWAY_GATE.returnZ;vehicle.heading=PURI_HIGHWAY_GATE.returnHeading;vehicle.speed=0;vehicle.steer=0;vehicle.braking=false
+  parent.add(vehicle.rig);const returned=freeCar&&seamless?odishaToPuri(freeCar):null;vehicle.x=returned?.x??PURI_HIGHWAY_GATE.returnX;vehicle.z=returned?.z??PURI_HIGHWAY_GATE.returnZ;vehicle.heading=returned?.heading??PURI_HIGHWAY_GATE.returnHeading;vehicle.speed=returned?.speed??0;vehicle.steer=returned?.steer??0;vehicle.braking=returned?.braking??false
   site?.release();streamer.release();root.removeFromParent();if(cityBackdrop)cityBackdrop.root.position.copy(backdropPosition);for(const [o,wasVisible] of hidden)o.visible=wasVisible
  }}
 }

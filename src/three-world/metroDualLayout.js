@@ -4,6 +4,11 @@
 import {METRO_STATIONS,METRO_ROUTE_SAMPLES,METRO_LENGTH,METRO_TRACK_SEPARATION,metroPoint,stationPoint} from './metroLayout.js'
 const OFFSET=METRO_TRACK_SEPARATION
 export const DUAL_TRACK_SEPARATION=OFFSET
+// Track 2 stops 11.5 metres further along its reverse direction, so every
+// passenger door lies beyond the fare line and away from the lift shaft.
+export const TRACK2_STOP_ALONG=-11.5
+export const trackDoorAlong=(index,localZ)=>index===1?TRACK2_STOP_ALONG-localZ:localZ
+export const trackDoorLocal=(index,along)=>index===1?TRACK2_STOP_ALONG-along:along
 export const DUAL_STATIONS=METRO_STATIONS.map(st=>({...st,side:1}))
 const wrap=(x,l)=>((x%l)+l)%l
 const lerp=(a,b,t)=>a+(b-a)*t
@@ -27,8 +32,11 @@ function createTrack(index){
   const ref=reverse&&s.distance===0?METRO_LENGTH:s.distance
   const q=points.find(p=>Math.abs(p.ref-ref)<1e-6)
   if(!q)throw new Error('Metro station midpoint missing on track '+index)
-  const platform=stationPoint(s,reverse?OFFSET-2.24:2.24,reverse?-10:-6)
-  return {...s,distance:q.distance,boarding:platform,track:index+1}
+  const stopDistance=q.distance+(reverse?-TRACK2_STOP_ALONG:0)
+  if(reverse){const stop=point(stopDistance),i=points.findIndex(p=>p.distance>stopDistance)
+   if(i>0&&Math.abs(points[i-1].distance-stopDistance)>1e-7)points.splice(i,0,{...stop,distance:stopDistance,ref:NaN})}
+  const platform=stationPoint(s,reverse?OFFSET-2.24:2.24,trackDoorAlong(index,-6))
+  return {...s,distance:stopDistance,boarding:platform,track:index+1}
  }).sort((a,b)=>a.distance-b.distance)
  function point(d){
   d=wrap(d,length);let lo=0,hi=points.length-1

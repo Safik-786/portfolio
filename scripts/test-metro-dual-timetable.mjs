@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {DUAL_TRACKS,DUAL_STATIONS,DUAL_TRACK_SEPARATION} from '../src/three-world/metroDualLayout.js'
+import {DUAL_TRACKS,DUAL_STATIONS,DUAL_TRACK_SEPARATION,TRACK2_STOP_ALONG} from '../src/three-world/metroDualLayout.js'
 import {FLEET_SERVICES,FLEET_MIN_GAP,FLEET_WAIT_TARGET,fleetSnapshot,fleetArrival} from '../src/three-world/metroFleetTimetable.js'
 import {stationPoint} from '../src/three-world/metroLayout.js'
 const [a,b]=DUAL_TRACKS
@@ -7,9 +7,9 @@ assert.deepEqual(a.stations.map(s=>s.id),['tower','coastal','heritage','mosque',
 assert.deepEqual(b.stations.map(s=>s.id),['tower','airport','railway','entertainment','innovation','mosque','heritage','coastal'])
 for(const st of DUAL_STATIONS){
  const pa=a.point(a.stations.find(s=>s.id===st.id).distance),pb=b.point(b.stations.find(s=>s.id===st.id).distance)
- const expected=stationPoint(st,DUAL_TRACK_SEPARATION,0)
+ const expected=stationPoint(st,DUAL_TRACK_SEPARATION,TRACK2_STOP_ALONG)
  assert(Math.hypot(pb.x-expected.x,pb.z-expected.z)<.02,'opposite platform exact station position')
- assert(Math.abs(Math.hypot(pa.x-pb.x,pa.z-pb.z)-DUAL_TRACK_SEPARATION)<.02)
+ assert(Math.abs(Math.hypot(pa.x-pb.x,pa.z-pb.z)-Math.hypot(DUAL_TRACK_SEPARATION,TRACK2_STOP_ALONG))<.02)
  assert(Math.abs(Math.cos(pa.heading-pb.heading)+1)<1e-5,'opposite directions on adjacent tracks')
 }
 let nearest=Infinity

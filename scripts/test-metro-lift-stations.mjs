@@ -12,7 +12,7 @@ const until=(pred,desc)=>{for(let i=0;i<200;i++){if(pred())return;step()}assert.
 for(const st of METRO_STATIONS){
  assert(controller.teleportTo('station:'+st.id))
  const sideTop=stationPoint(st,3.2,16.2);player.set(sideTop.x,st.y,sideTop.z);step();assert(ui.nearLift,'platform call available from side of entrance')
- const farTop=stationPoint(st,3.2,10);player.set(farTop.x,st.y,farTop.z);step();assert(!ui.nearLift,'far platform does not show call')
+ const farTop=stationPoint(st,3.2,28.5);player.set(farTop.x,st.y,farTop.z);step();assert(!ui.nearLift,'far platform does not show call')
  controller.goStationLift();assert(ui.nearLift,st.name)
  assert(!ui.liftCanEnter);assert.equal(ui.liftEta,null,'no automatic call from walk shortcut')
  const before=chimes;controller.metroCallLift();assert(ui.liftCalling&&ui.liftEta>0)

@@ -1,8 +1,10 @@
 // Shared physical fare boundary, measured in station-local coordinates.
 // Unpaid concourse is +along; the boarding area is -along.
-export const FARE_GATE_Z=0,FARE_GATE_LEFT=4.42,FARE_GATE_RIGHT=6.33,FARE_GATE_CENTER=(FARE_GATE_LEFT+FARE_GATE_RIGHT)/2
-export const FARE_GATE_APPROACH=1.35
-export const PLATFORM_TICKET_OFFSETS=[9.2,10.55,11.9]
+export const FARE_GATE_Z=13.6,FARE_GATE_LEFT=4.9,FARE_GATE_RIGHT=6.9,FARE_GATE_CENTER=(FARE_GATE_LEFT+FARE_GATE_RIGHT)/2
+export const FARE_GATE_APPROACH_LATERAL=6.1
+export const FARE_GATE_APPROACH=16.9
+export const PLATFORM_TICKET_OFFSETS=[24.6,26.15,27.7]
+export const PLATFORM_WAITING_OFFSETS=[-27,-15.5,1.5,29.8]
 export const fareGatePassable=amount=>amount>=.96
 export function fareGateBlocks(lateral,along,r,amount){
  if(lateral<1.56-r||lateral>7.48+r)return false

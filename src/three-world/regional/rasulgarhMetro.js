@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {makeTrain,METRO_TRAIN_FLOOR} from '../metroGeometry.js'
-import {PASSENGER_CAR_OFFSETS,passengerCarAt,movePassenger,passengerSeatLocations} from '../metroPassengerSpace.js'
+import {PASSENGER_CAR_OFFSETS,passengerCarAt,movePassenger,passengerSeatLocations,PASSENGER_ENTRY_X,recoverPassengerPosition} from '../metroPassengerSpace.js'
 import {RASULGARH_MALL as M,RASULGARH_SQUARE as S} from './rasulgarhRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const METRO_RAIL_Y=10.33,METRO_PLATFORM_Y=11.28
@@ -39,15 +39,15 @@ export function createRasulgarhShuttle(){
    }
   }return null
  }
- function board(station,x,z){const d=boardingDoor(station,x,z);if(!d)return false;ride={track:d.track,local:{x:d.doorSide*1.12,z:d.offset},seat:null,from:station};lastStation=station;return true}
+ function board(station,x,z){const d=boardingDoor(station,x,z);if(!d)return false;ride={track:d.track,local:{x:d.doorSide*PASSENGER_ENTRY_X,z:d.offset},seat:null,from:station};lastStation=station;return true}
  function walk(dx,dz,dt){
   if(!ride||ride.seat)return
   const t=live(),p=shuttlePoint(t.distance,t.track),l=toLocal(p,p.x+dx,p.z+dz),len=Math.max(1,Math.hypot(dx,dz))
   ride.local=movePassenger(ride.local,l.x*2.0*dt/len,l.z*2.0*dt/len,{doorOpen:t.station>=0&&t.doors>=.99,doorSide:t.doorSide})
  }
- function nearbySeat(){if(!ride)return null;if(ride.seat)return seats.find(s=>s.id===ride.seat);return seats.find(s=>Math.hypot(s.approach.x-ride.local.x,s.approach.z-ride.local.z)<.58)??null}
+ function nearbySeat(){if(!ride)return null;if(ride.seat)return seats.find(s=>s.id===ride.seat);let best=null,distance=.80;for(const s of seats){const d=Math.hypot(s.approach.x-ride.local.x,s.approach.z-ride.local.z);if(d<distance){best=s;distance=d}}return best}
  function toggleSeat(){const s=nearbySeat();if(!s)return false;if(ride.seat){ride.local={...s.approach};ride.seat=null}else{ride.local={x:s.x,z:s.z};ride.seat=s.id}return true}
- function canExit(){const t=live();return !!(t&&!ride.seat&&t.station>=0&&t.doors>=.99&&Math.abs(ride.local.x-t.doorSide*1.2)<.35&&PASSENGER_CAR_OFFSETS.some(o=>Math.abs(o-ride.local.z)<.75))}
+ function canExit(){const t=live();return !!(t&&!ride.seat&&t.station>=0&&t.doors>=.99&&Math.abs(ride.local.x-t.doorSide*1.2)<.45&&PASSENGER_CAR_OFFSETS.some(o=>Math.abs(o-ride.local.z)<.75))}
  function exit(){if(!canExit())return null;const t=live();const o=PASSENGER_CAR_OFFSETS.reduce((a,b)=>Math.abs(a-ride.local.z)<Math.abs(b-ride.local.z)?a:b);const q=shuttlePoint(t.distance+o,t.track),x=q.x+Math.cos(q.heading)*t.doorSide*2.1,z=q.z-Math.sin(q.heading)*t.doorSide*2.1;ride=null;return {station:t.station,x,z,heading:q.heading}}
  function position(){const t=live();if(!t)return null;const c=passengerCarAt(ride.local.z),o=PASSENGER_CAR_OFFSETS[c],p=shuttlePoint(t.distance+o,t.track),a=ride.local.z-o,s=ride.seat?seats.find(s=>s.id===ride.seat):null;return {x:p.x+Math.cos(p.heading)*ride.local.x+Math.sin(p.heading)*a,z:p.z-Math.sin(p.heading)*ride.local.x+Math.cos(p.heading)*a,y:p.y+METRO_TRAIN_FLOOR+(s?.level??0),heading:p.heading+(s?.heading??0),seated:!!s}}
  function camera(yaw,pitch){
@@ -60,7 +60,7 @@ export function createRasulgarhShuttle(){
   if(station!=null){const target=station*(DWELL+TRAVEL)+1;for(const k of [0,1]){const state=all[k],phase=((elapsed+k*(DWELL+TRAVEL))%CYCLE+CYCLE)%CYCLE,w=state.station===station&&state.doors>=.99?0:Math.ceil((target-phase+CYCLE)%CYCLE);if(w<eta){eta=w;nextTrack=k}}}
   return {ticket,purchased,riding:!!ride,board:!!boardingDoor(station,x,z),exit:canExit(),seat:!!nearbySeat(),seated:!!ride?.seat,track:t?.track??nextTrack,eta,station:t?.station??station,speed:t?Math.round(t.speed*3.6):0,physicalSpeed:t?.speed??0,doors:t?.doors??0,phase:t?.phase??'moving',stationStops:stopCount,announcedStation:lastStation,announcementId:stopCount>0?'rasulgarh-shuttle:'+sessionId+':'+stopCount:null}
  }
- return {update(dt){elapsed+=Math.max(0,Math.min(.15,dt));const t=live();if(t?.station>=0&&lastStation!==t.station){lastStation=t.station;stopCount++}return snapshot()},snapshot,buyTicket(){purchased=true},scanTicket(){if(!purchased)return false;ticket=true;return true},reset(){ticket=false;purchased=false;ride=null},board,walk,toggleSeat,exit,position,camera,status,get ride(){return ride},get ticket(){return ticket}}
+ return {update(dt){elapsed+=Math.max(0,Math.min(.15,dt));const t=live();if(ride&&!ride.seat&&t&&t.doors<.99)ride.local=recoverPassengerPosition(ride.local,{doorOpen:false});if(t?.station>=0&&lastStation!==t.station){lastStation=t.station;stopCount++}return snapshot()},snapshot,buyTicket(){purchased=true},scanTicket(){if(!purchased)return false;ticket=true;return true},reset(){ticket=false;purchased=false;ride=null},board,walk,toggleSeat,exit,position,camera,status,get ride(){return ride},get ticket(){return ticket}}
 }
 
 // Fictional city shuttle: two separate steel decks, walkable center island

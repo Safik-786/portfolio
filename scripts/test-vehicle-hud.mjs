@@ -65,11 +65,11 @@ try {
     const mini=renderToStaticMarkup(createElement(CoastalMap,{mobile:true,compact:true,stationId,currentPlace,location:{x,z,heading:0}}))
     assert.match(mini,/persistent-city-minimap/);assert(mini.includes(currentPlace));assert(mini.includes('data-world-position="'+x+' '+z+'"'),'centered marker retains actual world position')
     const full=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},stationId,currentPlace,location:{x,z,heading:0}}))
-    const p=puriToOdisha({x,z});assert(full.includes('translate('+p.x+' '+p.z+')'),'full unified map marker tracks actual position')
+    const p={x,z};assert(full.includes('translate('+p.x+' '+p.z+')'),'full unified map marker tracks actual position')
   }
   const indoorFull=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},location:{x:4,z:26,heading:.7},currentPlace:'Ground Reception · G'}))
   assert.match(indoorFull,/You are here · Ground Reception · G/)
-  const indoorPoint=puriToOdisha({x:4,z:26});assert(indoorFull.includes('odisha-player-marker"')&&indoorFull.includes('translate('+indoorPoint.x+' '+indoorPoint.z+')'))
+  const indoorPoint={x:4,z:26};assert(indoorFull.includes('odisha-player-marker"')&&indoorFull.includes('translate('+indoorPoint.x+' '+indoorPoint.z+')'))
   const {default:RegionalMap}=await vite.ssrLoadModule('/src/three-world/regional/RegionalMap.jsx')
   const regional=renderToStaticMarkup(createElement(RegionalMap,{commands,beach:{regionalRoute:'highway',regionalDistance:1000,regionalMap:{x:10,z:-1000,heading:Math.PI}},selectedDestination:{regionalId:'bhubaneswar-station'}}))
   assert.match(regional,/regional-scrolling-map/);assert.match(regional,/regional-guidance-segment/);assert.match(regional,/Bhubaneswar Railway Station/);assert.match(regional,/data-world-position="10 -1000"/)
