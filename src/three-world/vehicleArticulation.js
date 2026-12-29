@@ -19,7 +19,7 @@ export function setArticulation(vehicle,key,open){
  m.target=open?1:0;return true
 }
 export function requestRoofToggle(vehicle){
- if(!vehicle?.convertibleRoof||Math.abs(vehicle.speed??0)>.55||articulationBusy(vehicle,'convertibleRoof')||articulationBusy(vehicle,'scissorDoor'))return false
+ if(!vehicle?.convertibleRoof||articulationBusy(vehicle,'convertibleRoof')||articulationBusy(vehicle,'scissorDoor'))return false
  const m=articulationState(vehicle,'convertibleRoof')
  return setArticulation(vehicle,'convertibleRoof',m.target===0)
 }
@@ -37,9 +37,9 @@ export function roofUi(vehicle){
  const m=articulationState(vehicle,'convertibleRoof')
  return {roofAvailable:!!m,roofOpen:!!m&&m.target===1,roofMoving:!!m&&articulationBusy(vehicle,'convertibleRoof')}
 }
-// Steering and acceleration remain interlocked during articulation;
-// a parked open-top car may be driven normally after the roof completes.
-export const canMoveWithArticulation=vehicle=>!articulationBusy(vehicle,'convertibleRoof')&&!articulationBusy(vehicle,'scissorDoor')
+// The game's roof can retract in motion. Occupant door transfers still
+// interlock steering and acceleration until the door completes.
+export const canMoveWithArticulation=vehicle=>!articulationBusy(vehicle,'scissorDoor')
 
 // Shared sequence for entry/exit. The occupant transfer happens only when
 // the door reaches fully open, then a short pause before closing.

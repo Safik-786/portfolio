@@ -1,5 +1,6 @@
 import {advanceTransmission,driveProfile} from './drivetrain.js'
 import {FUEL_STOP,FUEL_COLLIDERS} from './fuelStationLayout.js'
+import {LANDMARK_ROADS} from './landmarkRoads.js'
 // A continuous rounded city boulevard: the beach/tower is the start and
 // finish, with the route passing all around the inland urban district.
 export const ROAD_STRAIGHT=602,ROAD_RADIUS=48,ROAD_HALF=7.6
@@ -10,7 +11,7 @@ export const CROSS_X=14.2
 const H=ROAD_STRAIGHT*2,V=BEACH_ROAD_Z-INLAND_ROAD_Z-2*ROAD_RADIUS,A=Math.PI*ROAD_RADIUS/2
 export const ROAD_LENGTH=2*(H+V)+4*A
 export const STREET_HALF=5.7,SIDEWALK=3.1,JUNCTION_RADIUS=8.0
-export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:580,z0:-32,x1:580,z1:-41,access:'temple'}]
+export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:580,z0:-32,x1:580,z1:-41,access:'temple',dropoff:true},...LANDMARK_ROADS]
 // Roads that meet at right angles, including the four perimeter straights.
 // Enumerate only the quadrants that have two connecting road arms.
 const network=[...CITY_STREETS.map(r=>({...r,half:STREET_HALF})),
@@ -90,6 +91,16 @@ export function carApproach(car,side=1){
 export function carContains(car,x,z,r=.25){
  const dx=x-car.x,dz=z-car.z,c=Math.cos(car.heading),s=Math.sin(car.heading)
  return Math.abs(dx*c-dz*s)<(car.halfWidth??1.01)+r&&Math.abs(dx*s+dz*c)<(car.halfLength??2.23)+r
+}
+// Driver door first; if parked tight against a barrier use another clear
+// side/front/rear position. Never place a pedestrian inside a car or rail.
+export function findCarExit(car,walkable,preferred=1){
+ const forward=[Math.sin(car.heading),Math.cos(car.heading)],right=[Math.cos(car.heading),-Math.sin(car.heading)]
+ const w=car.halfWidth??1.01,l=car.halfLength??2.23
+ const candidates=[carApproach(car,preferred),carApproach(car,-preferred)]
+ for(const z of [-1.65,0,1.65])for(const side of [preferred,-preferred])candidates.push([car.x+right[0]*side*(w+.55)+forward[0]*z,car.z+right[1]*side*(w+.55)+forward[1]*z])
+ for(const end of [-1,1])for(const x of [0,preferred*.65,-preferred*.65])candidates.push([car.x+forward[0]*end*(l+.65)+right[0]*x,car.z+forward[1]*end*(l+.65)+right[1]*x])
+ return candidates.find(p=>!carContains(car,...p,.25)&&walkable(...p,.25))??null
 }
 export function nearestCar(cars,x,z){
  let result=null,best=2

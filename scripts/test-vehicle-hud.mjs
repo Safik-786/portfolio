@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 // SSR the real React HUD and minimap. No WebGL or DOM emulation required.
-const vite = await createServer({server:{middlewareMode:true,watch:null},appType:'custom'})
+const vite = await createServer({server:{middlewareMode:true,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'})
 try {
   const {default:VehicleHud}=await vite.ssrLoadModule('/src/three-world/VehicleHud.jsx')
   const {default:CityMap}=await vite.ssrLoadModule('/src/three-world/CityMap.jsx')
@@ -22,7 +22,7 @@ try {
   assert.match(moving,/data-testid="vehicle-gear-value">4<\//)
   assert.match(reverse,/data-testid="vehicle-gear-value">R<\//)
   assert.match(moving,/vehicle-dial-fill/)
-  assert.match(moving,/aria-label="Exit car"[^>]*disabled|disabled=""[^>]*aria-label="Exit car"/)
+  assert.doesNotMatch(moving,/aria-label="Exit car"[^>]*disabled|disabled=""[^>]*aria-label="Exit car"/)
   assert.doesNotMatch(parked,/aria-label="Exit car"[^>]*disabled|disabled=""[^>]*aria-label="Exit car"/)
   assert.match(moving,/aria-label="Park car"/)
   assert.doesNotMatch(parked,/convertible roof/,'fixed-roof vehicles have no roof button')
@@ -31,6 +31,8 @@ try {
   const roofMoving=render({driving:true,speed:0,gear:'P',roofAvailable:true,roofOpen:true,roofMoving:true})
   assert.match(roofClosed,/aria-label="Open convertible roof"/)
   assert.match(roofOpen,/aria-label="Close convertible roof"/)
+  assert.doesNotMatch(render({driving:true,speed:108,roofAvailable:true}),/aria-label="Open convertible roof"[^>]*disabled|disabled=""[^>]*aria-label="Open convertible roof"/)
+  assert.match(render({driving:true,speed:108,exitCarPending:true}),/aria-label="Stopping to exit car"/)
   assert.match(roofMoving,/aria-label="Opening convertible roof"[^>]*disabled|disabled=""[^>]*aria-label="Opening convertible roof"/)
   assert.match(roofMoving,/aria-label="Exit car"[^>]*disabled|disabled=""[^>]*aria-label="Exit car"/)
 

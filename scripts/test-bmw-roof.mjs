@@ -13,8 +13,10 @@ const drive=makeCoastalDrive(new THREE.Group()),car=drive.cars[0],roof=car.conve
 car.rig.position.set(0,0,0);car.rig.rotation.set(0,0,0);car.body.rotation.set(0,0,0);car.rig.updateMatrixWorld(true)
 const vec=()=>new THREE.Vector3(),world=o=>o.getWorldPosition(vec())
 const snapshot=()=>[...roof.panels.flatMap(x=>[...x.group.position.toArray(),...x.group.rotation.toArray().slice(0,3)]),...roof.lid.position.toArray(),roof.lid.rotation.x,roof.root.scale.x,...roof.windows.map(w=>w.position.y)]
-test('BMW actual articulated fabric bow roof begins closed, folds through a visible Z sequence, opens and reverses deterministically',()=>{
- assert.ok(roof);assert.equal(roof.progress,0);assert.equal(roof.panels.length,3)
+test('BMW actual articulated fabric bow roof begins open, folds through a visible Z sequence, opens and reverses deterministically',()=>{
+ assert.ok(roof);assert.equal(roof.progress,1);assert.equal(roof.panels.length,3)
+ assert.ok(!roof.windows.some(x=>x.visible),'initial open-top BMW')
+ assert.equal(car.convertibleRoofMotion.progress,1);assert.equal(car.convertibleRoofMotion.target,1);roof.setProgress(0);car.rig.updateMatrixWorld(true)
  assert.ok(roof.windows.every(x=>x.visible))
  const original=snapshot(),windshield=car.licensedExterior.find(x=>x.material.name.includes('windscreen'))
  assert.ok(windshield?.visible);const matrix=windshield.matrix.clone()

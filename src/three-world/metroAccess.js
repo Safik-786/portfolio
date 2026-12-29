@@ -1,5 +1,6 @@
 // Road-to-lift pedestrian routes, grounded in the shared station layout.
 // Each road-side opening is aligned with the landing, not the track centre.
+import {LANDMARK_ARRIVAL_PATHS} from './landmarkRoads.js'
 import {METRO_STATIONS,stationPoint,METRO_STREET_RAMP_END} from './metroLayout.js'
 const roadEntries={
  tower:[[-42,40],[-27,40]],
@@ -19,6 +20,7 @@ function distanceToSegment(x,z,a,b){
  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
  return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
 }
+export const pedestrianAccessRoutes=[...metroAccessRoutes,...LANDMARK_ARRIVAL_PATHS]
 export function metroAccessContains(x,z,margin=0){
- return metroAccessRoutes.some(r=>r.points.slice(1).some((b,i)=>distanceToSegment(x,z,r.points[i],b)<=r.halfWidth+margin))
+ return pedestrianAccessRoutes.some(r=>r.points.slice(1).some((b,i)=>distanceToSegment(x,z,r.points[i],b)<=r.halfWidth+margin))
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {makeCoastalLandscape,sampledCoastalHeight} from '../src/three-world/coastalLandscape.js'
+import {makeCoastalLandscape,worldGroundHeight} from '../src/three-world/coastalLandscape.js'
 import {CITY_STREETS, ROAD_LENGTH, ROAD_HALF, SIDEWALK, roadPoint, roadReserved} from '../src/three-world/roadLayout.js'
 
 // Build the actual landscape, skipping only async texture downloads in Node.
@@ -33,7 +33,7 @@ for(const [x,z] of positions.filter(([x,z])=>roadReserved(x,z,0))){
  const hit=ray.intersectObject(landscape,true).find(h=>h.point.y<7&&!h.object.material?.isShaderMaterial)
  checked++
  assert.ok(hit,`missing landscape at ${x},${z}`)
- const above=hit.point.y-sampledCoastalHeight(x,z)
+ const above=hit.point.y-worldGroundHeight(x,z)
  maxAbove=Math.max(maxAbove,above)
  assert.ok(above<.085,`landscape masks roadway at ${x.toFixed(1)},${z.toFixed(1)} by ${above.toFixed(3)}m`)
 }

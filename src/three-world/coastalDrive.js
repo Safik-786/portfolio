@@ -10,9 +10,9 @@ import {finishAventador} from './aventadorModel.js'
 import {finishAudi} from './audiExterior.js'
 import {finishPhantom} from './phantomExterior.js'
 import {finishBMW} from './bmwExterior.js'
-import {sampledCoastalHeight} from './coastalLandscape.js'
+import {worldGroundHeight} from './coastalLandscape.js'
 import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CAR_HOMES,CITY_STREETS,STREET_HALF,SIDEWALK,ROAD_JUNCTIONS,JUNCTION_CORNERS,JUNCTION_RADIUS,cornerPoint,roadPoint,newCar} from './roadLayout.js'
-export const roadHeight=(x,z)=>sampledCoastalHeight(x,z)+.085
+export const roadHeight=(x,z)=>worldGroundHeight(x,z)+.085
 export function makeCoastalDrive(root){
  const group=new THREE.Group();group.name='Coastal driving boulevard';root.add(group)
  const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.75,...extra})
@@ -68,12 +68,12 @@ export function makeCoastalDrive(root){
   patch('City avenue sidewalks',pavement,x0-(horizontal?0:STREET_HALF+SIDEWALK),x1+(horizontal?0:STREET_HALF+SIDEWALK),z0-(horizontal?STREET_HALF+SIDEWALK:0),z1+(horizontal?STREET_HALF+SIDEWALK:0),-.010,2)
   patch('City avenue',asphalt,x0-(horizontal?0:STREET_HALF),x1+(horizontal?0:STREET_HALF),z0-(horizontal?STREET_HALF:0),z1+(horizontal?STREET_HALF:0),.008,2)
   const length=horizontal?x1-x0:z1-z0
-  if(r.access==='temple'){
+  if(r.dropoff){
    // Terrain-following rounded drop-off head matches the collision envelope.
    for(const [m,radius,lift] of [[pavement,STREET_HALF+SIDEWALK,-.007],[asphalt,STREET_HALF,.010]]){
-    const cx=580,cz=-41,pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
-    for(let i=0;i<=32;i++){const a=Math.PI*i/32,x=cx+Math.cos(a)*radius,z=cz-Math.sin(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i,i+1)}
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded temple drop-off approach';group.add(cap)
+    const cx=r.x1,cz=r.z1,heading=Math.atan2(r.x1-r.x0,r.z1-r.z0),pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
+    for(let i=0;i<=32;i++){const a=heading-Math.PI/2+Math.PI*i/32,x=cx+Math.sin(a)*radius,z=cz+Math.cos(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i,i+1)}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded '+r.access+' landmark drop-off approach';group.add(cap)
    }
   }
   // Terminate straight lane and curb markings at the curved intersection.

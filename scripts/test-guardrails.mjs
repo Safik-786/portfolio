@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {metroAccessContains} from '../src/three-world/metroAccess.js'
 import {makeGuardrailLayout,makeGuardrails} from '../src/three-world/guardrails.js'
 import {CITY_STREETS,ROAD_HALF,SIDEWALK,BEACH_ROAD_Z,CROSS_X,roadPoint,roadClearance,ROAD_LENGTH,STREET_HALF} from '../src/three-world/roadLayout.js'
 
@@ -28,7 +29,7 @@ for(const r of CITY_STREETS){
  let found=0,total=0
  for(let k=1;k<40;k++)for(const s of [-1,1]){
   const x=r.x0+dx*k/40+s*dz/l*(STREET_HALF+SIDEWALK),z=r.z0+dz*k/40-s*dx/l*(STREET_HALF+SIDEWALK)
-  if(Math.abs(roadClearance(x,z))>.01)continue
+  if(Math.abs(roadClearance(x,z))>.01||metroAccessContains(x,z,1.7))continue
   total++;if(contains(x,z,.25))found++
  }
  assert.ok(found>=total*.67,`street rail coverage ${found}/${total}`)

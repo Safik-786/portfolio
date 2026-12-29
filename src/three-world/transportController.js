@@ -293,8 +293,9 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   // Walk from the new road-side temple drop-off into the real precinct.
   const temple=district.districts.find(d=>d.id==='temple')
   const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
+  const inDistrict=district.districts.some(d=>Math.abs(x-d.x)<d.w/2+2&&Math.abs(z-d.z)<d.d/2+2)
   const approach=Math.abs(x-580)<5&&z>=-59.5-r&&z<=-32
-  return Boolean((inTemple||approach||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
+  return Boolean((inTemple||inDistrict||approach||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
  }
  function onFootHeight(x,z){
   if(zone==='lift')return state.lifts[station].y
