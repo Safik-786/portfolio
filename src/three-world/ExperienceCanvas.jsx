@@ -537,6 +537,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         tower.reception.visible=player.y<20;tower.exterior.visible=outdoors||isRoofLanding(journey)||!!heli
         tower.roof.root.visible=outdoors||!!heli||player.y>TOWER_HEIGHT-14
         tower.coast.visible=true
+        tower.drive.updateVisibility(camera.position,car,prefs.current.quality)
         tower.shaft.visible=journey.phase!=='complete'||(current==='entrance'&&player.z>31)
         sky.position.copy(camera.position);atmosphere.time.value=time*.001
 

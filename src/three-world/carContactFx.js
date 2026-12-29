@@ -8,7 +8,7 @@ const random=n=>((Math.sin(n*127.1+311.7)*43758.5453123)%1+1)%1
 // flat rectangle at the oversized collision box. The tiny surface offset
 // keeps the shallow scrape visible without z-fighting.
 function surfacePoint(car,side,a,y){
- const shell=car.coachwork?.mesh
+ const shell=car.coachwork?.contactMesh??car.coachwork?.mesh
  if(!shell)return null
  const sideHit=side==='left'||side==='right'
  const sign=side==='left'||side==='rear'?-1:1
@@ -16,7 +16,14 @@ function surfacePoint(car,side,a,y){
  const end=sideHit?new THREE.Vector3(0,y,a):new THREE.Vector3(a,y,0)
  car.body.localToWorld(start);car.body.localToWorld(end)
  const ray=new THREE.Raycaster(start,end.clone().sub(start).normalize(),0,start.distanceTo(end))
- const hit=ray.intersectObject(shell,false)[0]
+ const imported=car.exterior??car.licensedExterior
+ const candidates=car.coachwork?.contactMesh
+   ? [...new Set([shell,...(Array.isArray(imported)?imported:imported&&!imported.isMesh?Object.values(imported):[])])].filter(o=>o?.isMesh&&o.visible&&!o.material?.transparent)
+   : [shell]
+ // Imported grilles, bumpers and dark fascia are separate visible panels.
+ // Choose the first real opaque surface, rather than tracing the hidden
+ // simulation hull through a hole in a real bumper.
+ const hit=ray.intersectObjects(candidates,false)[0]
  if(!hit)return null
  const p=car.body.worldToLocal(hit.point.clone())
  // coachwork.mesh is the body-local shell. Use its actual triangle normal
@@ -31,7 +38,8 @@ function scratchMark(car,event){
  const coachwork=car.coachwork
  if(!coachwork?.mesh||!coachwork.section)return null
  const side=event.side,sideHit=side==='left'||side==='right',sign=side==='left'||side==='rear'?-1:1
- coachwork.mesh.updateWorldMatrix(true,false)
+ // Contact is evaluated in the newly moved car pose, before renderer.updateMatrixWorld().
+ car.body.updateWorldMatrix(true,true)
  const geometry=coachwork.mesh.geometry
  if(!geometry.boundingBox)geometry.computeBoundingBox()
  const bounds=geometry.boundingBox

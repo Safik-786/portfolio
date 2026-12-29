@@ -4,6 +4,11 @@ import {createCarBadges,placeBadge,plateMaterial} from './carBadges.js'
 import {buildCarShell,buildCarCanopy,sweepTrim,rodBetween,headlampPatch} from './vehicleSurfaces.js'
 import {makeCarContactFx} from './carContactFx.js'
 import {makeGuardrails} from './guardrails.js'
+import {finishGWagon} from './gwagonExterior.js'
+import {finishAventador} from './aventadorModel.js'
+import {finishAudi} from './audiExterior.js'
+import {finishPhantom} from './phantomExterior.js'
+import {finishBMW} from './bmwExterior.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CAR_HOMES,CITY_STREETS,STREET_HALF,SIDEWALK,ROAD_JUNCTIONS,JUNCTION_CORNERS,JUNCTION_RADIUS,cornerPoint,roadPoint,newCar} from './roadLayout.js'
 export const roadHeight=(x,z)=>sampledCoastalHeight(x,z)+.085
@@ -128,7 +133,7 @@ export function makeCoastalDrive(root){
    body:[[-2.17,.88,.25,.65],[-1.77,1.02,.215,.79],[-1.23,1.01,.21,.84],[-.30,.98,.21,.85],[.70,1.0,.21,.83],[1.28,1.03,.22,.72],[1.83,1.015,.24,.64],[2.19,.86,.25,.57]],
    rear:-1.51,front:.83,
    canopy:[[.36,.79,.81,1.36],[.48,.81,.80,1.30],[.68,.84,.78,1.13],[.90,.88,.74,.86],[1.03,.87,.72,.75]]},
-  {label:'Lamborghini Huracan EVO',brand:'lamborghini',color:0xe9bc29,type:'wedge',wheel:.36,seat:.33,steerY:.84,scaleX:1.065,scaleZ:1.055,
+  {label:'Lamborghini Aventador',brand:'lamborghini',color:0x28ac42,type:'wedge',wheel:.36,seat:.33,steerY:.84,scaleX:1.065,scaleZ:1.055,
    body:[[-2.17,.88,.20,.70],[-1.77,1.04,.18,.83],[-.96,1.02,.18,.82],[-.10,.96,.18,.79],[.65,1.01,.17,.75],[1.18,1.04,.16,.70],[1.60,1.035,.17,.64],[1.84,1.02,.18,.54],[2.19,.81,.20,.39]],
    rear:-1.06,front:.87,
    canopy:[[-1.48,.77,.79,.83],[-1.21,.80,.78,1.02],[-.81,.83,.78,1.37],[-.34,.85,.77,1.43],[.10,.86,.75,1.42],[.48,.88,.72,1.26],[.87,.86,.67,.91],[1.08,.80,.64,.66]],
@@ -256,7 +261,7 @@ export function makeCoastalDrive(root){
   const frontY=suv||phantom?faceY:(hit?.point.y??faceY)+.027
   placeBadge(body,badge,design.brand+' front emblem',0,frontY,frontZ,faceSize,faceSize,suv||phantom?0:-Math.PI/2+.14)
   placeBadge(body,badge,design.brand+' rear emblem',0,suv?1.12:(rings[0][3]-.075),suv?-2.215:-2.205,type==='coupe'?.29:.18,type==='coupe'?.29:.18,0,Math.PI)
-  const rearPlate=plateMaterial(suv?'G-WAGON':open?'BMW 430i':wedge?'HURACAN EVO':phantom?'PHANTOM':'AUDI R8 V10',wedge)
+  const rearPlate=plateMaterial(suv?'G-WAGON':open?'BMW 430i':wedge?'AVENTADOR':phantom?'PHANTOM':'AUDI R8 V10',wedge)
   placeBadge(body,rearPlate,'Model rear plate',0,suv?.69:phantom?.49:.40,-2.234,.59,.147,0,Math.PI)
   const frontPlate=plateMaterial('SAFIK 3D')
   placeBadge(body,frontPlate,'Front license plate',0,suv?.54:phantom?.35:open?.38:.25,2.267,.51,.127)
@@ -277,6 +282,8 @@ export function makeCoastalDrive(root){
    }
 
   }
+  // Preserve the simulation hull and build cabin/driver separately from the visible, licensed exterior.
+  const exteriorChildren=body.children.slice()
   // Individually styled interiors: recessed floor, high-quality stitched
   // leather bucket seats, door panels, dashboard instruments and console.
   const leather=mat(leatherColors[index],{roughness:.68}),inlay=phantom?walnut:wedge?carbon:chrome
@@ -348,7 +355,13 @@ export function makeCoastalDrive(root){
   // animated exhaust flames, whose length is visual and not a collision shape.
   const halfWidth=1.30*design.scaleX,halfLength=2.28*design.scaleZ
   const lamps=body.children.filter(o=>o.name.startsWith('Brake lamp'));for(const lamp of lamps)lamp.material=rearOff.clone()
-  return Object.assign(car,{rig,body,steering,grips,feet,riderAnchor,wheels,lamps,flames,index,label:design.label, wheelRadius,halfWidth,halfLength,coachwork,canopy})
+  Object.assign(car,{rig,body,steering,grips,feet,riderAnchor,wheels,lamps,flames,index,label:design.label, wheelRadius,halfWidth,halfLength,coachwork,canopy})
+  if(open)return finishBMW(car)
+  if(suv)return finishGWagon(car,exteriorChildren)
+  if(wedge)return finishAventador(car,exteriorChildren)
+  if(type==='coupe')return finishAudi(car,exteriorChildren)
+  if(phantom)return finishPhantom(car,exteriorChildren)
+  return car
  })
  const guardrails=makeGuardrails(group,roadHeight)
  const contactFx=makeCarContactFx(group,cars,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
@@ -368,5 +381,16 @@ export function makeCoastalDrive(root){
   contactFx.update(time)
  }
  update()
- return {group,cars,update,guardrails}
+ // High-detail vehicle meshes are unnecessary when several city blocks
+ // away. Keep every nearby/occupied car fully detailed and use hysteresis
+ // so a moving camera never flickers at the edge of the visibility range.
+ function updateVisibility(camera,active=null,quality='auto'){
+  const far=quality==='low'?110:170,near=far-15
+  for(const car of cars){
+   const dx=car.x-camera.x,dz=car.z-camera.z,dy=car.rig.position.y-camera.y
+   const distance=dx*dx+dy*dy+dz*dz
+   car.rig.visible=car===active||distance<(car.rig.visible?far*far:near*near)
+  }
+ }
+ return {group,cars,update,guardrails,updateVisibility}
 }

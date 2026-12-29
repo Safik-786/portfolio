@@ -204,6 +204,7 @@ export default function PortfolioWorld() {
         {!vehicleActive&&!beach.outside&&!topFloor&&<p className="mt-2 text-xs text-[#e9c78b]">{journey.instruction}</p>}
         <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/> Reduced motion</label>
         <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
+        <a href="/3d-asset-credits.txt" target="_blank" rel="noreferrer" className="mt-3 block text-xs text-[#e9c78b] underline">3D asset credits</a>
         {topFloor&&<><button className={button+' mt-3'} onClick={startTour}>Start guided tour</button><button className={button+' ml-2 mt-3'} onClick={stopTour}>Stop tour</button></>}
       </aside>}
       {!topFloor&&!beach.outside&&!beach.helicopter&&ready&&!error&&<div role="status" aria-live="polite" aria-label={journey.title+' — '+journey.instruction} title={journey.instruction} data-testid="lift-status" className={mobile?'pointer-events-none absolute left-1/2 top-[3.5rem] z-10 -translate-x-1/2 min-[700px]:landscape:top-3':'pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2'}>
