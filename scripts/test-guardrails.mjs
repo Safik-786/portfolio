@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {TEMPLE_DROP_OFF,TEMPLE_FRONT_GATE} from '../src/three-world/templeSiteLayout.js'
 import {metroAccessContains} from '../src/three-world/metroAccess.js'
 import {LANDMARK_RAIL_OPENINGS,landmarkRailOpening} from '../src/three-world/landmarkRoads.js'
 import {tourismRailOpening} from '../src/three-world/tourismLayout.js'
@@ -26,7 +27,7 @@ for(const d of [ROAD_LENGTH*.2,ROAD_LENGTH*.4,ROAD_LENGTH*.6,ROAD_LENGTH*.8])for
  assert.ok(contains(p.x,p.z,.25),'perimeter corner/straight')
 }
 for(const r of CITY_STREETS){
- if(r.access==='temple'){assert(!contains(580,-56.7,.25),'temple drop-off pedestrian exit is open');continue}
+ if(r.access==='temple'){assert(!contains(TEMPLE_DROP_OFF.x,TEMPLE_FRONT_GATE.z+2.8,.25),'temple drop-off pedestrian exit is open');continue}
  const dx=r.x1-r.x0,dz=r.z1-r.z0,l=Math.hypot(dx,dz)
  let found=0,total=0
  for(let k=1;k<40;k++)for(const s of [-1,1]){

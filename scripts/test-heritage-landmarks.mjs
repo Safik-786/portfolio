@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeDistrictGeometry,TEMPLE_MAIN_HEIGHT,TEMPLE_PLATFORM_HEIGHT,TEMPLE_HALL_SCALE_X,TEMPLE_HALL_SCALE_Z} from '../src/three-world/districtGeometry.js'
+import {TEMPLE_COMPOUND} from '../src/three-world/districtLayout.js'
 import {METRO_STATIONS,metroStreetPoint} from '../src/three-world/metroLayout.js'
 const station=id=>METRO_STATIONS.filter(s=>s.id===id)
 const root=new THREE.Group(),temple=makeDistrictGeometry(root,station('heritage')),site=temple.districts[0]
@@ -11,11 +12,12 @@ const halls=temple.districtFootprints.filter(f=>Math.abs(f.x-site.x)<.01&&Math.a
 assert.equal(halls.length,4);assert(halls[0].h>halls[1].h&&halls[1].h>halls[2].h&&halls[2].h>halls[3].h)
 for(let i=1;i<halls.length;i++)assert(halls[i-1].z+halls[i-1].d/2>=halls[i].z-halls[i].d/2,'axial buildings touch')
 const tc=(x,z)=>temple.coastalObstacles.some(b=>site.x+x>b[0]&&site.x+x<b[1]&&site.z+z>b[2]&&site.z+z<b[3])
-for(const [x,z] of [[24,54],[-45,24],[45,-24],[-24,-54],[20,36],[-35,20],[35,-20],[-20,-36]])assert(tc(x,z),'solid compound enclosure '+x+','+z)
-for(const [x,z] of [[0,54],[0,-54],[45,0],[-45,0],[0,36],[0,-36],[35,0],[-35,0]])assert(!tc(x,z),'open gateway '+x+','+z)
-for(let z=54;z>=-6.9*TEMPLE_HALL_SCALE_Z;z-=.08)assert(!tc(0,z),'clear public approach and darshan aisle '+z)
+const W=TEMPLE_COMPOUND.halfWidth,D=TEMPLE_COMPOUND.halfDepth
+for(const [x,z] of [[24,D],[-W,24],[W,-24],[-24,-D],[20,36],[-35,20],[35,-20],[-20,-36]])assert(tc(x,z),'solid compound enclosure '+x+','+z)
+for(const [x,z] of [[0,D],[0,-D],[W,0],[-W,0],[0,36],[0,-36],[35,0],[-35,0]])assert(!tc(x,z),'open gateway '+x+','+z)
+for(let z=D;z>=-6.9*TEMPLE_HALL_SCALE_Z;z-=.08)assert(!tc(0,z),'clear public approach and darshan aisle '+z)
 assert(tc(0,-7.86*TEMPLE_HALL_SCALE_Z),'sanctum barrier collision');assert(tc(3.87*TEMPLE_HALL_SCALE_X,-12.5*TEMPLE_HALL_SCALE_Z),'sanctum side wall collision')
-assert(temple.coastalSurfaces.some(s=>s.w>=89&&s.d>=107),'continuous compound courtyard')
+assert(temple.coastalSurfaces.some(s=>s.w>=2*W-1&&s.d>=2*D-1),'continuous compound courtyard')
 assert(temple.districtRoot.children.some(o=>o.material?.color?.getHex()===0x191814),'original Jagannath devotional form')
 console.log(`Temple: measured highest actual rendered mesh ${actual.toFixed(6)}m from platform; four connected halls, double enclosure, open gateways and protected darshan.`)
 temple.release();const mosque=makeDistrictGeometry(root,station('mosque')),m=mosque.districts[0]

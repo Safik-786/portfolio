@@ -1,3 +1,4 @@
+import {TEMPLE_METRO} from './templeSiteLayout.js'
 import {ROOF_HEIGHT} from './towerJourney.js'
 
 // One continuous elevated railway, measured in metres. Platform deck level
@@ -66,7 +67,7 @@ const PI=Math.PI
 const definitions=[
  ['tower','Saffix Tower Central',-40,16,ROOF_HEIGHT,0,1],
  ['coastal','Puri Golden Beach',230,105,76,PI/2,1],
- ['heritage','Jagannath Heritage',600,85,63,PI/2,1],
+ ['heritage','Jagannath Heritage',TEMPLE_METRO.x,TEMPLE_METRO.z,TEMPLE_METRO.y,TEMPLE_METRO.heading,TEMPLE_METRO.side],
  ['mosque','Pearl Mosque',780,-310,52,PI,1],
  ['innovation','Innovation City',490,-775,40,-PI/2,1],
  ['entertainment','Royal Entertainment',90,-855,34,-PI/2,1],

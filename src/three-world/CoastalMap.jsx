@@ -3,13 +3,15 @@ import {planDrivingRoute,routeSvgPath,followDrivingRoute} from './cityDirections
 import {LOCAL_MAP_WIDTH,LOCAL_MAP_HEIGHT,mapTranslation,mapTargetOffset} from './mapTracking.js'
 import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import CityMap from './CityMap.jsx'
+import {districtReserved} from './districtLayout.js'
+import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {METRO_STATIONS,METRO_ROUTE_SAMPLES} from './metroLayout.js'
 import {Navigation,Building2,LocateFixed} from 'lucide-react'
 const pts=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const railOutline=METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(p=>p.x+','+p.z).join(' ')
-const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat()
+const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat().filter(({x,z})=>!districtReserved(x+30,z+23,38))
 export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road"}){
  const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null)
  const destination=selectedDestination===undefined?localDestination:selectedDestination,setDestination=onDestination??setLocalDestination
@@ -32,6 +34,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    <rect x={bounds[0]} y="75" width={bounds[2]-bounds[0]} height={bounds[3]-75} fill="#2b737e"/>
    <rect x={bounds[0]} y="52" width={bounds[2]-bounds[0]} height="25" fill="#aa9875"/>
    {blocks.map(({x,z})=><rect key={x+','+z} x={x} y={z} width="60" height="46" fill="#85988b" opacity=".43" rx="7"/>)}
+   <rect x={TEMPLE_SITE.x-TEMPLE_SITE.halfWidth} y={TEMPLE_SITE.z-TEMPLE_SITE.halfDepth} width={TEMPLE_SITE.halfWidth*2} height={TEMPLE_SITE.halfDepth*2} fill="#ad9771" stroke="#f4dfb5" strokeWidth="4" rx="5"><title>Jagannath Temple precinct</title></rect>
    <path d={outline} fill="none" stroke="#142b28" strokeWidth={ROAD_HALF*2+16}/>
    <path d={outline} fill="none" stroke="#e2d6b9" strokeWidth={ROAD_HALF*2+8}/>
    {CITY_STREETS.map((s,i)=><line key={i} x1={s.x0} x2={s.x1} y1={s.z0} y2={s.z1} stroke="#e2d6b9" strokeWidth={STREET_HALF*2+7} strokeLinecap="round"/>)}

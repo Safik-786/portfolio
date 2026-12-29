@@ -1,11 +1,12 @@
 // Road-to-lift pedestrian routes, grounded in the shared station layout.
 // Each road-side opening is aligned with the landing, not the track centre.
+import {TEMPLE_METRO_DROP_OFF} from './templeSiteLayout.js'
 import {LANDMARK_ARRIVAL_PATHS} from './landmarkRoads.js'
 import {METRO_STATIONS,stationPoint,METRO_STREET_RAMP_END} from './metroLayout.js'
 const roadEntries={
  tower:[[-42,40],[-27,40]],
  coastal:[[250,60]],
- heritage:[[620,60]],
+ heritage:[[TEMPLE_METRO_DROP_OFF.x,TEMPLE_METRO_DROP_OFF.z]],
  mosque:[[650,-330]],
  innovation:[[470,-685]],
  entertainment:[[142,-685],[142,-842],[70,-842]],

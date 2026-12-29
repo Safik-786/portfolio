@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {templeFrontApproach} from './templeSiteLayout.js'
 import {metroAccessContains} from './metroAccess.js'
 import {landmarkRailOpening} from './landmarkRoads.js'
 import {tourismRailOpening} from './tourismLayout.js'
@@ -14,7 +15,7 @@ function pedestrianGate(x,z){
  // Cut the visual beam AND its collision segments at station entrances.
  if(metroAccessContains(x,z,.9)||landmarkRailOpening(x,z,1.1)||tourismRailOpening(x,z,1.1))return true
  // The short heritage drop-off is an open pedestrian plaza approach.
- if(Math.abs(x-580)<12&&z<-40&&z>-60)return true
+ if(templeFrontApproach(x,z,2))return true
  if(Math.abs(Math.abs(z-BEACH_ROAD_Z)-(ROAD_HALF+SIDEWALK))<.45&&Math.abs(x-CROSS_X)<2.5)return true
  if(z>=PARK.minZ-1&&z<=PARK.maxZ+1&&x>=PARK.minX-1&&x<=PARK.maxX+1)return true
  if(z<BEACH_ROAD_Z-22){

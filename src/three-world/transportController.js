@@ -1,3 +1,4 @@
+import {templeFrontApproach} from './templeSiteLayout.js'
 import {sampleRideTargets,createRideTargetCache} from './rideTargetCache.js'
 import {createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
@@ -418,7 +419,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   const temple=district.districts.find(d=>d.id==='temple')
   const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
   const inDistrict=district.districts.some(d=>Math.abs(x-d.x)<d.w/2+2&&Math.abs(z-d.z)<d.d/2+2)
-  const approach=Math.abs(x-580)<5&&z>=-59.5-r&&z<=-32
+  const approach=templeFrontApproach(x,z,r)
   return Boolean((inTemple||inDistrict||approach||tourismWalkable(x,z,r)||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
  }
  function onFootHeight(x,z){

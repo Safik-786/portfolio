@@ -88,6 +88,7 @@ export default function PortfolioWorld() {
     // Touch browsers may only allow a native fullscreen request on the
     // next tap. One capture listener, one attempt per landscape rotation.
     const onGesture=()=>tryLandscapeFullscreen()
+    const orientationQuery=window.matchMedia('(orientation: portrait)');orientationQuery.addEventListener?.('change',resizeView)
     window.addEventListener('pointerup',onGesture,true);window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
     if(isTouchDevice()&&!isPortrait()){autoFullscreen.current.pending=true;tryLandscapeFullscreen()}
     const esc=e=>{if(e.key==='Escape'){setSelected(null);setHelp(false)}}
@@ -95,7 +96,7 @@ export default function PortfolioWorld() {
     return ()=>{
       document.body.style.overflow=prev;document.documentElement.style.overflow=html;document.title=title
       document.removeEventListener('fullscreenchange',fn);window.removeEventListener('keydown',esc)
-      window.removeEventListener('pointerup',onGesture,true);window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);screen.orientation?.unlock?.();clearInterval(tour.current)
+      window.removeEventListener('pointerup',onGesture,true);window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);orientationQuery.removeEventListener?.('change',resizeView);screen.orientation?.unlock?.();clearInterval(tour.current)
     }
   },[])
   useEffect(()=>{
@@ -140,15 +141,19 @@ export default function PortfolioWorld() {
     const a=autoFullscreen.current;a.pending=false;a.attempted=true
     try{
       if(document.fullscreenElement)await document.exitFullscreen()
-      else {await container.current.requestFullscreen();if(mobile&&isPortrait())try{await screen.orientation?.lock?.('landscape')}catch{/* manual rotation */}}
+      else {screen.orientation?.unlock?.();await container.current.requestFullscreen()}
     }catch{setStatus('Fullscreen is not supported in this browser.')}
   }
   const landscape=async()=>{
     setOrientationDismissed(true)
-    if(document.fullscreenElement||!container.current?.requestFullscreen){if(isPortrait())setStatus('Turn your phone sideways.');return}
-    const a=autoFullscreen.current;a.attempted=true;a.pending=false
-    try{await container.current.requestFullscreen();try{await screen.orientation?.lock?.('landscape')}catch{/* rotate manually */}}
-    catch{if(isPortrait())setStatus('Turn your phone sideways.')}
+    // Keep the device free to rotate in either direction. Fullscreen is
+    // requested after the physical landscape turn, not by locking the screen.
+    screen.orientation?.unlock?.()
+    const a=autoFullscreen.current
+    if(isPortrait()){a.attempted=false;a.pending=true;setStatus('Turn your phone sideways.');return}
+    if(document.fullscreenElement||!container.current?.requestFullscreen)return
+    a.attempted=true;a.pending=false
+    try{await container.current.requestFullscreen()}catch{/* browser can still fill its viewport */}
   }
   const copyContact=async()=>{
     const address=item?.href?.startsWith('mailto:')?item.href.slice(7):''

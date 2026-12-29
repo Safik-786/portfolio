@@ -5,6 +5,7 @@ import {heightAt as terrainHeight} from './coastalLandscape.js'
 import {metroStreetPoint} from './metroLayout.js'
 import {roadReserved} from './roadLayout.js'
 import {makeGrandRoyalMall} from './royalMallGeometry.js'
+import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS,TEMPLE_COMPOUND} from './districtLayout.js'
 export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
 
@@ -39,14 +40,23 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  function bench(g,x,z){box(g,'copper',x,.48,z,2.4,.15,.60);box(g,'black',x-.85,.23,z,.12,.46,.45);box(g,'black',x+.85,.23,z,.12,.46,.45);box(g,'copper',x,.85,z-.25,2.4,.55,.11);block(g,x,z,2.5,.7)}
  function tree(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add){vegetation.add(root,'street',p.x,g.position.y,p.z,7.5+i%3,i*.71,true)}else{pillar(g,'copper',x,2.5,z,.19,5);add(g,districtId==='temple'?foliageLow:sphere,'green',x,5.6,z,2,2.8,2)}block(g,x,z,.8,.8)}
  function garden(g,x,z,w,d){box(g,'stone',x,.18,z,w,.36,d);box(g,'grass',x,.365,z,w-.45,.06,d-.45);block(g,x,z,w,d);for(let i=0;i<Math.max(2,Math.floor(d/9));i++)tree(g,x,z-d/2+2.5+i*(d-5)/Math.max(1,Math.floor(d/9)-1),i)}
- function lamp(g,x,z){pillar(g,'black',x,2.3,z,.105,4.6);round(g,'amber',x,4.7,z,.32,.34,.32);block(g,x,z,.42,.42)}
+ function lamp(g,x,z){pillar(g,'black',x,2.3,z,.105,4.6);add(g,districtId==='temple'?foliageLow:sphere,'amber',x,4.7,z,.32,.34,.32);block(g,x,z,.42,.42)}
  function plazaFurniture(g,w,d){for(const side of [-1,1])for(let z=-d/2+8;z<d/2-2;z+=14){lamp(g,side*(w/2-3),z);if(z%2===0)bench(g,side*(w/2-6),z+3)}}
  function stairs(g,x,z,w,top,steps=5){for(let i=1;i<=steps;i++){const h=top*i/steps,zz=z-(i-.5)*.48;box(g,'stone',x,h/2,zz,w,h,.49);surface(g,x,zz,w,.50,h)}}
  const archCache=new Map()
  function arch(g,x,y,z,w,h,depth,material='marble',yaw=0){const key=[districtId,w,h,depth].join('/');if(archCache.has(key)){add(g,archCache.get(key),material,x,y,z,1,1,1,0,yaw);return}
  const shape=new THREE.Shape(),r=w/2,shoulder=h*.58;shape.moveTo(-r,0);shape.lineTo(-r,shoulder);shape.quadraticCurveTo(-r,h*.84,0,h);shape.quadraticCurveTo(r,h*.84,r,shoulder);shape.lineTo(r,0);shape.closePath();const hole=new THREE.Path(),inset=.32;hole.moveTo(-r+inset,.02);hole.lineTo(-r+inset,shoulder);hole.quadraticCurveTo(-r+inset,h*.78,0,h-inset);hole.quadraticCurveTo(r-inset,h*.78,r-inset,shoulder);hole.lineTo(r-inset,.02);hole.closePath();shape.holes.push(hole);const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:districtId==='mosque'?6:12});geometries.push(geo);archCache.set(key,geo);add(g,geo,material,x,y,z,1,1,1,0,yaw)}
- function lathe(g,profile,m,x,y,z,segments=28){const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),segments);geometries.push(geo);add(g,geo,m,x,y,z,1,1,1)}
- function temple(g){plaza(g,100,124)
+ const latheCache=new Map()
+ function lathe(g,profile,m,x,y,z,segments=28){const key=segments+':'+JSON.stringify(profile);let geo=latheCache.get(key);if(!geo){geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),segments);latheCache.set(key,geo);geometries.push(geo)}add(g,geo,m,x,y,z,1,1,1)}
+ function temple(g){const W=TEMPLE_COMPOUND.halfWidth,D=TEMPLE_COMPOUND.halfDepth;plaza(g,TEMPLE_SITE.width,TEMPLE_SITE.depth)
+ const front=TEMPLE_SITE.depth/2
+ // Terrain-to-plaza access ramp, outside the sacred wall. Small contiguous
+ // grounded sections preserve the existing walking height sampler.
+ for(let i=0;i<8;i++){const z=front+(i+.5),t=(i+.5)/8,top=THREE.MathUtils.lerp(g.position.y,heightAt(g.position.x,g.position.z+front+8)+.12,t),ground=Math.min(top-.12,heightAt(g.position.x,g.position.z+z)-.1);box(g,'templePaving',0,(top+ground)/2-g.position.y,z,9,top-ground,1.06);surface(g,0,z,9,1.06,top-g.position.y)}
+ // A second graded entry meets the east-side pedestrian link from the metro.
+ for(let i=0;i<10;i++){const x=TEMPLE_SITE.width/2+i+.5,t=(i+.5)/10,top=THREE.MathUtils.lerp(g.position.y,heightAt(g.position.x+TEMPLE_SITE.width/2+10,g.position.z)+.12,t),ground=Math.min(top-.12,heightAt(g.position.x+x,g.position.z)-.1);box(g,'templePaving',x,(top+ground)/2-g.position.y,0,1.06,top-ground,7);surface(g,x,0,1.06,7,top-g.position.y)}
+
+
  // A shared original stone-grain bump texture adds weathered mineral detail
  // without a photo or extra per-slab geometry. Headless geometry tests omit it.
  if(typeof document!=='undefined'){
@@ -66,18 +76,18 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
    for(const name of ['templeRoof','templeRib','templeCornice','templeStone','templeBlockA','templeBlockB','templeBlockC','templeAsh']){const m=mat(name);m.bumpMap=bump;m.bumpScale=.075;if(albedo)m.map=albedo;m.roughness=.94}
   }
  }
- // An authored, car-free 90 x 108m outer precinct inside the existing
+ // An authored, car-free 168 x 164m outer precinct inside the existing
  // reserved city lot. Double sandstone enclosure, four cardinal gateways
  // and an uninterrupted accessible paved path from the metro promenade.
- box(g,'templeCourt',0,.026,0,89,.052,107);surface(g,0,0,89,107,.052)
+ box(g,'templeCourt',0,.026,0,2*W-1,.052,2*D-1);surface(g,0,0,2*W-1,2*D-1,.052)
  // A central processional path and a full perimeter circumambulatory walk.
- box(g,'templeAsh',0,.062,23,12,.025,62)
- for(const side of [-1,1]){box(g,'templeAsh',side*29,.062,0,5,.025,79);box(g,'templeAsh',0,.062,side*29,58,.025,5)}
- for(let z=-50;z<54;z+=3.2)for(const x of [-6,6])box(g,'templeMortar',x,.078,z,.045,.016,3.05)
+ box(g,'templeAsh',0,.062,(D-8)/2,12,.025,D+8);box(g,'templeAsh',0,.062,-(D+36)/2,9,.025,D-36)
+ for(const side of [-1,1]){box(g,'templeAsh',side*29,.062,0,5,.025,79);box(g,'templeAsh',0,.062,side*29,58,.025,5);box(g,'templeAsh',side*(W-9),.062,0,6,.025,2*D-14);box(g,'templeAsh',0,.062,side*(D-9),2*W-14,.025,6);box(g,'templeAsh',side*(W+35)/2,.062,0,W-35, .025,8)}
+ for(let z=-D+4;z<D;z+=3.2)for(const x of [-6,6])box(g,'templeMortar',x,.078,z,.045,.016,3.05)
  // Original stone pavers: two alternating widths, fine mortar and worn
  // edges. One repeating UV texture per surface keeps the mobile draw budget.
  if(typeof document!=='undefined'){
-  for(const [name,repeatX,repeatY,tones] of [['templePaving',29,35,['#b6aa99','#bdb09f','#aea391','#b8ac99']],['templeHallFloor',6,9,['#a99b87','#afa28f','#a19381','#b3a694']]]){
+  for(const [name,repeatX,repeatY,tones] of [['templePaving',Math.round((2*W-1)/3),Math.round((2*D-1)/3),['#b6aa99','#bdb09f','#aea391','#b8ac99']],['templeHallFloor',6,9,['#a99b87','#afa28f','#a19381','#b3a694']]]){
    const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d')
    if(!ctx?.fillRect)continue
    ctx.fillStyle='#73695c';ctx.fillRect(0,0,256,256)
@@ -91,14 +101,18 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
    mat(name).map=t;mat(name).color.setHex(0xffffff);mat(name).roughness=.95
   }
  }
- box(g,'templePaving',0,.056,0,88.96,.008,106.96)
+ box(g,'templePaving',0,.056,0,2*W-1.04,.008,2*D-1.04)
  const wallMaterial=['templeBlockA','templeBlockB','templeBlockC']
  function wallRun(axis,constant,start,end,height,depth){
+  const outer=Math.abs(constant)===W||Math.abs(constant)===D
   const span=end-start,mid=(start+end)/2,place=(m,u,y,len,h,th)=>axis==='x'?box(g,m,u,y,constant,len,h,th):box(g,m,constant,y,u,th,h,len)
   place('templeMortar',mid,height*.5,span,height,depth)
   place('templeShadow',mid,.19,span,.38,depth+.20)
   const courses=Math.ceil((height-.64)/.58),course=(height-.64)/courses
   for(let row=0;row<courses;row++){
+   // Shared textured masonry bands on the longer outer wall replace
+   // thousands of hidden box faces; the inner wall retains individual blocks.
+   if(outer){place(wallMaterial[row%3],mid,.38+(row+.5)*course,span-.024,course-.027,depth+.035);continue}
    for(let u=start+(row%2?-1.5:0);u<end;u+=3.0){
     const a=Math.max(start,u),b=Math.min(end,u+3.0);if(b-a<.03)continue
     place(wallMaterial[(Math.round(u*7)+row*11+31+3000)%3],(a+b)/2,.38+(row+.5)*course,b-a-.024,course-.026,depth+.035)
@@ -106,7 +120,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   }
   place('templeCornice',mid,height-.19,span,.23,depth+.32)
   place('templeRoof',mid,height+.02,span,.19,depth+.46)
-  for(let u=start+.6;u<end-.4;u+=2.0){place('templeAsh',u,height+.20,.78,.29,depth+.12);place('templeCornice',u,height+.36,.62,.09,depth+.16)}
+  for(let u=start+.6;u<end-.4;u+=outer?8.0:2.0){place('templeAsh',u,height+.20,.78,.29,depth+.12);place('templeCornice',u,height+.36,.62,.09,depth+.16)}
   if(axis==='x')block(g,mid,constant,span,depth+.32,height+.36);else block(g,constant,mid,depth+.32,span,height+.36)
  }
  function gate(axis,constant,width,height,outer){
@@ -139,12 +153,12 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  enclosure(35,36,2.65,.83,6.8,false)
  // Gate names follow Puri's cardinal layout; local +Z is the east approach.
  function gateLabel(text,x,z,yaw){const label=new THREE.Group();label.position.set(x,0,z).applyMatrix4(g.matrix);label.rotation.y=g.rotation.y+yaw;label.updateMatrix();sign(label,text,0,4.5,0,6.9,.55)}
- gateLabel('Vyaghradwara • Tiger Gate',0,-56.24,Math.PI);gateLabel('Hastidwara • Elephant Gate',-47.24,0,-Math.PI/2);gateLabel('Ashwadwara • Horse Gate',47.24,0,Math.PI/2)
+ gateLabel('Vyaghradwara • Tiger Gate',0,-D-2.24,Math.PI);gateLabel('Hastidwara • Elephant Gate',-W-2.24,0,-Math.PI/2);gateLabel('Ashwadwara • Horse Gate',W+2.24,0,Math.PI/2)
  // Stylized stone lion guardians and a chlorite-inspired sun pillar near
  // the Singhadwara entrance, with the central visitor route left open.
  const lionGeo=new THREE.SphereGeometry(1,10,6);geometries.push(lionGeo)
  for(const side of [-1,1]){
-  const x=side*6.1,z=57.0
+  const x=side*6.1,z=D+3
   box(g,'templeStone',x,.24,z,2.4,.48,2.9);block(g,x,z,2.4,2.9,.5)
   add(g,lionGeo,'templeRib',x,1.04,z,.70,.59,1.04)
   add(g,lionGeo,'templeStone',x,1.45,z+.56,.56,.72,.53)
@@ -152,7 +166,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   for(const s of [-1,1]){box(g,'templeStone',x+s*.43,.77,z+1.02,.42,.52,.92);add(g,lionGeo,'templeRib',x+s*.28,1.80,z+.77,.13,.16,.11)}
   box(g,'templeShadow',x,1.39,z+1.24,.20,.085,.06)
  }
- box(g,'templeCornice',-11,.21,58,2.1,.42,2.1);box(g,'templeRib',-11,.58,58,1.65,.32,1.65);pillar(g,'templeShadow',-11,3.4,58,.32,5.4);pillar(g,'templeRib',-11,6.16,58,.52,.32);round(g,'templeAsh',-11,6.50,58,.23,.31,.23);block(g,-11,58,2.1,2.1,6.9)
+ box(g,'templeCornice',-11,.21,D+4,2.1,.42,2.1);box(g,'templeRib',-11,.58,D+4,1.65,.32,1.65);pillar(g,'templeShadow',-11,3.4,D+4,.32,5.4);pillar(g,'templeRib',-11,6.16,D+4,.52,.32);round(g,'templeAsh',-11,6.50,D+4,.23,.31,.23);block(g,-11,D+4,2.1,2.1,6.9)
  // Outer arcade pavilions are open toward the court; only the columns,
  // back walls and planter bases are colliders, so visitors can circulate.
  for(const side of [-1,1]){
@@ -171,6 +185,14 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
    else for(const dz of [-1.6,0,1.6])add(g,lionGeo,'green',x,.72,z+dz,.65,.47,.63)
   }
  }
+ // Broad new outer courtyard: landscaping along the outer wall, with
+ // clear radial axes from all four gates and an uninterrupted perimeter walk.
+ for(const side of [-1,1]){
+  for(const z of [-D+25,D-25]){garden(g,side*(W-17),z,7,11);lamp(g,side*(W-23),z)}
+  for(const x of [-W+27,W-27]){
+   garden(g,x,side*(D-17),10,6);lamp(g,x,side*(D-24))
+  }
+ }
  // A freestanding small shrine on either side of the inner courtyard.
  function subsidiary(x,z,w,d,h){
   box(g,'templeCornice',x,.22,z,w+.5,.44,d+.5);box(g,'templeStone',x,.44+h*.25,z,w,h*.5,d)
@@ -178,7 +200,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   for(let i=0;i<8;i++){const t=i/8;box(g,'templeRoof',x,.44+h*.5+(i+.5)*(h*.42/8),z,w*(1.1-.78*t),h*.42/8,d*(1.1-.78*t));box(g,'templeRib',x,.44+h*.5+(i+.95)*(h*.42/8),z,w*(1.11-.78*t),.055,d*(1.11-.78*t))}
   lathe(g,[[0,0],[.38,0],[.44,.12],[.28,.28],[0,.32]],'templeCornice',x,.44+h*.92,z,16)
  }
- for(const side of [-1,1]){subsidiary(side*18,-19,4.7,5.5,5.3);subsidiary(side*18,15,4.1,4.4,4.7);subsidiary(side*21,-6,3.6,4.3,4.1);subsidiary(side*24,25,3.4,4.1,3.9);garden(g,side*26,-22,3.5,11)}
+ for(const side of [-1,1]){subsidiary(side*56,-46,5.2,5.8,6.1);subsidiary(side*56,46,4.8,5.4,5.7);subsidiary(side*18,-19,4.7,5.5,5.3);subsidiary(side*18,15,4.1,4.4,4.7);subsidiary(side*21,-6,3.6,4.3,4.1);subsidiary(side*24,25,3.4,4.1,3.9);garden(g,side*26,-22,3.5,11)}
  // Four attached structures: shrine, assembly hall, dance hall and offering hall.
  // All building heights reference the common plinth's top (not terrain).
  // Enlarge only the connected central shrine and halls; the sacred
@@ -392,7 +414,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // Darshan sign follows the scaled hall, while the main gate is unchanged.
  sign(g,'Darshan Area • Sanctum Closed',0,base+3.2,-6.9,3.7,.37)
  g.scale.set(1,1,1);g.updateMatrix()
- sign(g,'Singhadwara • Jagannath Temple',0,4.5,56.24,7.4,.7)
+ sign(g,'Singhadwara • Jagannath Temple',0,4.5,D+2.24,7.4,.7)
 
  }
 
@@ -684,7 +706,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;g.updateMatrix();const bounds=rect(g,0,0,w,d);let y=heightAt(x,z)+.25;for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)y=Math.max(y,heightAt(bounds.x+(i/8-.5)*bounds.w,bounds.z+(j/8-.5)*bounds.d)+.18);g.position.y=y;g.updateMatrix();districtId=def.id;builders[def.id](g)
  const front=new THREE.Vector3(0,0,d/2-4).applyMatrix4(g.matrix);districts.push({id:def.id,title:def.title,station:s.id??s.name,x,z,y,w:bounds.w,d:bounds.d,entrance:{x:front.x,z:front.z,y},yaw})
  // A grounded, broad connector crosses the station/precinct gap.
- const edge=new THREE.Vector3(0,0,d/2).applyMatrix4(g.matrix);const vx=edge.x-ex,vz=edge.z-ez,len=Math.hypot(vx,vz);if(len>0.1&&len<200){const connector=new THREE.Group();const segments=Math.ceil(len/3);for(let i=0;i<segments;i++){const t=(i+.5)/segments,xx=ex+vx*t,zz=ez+vz*t,top=Math.max(heightAt(xx,zz)+.14,THREE.MathUtils.lerp(heightAt(ex,ez)+.16,y,t));if(roadReserved(xx,zz,3.2))continue;connector.position.set(xx,top,zz);connector.rotation.y=Math.atan2(vx,vz);connector.updateMatrix();const thickness=Math.max(.20,top-heightAt(xx,zz)+.12);box(connector,'ivory',0,-thickness/2,0,6,thickness,len/segments+.18);surface(connector,0,0,6,len/segments+.18,0)}}
+ const edge=new THREE.Vector3(0,0,d/2).applyMatrix4(g.matrix);const vx=edge.x-ex,vz=edge.z-ez,len=Math.hypot(vx,vz);if(def.id!=='temple'&&len>0.1&&len<200){const connector=new THREE.Group();const segments=Math.ceil(len/3);for(let i=0;i<segments;i++){const t=(i+.5)/segments,xx=ex+vx*t,zz=ez+vz*t,top=Math.max(heightAt(xx,zz)+.14,THREE.MathUtils.lerp(heightAt(ex,ez)+.16,y,t));if(roadReserved(xx,zz,3.2))continue;connector.position.set(xx,top,zz);connector.rotation.y=Math.atan2(vx,vz);connector.updateMatrix();const thickness=Math.max(.20,top-heightAt(xx,zz)+.12);box(connector,'ivory',0,-thickness/2,0,6,thickness,len/segments+.18);surface(connector,0,0,6,len/segments+.18,0)}}
  }
  for(const {geo,mat,items,districtId} of batches.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.userData.districtId=districtId;districtRoot.add(mesh)}
  return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,intercityYards,release(){for(const y of intercityYards)y.release();districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}

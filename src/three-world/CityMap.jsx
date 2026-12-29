@@ -7,6 +7,7 @@ import {REGIONAL_CITY_CHOICES,searchMapDestinations} from './regional/mapDestina
 import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import {ROAD_DESTINATIONS,routeSvgPath} from './cityDirections.js'
 import {CITY_MAP_LANDMARKS,CITY_MAP_METRO_DESTINATIONS} from './cityMapDestinations.js'
+import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {AIRPORT_STATION} from './airportLayout.js'
 import OdishaOverview from './OdishaOverview.jsx'
 import {planRegionalNavigation} from './regional/regionalNavigation.js'
@@ -40,6 +41,7 @@ export default function CityMap({open,onClose,location={},stationId,destination,
    <div ref={mapScroll} className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-auto sm:grid-cols-[minmax(0,1fr)_minmax(120px,28%)]">
     {showOverview?<OdishaOverview city mode={travelMode} position={{x,z,heading:location.heading}} selected={destination} cityRoute={route} guide={regionalGuide} className="mx-auto block h-[48dvh] w-full sm:h-[65dvh]"/>:<svg className="mx-auto block h-auto max-h-[70dvh] w-full bg-[#314f46]" viewBox={viewBox} aria-label="Full city map: roads, metro line, eight railway stations and landmarks">
      <rect x={bounds[0]} y={bounds[1]} width={bounds[2]-bounds[0]} height={bounds[3]-bounds[1]} fill="#314f46"/><rect x={bounds[0]} y="75" width={bounds[2]-bounds[0]} height={Math.max(0,bounds[3]-75)} fill="#287b89"/><rect x={bounds[0]} y="55" width={bounds[2]-bounds[0]} height="20" fill="#a89672"/>
+     <rect data-testid="central-temple-precinct" x={TEMPLE_SITE.x-TEMPLE_SITE.halfWidth} y={TEMPLE_SITE.z-TEMPLE_SITE.halfDepth} width={2*TEMPLE_SITE.halfWidth} height={2*TEMPLE_SITE.halfDepth} fill="#9c835d" stroke="#f4dfb5" strokeWidth="5" rx="5"><title>Jagannath Temple precinct</title></rect>
      <path d={roads} fill="none" stroke="#e0d4b4" strokeWidth={2*ROAD_HALF+8}/>
      {CITY_STREETS.map((s,i)=><line key={i} x1={s.x0} x2={s.x1} y1={s.z0} y2={s.z1} stroke="#a6aa91" opacity=".8" strokeWidth={2*STREET_HALF+5}/>)}
      <path d={rail} fill="none" stroke="#182b26" strokeWidth="31" strokeLinejoin="round"/><path d={rail} fill="none" stroke="#f9a64a" strokeWidth="13" strokeLinejoin="round"/>

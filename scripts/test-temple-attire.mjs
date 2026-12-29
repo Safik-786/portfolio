@@ -7,14 +7,15 @@ import {makePlayer} from '../src/three-world/player.js'
 import {insideTempleCompound,templeAttireAt,DISTRICT_PLACEMENTS,TEMPLE_COMPOUND} from '../src/three-world/districtLayout.js'
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1024,height:1024,close(){}})
 const [cx,cz]=DISTRICT_PLACEMENTS.temple
-for(const [dx,dz] of [[0,0],[0,54],[0,-54],[45,0],[-45,0]])assert(insideTempleCompound(cx+dx,cz+dz))
-for(const [dx,dz] of [[0,54.3],[0,-54.3],[45.3,0],[-45.3,0]])assert(!insideTempleCompound(cx+dx,cz+dz,true))
+const W=TEMPLE_COMPOUND.halfWidth,D=TEMPLE_COMPOUND.halfDepth
+for(const [dx,dz] of [[0,0],[0,D],[0,-D],[W,0],[-W,0]])assert(insideTempleCompound(cx+dx,cz+dz))
+for(const [dx,dz] of [[0,D+.3],[0,-D-.3],[W+.3,0],[-W-.3,0]])assert(!insideTempleCompound(cx+dx,cz+dz,true))
 assert(insideTempleCompound(cx,cz+TEMPLE_COMPOUND.halfDepth+.10,true),'no flicker at threshold')
 assert(!insideTempleCompound(cx,cz+TEMPLE_COMPOUND.halfDepth+.10,false),'outside never changes until entering')
 assert(templeAttireAt(cx,cz,{onFoot:true,street:true}))
 assert(!templeAttireAt(cx,cz,{onFoot:false,street:true,wasInside:true}),'vehicle does not trigger dress swap')
 assert(!templeAttireAt(cx,cz,{onFoot:true,street:false}),'elevated platform does not trigger dress swap')
-assert(!templeAttireAt(cx,cz+55,{onFoot:true,street:true,wasInside:true}),'leaving through a gate restores original')
+assert(!templeAttireAt(cx,cz+D+1,{onFoot:true,street:true,wasInside:true}),'leaving through a gate restores original')
 const asset=fs.readFileSync(new URL('../src/three-world/assets/realistic-man.glb',import.meta.url))
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(asset.buffer.slice(asset.byteOffset,asset.byteOffset+asset.byteLength),'')
 const originalLoad=GLTFLoader.prototype.load;GLTFLoader.prototype.load=function(_url,done){done(gltf)}

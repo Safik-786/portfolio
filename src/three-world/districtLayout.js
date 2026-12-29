@@ -1,15 +1,16 @@
+import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {INTERCITY_YARD} from './intercity/intercityStationLayout.js'
 // Reserved authored city lots; no procedural skyline buildings may collide
 // with a plaza, heritage landmark or its station-access promenade.
 export const DISTRICT_DEFINITIONS=[
  {id:'coastal',title:'Puri Golden Beach',span:[54,21],station:'coastal'},
- {id:'temple',title:'Jagannath Heritage Temple',span:[100,124],station:'heritage'},
+ {id:'temple',title:'Jagannath Heritage Temple',span:[TEMPLE_SITE.width,TEMPLE_SITE.depth],station:'heritage'},
  {id:'mosque',title:'Pearl Mosque',span:[108,124],station:'mosque'},
  {id:'innovation',title:'Innovation City',span:[144,145],station:'innovation'},
  {id:'royal',title:'Royal Entertainment',span:[126,122],station:'entertainment'},
  {id:'central',title:'Grand Central Railway',span:[124,88],station:'railway'},
 ]
-export const DISTRICT_PLACEMENTS={coastal:[250,84,0],temple:[580,-113.5,0],mosque:[851.5,-330,-Math.PI/2],innovation:[470,-866.5,0],royal:[70,-776.5,Math.PI],central:[-360,-796.5,Math.PI]}
+export const DISTRICT_PLACEMENTS={coastal:[250,84,0],temple:[TEMPLE_SITE.x,TEMPLE_SITE.z,TEMPLE_SITE.yaw],mosque:[851.5,-330,-Math.PI/2],innovation:[470,-866.5,0],royal:[70,-776.5,Math.PI],central:[-360,-796.5,Math.PI]}
 export function railwayYardLocal(x,z){const [cx,cz,yaw]=DISTRICT_PLACEMENTS.central,dx=x-cx,dz=z-cz;return {x:dx*Math.cos(yaw)-dz*Math.sin(yaw),z:dx*Math.sin(yaw)+dz*Math.cos(yaw)}}
 export function railwayYardReserved(x,z,margin=0){const p=railwayYardLocal(x,z);return Math.abs(p.x)<INTERCITY_YARD.halfLength+margin&&p.z>=INTERCITY_YARD.back-margin&&p.z<=INTERCITY_YARD.front+margin}
 export function districtReserved(x,z,margin=0){
@@ -22,7 +23,7 @@ export function districtReserved(x,z,margin=0){
 
 
 // The physical Meghanada Prachira bounds match the authored outer wall.
-export const TEMPLE_COMPOUND={halfWidth:45,halfDepth:54}
+export const TEMPLE_COMPOUND={halfWidth:TEMPLE_SITE.halfWidth,halfDepth:TEMPLE_SITE.halfDepth}
 export function insideTempleCompound(x,z,wasInside=false){
  const [cx,cz,yaw]=DISTRICT_PLACEMENTS.temple,dx=x-cx,dz=z-cz,c=Math.cos(yaw),s=Math.sin(yaw)
  const tolerance=wasInside ? .18 : 0

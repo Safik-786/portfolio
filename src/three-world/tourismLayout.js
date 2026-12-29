@@ -1,8 +1,8 @@
 // Small public roadside visitor amenities, oriented to existing road axes.
 // Coordinates reserve stalls and legal parking without closing entrance lanes.
 export const TOURISM_SITES=[
- {id:'temple',name:'Jagannath Temple',x:550,z:-32,axis:0,side:-1,park:-28,shops:['Flower & Puja','Garlands','Coconut Water']},
- {id:'temple-east',name:'Jagannath Temple',x:610,z:-32,axis:0,side:-1,park:null,shops:['Marigold Flowers','Puja Supplies','Prasad']},
+ {id:'temple',name:'Jagannath Temple',x:113,z:-230,axis:0,side:1,park:-24,shops:['Flower & Puja','Garlands','Coconut Water']},
+ {id:'temple-east',name:'Jagannath Temple',x:198,z:-230,axis:0,side:1,park:null,shops:['Marigold Flowers','Puja Supplies','Prasad']},
  {id:'coastal',name:'Puri Golden Beach',x:250,z:60,axis:0,side:-1,park:28,shops:['Coconut Water','Odisha Handicrafts','Sea Beach Tea']},
  {id:'mosque',name:'Pearl Mosque',x:740,z:-350,axis:0,side:-1,park:-28,shops:['Prayer Caps','Tea Stall','Fresh Juice']},
  {id:'innovation',name:'Innovation City',x:450,z:-747,axis:1,side:-1,park:28,shops:['Chai','Snacks','Fresh Juice']},

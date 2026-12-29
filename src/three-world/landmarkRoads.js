@@ -1,3 +1,4 @@
+import {TEMPLE_DROP_OFF,TEMPLE_FRONT_GATE,TEMPLE_METRO_DROP_OFF,TEMPLE_METRO_RAMP,TEMPLE_EAST_GATE} from './templeSiteLayout.js'
 // Connected road access to existing Puri landmarks. Arrival points are
 // deliberately outside religious compounds and airport operational areas.
 // The regional NH316 connector will share the same city road network.
@@ -14,6 +15,8 @@ export const LANDMARK_ROAD_DESTINATIONS=access.map(d=>({id:d.id,name:d.name,x:d.
 // Last-metre pedestrian links from the road drop-off to the public precinct
 // or the shared lift walkway. Cars do not enter the religious grounds.
 export const LANDMARK_ARRIVAL_PATHS=[
+ {station:'temple arrival',points:[[TEMPLE_DROP_OFF.x,TEMPLE_DROP_OFF.z],[TEMPLE_FRONT_GATE.x,TEMPLE_FRONT_GATE.z]],halfWidth:4.8},
+ {station:'heritage pedestrian entrance',points:[[TEMPLE_METRO_RAMP.x,TEMPLE_METRO_RAMP.z],[TEMPLE_METRO_RAMP.x,TEMPLE_EAST_GATE.z],[TEMPLE_EAST_GATE.x,TEMPLE_EAST_GATE.z]],halfWidth:3.2},
  {station:'mosque arrival',points:[[779,-350],[790,-350],[790,-330],[803,-330]],halfWidth:2.8},
  {station:'innovation arrival',points:[[450,-783],[450,-789],[470,-789]],halfWidth:2.8},
  {station:'entertainment arrival',points:[[101,-851],[101,-842],[70,-842],[70,-835]],halfWidth:2.8},
@@ -27,7 +30,7 @@ export const LANDMARK_ARRIVAL_PATHS=[
 export const LANDMARK_RAIL_OPENINGS=[
  {id:'tower',x:14.2,z:60,radius:15},
  {id:'coastal',x:250,z:70.7,radius:15},
- {id:'temple',x:580,z:-41,radius:19},
+ {id:'temple',...TEMPLE_DROP_OFF,radius:19},{id:'temple-metro',...TEMPLE_METRO_DROP_OFF,radius:14},
  {id:'fuel',x:47.5,z:-238.8,radius:17},
  ...LANDMARK_ROAD_DESTINATIONS.map(d=>({id:d.id,x:d.x,z:d.z,radius:17})),
 ]

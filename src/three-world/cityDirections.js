@@ -1,10 +1,11 @@
+import {TEMPLE_DROP_OFF} from './templeSiteLayout.js'
 import {roadClearance,canDrive} from './roadLayout.js'
 import {PathHeap} from './pathHeap.js'
 import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import {LANDMARK_ROAD_DESTINATIONS} from './landmarkRoads.js'
 export const ROAD_DESTINATIONS=[
  {id:'nh316',name:'NH316 Bhubaneswar Gateway',x:PURI_HIGHWAY_GATE.x,z:PURI_HIGHWAY_GATE.z,regionalId:'bhubaneswar',subtitle:'Drive north through the highway entrance'},
- {id:'temple',name:'Jagannath Heritage Temple',x:580,z:-41,subtitle:'Temple entrance drop-off · short walk to gate'},
+ {id:'temple',name:'Jagannath Heritage Temple',...TEMPLE_DROP_OFF,subtitle:'Central heritage precinct · south gate drop-off'},
  {id:'tower',name:'Saffix Tower',x:14,z:60,subtitle:'Tower beach road'},
  {id:'beach',name:'Puri Golden Beach',x:250,z:60,subtitle:'Beach promenade drop-off'},
  {id:'fuel',name:'Coastal Energy Gas Station',x:47.5,z:-238,subtitle:'Fuel station apron'},
