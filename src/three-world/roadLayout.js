@@ -1,6 +1,7 @@
 import {advanceTransmission,driveProfile} from './drivetrain.js'
 import {FUEL_STOP,FUEL_COLLIDERS} from './fuelStationLayout.js'
 import {LANDMARK_ROADS} from './landmarkRoads.js'
+import {TOURISM_PARKING,PARKED_TOURISM_COLLIDERS} from './tourismLayout.js'
 // A continuous rounded city boulevard: the beach/tower is the start and
 // finish, with the route passing all around the inland urban district.
 export const ROAD_STRAIGHT=602,ROAD_RADIUS=48,ROAD_HALF=7.6
@@ -48,6 +49,11 @@ export function streetDistance(x,z){let d=Infinity;for(const r of CITY_STREETS){
 export function roadClearance(x,z){
  const a=FUEL_STOP.apron,bay=Math.min(x-a.minX,a.maxX-x,z-a.minZ,a.maxZ-z)
  let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay)
+ for(const {rect:r} of TOURISM_PARKING)clearance=Math.max(clearance,Math.min(x-r.minX,r.maxX-x,z-r.minZ,r.maxZ-z))
+ for(const b of PARKED_TOURISM_COLLIDERS){
+  const dx=Math.max(b.minX-x,0,x-b.maxX),dz=Math.max(b.minZ-z,0,z-b.maxZ),outside=Math.hypot(dx,dz)
+  clearance=Math.min(clearance,outside>0?outside:-Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z))
+ }
  // Pump islands and canopy piers are physical exclusions, not pass-through
  // scenery; keep the connected driving surface around them.
  if(x>a.minX-10&&x<a.maxX+10&&z>a.minZ-10&&z<a.maxZ+10)for(const b of FUEL_COLLIDERS){
