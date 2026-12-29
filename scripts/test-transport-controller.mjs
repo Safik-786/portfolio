@@ -19,7 +19,7 @@ assert.ok(ui.nearGate)
 for(let x=-28;x>=-35;x-=.1)assert.ok(t.walkable(x,16),'same-height roof to platform connection '+x)
 const shaft=metroLiftPoint(0);assert.equal(t.walkable(shaft.x,shaft.z),false,'no falling into shaft')
 assert.equal(t.walkable(METRO_STATIONS[0].x,METRO_STATIONS[0].z),false,'rail not pedestrian-accessible')
-t.metroTicket();assert.ok(ui.hasTicket)
+t.metroTicket('airport');assert.ok(ui.hasTicket)
 t.metroGate();assert.ok(ui.canBoard&&ui.canDrive)
 t.metroBoard('airport',false);assert.equal(t.zone,'train');assert.equal(ui.role,'passenger')
 let wentFar=false,previousCamera=null,maxCameraTurn=0

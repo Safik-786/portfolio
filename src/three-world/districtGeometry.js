@@ -524,7 +524,21 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(let x=-29;x<=29;x+=4.2)box(g,'ivory',x,p+.009,11.6,.035,.015,56.7)
  for(let z=-16;z<=40;z+=4.2)box(g,'ivory',0,p+.009,z,58.5,.015,.035)
  for(const side of [-1,1]){garden(g,side*50,10,4.3,68);bench(g,side*27,44)}
- sign(g,'Pearl Mosque',0,2.1,55.6,17,2.2)
+ // Architectural precinct entry: two grounded marble piers with a
+ // continuous overhead lintel. The name board is fixed above the opening,
+ // not a freestanding object on the pedestrian route.
+ const gateZ=55.4
+ for(const side of [-1,1]){
+  box(g,'mosqueWhite',side*7.15,3.25,gateZ,1.9,6.5,1.6)
+  box(g,'mosqueTrim',side*7.15,.20,gateZ,2.20,.4,2.05)
+  box(g,'mosqueGold',side*7.15,5.95,gateZ,2.05,.10,1.76)
+  box(g,'mosqueWhite',side*7.15,6.30,gateZ,2.15,.50,1.84)
+  block(g,side*7.15,gateZ,2.20,2.05,6.5)
+ }
+ arch(g,0,.03,gateZ-.30,13.4,7.65,.60,'mosqueWhite')
+ box(g,'mosqueWhite',0,7.68,gateZ,16.4,.82,1.55)
+ box(g,'mosqueGold',0,8.12,gateZ,16.65,.15,1.72)
+ sign(g,'Pearl Mosque',0,7.65,gateZ+.82,8.9,.66)
  }
 
  function tower(g,x,z,w,d,h,i){box(g,'ivory',x,h/2,z,w,h,d);block(g,x,z,w,d,h);const n=Math.floor(h/3.6);for(let j=0;j<n;j++){const y=2+j*3.6;for(const side of [-1,1]){box(g,'glass',x,y,z+side*(d/2+.05),w*.92,2.9,.09);box(g,'blue',x+side*(w/2+.05),y,z,.09,2.9,d*.92)}}for(let k=-2;k<=2;k++){box(g,'ivory',x+k*w/5,h/2,z+d/2+.14,.21,h,.28);box(g,'ivory',x+k*w/5,h/2,z-d/2-.14,.21,h,.28)}box(g,'black',x,h+.45,z,w+.45,.9,d+.45);box(g,'green',x,h+.95,z,w*.67,.14,d*.62);box(g,'ivory',x,h+2.3,z,w*.35,2.7,d*.32);if(i%2===0)box(g,'bronze',x,h+4.1,z,.15,3.5,.15)}

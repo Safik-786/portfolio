@@ -530,13 +530,9 @@ function makeStation(parent,station,index,heightAt){
  box(streetLanding,luxuryLift.warmLight,shaftX+2.05,2.63,shaftZ,2.8,.025,.07,'Warm street entrance light')
  for(const s of [-1,1]){box(streetLanding,luxuryLift.satinBronze,shaftX+2.4,1.4,shaftZ+s*1.70,.11,2.8,.11);box(streetLanding,material.platformGlass,shaftX+2.72,1.38,shaftZ+s*1.70,3.15,2.55,.045,'Finished street entrance side glazing');box(streetLanding,luxuryLift.satinBronze,shaftX+2.72,.10,shaftZ+s*1.70,3.15,.12,.07,'Bronze entrance glazed wall base')}
  sign(streetLanding,signMaterial,shaftX+2.5,2.52,shaftZ,2.75,.65,Math.PI/2,'Street-level station sign')
- // Three real vending machines line one side of the entrance vestibule.
- // Their screens face the unobstructed central walking aisle.
+ // Purchase tickets upstairs at the three shared platform vending machines.
+ // Keep the street vestibule empty so the lift entrance is clear.
  const streetTickets=[]
- for(const x of [shaftX+1.65,shaftX+2.50,shaftX+3.35]){
-  ticketMachine(streetLanding,x,shaftZ+1.35,-Math.PI/2)
-  streetTickets.push(stationPoint(station,x,shaftZ+.60))
- }
  const liftUpMat=signMat('LIFT ↑','Elevated platform')
  const liftDownMat=signMat('LIFT ↓','Street entrance')
  sign(streetLanding,liftUpMat,shaftX+2.55,2.01,shaftZ+1.22,1.22,.46,Math.PI/2,'Shared street lift directions')

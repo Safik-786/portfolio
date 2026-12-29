@@ -34,14 +34,14 @@ for(const st of METRO_STATIONS){
  for(const side of [-1,1]){const p=stationPoint(st,12.6,20+side*3.5);player.set(p.x,controller.groundHeight(p.x,p.z),p.z);step();assert(ui.nearLift,'street call appears from either side of landing')}
  const farStreet=stationPoint(st,16,20);player.set(farStreet.x,controller.groundHeight(farStreet.x,farStreet.z),farStreet.z);step();assert(!ui.nearLift,'far street does not show call')
  controller.goStationLift();assert(ui.nearLift)
- controller.goTicketMachine();assert(ui.nearTicket,'walkable vending machine');controller.metroTicket();assert(ui.hasTicket,'purchase virtual ticket at street vending machine')
+ assert(!ui.nearTicket,'ticket machines are upstairs only');controller.metroTicket('tower');assert(!ui.hasTicket,'cannot buy on street')
  controller.goStationLift();assert(ui.liftCanEnter);controller.metroEnterLift();until(()=>!ui.liftTransfer,'street entry')
  controller.metroTravelLift('platform');until(()=>ui.canExitLift,'platform landing opens')
  controller.metroLeaveLift();until(()=>controller.zone==='platform','exit to platform')
  const a=metroLiftApproachPoint(st);assert(Math.hypot(player.x-a.x,player.z-a.z)<.015);assert(controller.walkable(player.x,player.z))
- assert(ui.hasTicket,'ticket retained during lift trip')
+ controller.goTicketMachine();assert(ui.nearTicket,'walkable upper vending machine');const dest=METRO_STATIONS[(st.index+1)%METRO_STATIONS.length].id;controller.metroTicket(dest);assert(ui.hasTicket&&ui.ticketDestination===dest,'purchase destination ticket upstairs')
  controller.metroGate();controller.metroGate(); // walk to scanner, then scan
- assert(ui.gateOpen,'valid ticket opens passenger gate')
+ assert(ui.gateOpen,'valid ticket opens passenger gate');assert(Number.isInteger(ui.arrivalEta),'actual train countdown after scan');assert.equal(ui.arrivalTrack,1)
  console.log(st.name,'street & platform lift, timer, smooth transfers, vending and gate PASS')
 }
 // Walk toward a street lift from ordinary outdoor exploration, rather than
@@ -51,4 +51,13 @@ const st=METRO_STATIONS[2],approach=stationPoint(st,12.4,23.5)
 player.set(approach.x,controller.groundHeight(approach.x,approach.z),approach.z)
 assert(!controller.recognizeStreetLift(false),'indoor/vehicle path cannot select street station')
 assert(controller.recognizeStreetLift(true));assert.equal(ui.stationId,st.id);assert(ui.nearLift)
+// Automatic open-door traversal without requiring an enter/exit button.
+controller.goStationLift();controller.metroCallLift();until(()=>ui.liftCanEnter,'street cabin arrives')
+const walk=(lat,along=20)=>{const p=stationPoint(st,lat,along);assert(controller.walkable(p.x,p.z,.25),'physical cabin path '+lat+','+along);player.set(p.x,controller.onFootHeight(p.x,p.z),p.z);controller.afterWalk();step()}
+for(let l=8.5;l>=6.1;l-=.1)walk(l)
+assert.equal(controller.zone,'lift');assert(controller.walkInLift);assert(!ui.liftTransfer,'no auto-glide when walking through door')
+walk(6.5,20.4);walk(5.7,19.6);const moved=player.clone();step();assert(player.distanceTo(moved)<.001,'free cabin movement persists')
+controller.metroTravelLift('platform');step();assert(!controller.walkable(...[stationPoint(st,4.7,20).x,stationPoint(st,4.7,20).z],.25),'moving cabin door remains interlocked')
+until(()=>ui.canExitLift,'upper doors open');walk(6.1);for(let l=6.1;l>=4.5;l-=.1)walk(l)
+assert.equal(controller.zone,'platform','walking out automatically changes to platform')
 controller.release()

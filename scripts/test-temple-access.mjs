@@ -9,7 +9,7 @@ let ui={},time=0
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,walkTo(end){assert.ok(t.walkable(end[0],end[1]));player.x=end[0];player.z=end[1];return true}})
 const idle={throttle:0,brake:0,steer:0,vertical:0,handbrake:false}
 const step=(dt=.25)=>{time+=dt*1000;t.step(dt,idle,time)}
-t.goMetro();t.metroTicket();t.metroGate();t.metroBoard('heritage',false)
+t.goMetro();t.metroTicket('heritage');t.metroGate();t.metroBoard('heritage',false)
 for(let i=0;i<2400;i++){step();if(ui.canExit&&Math.hypot(player.x-600,player.z-85)<32)break}
 assert.ok(ui.canExit,'metro arrived');t.metroExit();assert.equal(ui.stationId,'heritage');t.goStationLift();t.metroCallLift();for(let i=0;i<120;i++)step()
 t.metroEnterLift();for(let i=0;i<4;i++)step();t.metroTravelLift('street');for(let i=0;i<140;i++){step();if(ui.canExitLift)break}

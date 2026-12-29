@@ -8,7 +8,7 @@ const world=(x,z)=>[cx+x*Math.cos(a)+z*Math.sin(a),cz-x*Math.sin(a)+z*Math.cos(a
 const d=makeDistrictGeometry(new THREE.Group(),METRO_STATIONS.filter(s=>s.id==='mosque'))
 const collision=(x,z,r=.32)=>{const [wx,wz]=world(x,z);return d.coastalObstacles.some(b=>wx+r>b[0]&&wx-r<b[1]&&wz+r>b[2]&&wz-r<b[3])}
 for(let z=58;z>=-47;z-=.25)assert(!collision(0,z),'clear walk from entrance into hall '+z)
-for(const [x,z] of [[12,-28.5],[24,-42.5],[-33.7,-36],[33.7,-35],[10,-21.5],[0,-49.5]])assert(collision(x,z), 'wall or pillar solid '+x+','+z)
+for(const [x,z] of [[7.15,55.4],[-7.15,55.4],[12,-28.5],[24,-42.5],[-33.7,-36],[33.7,-35],[10,-21.5],[0,-49.5]])assert(collision(x,z), 'wall or pillar solid '+x+','+z)
 const [x,z]=world(0,-35.5)
 assert(d.coastalSurfaces.some(s=>Math.abs(s.x-x)<.01&&Math.abs(s.z-z)<.01&&s.y>d.districts[0].y+.65))
 const options={onFoot:true,street:true}
