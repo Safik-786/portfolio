@@ -1,26 +1,32 @@
-import {useEffect} from 'react'
-import {X,MapPin,TrainFront,Navigation} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {X,MapPin,TrainFront,Navigation,Search,Route} from 'lucide-react'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {METRO_STATIONS,METRO_ROUTE_SAMPLES} from './metroLayout.js'
 import {DISTRICT_PLACEMENTS,DISTRICT_DEFINITIONS} from './districtLayout.js'
+import {ROAD_DESTINATIONS,routeSvgPath} from './cityDirections.js'
 import {AIRPORT_STATION} from './airportLayout.js'
 const points=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const path=pts=>pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const rail=path(METRO_ROUTE_SAMPLES.filter((_,i)=>i%8===0)),roads=path(points)
 const landmarks=[{name:'Saffix Tower',x:0,z:30},{name:'Puri Golden Beach',x:0,z:110},{name:'Coastal Energy',x:47.5,z:-248},...DISTRICT_DEFINITIONS.filter(d=>d.id!=='coastal').map(d=>({name:d.title,x:DISTRICT_PLACEMENTS[d.id][0],z:DISTRICT_PLACEMENTS[d.id][1]})),{name:'Executive Airport',x:AIRPORT_STATION.spawn[0],z:AIRPORT_STATION.spawn[1]}]
-export default function CityMap({open,onClose,location={},stationId}){
+export default function CityMap({open,onClose,location={},stationId,destination,route,onDestination}){
+ const [query,setQuery]=useState(''),[searchOpen,setSearchOpen]=useState(false)
+ const matches=ROAD_DESTINATIONS.filter(d=>d.name.toLowerCase().includes(query.trim().toLowerCase()))
  useEffect(()=>{if(!open)return;const onKey=e=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[open,onClose])
  if(!open)return null
  const current=METRO_STATIONS.find(s=>s.id===stationId),x=location.x??current?.x??0,z=location.z??current?.z??30
  return <div role="dialog" aria-modal="true" aria-label="Explore Odisha city map" className="pointer-events-auto absolute inset-0 z-[55] grid place-items-center bg-[#071c17]/75 p-2 backdrop-blur-sm" onClick={onClose}>
   <section className="flex max-h-[94dvh] w-[min(96vw,830px)] flex-col overflow-hidden rounded-2xl border border-[#d8bd8d]/40 bg-[#122b25] shadow-2xl" onClick={e=>e.stopPropagation()}>
-   <header className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#e9c78b]">Saffix City Line</p><h2 className="font-serif text-xl text-white">Explore Odisha</h2></div><button type="button" aria-label="Close city map" className="rounded-full border border-white/20 p-2 text-white" onClick={onClose}><X size={19}/></button></header>
+   <header className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#e9c78b]">Saffix City Line</p><h2 className="font-serif text-xl text-white">Explore Odisha</h2></div><div className="flex items-center gap-2"><button type="button" aria-label="Search driving destination" onClick={()=>setSearchOpen(v=>!v)} className="rounded-full border border-white/20 p-2 text-[#f8e7c9]"><Search size={19}/></button><button type="button" aria-label="Close city map" className="rounded-full border border-white/20 p-2 text-white" onClick={onClose}><X size={19}/></button></div></header>
+   {searchOpen&&<div className="relative border-b border-white/10 px-3 py-2"><div className="flex items-center gap-2 rounded-lg bg-white/10 px-2"><Search size={15} className="text-[#f8e7c9]"/><input autoFocus type="search" aria-label="Search driving destination" value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none" placeholder="Search Jagannath Temple…"/></div><div className="mt-1 max-h-[28dvh] overflow-auto">{matches.map(d=><button key={d.id} type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-[#f8e7c9] hover:bg-white/10" onClick={()=>{onDestination?.(d);setSearchOpen(false);setQuery('')}}><Route size={16}/><span className="flex-1">{d.name}</span>Route</button>)}{!matches.length&&<p className="p-2 text-xs text-white/70">No road destination found. Try the metro or teleport.</p>}</div></div>}
+   {destination&&<div className="flex items-center gap-2 border-b border-white/10 bg-[#143e42] px-3 py-2 text-xs text-white"><Route size={17} className="text-[#55c7ff]"/><div className="min-w-0 flex-1"><p className="truncate font-semibold">{destination.name}</p><small>{route?(route.length/1000).toFixed(2)+' km · '+destination.subtitle:'No connected road from your current location'}</small></div><button className="rounded p-1" aria-label="Clear driving route" onClick={()=>onDestination?.(null)}><X size={15}/></button></div>}
    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-auto sm:grid-cols-[minmax(0,1fr)_minmax(120px,28%)]">
     <svg className="mx-auto block h-auto max-h-[60dvh] w-full bg-[#314f46]" viewBox="-1120 -1120 2250 1305" aria-label="Full city map: roads, metro line, eight railway stations and landmarks">
      <rect x="-1120" y="-1120" width="2250" height="1305" fill="#314f46"/><rect x="-1120" y="75" width="2250" height="110" fill="#287b89"/><rect x="-1120" y="55" width="2250" height="20" fill="#a89672"/>
      <path d={roads} fill="none" stroke="#e0d4b4" strokeWidth={2*ROAD_HALF+8}/>
      {CITY_STREETS.map((s,i)=><line key={i} x1={s.x0} x2={s.x1} y1={s.z0} y2={s.z1} stroke="#a6aa91" opacity=".8" strokeWidth={2*STREET_HALF+5}/>)}
      <path d={rail} fill="none" stroke="#182b26" strokeWidth="31" strokeLinejoin="round"/><path d={rail} fill="none" stroke="#f9a64a" strokeWidth="13" strokeLinejoin="round"/>
+     {route&&<><path d={routeSvgPath(route)} fill="none" stroke="#103756" strokeWidth="23" strokeLinejoin="round" strokeLinecap="round"/><path d={routeSvgPath(route)} fill="none" stroke="#55c7ff" strokeWidth="13" strokeLinejoin="round" strokeLinecap="round"/><circle cx={destination.x} cy={destination.z} r="25" fill="#55c7ff" stroke="white" strokeWidth="5"/></>}
      {landmarks.map((l,i)=><g key={l.name} transform={`translate(${l.x} ${l.z})`}><title>{l.name}</title><rect x="-20" y="-20" width="40" height="40" rx="8" stroke="#10382e" strokeWidth="4" fill="#f4dfb5"/><text x="0" y="9" textAnchor="middle" fontSize="27" fontWeight="bold" fill="#153c32">{i+1}</text></g>)}
      {METRO_STATIONS.map((s,i)=><g key={s.id} transform={`translate(${s.x} ${s.z})`}><title>{s.name}</title><circle r="20" fill={s.id===stationId?'#fff0c8':'#f5a54c'} stroke="#182b26" strokeWidth="6"/><text x="0" y="8" textAnchor="middle" fontSize="22" fontWeight="bold" fill="#152c26">{i+1}</text></g>)}
      <g transform={`translate(${Math.max(-1090,Math.min(1100,x))} ${Math.max(-1090,Math.min(155,z))}) rotate(${180-(location.heading??0)*180/Math.PI})`}><circle r="34" fill="#169dcc" stroke="#efffff" strokeWidth="6"/><path d="M0 -28L17 24L0 12L-17 24Z" fill="white"/></g>

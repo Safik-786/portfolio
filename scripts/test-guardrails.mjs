@@ -23,6 +23,7 @@ for(const d of [ROAD_LENGTH*.2,ROAD_LENGTH*.4,ROAD_LENGTH*.6,ROAD_LENGTH*.8])for
  assert.ok(contains(p.x,p.z,.25),'perimeter corner/straight')
 }
 for(const r of CITY_STREETS){
+ if(r.access==='temple'){assert(!contains(580,-56.7,.25),'temple drop-off pedestrian exit is open');continue}
  const dx=r.x1-r.x0,dz=r.z1-r.z0,l=Math.hypot(dx,dz)
  let found=0,total=0
  for(let k=1;k<40;k++)for(const s of [-1,1]){

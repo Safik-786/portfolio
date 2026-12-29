@@ -68,6 +68,14 @@ export function makeCoastalDrive(root){
   patch('City avenue sidewalks',pavement,x0-(horizontal?0:STREET_HALF+SIDEWALK),x1+(horizontal?0:STREET_HALF+SIDEWALK),z0-(horizontal?STREET_HALF+SIDEWALK:0),z1+(horizontal?STREET_HALF+SIDEWALK:0),-.010,2)
   patch('City avenue',asphalt,x0-(horizontal?0:STREET_HALF),x1+(horizontal?0:STREET_HALF),z0-(horizontal?STREET_HALF:0),z1+(horizontal?STREET_HALF:0),.008,2)
   const length=horizontal?x1-x0:z1-z0
+  if(r.access==='temple'){
+   // Terrain-following rounded drop-off head matches the collision envelope.
+   for(const [m,radius,lift] of [[pavement,STREET_HALF+SIDEWALK,-.007],[asphalt,STREET_HALF,.010]]){
+    const cx=580,cz=-48,pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
+    for(let i=0;i<=32;i++){const a=Math.PI*i/32,x=cx+Math.cos(a)*radius,z=cz-Math.sin(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i+1,i)}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded temple drop-off approach';group.add(cap)
+   }
+  }
   // Terminate straight lane and curb markings at the curved intersection.
   const intervals=[];let a=null
   for(let d=0;d<=length;d+=1){const xx=horizontal?x0+d:x0,zz=horizontal?z0:z0+d,clear=!nearJunction(xx,zz,1)

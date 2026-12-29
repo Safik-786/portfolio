@@ -8,6 +8,8 @@ const segmentDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.
 // Zebra crossing on either coastline curb, parking driveways, and regular
 // access to the city blocks. The exact parking reservation stays unobstructed.
 function pedestrianGate(x,z){
+ // The short heritage drop-off is an open pedestrian plaza approach.
+ if(Math.abs(x-580)<12&&z<-40&&z>-60)return true
  if(Math.abs(Math.abs(z-BEACH_ROAD_Z)-(ROAD_HALF+SIDEWALK))<.45&&Math.abs(x-CROSS_X)<2.5)return true
  if(z>=PARK.minZ-1&&z<=PARK.maxZ+1&&x>=PARK.minX-1&&x<=PARK.maxX+1)return true
  if(z<BEACH_ROAD_Z-22){

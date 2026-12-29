@@ -641,6 +641,12 @@ function makeNose(group,front){
  for(let i=0;i<N;i++){const a=i*2;capIndex.push(a,a+2,a+1,a+1,a+2,a+3)}
  const capGeo=new THREE.BufferGeometry();capGeo.setAttribute('position',new THREE.Float32BufferAttribute(capPos,3));capGeo.setIndex(capIndex);capGeo.computeVertexNormals()
  const capMat=material.trainDark.clone();capMat.side=THREE.DoubleSide
+ for(const side of [-1,1]){
+  const bridge=new THREE.BufferGeometry()
+  bridge.setAttribute('position',new THREE.Float32BufferAttribute([side*1.45,2.43,s*5.02,side*1.48,2.72,s*5.02,side*1.27,2.46,s*6.14,side*1.33,2.58,s*6.18],3))
+  bridge.setIndex([0,1,2,1,3,2]);bridge.computeVertexNormals()
+  const lining=new THREE.Mesh(bridge,material.trainCeiling.clone());lining.material.side=THREE.DoubleSide;lining.name='Finished driver cab upper side lining';group.add(lining)
+ }
  const cap=new THREE.Mesh(capGeo,capMat);cap.name='Closed graphite upper windshield surround';group.add(cap)
  // A proper silver cabin headliner, distinct from the orange outer shell.
  const cabinGeo=new THREE.BufferGeometry();cabinGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.29,2.72,s*5.03,1.29,2.72,s*5.03,-1.2,2.49,s*6.15,1.2,2.49,s*6.15],3));cabinGeo.setIndex([0,1,2,1,3,2]);cabinGeo.computeVertexNormals()
@@ -748,7 +754,7 @@ function driverCabin(car){
  const handle=new THREE.Group();handle.name='Driver handrail control';handle.position.set(-.35,1.73,4.59);car.add(handle);box(handle,material.brushed,0,0,0,.25,.055,.065,'Driver grip')
  const grips=[anchor(lever,0,.18,-.035,'Right traction grip'),anchor(handle,0,0,0,'Left control grip')]
  const feet=[anchor(car,.11,1.10,4.64,'Driver right foot'),anchor(car,-.11,1.10,4.64,'Driver left foot')]
- const cockpitCamera=anchor(car,0,2.40,3.65,'First-person forward cockpit camera')
+ const cockpitCamera=anchor(car,0,2.43,4.10,'First-person forward cockpit camera')
  const driverAnchor=anchor(car,seat.position.x,seat.position.y+.17-.552,z+.69,'Seated driver rig anchor')
  // Glazed partition and open aisle, so visitor can walk into the cab.
  for(const side of [-1,1]){

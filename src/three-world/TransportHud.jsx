@@ -1,5 +1,6 @@
+import {planDrivingRoute} from './cityDirections.js'
 import CityMap from './CityMap.jsx'
-import {useState,createElement} from 'react'
+import {useState,useMemo,createElement} from 'react'
 import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,Map as MapIcon} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#142c26]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
@@ -11,10 +12,12 @@ function Hold({Icon,label,k,commands}){
  return <button type="button" aria-label={label} title={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className="flex size-[clamp(48px,8vh,72px)] touch-none items-center justify-center rounded-full border-2 border-white/55 bg-black/40 text-white shadow-lg active:bg-[#e9c78b]/70">{createElement(Icon,{size:32})}</button>
 }
 export default function TransportHud({transport,commands,mobile,hidden}){
- const [selected,setSelected]=useState(''),[showMap,setShowMap]=useState(false)
+ const [selected,setSelected]=useState(''),[showMap,setShowMap]=useState(false),[destination,setDestination]=useState(null)
+ const x=Math.round((transport?.location?.x??0)/8)*8,z=Math.round((transport?.location?.z??30)/8)*8
+ const drivingRoute=useMemo(()=>destination?planDrivingRoute({x,z},destination):null,[destination,x,z])
  if(!transport?.zone||hidden)return null
  const t=transport,route=t.stations??[]
- const mapButton=<><div className="absolute left-3 top-3 z-30"><button className={button} aria-label="Expand city map" onClick={()=>setShowMap(true)} aria-expanded={showMap}><MapIcon size={17}/>{!mobile?'City map':null}</button></div><CityMap open={showMap} onClose={()=>setShowMap(false)} stationId={t.stationId} location={t.location}/></>
+ const mapButton=<><div className="absolute left-3 top-3 z-30"><button className={button} aria-label="Expand city map" onClick={()=>setShowMap(true)} aria-expanded={showMap}><MapIcon size={17}/>{!mobile?'City map':null}</button></div><CityMap open={showMap} onClose={()=>setShowMap(false)} stationId={t.stationId} location={t.location} destination={destination} route={drivingRoute} onDestination={setDestination}/></>
  if(t.zone==='jet'){
   return <>{mapButton}
    <div className={panel+' absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-xs tabular-nums'}><Plane size={17} className="text-[#e9c78b]"/><span>{Math.round(t.speed??0)} <small>km/h</small></span><span>{Math.round(t.altitude??0)} <small>m</small></span><span className="border-l border-white/20 pl-2 uppercase">{t.stage??'Taxi'}</span></div>

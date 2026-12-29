@@ -1,4 +1,5 @@
-import {useState} from 'react'
+import {useState,useMemo} from 'react'
+import {planDrivingRoute,routeSvgPath} from './cityDirections.js'
 import CityMap from './CityMap.jsx'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {Navigation,Building2,LocateFixed} from 'lucide-react'
@@ -6,8 +7,10 @@ const pts=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_
 const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat()
 export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false}){
- const [expanded,setExpanded]=useState(false)
+ const [expanded,setExpanded]=useState(false),[destination,setDestination]=useState(null)
  const x=location.x??0,z=location.z??30,heading=location.heading??0
+ const routeX=Math.round(x/8)*8,routeZ=Math.round(z/8)*8
+ const route=useMemo(()=>destination?planDrivingRoute({x:routeX,z:routeZ},destination):null,[destination,routeX,routeZ])
  const at=[Math.max(-670,Math.min(670,x)),Math.max(-704,Math.min(132,z))]
  return <><div className={`pointer-events-auto absolute left-[max(.65rem,env(safe-area-inset-left))] z-20 overflow-hidden rounded-xl border border-white/25 bg-[#122a24]/90 shadow-xl backdrop-blur-sm ${mobile?"top-[max(.55rem,env(safe-area-inset-top))] w-[clamp(100px,17vw,148px)]":"top-[max(4.1rem,env(safe-area-inset-top))] w-[clamp(126px,19vw,195px)]"}`} aria-label="Saffix Tower city minimap">
   <div className="flex items-center justify-center gap-1 border-b border-white/15 px-1 py-1 text-[10px] font-semibold leading-none text-[#f8e7c9]"><Navigation size={10}/> Saffix Tower</div>
@@ -23,12 +26,13 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    <circle cx="0" cy="30" r="39" fill="#17443a" stroke="#f7d69f" strokeWidth="8"><title>Saffix Tower</title></circle>
    <rect x="-16" y="3" width="32" height="54" rx="5" fill="#f7d69f"/>
    <path d="M-13 17H13M-13 30H13M-13 43H13" stroke="#17443a" strokeWidth="5"/>
+   {route&&<><path d={routeSvgPath(route)} fill="none" stroke="#133b52" strokeWidth="24" strokeLinejoin="round" strokeLinecap="round"/><path d={routeSvgPath(route)} fill="none" stroke="#55c7ff" strokeWidth="13" strokeLinejoin="round" strokeLinecap="round"/><circle cx={destination.x} cy={destination.z} r="24" fill="#55c7ff" stroke="white" strokeWidth="5"/></>}
    <g transform={'translate('+at[0]+' '+at[1]+') rotate('+(180-heading*180/Math.PI)+')'}><circle r="38" stroke="#f8ffff" strokeWidth="6" fill="#069ec1" opacity=".78"/><path d="M0 -43L25 34L0 15L-25 34Z" fill="#fff" stroke="#073d4b" strokeWidth="6" strokeLinejoin="round"/></g>
   </svg></button>
-  <div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">Puri Golden Beach</div>
+  <div className="border-t border-white/15 bg-[#235f69] px-1 py-1 text-center text-[10px] font-semibold leading-none text-[#fff1d2]">{destination?(route?(route.length/1000).toFixed(2)+' km · '+destination.name:'Route unavailable'):'Puri Golden Beach'}</div>
   <div className="grid grid-cols-2 divide-x divide-white/20 border-t border-white/20">
    <button type="button" aria-label="Return to tower" title="Return to tower" disabled={disabled} className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10 disabled:opacity-50" onClick={returnToTower}><Building2 size={16}/></button>
    <button type="button" aria-label="Look at tower" title="Look at tower" className="flex items-center justify-center py-1.5 text-[#f8e7c9] hover:bg-white/10" onClick={lookAtTower}><LocateFixed size={16}/></button>
   </div>
- </div><CityMap open={expanded} onClose={()=>setExpanded(false)} location={location}/></>
+ </div><CityMap open={expanded} onClose={()=>setExpanded(false)} location={location} destination={destination} route={route} onDestination={setDestination}/></>
 }

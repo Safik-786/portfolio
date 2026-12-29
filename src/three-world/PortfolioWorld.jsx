@@ -1,3 +1,5 @@
+import GameLoadingScreen from './GameLoadingScreen.jsx'
+import LocationPicker from './LocationPicker.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Smartphone, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation } from 'lucide-react'
@@ -35,6 +37,7 @@ export default function PortfolioWorld() {
   const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false)
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
   const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
+  const [loadProgress,setLoadProgress]=useState({progress:0,stage:'Loading world engine'})
   const [recovering,setRecovering]=useState(false),[notice,setNotice]=useState('')
   const noticeWarning=/unavailable|unsupported|not supported|blocked|stop|occupied|clear|before|rotate|closer|away from|path unavailable/i.test(notice)
   const noticeTimer=useRef(null)
@@ -127,13 +130,13 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:'100vw',height:mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
         <button type="button" className={accent+' mt-4 inline-flex items-center gap-2'} onClick={reload}><RefreshCw size={16}/>Reload 3D</button>
       </div></div>}
-      {!ready&&!error&&<div role="status" className="absolute inset-0 flex items-center justify-center bg-[#122a24] text-[#f8e7c9]">Preparing the architectural studio…</div>}
+      {!ready&&!error&&<GameLoadingScreen progress={loadProgress.progress} stage={loadProgress.stage} reduced={reduced}/>}
 
       {recovering&&!error&&<div role="status" className="absolute inset-0 z-40 grid place-items-center bg-[#122a24]/95"><div className="text-center text-[#f8e7c9]"><RefreshCw size={24} className="mx-auto mb-3 motion-safe:animate-spin"/><p className="text-sm">Restoring 3D graphics…</p><button type="button" onClick={reload} className={button+' mt-3'}>Reload now</button></div></div>}
       {mobile&&<div className="absolute top-0 left-1/2 z-50 -translate-x-1/2 select-none touch-none">
@@ -145,6 +148,7 @@ export default function PortfolioWorld() {
           <Compass size={mobile?16:22} className="shrink-0 text-[#e9c78b]"/><div className="min-w-0"><p className={mobile?"hidden":"text-[9px] uppercase tracking-[.18em] text-[#e9c78b]"}>Safik Mahammad · 3D Studio</p><h1 className={mobile?"truncate font-serif text-xs":"font-serif text-sm sm:text-lg"}>{room.name}</h1></div>
         </div>}
         <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
+          <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.vehicleBusy||journey.moving}/>
           <button type="button" className={button+' !px-2'} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted} title={soundMuted?"Sound off":"Sound on"}>{soundMuted?<VolumeX size={mobile?15:18}/>:<Volume2 size={mobile?15:18}/>}</button>
           {mobile&&<button type="button" className={button+' !px-2'} onClick={reload} aria-label="Reload 3D" title="Reload 3D"><RefreshCw size={15}/></button>}
           <button className={button+' inline-flex'} onClick={()=>setHelp(v=>!v)} aria-label="Controls and settings"><HelpCircle size={18}/></button>

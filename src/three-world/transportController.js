@@ -55,6 +55,37 @@ export function createTransportController({scene,player,avatar,vegetation,notify
    nearJet:zone==='airport'&&near(player,jetApproach(flight),3.1)}
   const key=JSON.stringify(data);if(key!==signature){signature=key;onState(data)}
  }
+ // Fast travel is a deliberate on-foot action; never abandon an occupied
+ // train, aircraft, or moving lift, and never spawn inside a wall.
+ function clearZone(){
+  if(mounted())return false
+  driveRequested=false;leavingRoof=false;zone=null;state.ticket=null;state.gate=null;publish();return true
+ }
+ function teleportTo(id){
+  if(mounted())return false
+  let nextStation=-1,nextZone='street',point=null
+  if(id.startsWith('station:')){
+   nextStation=METRO_STATIONS.findIndex(v=>v.id===id.slice(8));nextZone='platform'
+   if(nextStation>=0)point=metro.stations[nextStation].gate
+  }else if(id==='airport'){
+   nextStation=METRO_STATIONS.findIndex(v=>v.id==='airport');nextZone='airport'
+   point=metro.stations[nextStation].streetExit
+  }else if(id.startsWith('landmark:')){
+   const d=district.districts.find(v=>v.id===id.slice(9))
+   if(d){nextStation=METRO_STATIONS.findIndex(v=>v.id===d.station);point=d.entrance}
+  }
+  if(!point||nextStation<0)return false
+  const oldZone=zone,oldStation=station
+  zone=nextZone;station=nextStation
+  let safe=walkable(point.x,point.z,.34)?point:null
+  for(let r=.7;!safe&&r<=10;r+=.7)for(let i=0;i<16;i++){
+   const p={x:point.x+r*Math.cos(i*Math.PI/8),z:point.z+r*Math.sin(i*Math.PI/8)}
+   if(walkable(p.x,p.z,.34)){safe=p;break}
+  }
+  if(!safe){zone=oldZone;station=oldStation;tell('This destination has no open visiting point.');return false}
+  stop();driveRequested=false;leavingRoof=false;state.ticket=null;state.gate=null
+  setPosition(safe,nextZone==='platform'?s().y:ground(safe.x,safe.z));restoreWalking(s().heading);publish();return true
+ }
  function goMetro(){
   stop();zone='platform';station=0;leavingRoof=false;driveRequested=false
   route(gate(),'Walking to the rooftop metro');publish()
@@ -174,9 +205,16 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   }
   return false
  }
+ function outdoorWalkable(x,z,r=.25){
+  // Walk from the new road-side temple drop-off into the real precinct.
+  const temple=district.districts.find(d=>d.id==='temple')
+  const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
+  const approach=Math.abs(x-580)<5&&z>=-59.5-r&&z<=-32
+  return Boolean((inTemple||approach)&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
+ }
  function onFootHeight(x,z){return zone==='platform'?s().y:ground(x,z)}
  function afterWalk(){
-  if(leavingRoof&&zone==='platform'&&station===0&&player.x>-29.0){leavingRoof=false;zone=null;publish()}
+  if(leavingRoof&&zone==='platform'&&station===0&&player.x>-29.0){leavingRoof=false;zone=null;publish();return true}
  }
  function step(dt,input,time){
   cameraStep=Math.min(.10,Math.max(0,dt))
@@ -260,6 +298,6 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return false
  }
  return {get zone(){return zone},get heading(){return zone==='train'?metroPoint(state.distance).heading:zone==='jet'?flight.heading:s().heading},
-  get seated(){return zone==='jet'||zone==='train'&&state.role==='driver'},mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:metro.groundContains,interact,
+  get seated(){return zone==='jet'||zone==='train'&&state.role==='driver'},mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:metro.groundContains,groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
   fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,goStationLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){district.release?.();fuel.release?.();airport.release?.()}}
 }

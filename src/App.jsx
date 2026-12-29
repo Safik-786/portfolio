@@ -1,3 +1,4 @@
+import GameLoadingScreen from './three-world/GameLoadingScreen.jsx'
 import React, { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -117,7 +118,7 @@ function AnimatedRoutes() {
 function PortfolioShell() {
   const { pathname } = useLocation()
   if (pathname === '/3d' || pathname.startsWith('/3d/')) {
-    return <WorldErrorBoundary><Suspense fallback={<div role="status" className="fixed inset-0 flex items-center justify-center bg-[#122a24] text-[#f8e7c9]">Preparing the 3D studio…</div>}><PortfolioWorld /></Suspense></WorldErrorBoundary>
+    return <WorldErrorBoundary><Suspense fallback={<GameLoadingScreen/>}><PortfolioWorld /></Suspense></WorldErrorBoundary>
   }
   return (
     <>

@@ -43,18 +43,27 @@ const visible = o => {
   return true
 }
 
-export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport,reducedMotion,quality}) {
-  const host=useRef(null), callbacks=useRef({onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport})
+export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,onError,onReady,onProgress,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport,reducedMotion,quality}) {
+  const host=useRef(null), callbacks=useRef({onRoom,onSelect,onError,onReady,onProgress,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport})
   const prefs=useRef({reducedMotion,quality})
-  useEffect(()=>{callbacks.current={onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport}},[onRoom,onSelect,onError,onReady,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport])
+  useEffect(()=>{callbacks.current={onRoom,onSelect,onError,onReady,onProgress,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport}},[onRoom,onSelect,onError,onReady,onProgress,onRecovering,onStatus,onAutoRun,onJourney,onSeat,onDoor,onBeach,onTransport])
   useEffect(()=>{prefs.current={reducedMotion,quality}},[reducedMotion,quality])
 
   useEffect(()=>{
     const el=host.current
     if(!el)return
     let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,transport,frame=0,resize,disposed=false
+    let displayedProgress=0,assetFraction=0,geometryReady=false,assetsSettled=false,rendered=false,readySent=false,readyTimer=null,assetDeadline=null
+    const stage=(progress,label)=>{if(disposed)return;displayedProgress=Math.max(displayedProgress,Math.min(100,progress));callbacks.current.onProgress?.({progress:displayedProgress,stage:label})}
+    const checkReady=()=>{if(disposed||readySent||!geometryReady||!rendered||!assetsSettled)return;readySent=true;clearTimeout(assetDeadline);stage(100,'Ready to explore');readyTimer=setTimeout(()=>{if(!disposed)callbacks.current.onReady?.()},350)}
+    const manager=THREE.DefaultLoadingManager,previous={onStart:manager.onStart,onProgress:manager.onProgress,onLoad:manager.onLoad}
+    manager.onStart=(...args)=>{assetsSettled=false;previous.onStart?.(...args)}
+    manager.onProgress=(url,loaded,total)=>{previous.onProgress?.(url,loaded,total);assetFraction=total?loaded/total:0;if(geometryReady)stage(77+Math.floor(21*assetFraction),'Loading world assets')}
+    manager.onLoad=(...args)=>{previous.onLoad?.(...args);assetsSettled=true;checkReady()}
+    const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const cleanups=[],engineAudio=createEngineAudio(),worldAudio=createWorldAudio();cleanups.push(()=>engineAudio.dispose(),()=>worldAudio.dispose())
-    try {
+    async function setup(){try {
+      stage(6,'Preparing graphics');await paint();if(disposed)return
       renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
       renderer.outputColorSpace=THREE.SRGBColorSpace
       renderer.toneMapping=THREE.ACESFilmicToneMapping
@@ -68,12 +77,15 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       scene=new THREE.Scene()
       scene.background=new THREE.Color(0xb8d6e6)
       scene.fog=new THREE.Fog(0xe2d8ca,28,75)
+      stage(15,'Building portfolio rooms');await paint();if(disposed)return
       vegetation=createVegetation();world=makeWorld(vegetation)
       world.root.position.y=TOWER_HEIGHT;scene.add(world.root)
+      stage(30,'Building coastal tower');await paint();if(disposed)return
       tower=makeTower(vegetation);scene.add(tower.root)
       // A neutral high-contrast reflection studio for the bronze and glass,
       // rather than the warm interior HDR washing them into flat orange.
       // It is rendered once into a small PMREM, not added to the world.
+      stage(45,'Preparing light and reflections');await paint();if(disposed)return
       const refreshReflection=()=>{
       try{
         const reflectionScene=new THREE.Scene();reflectionScene.background=new THREE.Color(0x353b43)
@@ -116,6 +128,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const initial=journey.phase==='complete'?(safePoint(roomSpawn(entry),world.colliders)||safePoint(roomSpawn(roomById.entrance),world.colliders)):RECEPTION_START
       if(!initial)throw new Error('No unobstructed starting point.')
             const player=new THREE.Vector3(initial[0],journey.phase==='complete'?TOWER_HEIGHT:GROUND_HEIGHT,initial[1])
+      stage(54,'Preparing character');await paint();if(disposed)return
       avatar=makePlayer();scene.add(avatar.root);avatar.root.position.copy(player)
       let boom=CHASE_ZOOM,zoom=CHASE_ZOOM
       const focus=new THREE.Vector3()
@@ -131,7 +144,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(transport?.zone)return transport.walkable(x,z,r)
         if(isGround(journey)){
           if(tower.beachDoor.target===1&&exitPassage(x,z,r))return true
-          if(outdoors)return !transport?.groundContains(x,z,r)&&canExploreBeach(x,z,tower.coastalObstacles,r)&&!tower.drive.guardrails?.contains(x,z,r)&&!tower.drive.cars.some(c=>carContains(c,x,z,r))
+          if(outdoors)return !transport?.groundContains(x,z,r)&&(canExploreBeach(x,z,tower.coastalObstacles,r)||transport?.outdoorWalkable(x,z,r))&&!tower.drive.guardrails?.contains(x,z,r)&&!tower.drive.cars.some(c=>carContains(c,x,z,r))
           return canWalkReception(x,z,journey,tower.colliders,r)
         }
         if(isTopLanding(journey)||isRoofLanding(journey)){
@@ -423,14 +436,41 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(best){stop();callbacks.current.onSelect(best.userData.hotspot)}
         else callbacks.current.onStatus?.('Move closer to an exhibit or use the room directory.')
       }
+      stage(62,'Building Odisha city and metro');await paint();if(disposed)return
       transport=createTransportController({
         scene,player,avatar,vegetation,coastalObstacles:tower.coastalObstacles,skylineFootprints:tower.skylineFootprints??[],
         notify:message=>callbacks.current.onStatus?.(message),stop,restoreWalking,
         onState:data=>callbacks.current.onTransport?.(data),walkTo:(end,message)=>startGroundWalk(groundRoute(end,transport?.zone==='platform'? .65:1.2),message)
       })
       tower.coastalObstacles.push(...transport.fuelObstacles)
+      const teleportTo=id=>{
+        if(ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
+        if(seated)actSeat()
+        if(id.startsWith('station:')||id.startsWith('landmark:')||id==='airport'){
+          const oldOutdoors=outdoors;outdoors=false
+          if(!transport.teleportTo(id)){outdoors=oldOutdoors;return false}
+          Object.assign(journey,newJourney(),id==='station:tower'?{phase:'roof',floor:'H',height:ROOF_HEIGHT}:{height:GROUND_HEIGHT});publishJourney();publishBeach();return true
+        }
+        // Resolve a collision-free target before clearing existing zone.
+        let nextPhase='waiting',floor='G',height=GROUND_HEIGHT,position=RECEPTION_START,heading=Math.PI,nextOutdoors=false
+        if(id.startsWith('room:')){
+          const room=roomById[id.slice(5)];if(!room)return false
+          position=safePoint(roomSpawn(room),world.colliders);nextPhase='complete';floor='20';height=TOWER_HEIGHT;heading=roomHeading(room)+Math.PI
+        }else if(id==='roof'){
+          position=[0,29];nextPhase='roof';floor='H';height=ROOF_HEIGHT;heading=Math.PI
+        }else if(['beach','pier','garage','fuel'].includes(id)){
+          nextOutdoors=true
+          const options=id==='pier'?[[DOCK_X,DOCK_END-1.8]]:id==='garage'?tower.drive.cars.flatMap(c=>[-1,1].map(side=>carApproach(c,side))):id==='fuel'?[[47.5,-238],[53,-238],[58,-238],[32,-238],[47.5,-259],[30,-238],[65,-238],[47.5,-249]]:[[RAMP_END-.25,EXIT_Z],[18,34],[20,35]]
+          position=options.find(([x,z])=>canExploreBeach(x,z,tower.coastalObstacles,.32)&&!transport.groundContains(x,z,.32)&&!tower.drive.guardrails?.contains(x,z,.32)&&!tower.drive.cars.some(c=>carContains(c,x,z,.32)))
+          if(position)height=beachHeight(...position,tower.coastalSurfaces)
+        }else if(id!=='tower')return false
+        if(!position){callbacks.current.onStatus?.('Destination is blocked. Choose another location.');return false}
+        if(!transport.clearZone())return false
+        stop();outdoors=nextOutdoors;Object.assign(journey,newJourney(),{phase:nextPhase,floor,height:floor==='G'?GROUND_HEIGHT:height})
+        player.set(position[0],height,position[1]);restoreWalking(heading);publishJourney();publishBeach();callbacks.current.onStatus?.('Arrived at your selected location.');return true
+      }
       const goMetro=()=>{if(isRoofLanding(journey)&&!heli&&!transport.zone)transport.goMetro()}
-      commands.current={goMetro,
+      commands.current={goMetro,teleportTo,
        metroBackToRoof:transport.metroBackToRoof,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
        requestMetroDrive:transport.requestMetroDrive,metroBoard:transport.metroBoard,metroExit:transport.metroExit,metroDoors:transport.metroDoors,transportCamera:transport.toggleCamera,goStationLift:transport.goStationLift,metroEnterLift:transport.metroEnterLift,
        metroTravelLift:transport.metroTravelLift,metroLeaveLift:transport.metroLeaveLift,goTemple:transport.goTemple,goAirportJet:transport.goAirportJet,mountJet:transport.mountJet,exitJet:transport.exitJet,parkJet:transport.parkJet,
@@ -578,11 +618,11 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(moving&&dt>0&&Math.hypot(player.x-oldX,player.z-oldZ)<.0001&&velocity.length()>.1){
           stop();callbacks.current.onStatus?.('Path blocked. Choose another point.')
         }
-        if(transport.zone){player.y=transport.onFootHeight(player.x,player.z);transport.afterWalk()}
+        if(transport.zone){player.y=transport.onFootHeight(player.x,player.z);if(transport.afterWalk()){Object.assign(journey,newJourney(),{phase:'roof',floor:'H',height:ROOF_HEIGHT});player.y=ROOF_HEIGHT;publishJourney()}}
         else if(isGround(journey)){
           if(!outdoors&&player.x>EXIT_X+.1&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=true
           else if(outdoors&&player.x<5.72&&player.x>4.8&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=false
-          if(outdoors||exitPassage(player.x,player.z,0)&&player.x>5.7)player.y=beachHeight(player.x,player.z,tower.coastalSurfaces)
+          if(outdoors||exitPassage(player.x,player.z,0)&&player.x>5.7)player.y=Math.max(beachHeight(player.x,player.z,tower.coastalSurfaces),transport.groundHeight(player.x,player.z))
           else if(!seated)player.y=GROUND_HEIGHT
         }
         }
@@ -596,7 +636,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         }
         const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride):vehicle?{car:!!car||!!heli,grips:vehicle.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),feet:vehicle.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))}:null
         avatar.setTempleAttire(templeAttireAt(player.x,player.z,{onFoot:!vehicle&&!seated&&!transport.mounted(),street:transport.zone==='street'||outdoors,wasInside:avatar.templeAttire}))
-        avatar.update(dt,transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>beachHeight(x,z,tower.coastalSurfaces):()=>player.y):null)
+        avatar.update(dt,transport.mounted()?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
         const safe=safeCameraDistance(player.x,player.z,yaw,zoom,walkable)
@@ -648,7 +688,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const angle=h.angle+(h.flipped?Math.PI:0)+(prefs.current.reducedMotion?0:Math.sin(time*.00053+h.phase)*.23)
           h.o.rotation.y=prefs.current.reducedMotion?angle:THREE.MathUtils.lerp(h.o.rotation.y,angle,Math.min(1,dt*5))
         }
-        try{renderer.render(scene,camera);if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}
+        try{renderer.render(scene,camera);if(!rendered){rendered=true;checkReady()}if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}
         frame=requestAnimationFrame(loop)
       }
       const resume=()=>{
@@ -667,11 +707,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       listen(renderer.domElement,'webglcontextrestored',()=>{contextLost=false;clearTimeout(recoveryTimer);resume()})
       listen(document,'visibilitychange',()=>{if(document.hidden)pause();else resume()})
       listen(window,'pagehide',pause);listen(window,'pageshow',resume);listen(window,'focus',resume)
-      avatar.root.rotation.y=yaw+Math.PI;callbacks.current.onReady?.();callbacks.current.onRoom(active);publishJourney()
-      resume()
-    }catch(e){callbacks.current.onError(e?.message||'WebGL is unavailable.')}
+      avatar.root.rotation.y=yaw+Math.PI;callbacks.current.onRoom(active);publishJourney()
+      geometryReady=true;stage(77+Math.floor(21*assetFraction),'Loading world assets');assetDeadline=setTimeout(()=>{assetsSettled=true;checkReady()},18000);checkReady();resume()
+    }catch(e){if(!disposed)callbacks.current.onError(e?.message||'WebGL is unavailable.')}}
+    setup()
     return ()=>{
-      disposed=true;cancelAnimationFrame(frame);cleanups.forEach(fn=>fn());resize?.disconnect()
+      disposed=true;clearTimeout(readyTimer);clearTimeout(assetDeadline);manager.onStart=previous.onStart;manager.onProgress=previous.onProgress;manager.onLoad=previous.onLoad;cancelAnimationFrame(frame);cleanups.forEach(fn=>fn());resize?.disconnect()
       commands.current=null
       avatar?.release();transport?.release?.();world?.release?.();tower?.release?.();vegetation?.release();environment?.dispose();if(scene)dispose(scene);bronzeReflection?.dispose()
       renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove()
