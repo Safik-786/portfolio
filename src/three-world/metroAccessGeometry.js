@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {metroAccessRoutes} from './metroAccess.js'
+import {pedestrianAccessRoutes} from './metroAccess.js'
 import {roadClearance} from './roadLayout.js'
 
 export function makeMetroAccessPaths(parent,heightAt){
@@ -7,7 +7,7 @@ export function makeMetroAccessPaths(parent,heightAt){
  const stone=new THREE.MeshStandardMaterial({color:0xdad1b8,roughness:.93,side:THREE.DoubleSide})
  // Low-profile paved ribbon follows existing terrain and plaza surfaces;
  // the bare road and its existing sidewalk are not resurfaced.
- for(const route of metroAccessRoutes){
+ for(const route of pedestrianAccessRoutes){
   const pos=[],indices=[]
   for(let i=1;i<route.points.length;i++){
    const a=route.points[i-1],b=route.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)

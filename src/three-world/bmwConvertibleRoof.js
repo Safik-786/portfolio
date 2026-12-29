@@ -12,8 +12,8 @@ const row=(z,centre,half,drop)=>({z,centre,half,drop})
 // These dimensions mate with the baked source windshield header (z=.107,
 // y=1.358), existing beltline and the actual folding roof deck (z=-1.218).
 const rows=[
- row(.108,1.366,.558,.064),row(.00,1.464,.586,.075),row(-.16,1.548,.613,.081),row(-.32,1.567,.626,.082),row(-.49,1.565,.631,.083),
- row(-.66,1.546,.632,.088),row(-.89,1.449,.623,.102),row(-1.03,1.333,.616,.125),row(-1.16,1.176,.606,.082),row(-1.24,1.078,.575,.016)
+ row(.108,1.366,.558,.064),row(.00,1.445,.586,.068),row(-.16,1.526,.613,.071),row(-.32,1.542,.626,.074),row(-.49,1.540,.631,.075),
+ row(-.66,1.522,.632,.082),row(-.89,1.432,.623,.097),row(-1.03,1.321,.616,.110),row(-1.16,1.176,.606,.082),row(-1.24,1.078,.575,.016)
 ]
 const turns=[0,4,6,9]
 const centre=r=>vec(0,r.centre,r.z)
@@ -112,8 +112,8 @@ function makeBridge(root,first,second,material,index){
 }
 export function makeBMWConvertibleRoof(car,paintMesh){
  const {body}=car,roof=new THREE.Group();roof.name='BMW three articulated fabric roof bows';body.add(roof)
- const fabric=new THREE.MeshStandardMaterial({color:0x191d22,roughness:.88,metalness:.02,side:THREE.DoubleSide,bumpMap:fabricBump(),bumpScale:.004})
- const lining=new THREE.MeshStandardMaterial({color:0x202429,roughness:.82,side:THREE.DoubleSide})
+ const fabric=new THREE.MeshStandardMaterial({color:0x0b0d10,roughness:.96,metalness:.02,side:THREE.DoubleSide,bumpMap:fabricBump(),bumpScale:.0017})
+ const lining=new THREE.MeshStandardMaterial({color:0x14171b,roughness:.94,side:THREE.DoubleSide})
  const glass=new THREE.MeshPhysicalMaterial({color:0x68838e,roughness:.15,metalness:.05,transparent:true,opacity:.40,depthWrite:false,side:THREE.DoubleSide,clearcoat:.9})
  const rearGlass=glass.clone();rearGlass.color.setHex(0x53636b);rearGlass.opacity=.52
  const panels=turns.slice(0,-1).map((start,i)=>{
@@ -134,8 +134,8 @@ export function makeBMWConvertibleRoof(car,paintMesh){
  const windows=[]
  for(const side of [-1,1]){
   const mirror=points=>points.map(([x,y,z])=>[x*side,y,z])
-  const a=polygon(body,mirror([[.64,1.005,.586],[.753,.974,-.49],[.631,1.48,-.49],[.558,1.30,.11]]),glass,'Frameless front door glazing')
-  const b=polygon(body,mirror([[.753,.974,-.49],[.665,1.055,-1.16],[.612,1.094,-1.20],[.623,1.347,-.89],[.631,1.48,-.49]]),glass,'Frameless rear quarter glazing')
+  const a=polygon(body,mirror([[.64,1.005,.586],[.753,.974,-.49],[.631,1.465,-.49],[.558,1.30,.11]]),glass,'Frameless front door glazing')
+  const b=polygon(body,mirror([[.753,.974,-.49],[.665,1.055,-1.16],[.612,1.094,-1.20],[.623,1.335,-.89],[.631,1.465,-.49]]),glass,'Frameless rear quarter glazing')
   windows.push(a,b)
  }
  const start=[0,1,2].map(i=>Math.atan2(panels[i].front.y,panels[i].front.z))

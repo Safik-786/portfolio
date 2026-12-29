@@ -12,7 +12,7 @@ import {jetSkiRideTargets} from './beachGeometry.js'
 import { movementInput,approachVelocity,WALK_SPEED,SPRINT_SPEED ,BOOST_ACCELERATION,sweepFootMovement} from './mobileMovement.js'
 import {createEngineAudio} from './carAudio.js'
 import {createWorldAudio} from './worldAudio.js'
-import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive } from './roadLayout.js'
+import { CAR_HOMES, carApproach, carContains, nearestCar, stepCar, resetCar, canDrive, findCarExit } from './roadLayout.js'
 import { EXIT_Z, EXIT_X, RAMP_END, DOCK_X, DOCK_END, atExit, exitPassage, canExploreBeach, beachHeight, nearestSki, skiApproach, resetSki, stepSki } from './beachNavigation.js'
 import { CHASE_ZOOM, CHASE_PITCH, CHASE_FOV, cameraLook, safeCameraDistance, chasePose, outdoorChasePose } from './cameraRig.js'
 import { nearbyOfficeDoor, toggleOfficeDoor, doorMoving, inDoorway } from './officeDoors.js'
@@ -138,7 +138,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       let yaw=journey.phase==='complete'?roomHeading(entry):Math.PI,pitch=CHASE_PITCH,active=journey.phase==='complete'?entry.id:'reception',path=[],destination=null,lookAt=null,last=performance.now(),drag=null,moving=false,lastQuality=''
       const velocity=new THREE.Vector2(),keys=new Set(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),ray=new THREE.Raycaster(),point=new THREE.Vector3()
                   const getPosition=()=>[player.x,player.z]
-      let lastJourneyUi='',lastSeatUi='',lastDoorUi='',lastBeachUi='',seated=null,outdoors=false,ride=null,car=null,heli=null,pilotView=false,rideOrbit=0,ridePitch=CHASE_PITCH,vehicleDoor=null
+      let lastJourneyUi='',lastSeatUi='',lastDoorUi='',lastBeachUi='',seated=null,outdoors=false,ride=null,car=null,heli=null,pilotView=false,rideOrbit=0,ridePitch=CHASE_PITCH,vehicleDoor=null,exitCarRequest=null
       const publishJourney=()=>{
         const u=liftLabel(journey,player),signature=[u.phase,u.action,u.height,u.floor,u.target].join('|')
         if(signature!==lastJourneyUi){lastJourneyUi=signature;callbacks.current.onJourney?.(u)}
@@ -247,8 +247,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         stop();publishDoor()
       }
       const publishBeach=()=>{
-        const vehicle=ride||car,ski=outdoors&&!vehicle?nearestSki(tower.beach.skis,player.x,player.z):null,nearCar=outdoors&&!vehicle&&!vehicleDoor?nearestCar(tower.drive.cars,player.x,player.z):null
-        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearCar?.label||null,riding:!!ride,driving:!!car,vehicleBusy:!!vehicleDoor,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?'P':String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
+        const vehicle=ride||car,ski=outdoors&&!vehicle?nearestSki(tower.beach.skis,player.x,player.z):null,nearCar=outdoors&&!vehicle&&!vehicleDoor&&(!transport.zone||["street","airport"].includes(transport.zone))?nearestCar(tower.drive.cars,player.x,player.z):null
+        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearCar?.label||null,riding:!!ride,driving:!!car,vehicleBusy:!!vehicleDoor,exitCarPending:!!exitCarRequest,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?'P':String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
         const signature=JSON.stringify(data);if(signature!==lastBeachUi){lastBeachUi=signature;callbacks.current.onBeach?.(data)}
       }
       const startGroundWalk=(route,message)=>{if(!route.length){callbacks.current.onStatus?.('Path unavailable. Walk using the movement controls.');return false}stop();path=route;moving=true;lookAt=route.at(-1);callbacks.current.onStatus?.(message);return true}
@@ -275,14 +275,14 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const mountSki=()=>{const ski=outdoors&&!ride&&!car&&!vehicleDoor?nearestSki(tower.beach.skis,player.x,player.z):null;if(!ski)return;stop();resetSki(ski);ride=ski;worldAudio.start('jetski');rideOrbit=0;ridePitch=CHASE_PITCH;tower.beach.update(performance.now()*.001);ski.rig.updateMatrixWorld(true);ski.riderAnchor.getWorldPosition(player);yaw=ski.heading+Math.PI;zoom=4.8;publishBeach()}
       const dockSki=()=>{if(!ride)return;const ski=ride;stop();resetSki(ski);ride=null;worldAudio.stop();const [x,z]=skiApproach(ski);player.set(x,beachHeight(x,z,tower.coastalSurfaces),z);restoreWalking(Math.PI);publishBeach()}
       const goGarage=()=>{if(!outdoors||ride||car||vehicleDoor)return;const options=tower.drive.cars.flatMap(c=>[-1,1].map(side=>carApproach(c,side))).filter(p=>walkable(...p)).sort((a,b)=>Math.hypot(a[0]-player.x,a[1]-player.z)-Math.hypot(b[0]-player.x,b[1]-player.z));for(const p of options){const route=groundRoute(p,1.2);if(route.length){startGroundWalk(route,'Walking to the supercars.');return}}callbacks.current.onStatus?.('Walk towards the car park beside the coastal road.')}
-      const boardCarNow=found=>{stop();car=found;car.speed=0;engineAudio.start(car);rideOrbit=0;ridePitch=CHASE_PITCH;tower.drive.update();car.rig.updateMatrixWorld(true);car.riderAnchor.getWorldPosition(player);yaw=car.heading+Math.PI;zoom=4.8;publishBeach()}
-      const leaveCarNow=(vehicle,p)=>{stop();engineAudio.stop();car=null;player.set(p[0],beachHeight(...p,tower.coastalSurfaces),p[1]);restoreWalking(vehicle.heading);publishBeach()}
+      const boardCarNow=found=>{stop();transport.clearZone();exitCarRequest=null;car=found;car.speed=0;engineAudio.start(car);rideOrbit=0;ridePitch=CHASE_PITCH;tower.drive.update();car.rig.updateMatrixWorld(true);car.riderAnchor.getWorldPosition(player);yaw=car.heading+Math.PI;zoom=4.8;publishBeach()}
+      const leaveCarNow=(vehicle,p)=>{stop();exitCarRequest=null;engineAudio.stop();car=null;player.set(p[0],Math.max(beachHeight(...p,tower.coastalSurfaces),transport.groundHeight(...p)),p[1]);restoreWalking(vehicle.heading);publishBeach()}
       const driverSide=vehicle=>vehicle.scissorDoor?.side??(vehicle.riderAnchor.position.x>=0?1:-1)
       const openScissor=sequence=>{
         stop();sequence.vehicle.speed=0;sequence.phase='opening';setArticulation(sequence.vehicle,'scissorDoor',true);publishBeach()
       }
       const mountCar=()=>{
-        if(vehicleDoor||car||ride||!outdoors)return
+        if(vehicleDoor||car||ride||!outdoors||(transport.zone&&!["street","airport"].includes(transport.zone)))return
         const found=nearestCar(tower.drive.cars,player.x,player.z);if(!found)return
         if(!found.scissorDoor){boardCarNow(found);return}
         // The real Aventador driver-side opening must be unobstructed.
@@ -297,9 +297,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const exitCar=(after=null)=>{
         if(region){callbacks.current.onStatus?.('Return to the Puri gateway before exiting.');return}
         if(!car||vehicleDoor)return
-        if(Math.abs(car.speed)>.55||articulationBusy(car,'convertibleRoof')){callbacks.current.onStatus?.('Stop the car and wait for the roof before exiting.');return}
-        const vehicle=car,candidates=vehicle.scissorDoor?[carApproach(vehicle,driverSide(vehicle))]:[carApproach(vehicle,-1),carApproach(vehicle,1),[vehicle.x-Math.sin(vehicle.heading)*2.85,vehicle.z-Math.cos(vehicle.heading)*2.85]]
-        const p=candidates.find(q=>walkable(...q))
+        if(articulationBusy(car,'convertibleRoof')){callbacks.current.onStatus?.('Wait for the roof before exiting.');return}
+        if(Math.abs(car.speed)>.55){exitCarRequest={vehicle:car,after};clearInput();publishBeach();callbacks.current.onStatus?.('Stopping to exit car.');return}
+        exitCarRequest=null
+        const vehicle=car,p=findCarExit(vehicle,walkable,driverSide(vehicle))
         if(!p){callbacks.current.onStatus?.('No clear driver-side exit. Return to the parking bay.');return}
         if(!vehicle.scissorDoor){leaveCarNow(vehicle,p);after?.();return}
         vehicleDoor={vehicle,action:'exit',phase:'opening',p,hold:0,after};openScissor(vehicleDoor)
@@ -320,8 +321,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         })){vehicleDoor=null;clearInput();publishBeach();seq.after?.()}
       }
       const toggleConvertibleRoof=()=>{
-        if(!car||vehicleDoor||!requestRoofToggle(car))return
-        stop();car.speed=0;car.steer=0;publishBeach()
+        if(!car||vehicleDoor||exitCarRequest||!requestRoofToggle(car))return
+        publishBeach()
       }
       const enterRegion=()=>{
         if(region||!car||vehicleDoor||!atPuriHighwayGate(car.x,car.z,car.heading))return false
@@ -337,7 +338,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       }
       const returnCar=(after=null)=>{
         if(region){leaveRegion();return}
-        if(!car||vehicleDoor||articulationBusy(car,'convertibleRoof'))return
+        if(!car||vehicleDoor||exitCarRequest||articulationBusy(car,'convertibleRoof'))return
         const bay=[car.home,...CAR_HOMES].find(h=>canDrive(h.x,h.z,h.heading,tower.drive.cars,car))
         if(!bay){callbacks.current.onStatus?.('All parking bays are occupied. Stop and exit here.');return}
         stop();resetCar(car);Object.assign(car,bay);tower.drive.update();exitCar(after)
@@ -595,6 +596,9 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         publishJourney();publishSeat();world.updateOfficeDoors(dt,prefs.current.reducedMotion);publishDoor()
         for(const v of tower.drive.cars)stepVehicleArticulation(v,dt,prefs.current.reducedMotion)
         advanceCarDoor(dt)
+        if(exitCarRequest&&car===exitCarRequest.vehicle&&Math.abs(car.speed)<=.55){
+          const req=exitCarRequest;exitCarRequest=null;exitCar(req.after)
+        }else if(exitCarRequest&&car!==exitCarRequest.vehicle)exitCarRequest=null
         const doorLocked=!!vehicleDoor&&vehicleDoor.phase!=='approach'
         const oldX=player.x,oldZ=player.z
         transport.recognizeTowerRoof(isRoofLanding(journey)&&!heli&&!ride&&!car)
@@ -614,8 +618,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const steer=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)
           if(ride){stepSki(ride,throttle||-stick.y,steer||stick.x,dt,tower.beach.skis);worldAudio.updateSki(ride,throttle||-stick.y);tower.beach.update(time*.001)}else{
            if(doorLocked||!canMoveWithArticulation(car)){clearInput();car.speed=0;car.steer=0;engineAudio.update(car,0,dt)}
-           else{stepCar(car,throttle||-stick.y,steer||stick.x,dt,tower.drive.cars,keys.has(' '));engineAudio.update(car,throttle||-stick.y,dt)}
-           if(atPuriHighwayGate(car.x,car.z,car.heading)&&car.speed>.2&&enterRegion()){frame=requestAnimationFrame(loop);return}
+           else{const stopping=!!exitCarRequest;const power=stopping?0:throttle||-stick.y;stepCar(car,power,stopping?0:steer||stick.x,dt,tower.drive.cars,stopping||keys.has(' '));engineAudio.update(car,power,dt)}
+           if(!exitCarRequest&&atPuriHighwayGate(car.x,car.z,car.heading)&&car.speed>.2&&enterRegion()){frame=requestAnimationFrame(loop);return}
            tower.drive.update()
           }
           vehicle.rig.updateMatrixWorld(true);vehicle.riderAnchor.getWorldPosition(player)

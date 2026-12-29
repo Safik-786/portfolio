@@ -119,5 +119,7 @@ export function finishBMW(car){
  car.halfWidth=Math.max(car.halfWidth,1.28)
  car.licensedExterior=exterior
  car.convertibleRoof=makeBMWConvertibleRoof(car,car.coachwork.contactMesh)
+ // Convertible is parked open by default; UI state matches its geometry.
+ car.convertibleRoof.setProgress(1);car.convertibleRoofMotion={progress:1,target:1}
  return car
 }

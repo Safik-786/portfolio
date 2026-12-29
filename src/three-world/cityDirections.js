@@ -1,11 +1,12 @@
-import {roadClearance,canDrive,ROAD_OUTER_X,INLAND_ROAD_Z,BEACH_ROAD_Z} from './roadLayout.js'
+import {roadClearance,canDrive} from './roadLayout.js'
+import {LANDMARK_ROAD_DESTINATIONS} from './landmarkRoads.js'
 export const ROAD_DESTINATIONS=[
  {id:'nh316',name:'NH316 Bhubaneswar Gateway',x:0,z:-712,subtitle:'Drive north through the highway entrance'},
  {id:'temple',name:'Jagannath Heritage Temple',x:580,z:-41,subtitle:'Temple entrance drop-off · short walk to gate'},
  {id:'tower',name:'Saffix Tower',x:14,z:60,subtitle:'Tower beach road'},
- {id:'beach',name:'Puri Golden Beach',x:14,z:60,subtitle:'Beach crossing'},
+ {id:'beach',name:'Puri Golden Beach',x:250,z:60,subtitle:'Beach promenade drop-off'},
  {id:'fuel',name:'Coastal Energy Gas Station',x:47.5,z:-238,subtitle:'Fuel station apron'},
- {id:'garage',name:'Supercar Garage',x:34,z:48,subtitle:'Car park'}
+ {id:'garage',name:'Supercar Garage',x:34,z:48,subtitle:'Car park'},...LANDMARK_ROAD_DESTINATIONS
 ]
 const STEP=4,cache=new Map(),key=(x,z)=>x+','+z
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -31,7 +32,7 @@ export function planDrivingRoute(origin,destination){
   for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
    if(!dx&&!dz)continue
    const x=p.x+dx,z=p.z+dz,k=key(x,z),cost=p.cost+Math.hypot(dx,dz)
-   if(Math.abs(x*STEP)>ROAD_OUTER_X+30||z*STEP<INLAND_ROAD_Z-30||z*STEP>BEACH_ROAD_Z+30||cost>=(best.get(k)??Infinity)||!safe(x,z)||!segment({x:p.x*STEP,z:p.z*STEP},{x:x*STEP,z:z*STEP}))continue
+   if(Math.abs(x*STEP)>1050||z*STEP<-1100||z*STEP>140||cost>=(best.get(k)??Infinity)||!safe(x,z)||!segment({x:p.x*STEP,z:p.z*STEP},{x:x*STEP,z:z*STEP}))continue
    best.set(k,cost);parents.set(k,p.k);open.push({x,z,k,cost,f:cost+Math.hypot(x-end.x,z-end.z)})
   }
  }

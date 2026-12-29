@@ -5,9 +5,8 @@ const fixed={speed:0}
 assert.equal(requestRoofToggle(fixed),false)
 assert.equal(roofUi(fixed).roofAvailable,false)
 const car={speed:5,convertibleRoof:rig()}
-assert(!requestRoofToggle(car),'parked roof interlock')
-car.speed=0;assert(requestRoofToggle(car));assert(roofUi(car).roofMoving&&roofUi(car).roofOpen)
-assert(!canMoveWithArticulation(car));assert(!requestRoofToggle(car),'do not interrupt moving roof')
+assert(requestRoofToggle(car),'roof toggle while driving');assert(roofUi(car).roofMoving&&roofUi(car).roofOpen)
+assert(canMoveWithArticulation(car),'roof animation does not prevent driving');assert(!requestRoofToggle(car),'do not interrupt moving roof')
 const samples=[]
 for(let i=0;i<Math.ceil(60*ROOF_SECONDS)+2;i++){stepVehicleArticulation(car,1/60);samples.push(car.convertibleRoof.p)}
 assert(samples[0]>.0&&samples[0]<.001,'ease starts gently')
@@ -32,7 +31,7 @@ for(const action of ['enter','exit']){
 }
 assert.equal(setArticulation(fixed,'scissorDoor',true),false)
 assert(DOOR_SECONDS>0)
-console.log('Convertible roof controls: parked interlock, eased and reversible 30/60FPS motion, door transfer only fully open, close after entry/exit PASS')
+console.log('Convertible roof controls: moving roof toggle, eased and reversible 30/60FPS motion, door transfer only fully open, close after entry/exit PASS')
 
 // Integration: real authored licensed vehicles expose the button exactly
 // where requested and only the Aventador has the upward door mechanism.
@@ -42,7 +41,8 @@ const drive=makeCoastalDrive(new THREE.Group())
 assert.deepEqual(drive.cars.filter(c=>c.convertibleRoof).map(c=>c.index),[0,1,3])
 assert.deepEqual(drive.cars.filter(c=>c.scissorDoor).map(c=>c.index),[1])
 for(const car of drive.cars.filter(c=>c.convertibleRoof)){
- assert(requestRoofToggle(car))
+ if(roofUi(car).roofOpen){assert(requestRoofToggle(car));for(let i=0;i<240;i++)stepVehicleArticulation(car,1/60);assert.equal(car.convertibleRoof.progress,0)}
+ car.speed=14;assert(requestRoofToggle(car))
  for(let i=0;i<240;i++)stepVehicleArticulation(car,1/60)
  assert.equal(car.convertibleRoof.progress,1,car.label+' actual rig opens')
  assert(requestRoofToggle(car))

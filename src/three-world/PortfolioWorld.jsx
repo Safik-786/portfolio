@@ -117,17 +117,18 @@ export default function PortfolioWorld() {
     }
     run();tour.current=setInterval(run,13000)
   }
+  // Native fullscreen is opt-in only. Android Chrome owns the large
+  // immersive-mode notification and a page cannot suppress it. Rotating
+  // the device uses the CSS viewport instead, without requesting it.
   const fullscreen=async()=>{
-    try{if(document.fullscreenElement)await document.exitFullscreen();else await container.current.requestFullscreen()}
-    catch{setStatus('Fullscreen is not supported in this browser.')}
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else {await container.current.requestFullscreen();if(mobile)try{await screen.orientation?.lock?.('landscape')}catch{/* manual rotation */}}
+    }catch{setStatus('Fullscreen is not supported in this browser.')}
   }
-    const landscape=async()=>{
-    if(!document.fullscreenElement&&container.current?.requestFullscreen){
-      try{await container.current.requestFullscreen()}catch{/* browser may require manual rotation */}
-    }
-    try{await screen.orientation?.lock?.('landscape')}catch{/* some browsers require manual rotation */}
-    if(isPortrait())setOrientationDismissed(false)
-    else setOrientationDismissed(true)
+  const landscape=()=>{
+    setOrientationDismissed(true)
+    if(isPortrait())setStatus('Turn your phone sideways.')
   }
   const copyContact=async()=>{
     const address=item?.href?.startsWith('mailto:')?item.href.slice(7):''
@@ -162,7 +163,7 @@ export default function PortfolioWorld() {
             <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
             <button type="button" className={topMenuRow} onClick={reload} aria-label="Reload 3D"><RefreshCw/><span>Reload</span></button>
             <button type="button" className={topMenuRow} onClick={()=>{setHelp(v=>!v);setSettingsOpen(false)}} aria-label="Controls and settings"><HelpCircle/><span>Help</span></button>
-            <button type="button" className={topMenuRow} onClick={()=>{setSettingsOpen(false);(mobile&&!full?landscape:fullscreen)()}} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize/>:<Maximize/>}<span>{full?'Exit full':'Fullscreen'}</span></button>
+            <button type="button" className={topMenuRow} onClick={()=>{setSettingsOpen(false);fullscreen()}} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize/>:<Maximize/>}<span>{full?'Exit full':'Fullscreen'}</span></button>
             <Link className={topMenuRow} aria-label="Return to classic portfolio" title="Classic portfolio" to="/"><ArrowLeft/><span>Classic</span></Link>
           </nav>}
         </div>
@@ -218,7 +219,7 @@ export default function PortfolioWorld() {
       {help&&<aside className={card+' absolute left-1/2 top-1/4 z-10 max-h-[64vh] w-[min(92vw,420px)] -translate-x-1/2 overflow-auto p-4'}>
         <button className="float-right rounded p-1 hover:bg-white/15" aria-label="Close controls" onClick={()=>setHelp(false)}><X size={18}/></button>
         <h2 className="font-serif text-xl">Controls</h2>
-        <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Stop before exiting.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Sprint or Auto Run. On desktop, WASD / arrows move · drag to orbit · E interact · Shift runs · scroll to zoom · Escape stops movement.'}</p>
+        <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Tap Exit to stop and get out.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Sprint or Auto Run. On desktop, WASD / arrows move · drag to orbit · E interact · Shift runs · scroll to zoom · Escape stops movement.'}</p>
         {!vehicleActive&&!beach.outside&&!topFloor&&<p className="mt-2 text-xs text-[#e9c78b]">{journey.instruction}</p>}
         <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/> Reduced motion</label>
         <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
@@ -254,9 +255,9 @@ export default function PortfolioWorld() {
       {ready&&!error&&beach.regional&&!help&&<div className="absolute left-3 top-3 z-30 max-w-[65vw] rounded-xl border border-[#e9c78b]/35 bg-[#122a24]/95 p-2 text-xs shadow-lg"><div className="flex items-center gap-2 text-[#f8e7c9]"><Navigation size={16}/><span>{beach.regionalArrived?'Rasulgarh gateway':'NH316 · Bhubaneswar'}</span><strong>{(beach.regionalDistance/1000).toFixed(1)} / {(beach.regionalTotal/1000).toFixed(1)} km</strong></div><div className="mt-1 h-1 overflow-hidden rounded bg-white/20"><div className="h-full bg-[#e9c78b]" style={{width:Math.min(100,beach.regionalDistance/Math.max(1,beach.regionalTotal)*100)+'%'}}/></div><a className="mt-1 block text-[9px] text-white/75" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>}
       {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
       {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.available&&!beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountSki()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><Waves size={17}/>Ride {beach.available} jet ski{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
-      {ready&&!error&&!transportArea&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
+      {ready&&!error&&(!transportArea||["street","airport"].includes(transport.zone))&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
-      {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.roofMoving&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
+      {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.exitCarPending&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
       {mobile&&portrait&&!orientationDismissed&&!error&&<OrientationPrompt onRotate={landscape} onDismiss={()=>setOrientationDismissed(true)} reduced={reduced}/>}
       {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&<footer className="absolute bottom-4 right-3 flex items-center gap-2 sm:bottom-5 sm:right-5">
         {ready&&!error&&current==='reception'&&<button type="button" className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'} onClick={()=>commands.current?.exitBeach()}><LogOut size={15}/>Exit to beach</button>}

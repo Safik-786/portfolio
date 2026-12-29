@@ -4,6 +4,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {METRO_STATIONS,METRO_LENGTH,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
+import {metroAccessContains} from './metroAccess.js'
+const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&!metroAccessContains(x,z,r)
 
 export const METRO_TRAIN_HALF_WIDTH=1.48
 export const METRO_TRAIN_FLOOR=.95
@@ -132,9 +134,9 @@ function makeTrack(root,heightAt){
   // Road-crossing portal frames remain outside sidewalks; for a long
   // boulevard alignment, adjust the support along the guideway instead
   // of placing a column on a road or leaving an extra-long visual gap.
-  if(roadClearance(p.x,p.z)>-2.2){
+  if(!clearPierGround(p.x,p.z,2.2)){
    supports=[]
-   for(const side of [-1,1])for(let n=3;n<=30;n+=.5){const a=roadside(n*side);if(roadClearance(a.x,a.z)<=-2.2){supports.push(a);break}}
+   for(const side of [-1,1])for(let n=3;n<=30;n+=.5){const a=roadside(n*side);if(clearPierGround(a.x,a.z,2.2)){supports.push(a);break}}
   }
   supports=supports.filter(a=>top-heightAt(a.x,a.z)>.8)
   return supports.length?{d,p,top,q,roadside,supports}:null
@@ -418,9 +420,9 @@ function makeStation(parent,station,index,heightAt){
  for(const z of [-26,-10,7,26]){
   if(Math.abs(z-shaftZ)<3)continue
   const orig=out-.78;let x=orig,wp=stationPoint(station,x,z)
-  for(let n=0;n<35&&roadClearance(wp.x,wp.z)>-1.7;n++){x+=.50;wp=stationPoint(station,x,z)}
+  for(let n=0;n<35&&!clearPierGround(wp.x,wp.z,1.7);n++){x+=.50;wp=stationPoint(station,x,z)}
   const groundY=heightAt(wp.x,wp.z)-station.y,height=-groundY-.53
-  if(height>1.0&&roadClearance(wp.x,wp.z)<=-1.7){
+  if(height>1.0&&clearPierGround(wp.x,wp.z,1.7)){
    cyl(g,material.pier,x,groundY+height/2,z,1.10,height,'Rounded station support column')
    box(g,material.concrete,(orig+x)/2,-.69,z,2.85+Math.abs(x-orig),.65,2.1,'Station column cap')
    cyl(g,material.base,x,groundY+.12,z,1.40,.48,'Rounded station column foundation')
