@@ -43,6 +43,15 @@ try{
  assert(avatar.setReligiousAttire('mosque'));assert.equal(avatar.religiousAttire,'mosque');assert(!avatar.templeAttire)
  const cap=model.getObjectByName('Mosque rounded prayer cap'),shirt=initial.find(({o})=>o.material.name==='Mosque white kurta')
  assert(cap?.isSkinnedMesh&&cap.visible);assert(shirt);assert.equal(shirt.o.material.color.getHex(),0xfcfcf8)
+ // Measure actual posed vertices, not guessed cap placement. At rest
+ // the cap must remain above the brows and eyeglasses with a visible margin.
+ avatar.resetLocomotion();avatar.root.updateMatrixWorld(true)
+ function limits(mesh){let lo=Infinity,hi=-Infinity;const point=new THREE.Vector3()
+  for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,point);mesh.localToWorld(point);lo=Math.min(lo,point.y);hi=Math.max(hi,point.y)}
+  return [lo,hi]}
+ const brows=initial.find(({o})=>o.material.name==='Eyebrows').o
+ const glasses=initial.find(({o})=>o.material.name==='Matte black eyeglass frames').o
+ assert(limits(cap)[0]>Math.max(limits(brows)[1],limits(glasses)[1])+.022,'prayer cap sits entirely above brows and glasses')
  assert.equal(jeans.o.material.color.getHex(),0xfcfcf8);assert(shoes.every(({o})=>!o.visible));assert(feet.every(o=>o.visible))
  assert(avatar.setReligiousAttire('temple'));assert(!cap.visible);assert.equal(jeans.o.material.color.getHex(),0xf6f2e8)
  assert(avatar.setReligiousAttire(null));assert(!cap.visible);assert(initial.every(({o,material,visible})=>o.material===material&&o.visible===visible))
