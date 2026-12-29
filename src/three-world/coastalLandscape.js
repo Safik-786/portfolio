@@ -3,6 +3,7 @@ import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from '.
 import {METRO_STATIONS,metroReserved} from './metroLayout.js'
 import {fuelStopReserved} from './fuelStationLayout.js'
 import {districtReserved} from './districtLayout.js'
+import {metroAccessContains} from './metroAccess.js'
 
 // A resort landscape built for the moving lift's elevated perspective.
 // The land, buildings, foliage and ocean are geometry; the sky and sand
@@ -36,7 +37,7 @@ export function worldGroundHeight(x,z){
  const x0=-1320+ix*dx,z0=-1345+iz*dz,a=farTerrainY(x0,z0),b=farTerrainY(x0,z0+dz),c=farTerrainY(x0+dx,z0+dz),d=farTerrainY(x0+dx,z0)
  return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
 }
-const transportReserved=(x,z,margin=0)=>fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
+const transportReserved=(x,z,margin=0)=>metroAccessContains(x,z,margin)||fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
 export function makeCoastalLandscape(root,vegetation=null){
  const coastalObstacles=[],coastalSurfaces=[]
  // Explicit compact collision volumes for furnishings and tree trunks,
@@ -282,7 +283,7 @@ export function makeCoastalLandscape(root,vegetation=null){
   for(const sx of [-1,1])sunLounger(g,sx*1.23,.20)
  }
  // Licensed textured palm meshes, shared and batched by vegetation manager.
- function palm(x,z,h,seed){if(roadReserved(x,z,1.4)||z>33&&z<dockStart+1&&Math.abs(x-boardwalkX(z,dockStart))<2.2)return;vegetation?.add(root,'palm',x,heightAt(x,z),z,h,seed*1.71,true);obstacle(x,z,.50,.50)}
+ function palm(x,z,h,seed){if(metroAccessContains(x,z,.6)||roadReserved(x,z,1.4)||z>33&&z<dockStart+1&&Math.abs(x-boardwalkX(z,dockStart))<2.2)return;vegetation?.add(root,'palm',x,heightAt(x,z),z,h,seed*1.71,true);obstacle(x,z,.50,.50)}
  const clusters=[[-40,50],[-22,65],[25,48],[47,61],[-62,63],[70,66],[-10,45],[10,69],[-87,66],[84,54],[-108,62],[108,62],[-141,68],[141,68],[-182,72],[182,72],[-216,68],[216,68]]
  for(let i=0;i<clusters.length;i++){
   const [x,z]=clusters[i]
