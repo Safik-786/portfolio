@@ -562,6 +562,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const doorLocked=!!vehicleDoor&&vehicleDoor.phase!=='approach'
         const oldX=player.x,oldZ=player.z
         transport.recognizeTowerRoof(isRoofLanding(journey)&&!heli&&!ride&&!car)
+        transport.recognizeStreetLift(outdoors&&isGround(journey)&&!heli&&!ride&&!car&&!seated)
         const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')?1:Math.max(0,stick.y),
           steer:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x,
           vertical:(keys.has('r')?1:0)-(keys.has('f')?1:0),handbrake:keys.has(' ')}

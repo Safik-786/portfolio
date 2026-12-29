@@ -42,7 +42,7 @@ t.metroTravelLift('street');for(let i=0;i<140;i++){step(.25);if(ui.canExitLift)b
 assert.ok(ui.canExitLift)
 t.metroLeaveLift();for(let i=0;i<4;i++)step(.25);assert.equal(t.zone,'airport')
 assert.ok(Math.hypot(player.x-AIRPORT_STATION.spawn[0],player.z-AIRPORT_STATION.spawn[1])<.1)
-assert.ok(Math.abs(player.y-AIRPORT_Y)<.12)
+assert.ok(Math.abs(player.y-t.onFootHeight(player.x,player.z))<.015);assert.ok(player.y>=AIRPORT_Y+.14)
 t.goAirportJet();step();assert.ok(ui.nearJet)
 t.mountJet();assert.equal(t.zone,'jet')
 for(let i=0;i<300;i++)step(.05,{...idle,throttle:1,vertical:1})

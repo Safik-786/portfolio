@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_STOP_MARK_OFFSET,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
-import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint} from '../src/three-world/metroLayout.js'
+import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_LANDING_RISE} from '../src/three-world/metroLayout.js'
 
 const heightAt=(x,z)=>Math.sin(x*.009)*.5+Math.cos(z*.006)*.5
 const root=new THREE.Group(),metro=makeMetro(root,{terrainHeight:heightAt})
@@ -85,7 +85,15 @@ for(const s of METRO_STATIONS){
  metro.setLift(i,.5,1);for(const d of [...g.landingDoors,...g.cabinDoors])near(d.panel.position.z,d.z)
  metro.setLift(i,0,1);root.updateMatrixWorld(true)
  near(world(g.liftMarker).y,g.streetExit.y)
- const h=heightAt(g.streetExit.x,g.streetExit.z)+.085;near(g.streetExit.y,h)
+ const h=metroStreetLandingHeight(s,heightAt);near(g.streetExit.y,h)
+ for(const lat of [4.95,6.1,7.2,8.5,10.0])for(const along of [18.3,20,21.7]){const point=stationPoint(s,lat,along);assert(h-heightAt(point.x,point.z)>=METRO_STREET_LANDING_RISE-.005,'raised floor clears underlying terrain')}
+ ray.set(new THREE.Vector3(g.lift.x,h+.075,g.lift.z),down);ray.far=.14
+ const floorHits=ray.intersectObject(g.group,true);assert(floorHits.length,'real, visible ground-level lift floor');near(floorHits[0].point.y,h,.026,'cabin floor matches landing')
+ ray.set(new THREE.Vector3(g.streetExit.x,h+.075,g.streetExit.z),down);ray.far=.14
+ const landingHits=ray.intersectObject(g.group,true);assert(landingHits.length,'solid raised street landing');near(landingHits[0].point.y,h,.026,'street landing matches cabin')
+ const rampPoint=stationPoint(s,11.6,20),rampHeight=metroStreetRampHeight(s,11.6,20,h,heightAt)
+ ray.set(new THREE.Vector3(rampPoint.x,rampHeight+.075,rampPoint.z),down);ray.far=.14
+ const rampHits=ray.intersectObject(g.group,true);assert(rampHits.length,'continuous solid street access ramp');near(rampHits[0].point.y,rampHeight,.026,'ramp mesh matches walking elevation')
  // Shaft really has a hole: while lift is downstairs there is no solid
  // false floor at the elevated shaft center.
  ray.set(new THREE.Vector3(g.lift.x,s.y+.06,g.lift.z),down);ray.far=.12
