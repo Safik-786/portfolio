@@ -1,3 +1,5 @@
+import {sampleRideTargets,createRideTargetCache} from './rideTargetCache.js'
+import {createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
 import {intercityYardWalkable,intercityYardHeight,intercityWaitingSeats} from './intercity/intercityStationLayout.js'
 import {roofBridgeHeight,roofBridgeBarrier,roofBridgeEntry} from './metroRoofBridge.js'
@@ -53,7 +55,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const liftLamp=new THREE.PointLight(0xffe7c9,8,5,2);liftLamp.name='Shared premium metro lift ambient light';liftLamp.visible=false;scene.add(liftLamp)
  const tourism=makeTourismGeometry(scene,{heightAt:worldGroundHeight,vegetation});ob.push(...tourism.obstacle)
  const jet=airport.jet,flight=jet.flight??jet.state
- let liftView='third',zone=null,station=0,leavingRoof=false,signature='',lastNotice=null,trainSignature='',liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,driveRequested=false,lastVisibility=-Infinity,trainCameraHeading=null,trainCameraOrbit=null,trainCameraPitch=null,trainCameraGrade=null,cameraStep=1/60
+ let liftView='third',zone=null,station=0,leavingRoof=false,signature=null,lastNotice=null,trainSignature=null,liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,driveRequested=false,lastVisibility=-Infinity,trainCameraHeading=null,trainCameraOrbit=null,trainCameraPitch=null,trainCameraGrade=null,cameraStep=1/60
  // A local visual hint, not a notification or a change to the interlock.
  let blockedThrottle=false,doorHintRemaining=0,doorHintSerial=0
  let intercityTicket=null,intercityBoardPending=false
@@ -69,7 +71,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const nearRailTrain=()=>{if(!atRailway()||!intercityTicket)return false;const p=railLocal(),door=intercityDoor(intercityTicket.type);return Math.hypot(p.x-door.x,p.z-door.z)<2.2}
  function goIntercityTickets(){if(!atRailway())return;const p=railLocal();route(railWorld(p.x<0?-15:15,-25.9),'Railway ticket counter')}
  function buyIntercityTicket(type){if(!atRailway())return;if(!nearRailTicket()){goIntercityTickets();return}if(type!=='blue'&&type!=='vande')return;intercityTicket={type,destination:'BBS'};intercityBoardPending=false;tell('Ticket ready. Follow the platform signs.');publish()}
- function goIntercityPlatform(){if(!atRailway()||!intercityTicket)return;const door=intercityDoor(intercityTicket.type);route(railWorld(door.x,door.z+.6),'Railway boarding platform '+(intercityTicket.type==='blue'?1:2))}
+ function goIntercityPlatform(){if(!atRailway()||!intercityTicket)return;const door=intercityDoor(intercityTicket.type);route(railWorld(door.x,door.z+.6),'Railway boarding platform '+(intercityTicket.type==='blue'?1:2));publish()}
  function intercityBoard(){if(!nearRailTrain()){goIntercityPlatform();return}intercityBoardPending=true;const d=intercityDoor(intercityTicket.type);route(railWorld(d.x,d.z-.65),'Walk through the open railway door')}
  function recognizeIntercityDoor(){if(!atRailway()||!intercityTicket||!intercityBoardPending)return false;const p=railLocal(),d=intercityDoor(intercityTicket.type);if(Math.abs(p.x-d.x)>.68||p.z>d.z-.35)return false
   const ticket=intercityTicket;intercityTicket=null;intercityBoardPending=false;stop();zone=null;resetFareGate();publish();return onIntercityBoard(ticket.type,{x:-1.16,z:-8.2})}
@@ -155,10 +157,14 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function tell(m){notify(m)}
  function route(p,label){const ok=walkTo([p.x??p[0],p.z??p[1]],label);if(!ok)tell('Walk toward '+label.toLowerCase()+'.');return ok}
  function setPosition(p,y=p.y){player.set(p.x??p[0],y,p.z??p[1])}
- function publish(){
+ const hudGate=createUpdateGate(100),stationChoices=METRO_STATIONS.map(({id,name})=>({id,name}))
+ function publish(force=true){
+  // When outside a transport zone, internal fleet counters are not HUD data.
+  if(!force&&signature?.zone===null&&!zone)return
+  if(!hudGate.due(state.elapsed*1000,force))return
   const status=metroStatus(state),st=s(),floor=state.lifts[station],rTrain=passenger.train,role=passenger.ride?'passenger':state.role,nearGate=zone==='platform'&&near(player,gate(),3.0),nearBoard=zone==='platform'&&(driveRequested?near(player,board(),2.25):Math.abs(stationLocal(player.x,player.z).along-nearestPassengerDoor(stationLocal(player.x,player.z).along))<2.25&&Math.abs(stationLocal(player.x,player.z).lateral-(passengerIndex===1?6.8:2.24))<2.25)
   const atLift=nearLift(),desiredFloor=zone==='lift'?floor.target:landingFloor(),eta=(atLift||zone==='lift')?liftETA(desiredFloor):null
-  const data={zone,location:zone?{x:Math.round(player.x/4)*4,z:Math.round(player.z/4)*4,heading:zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:avatar.root.rotation.y}:undefined,stationId:st.id,stationName:zone==='jet'?'Executive Jet':st.name,role,stations:METRO_STATIONS.map(({id,name})=>({id,name})),
+  const data={zone,location:zone?{x:Math.round(player.x/4)*4,z:Math.round(player.z/4)*4,heading:zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:avatar.root.rotation.y}:undefined,stationId:st.id,stationName:zone==='jet'?'Executive Jet':st.name,role,stations:stationChoices,
    speed:zone==='jet'?Math.round(Math.abs(flight.speed)*3.6):rTrain?Math.round(rTrain.speed*3.6):status.speedKmh,altitude:zone==='jet'?Math.round(jetAltitude(flight)):0,stage:zone==='jet'?flight.stage:rTrain?rTrain.phase:status.phase,
    parking:zone==='jet'&&flight.parking,interiorView,nearGate,nearTicket:nearTicket(),hasTicket:state.ticket?.station===station,ticketDestination:state.ticket?.destination==null?null:METRO_STATIONS[state.ticket.destination].id,gateOpen:state.gate===station,fareGateOpen:fareGatePassable(fareAmount),fareGateMoving:Math.abs(fareAmount-fareTarget)>.001,arrivalEta:arrivalEta(),arrivalTrack:driveRequested?'Bay':passengerIndex+1,arrivalDirection:driveRequested?'Private driver train':METRO_STATIONS[(station+(passengerIndex===0?1:-1)+METRO_STATIONS.length)%METRO_STATIONS.length].name,trackArrivals:zone==='platform'?[0,1].map(i=>({track:i+1,eta:Math.ceil(journeys[i].next(station)?.eta??60),direction:METRO_STATIONS[(station+(i===0?1:-1)+METRO_STATIONS.length)%METRO_STATIONS.length].name})):null,
    doorsOpen:rTrain?rTrain.doors>=.999:zone==='platform'&&!driveRequested?!!reverseAtPlatform():status.doors>=.999,doorHint:zone==='train'&&role==='driver'&&doorHintRemaining>0?doorHintSerial:0,doorHintText:state.phase==='stationStop'?'Please open the doors':'Please close the doors',canBoard:farePassed&&paidSide()&&nearBoard&&!!reverseAtPlatform()&&!driveRequested&&state.ticket?.station===station,canDrive:near(player,DRIVER_BOARD_POINT,2.25)&&metroCanDrive(state,station),driveTrainReady:metroCanDrive(state,0),mergeWaiting:forwardFleet.waiting,
@@ -168,7 +174,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
    liftView,nearLift:atLift,liftCanEnter:atLift&&metroLiftCanEnter(state,station,desiredFloor),liftEta:eta,liftCalling:atLift&&eta!==null&&eta>0,liftTransfer:zone==='lift'&&Boolean(liftTransfer),
    liftFloor:floor.floor,liftTarget:floor.target,liftMoving:floor.phase!=='open'||Boolean(liftTransfer),canExitLift:!liftTransfer&&metroLiftCanLeave(state,station),
    nearJet:zone==='airport'&&near(player,jetApproach(flight),3.1),intercityStation:atRailway(),intercityNearTicket:nearRailTicket(),intercityTicket:intercityTicket?.type??null,intercityNearTrain:nearRailTrain()}
-  const key=JSON.stringify(data);if(key!==signature){signature=key;onState(data)}
+  if(!equalHudSnapshot(data,signature)){signature=data;onState(data)}
  }
  // Fast travel is a deliberate on-foot action; never abandon an occupied
  // train, aircraft, or moving lift, and never spawn inside a wall.
@@ -356,7 +362,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  function goAirportJet(){
   if(zone!=='airport')return
-  route(jetApproach(flight),'Walking to the executive jet')
+  route(jetApproach(flight),'Walking to the executive jet');publish()
  }
  function mountJet(){
   if(zone!=='airport'||!near(player,jetApproach(flight),3.1)||!canExitJet(flight)){tell('Walk to the parked private jet.');return}
@@ -445,10 +451,11 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   doorHintRemaining=Math.max(0,doorHintRemaining-dt)
   const waitingForDoors=zone==='train'&&state.role==='driver'&&(state.phase==='dwelling'||state.phase==='opening'||state.phase==='stationStop')
   const blocked=waitingForDoors&&Number(input.throttle??input.accelerate??0)>.05
-  if(blocked&&!blockedThrottle){doorHintRemaining=1.8;doorHintSerial++}
+  const newDoorHint=blocked&&!blockedThrottle
+  if(newDoorHint){doorHintRemaining=1.8;doorHintSerial++}
   blockedThrottle=blocked
   if(!waitingForDoors)doorHintRemaining=0
-  const previousLiftPhase=state.lifts[station].phase
+  const previousLiftPhase=state.lifts[station].phase,previousTrainPhase=state.phase,previousZone=zone
   const driveInput=forwardFleet.driverInput(state,zone==='train'&&!passenger.ride?input:{},dt,state.elapsed);stepMetroTransit(state,dt,driveInput);const forwardSnapshot=forwardFleet.update(dt,state.elapsed,state)
   for(const j of journeys)j.update(state.elapsed);if(passenger.ride){const at=passenger.train.station;if(at>=0&&at!==lastPassengerStop){lastPassengerStop=at;passengerStopSerial++}else if(at<0)lastPassengerStop=-1}const serviceTrain=passenger.ride?.id??(zone==='platform'&&!driveRequested?passenger.next(station)?.trainId:null);metro.updateFleet(state.elapsed,serviceTrain,player,forwardSnapshot)
   const arriving=passenger.ride?passenger.train:zone==='platform'?(passengerIndex===0?metro.forwardSnapshot:metro.reverseSnapshot).find(v=>v.station===station):null
@@ -460,8 +467,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   }else if(zone!=='train'&&(zone!=='platform'||announcement?.stationId!==s().id))announcement=null
 
   if(previousLiftPhase==='opening'&&state.lifts[station].phase==='open'&&(nearLift()||zone==='lift'))onLiftArrival()
-  const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed,state.acceleration,state.phase,state.target].join(':')
-  if(trainKey!==trainSignature){metro.update(state);trainSignature=trainKey}
+  const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed,state.acceleration,state.phase,state.target]
+  if(!equalHudSnapshot(trainKey,trainSignature)){metro.update(state);trainSignature=trainKey}
   for(const l of state.lifts){
    const key=l.y+':'+l.doors
    if(liftSignatures[l.station]!==key){metro.setLift(l.station,(l.y-l.streetY)/Math.max(.01,l.platformY-l.streetY),l.doors);liftSignatures[l.station]=key}
@@ -482,12 +489,13 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(pendingLiftEnter&&nearLift())beginLiftEntry()
   if(driveRequested&&zone==='platform'&&station===0&&near(player,DRIVER_BOARD_POINT,2.25)&&metroCanDrive(state,0))metroBoard(null,true)
   if(flight.notice&&flight.notice!==lastNotice&&zone==='jet')tell(flight.notice);lastNotice=flight.notice
-  publish()
+  publish(newDoorHint||previousZone!==zone||previousTrainPhase!==state.phase||previousLiftPhase!==state.lifts[station].phase)
  }
+ const targetCache=createRideTargetCache()
  function rideTargets(){
   const p=zone==='train'&&state.role==='driver'?metro.train:zone==='jet'?jet:null
   if(!p)return null
-  return {car:true,grips:(p.driverGrips??p.grips).map(wp),feet:(p.driverFeet??p.feet).map(wp)}
+  return sampleRideTargets(p.driverGrips??p.grips,p.driverFeet??p.feet,targetCache)
  }
  function resetTrainCamera(){trainCameraHeading=trainCameraOrbit=trainCameraPitch=trainCameraGrade=null}
  function toggleCamera(){if(zone==='lift'){liftView=liftView==='third'?'first':'third';publish();return}if(zone==='train'||zone==='jet'){interiorView=!interiorView;resetTrainCamera();publish()}}
@@ -538,8 +546,13 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  }
  // Static scenery is culled at the group/tile level as well as ordinary
  // frustum culling. The rooftop and active carriage / aircraft stay visible.
+ let exteriorVisible=true
+ function setExteriorVisible(value){
+  if(value===exteriorVisible)return;exteriorVisible=value;lastVisibility=-Infinity
+  for(const g of [metro.root,district.districtRoot,fuel.root,airport.root,tourism.root,accessPaths])if(g)g.visible=value
+ }
  function updateVisibility(camera,time,quality='auto'){
-  if(time-lastVisibility<250)return;lastVisibility=time
+  if(!exteriorVisible||time-lastVisibility<250)return;lastVisibility=time
   const range=quality==='low'?520:850
   for(const st of metro.stations){
    const p=st.group.position
@@ -567,6 +580,6 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return false
  }
  return {waitingSeats:()=>{if(zone==='platform')return metro.stations[station].waitingSeats;if(zone==='street'&&s().id==='railway'){const d=district.districts.find(v=>v.id==='central');return intercityWaitingSeats().map(v=>({...v,x:d.x-v.x,z:d.z-v.z,heading:v.heading+Math.PI,floorY:d.y+v.floorY,approach:[d.x-v.approach[0],d.z-v.approach[1]],camera:[d.x-v.camera[0],d.z-v.camera[1]]}))}return []},get zone(){return zone},get heading(){return zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:s().heading},
-  get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:(x,z,r=.25)=>metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
+  get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,setExteriorVisible,groundContains:(x,z,r=.25)=>metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
   goIntercityTickets,buyIntercityTicket,goIntercityPlatform,intercityBoard,fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,goTicketMachine,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,goStationLift,metroCallLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){liftLamp.removeFromParent();liftLamp.dispose();tourism.release();district.release?.();fuel.release?.();airport.release?.();accessPaths.removeFromParent();const mats=new Set();accessPaths.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material)}});for(const m of mats)m.dispose()}}
 }

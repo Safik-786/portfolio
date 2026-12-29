@@ -1126,6 +1126,7 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
  forwardTrain.root.visible=false;reverseTrain.root.visible=false
  const forwardExteriors=Array.from({length:forwardService.trainCount},()=>cloneServiceTrain(root,forwardTrain,DUAL_TRACKS[0].point)),reverseExteriors=Array.from({length:reverseService.trainCount},()=>cloneServiceTrain(root,reverseTrain,DUAL_TRACKS[1].point))
  let reverseSnapshot=[],forwardSnapshot=[]
+ const screenState=stations.map(()=>[-1,-1])
  function updateFleet(elapsed,selectedId=null,camera=null,forwardOverride=null){
   forwardSnapshot=forwardOverride??fleetSnapshot(forwardService,elapsed);reverseSnapshot=fleetSnapshot(reverseService,elapsed)
   for(const [rows,model,pool,line] of [[forwardSnapshot,forwardTrain,forwardExteriors,DUAL_TRACKS[0]],[reverseSnapshot,reverseTrain,reverseExteriors,DUAL_TRACKS[1]]]){
@@ -1133,7 +1134,7 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
    if(chosen)model.update({...chosen,doorSide:1})
    for(let i=0;i<rows.length;i++){const t=rows[i],clone=pool[i],p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<360);if(clone.root.visible)clone.update({...t,doorSide:1})}
   }
-  for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i),r=reverseSnapshot.find(t=>t.station===i);stations[i].setScreen(f?.doors??0);stations[i].setReverseScreen(r?.doors??0)}
+  for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i)?.doors??0,r=reverseSnapshot.find(t=>t.station===i)?.doors??0,previous=screenState[i];if(previous[0]!==f){stations[i].setScreen(f);previous[0]=f}if(previous[1]!==r){stations[i].setReverseScreen(r);previous[1]=r}}
   return reverseSnapshot
  }
  function update(state){

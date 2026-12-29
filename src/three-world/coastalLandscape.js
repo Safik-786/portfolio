@@ -528,13 +528,25 @@ export function makeCoastalLandscape(root,vegetation=null){
  // Batch identical architectural solids by material. The villas and
  // boardwalk keep their detail without hundreds of individual draw calls.
  root.updateMatrixWorld(true)
- const groups=new Map(),inverse=root.matrixWorld.clone().invert()
+ // Preserve each instance's exact original world transform and material.
+ // Splitting opaque materials into world-space cells gives the renderer
+ // meaningful frustum bounds instead of submitting the entire skyline
+ // whenever any one building is in view. Transparent batches retain their
+ // prior blending behaviour. No meshes, textures or city detail are removed.
+ const groups=new Map(),inverse=root.matrixWorld.clone().invert(),scratch=new THREE.Vector3(),tileSize=600
  root.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry===cube){const batch=groups.get(o.material)||[];batch.push(o);groups.set(o.material,batch)}})
+ const transform=new THREE.Matrix4()
  for(const [material,objects] of groups){
   if(objects.length<2)continue
-  const batch=new THREE.InstancedMesh(cube,material,objects.length)
-  for(let i=0;i<objects.length;i++){const obj=objects[i];batch.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(inverse,obj.matrixWorld));obj.removeFromParent()}
-  batch.computeBoundingBox();batch.computeBoundingSphere();root.add(batch)
+  const tiles=new Map()
+  // Only large opaque batches benefit enough to pay for extra draw calls.
+  // Keep all smaller groups and transparent materials exactly as before.
+  if(objects.length<2200||material.transparent)tiles.set('global',objects)
+  else for(const obj of objects){scratch.setFromMatrixPosition(obj.matrixWorld).applyMatrix4(inverse);const key=Math.floor(scratch.x/tileSize)+':'+Math.floor(scratch.z/tileSize),a=tiles.get(key)||[];a.push(obj);tiles.set(key,a)}
+  for(const [key,tile] of tiles){if(tile.length<2)continue;const batch=new THREE.InstancedMesh(cube,material,tile.length);batch.name='Coastal static tile '+key
+   for(let i=0;i<tile.length;i++){const obj=tile[i];batch.setMatrixAt(i,transform.multiplyMatrices(inverse,obj.matrixWorld));obj.removeFromParent()}
+   batch.computeBoundingBox();batch.computeBoundingSphere();root.add(batch)
+  }
  }
  root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}})
  return {skylineFootprints,coastalObstacles,coastalSurfaces,update(time){water.uniforms.time.value=time*.001},release(){released=true}}

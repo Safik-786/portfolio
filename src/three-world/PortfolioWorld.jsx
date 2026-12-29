@@ -161,7 +161,7 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:'100vw',height:mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||(mobile&&portrait&&!orientationDismissed)}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>

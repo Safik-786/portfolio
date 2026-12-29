@@ -4,7 +4,7 @@ import {makeCoastalLandscape} from '../src/three-world/coastalLandscape.js'
 import {makeGuardrailLayout} from '../src/three-world/guardrails.js'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {metroAccessRoutes} from '../src/three-world/metroAccess.js'
-import {METRO_STATIONS,stationPoint} from '../src/three-world/metroLayout.js'
+import {METRO_STATIONS,stationPoint,METRO_LIFT_LATERAL,METRO_LIFT_SHAFT_HALF,METRO_STREET_RAMP_END} from '../src/three-world/metroLayout.js'
 import {canExploreBeach} from '../src/three-world/beachNavigation.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const oldLoad=THREE.TextureLoader.prototype.load;THREE.TextureLoader.prototype.load=()=>new THREE.Texture()
@@ -35,14 +35,14 @@ for(const route of metroAccessRoutes){
  const step=()=>controller.step(.25,{throttle:0,brake:0,steer:0,vertical:0},now+=250)
  const until=(f)=>{for(let i=0;i<300;i++){if(f())return;step()}assert.fail(st.id+' lift timed out')}
  controller.metroCallLift();until(()=>ui.liftCanEnter)
- for(let lat=13;lat>=6.1-.01;lat-=.1){
+ for(let lat=METRO_STREET_RAMP_END;lat>=METRO_LIFT_LATERAL-.01;lat-=.1){
   const p=stationPoint(st,lat,20)
   assert(controller.walkable(p.x,p.z,.25),st.id+' blocked at '+lat)
   player.set(p.x,controller.onFootHeight(p.x,p.z),p.z);controller.afterWalk();step()
  }
  assert.equal(controller.zone,'lift','walk into open lift')
  controller.metroTravelLift('platform');until(()=>ui.canExitLift)
- for(let lat=6.1;lat>=4.5-.01;lat-=.1){
+ for(let lat=METRO_LIFT_LATERAL;lat>=METRO_LIFT_LATERAL-METRO_LIFT_SHAFT_HALF-.45;lat-=.1){
   const p=stationPoint(st,lat,20);assert(controller.walkable(p.x,p.z,.25))
   player.set(p.x,controller.onFootHeight(p.x,p.z),p.z);controller.afterWalk();step()
  }

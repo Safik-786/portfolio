@@ -314,7 +314,7 @@ export function makeTower(vegetation=null){
  textPlane(exterior,['SAFFIX TOWER','COASTAL OBSERVATORY'],0,TOWER_HEIGHT-3.1,13.94,5.8,1.6,Math.PI)
  const roof=makeRoofDeck(root);roof.heli=makeHelicopter(roof.root)
  const coastalScene=makeCoastalLandscape(coast,vegetation),beach=makeBeachAdventure(coast),drive=makeCoastalDrive(coast)
- return {root,reception,cab,coast,shaft,exterior,roof,colliders,seats,doors,callRing,interiorMarker,beachDoor,beach,drive,coastalObstacles:coastalScene.coastalObstacles,skylineFootprints:coastalScene.skylineFootprints,coastalSurfaces:coastalScene.coastalSurfaces,updateBeachDoor(dt){beachDoor.amount+=Math.sign(beachDoor.target-beachDoor.amount)*Math.min(Math.abs(beachDoor.target-beachDoor.amount),dt*3.7);for(const {side,g} of beachDoor.panels)g.position.z=EXIT_Z+side*EXIT_HALF*(.5+beachDoor.amount)},setReflectionEnvironment(texture){for(const material of [bronze,satinBronze,railMat,blackTrim,doorMat,glass,cabinStone]){material.envMap=texture;material.needsUpdate=true}},release(){released=true;coastalScene.release()},update(j,time){
+ return {root,reception,cab,coast,shaft,exterior,roof,colliders,seats,doors,callRing,interiorMarker,beachDoor,beach,drive,coastalObstacles:coastalScene.coastalObstacles,skylineFootprints:coastalScene.skylineFootprints,coastalSurfaces:coastalScene.coastalSurfaces,updateBeachDoor(dt){beachDoor.amount+=Math.sign(beachDoor.target-beachDoor.amount)*Math.min(Math.abs(beachDoor.target-beachDoor.amount),dt*3.7);for(const {side,g} of beachDoor.panels)g.position.z=EXIT_Z+side*EXIT_HALF*(.5+beachDoor.amount)},setReflectionEnvironment(texture){for(const material of [bronze,satinBronze,railMat,blackTrim,doorMat,glass,cabinStone]){material.envMap=texture;material.needsUpdate=true}},release(){released=true;coastalScene.release()},update(j,time,{drive:animateDrive=true,beach:animateBeach=true,heli:animateHeli=true}={}){
   cab.position.y=j.height
   for(const {side,mesh} of doors)mesh.position.x=side*(DOOR_HALF_WIDTH/2+j.doors*DOOR_HALF_WIDTH)
   cabSeam.visible=j.doors<.002
@@ -323,6 +323,6 @@ export function makeTower(vegetation=null){
   returnRing.material.opacity=j.phase==='complete'?.72+.21*Math.sin(time*.003):.3
   roof.marker.material.opacity=j.phase==='roof'?.72+.21*Math.sin(time*.003):.3
   interiorMarker.material.opacity=['board','exit'].includes(j.phase)?.72+.21*Math.sin(time*.003):.38
-  roof.heli.update(time*.001);coastalScene.update(time);beach.update(time*.001);drive.update()
+  if(animateHeli)roof.heli.update(time*.001);coastalScene.update(time);if(animateBeach)beach.update(time*.001);if(animateDrive)drive.update()
  }}
 }

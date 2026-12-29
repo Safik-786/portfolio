@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_STOP_MARK_OFFSET,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
+import {metroDriverPoint} from '../src/three-world/metroDriverBay.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
 import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_LANDING_RISE} from '../src/three-world/metroLayout.js'
 
@@ -42,7 +43,7 @@ for(const p of [...track.pierFootprints,...stations.flatMap(s=>s.groundFootprint
  assert.ok(metro.groundContains(p.x,p.z,0),'indexed ground pillar collision')
 }
 let renderedMeshes=0;metro.root.traverse(o=>{if(o.isMesh)renderedMeshes++})
-assert.ok(renderedMeshes<3700,'bounded full network draw objects')
+metro.updateFleet(0,null,{x:METRO_STATIONS[0].x,z:METRO_STATIONS[0].z});let visibleMeshes=0;metro.root.traverseVisible(o=>{if(o.isMesh)visibleMeshes++});assert(visibleMeshes<renderedMeshes*.55,'distant detailed service consists remain culled');assert(metro.forwardExteriors.some(v=>!v.root.visible)&&metro.reverseExteriors.some(v=>!v.root.visible),'both directions cull distant trains')
 for(const s of METRO_STATIONS){
  const i=s.index,g=stations[i]
  assert.equal(g.group.userData.template,STANDARD_STATION_TEMPLATE)
@@ -52,16 +53,16 @@ for(const s of METRO_STATIONS){
  const required=['Connected sweeping station canopy with panoramic skylight','Panoramic station lift shaft','Moving station lift cabin','Shared street lift directions','Shared platform lift directions']
  for(const name of required)assert.ok(g.group.getObjectByName(name),'Reusable station feature: '+name)
  assert.ok(!metro.groundContains(g.streetExit.x,g.streetExit.z,.25),'street lift exit access remains clear')
- metro.update({distance:s.distance,station:i,doorSide:s.side,doors:1,speed:0});root.updateMatrixWorld(true)
- const rail=metroPoint(s.distance+METRO_DOOR_OFFSET),passenger=world(train.passengerAnchor)
+ const publicTrain=metro.forwardTrain;publicTrain.update({distance:s.distance,station:i,doorSide:s.side,doors:1,speed:0});root.updateMatrixWorld(true)
+ const rail=metroPoint(s.distance+METRO_DOOR_OFFSET),passenger=world(publicTrain.passengerAnchor)
  near(rail.y+METRO_TRAIN_FLOOR,s.y)
  near(passenger.x,rail.x);near(passenger.z,rail.z);near(passenger.y,s.y)
- const threshold=world(train.boardingAnchor),board=world(g.boarding),expected=stationPoint(s,1.4,METRO_DOOR_OFFSET)
+ const threshold=world(publicTrain.boardingAnchor),board=world(g.boarding),expected=stationPoint(s,1.4,METRO_DOOR_OFFSET)
  near(threshold.x,expected.x);near(threshold.z,expected.z);near(threshold.y,board.y)
  // The actual main train doorway and station screen doors open only on
  // the station-facing side, with matching offsets and no fake teleport.
- const door=train.cars[1].doors.find(d=>d.side===s.side&&d.sign===1)
- const other=train.cars[1].doors.find(d=>d.side===-s.side&&d.sign===1)
+ const door=publicTrain.cars[1].doors.find(d=>d.side===s.side&&d.sign===1)
+ const other=publicTrain.cars[1].doors.find(d=>d.side===-s.side&&d.sign===1)
  near(door.panel.position.z-door.z,.91);near(other.panel.position.z-other.z,0)
  const screens=[];g.group.traverse(o=>{if(o.name==='Platform screen sliding gate')screens.push(o)})
  assert.equal(screens.length,12)
@@ -110,7 +111,7 @@ for(const s of METRO_STATIONS){
 for(let d=0;d<METRO_LENGTH;d+=137){
  metro.update({distance:d,station:-1,doors:0,speed:18});root.updateMatrixWorld(true)
  for(const c of train.cars){
-  const p=metroPoint(d+c.offset),w=world(c.body);near(w.x,p.x,.04);near(w.y,p.y,.04);near(w.z,p.z,.04)
+  const p=metroDriverPoint(d+c.offset),w=world(c.body);near(w.x,p.x,.04);near(w.y,p.y,.04);near(w.z,p.z,.04)
  }
 }
 assert.ok(train.driverGrips.length===2&&train.driverFeet.length===2&&train.passengerSeats.length>30)

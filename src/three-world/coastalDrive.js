@@ -405,8 +405,14 @@ export function makeCoastalDrive(root){
  })
  const guardrails=makeGuardrails(group,roadHeight)
  const contactFx=makeCarContactFx(group,cars,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
+ const lastPose=new WeakMap()
  function update(time){
-  for(const car of cars){car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
+  for(const car of cars){
+   let last=lastPose.get(car);if(!last){last={};lastPose.set(car,last)}
+   // Most parked cars are completely unchanged. Preserve every moving or
+   // braking pose, but avoid recomputing the same terrain/lamps/wheels.
+   if(last.x===car.x&&last.z===car.z&&last.heading===car.heading&&last.steer===car.steer&&last.speed===car.speed&&last.wheelSpin===car.wheelSpin&&last.flame===car.flame&&last.burstId===car.burstId&&last.braking===car.braking&&car.rig.position.x===car.x&&car.rig.position.z===car.z&&car.rig.rotation.y===car.heading)continue
+   Object.assign(last,{x:car.x,z:car.z,heading:car.heading,steer:car.steer,speed:car.speed,wheelSpin:car.wheelSpin,flame:car.flame,burstId:car.burstId,braking:car.braking});car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
    const front=roadHeight(car.x+Math.sin(car.heading)*1.35,car.z+Math.cos(car.heading)*1.35),back=roadHeight(car.x-Math.sin(car.heading)*1.35,car.z-Math.cos(car.heading)*1.35)
    car.body.rotation.x=-Math.atan2(front-back,2.7);car.body.rotation.z=car.steer*Math.min(.028,Math.abs(car.speed)*.002)
    for(const w of car.wheels){w.spin.rotation.x=car.wheelSpin*.36/car.wheelRadius;if(w.front)w.pivot.rotation.y=-car.steer*.26}

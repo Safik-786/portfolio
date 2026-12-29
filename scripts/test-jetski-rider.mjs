@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+import {createRideTargetCache} from '../src/three-world/rideTargetCache.js'
 import {test} from 'node:test'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -26,14 +27,14 @@ test('actual skinned rider sits over saddle, grips moving bars and plants shoes 
  const contacts=collectSoleContacts(model.scene,p.root)
  assert.ok(contacts.length>=8)
  const source=fs.readFileSync(new URL('../src/three-world/ExperienceCanvas.jsx',import.meta.url),'utf8')
- assert.ok(source.includes('rideTargets=ride?jetSkiRideTargets(ride)'),'actual experience uses validated jet-ski target builder')
- let maxGripError=0,maxSoleError=0
+ assert.ok(source.includes('rideTargets=ride?jetSkiRideTargets(ride,rideCache)'),'actual experience uses validated jet-ski target builder')
+ let maxGripError=0,maxSoleError=0;const cache=createRideTargetCache()
  try{
   for(const heading of [0,.7,-1.4,Math.PI])for(const steer of [-1,0,1]){
    Object.assign(ski,{heading,steer,speed:steer?15:0,lean:steer*.19})
    beach.update(2.4+heading);scene.updateMatrixWorld(true)
    p.root.position.copy(world(ski.riderAnchor));ski.body.getWorldQuaternion(p.root.quaternion)
-   const targets=jetSkiRideTargets(ski);p.update(1/60,ski.speed,false,true,targets);scene.updateMatrixWorld(true)
+   const targets=jetSkiRideTargets(ski,cache);p.update(1/60,ski.speed,false,true,targets);scene.updateMatrixWorld(true)
    near(world(p.root.getObjectByName('Hips')),targets.pelvis,.006,'hips seated on saddle')
    const neck=local(p.root.getObjectByName('Neck'),ski.body),hips=local(p.root.getObjectByName('Hips'),ski.body)
    assert.ok(neck.y-hips.y>.42&&neck.z-hips.z>.07&&neck.z-hips.z<.30,'torso leans forward without folding')

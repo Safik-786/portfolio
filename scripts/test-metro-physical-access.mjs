@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
+import {findGroundRoute} from '../src/three-world/groundPath.js'
 import * as THREE from 'three'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {DRIVER_BOARD_POINT} from '../src/three-world/metroDriverBay.js'
@@ -7,8 +7,7 @@ globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()}
 let ui={},goal=null,time=0
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,walkTo(end){goal=end;return true}})
-const src=fs.readFileSync(new URL('../src/three-world/ExperienceCanvas.jsx',import.meta.url),'utf8')
-const route=Function('walkable','getPosition',src.slice(src.indexOf('const clearWalk='),src.indexOf('const stick={x:0,y:0}'))+';return groundRoute')((x,z)=>t.walkable(x,z,.25),()=>[player.x,player.z])
+const route=(end,step)=>findGroundRoute([player.x,player.z],end,(x,z)=>t.walkable(x,z,.25),step)
 t.goMetro();t.requestMetroDrive()
 assert(goal)
 const path=route(goal,.65)

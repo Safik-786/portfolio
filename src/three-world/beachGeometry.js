@@ -1,3 +1,4 @@
+import {sampleRideTargets} from './rideTargetCache.js'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { EXIT_Z, EXIT_X, EXIT_HALF, RAMP_END, DOCK_X, DOCK_HALF, DOCK_START, DOCK_END, DOCK_HEIGHT, SKI_HOME, newSki, waveHeight, beachHeight, waterAllowed } from './beachNavigation.js'
@@ -69,15 +70,7 @@ function makeWakeGeometry(){
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();return g
 }
-export function jetSkiRideTargets(ski){
- return {
-  car:false,jetSki:true,steer:ski.steer,
-  pelvis:ski.pelvisAnchor.getWorldPosition(new THREE.Vector3()),
-  grips:ski.grips.map(o=>o.getWorldPosition(new THREE.Vector3())),
-  gripFrames:ski.grips.map(o=>o.getWorldQuaternion(new THREE.Quaternion())),
-  feet:ski.feet.map(o=>o.getWorldPosition(new THREE.Vector3()))
- }
-}
+export function jetSkiRideTargets(ski,cache){return sampleRideTargets(ski.grips,ski.feet,cache,{car:false,ski})}
 export function makeBeachAdventure(root){
  const group=new THREE.Group();group.name='Beach adventure';root.add(group)
  const wood=standard(0xad794d),darkWood=standard(0x60432f),metal=standard(0x343e42,{metalness:.62,roughness:.30}),white=standard(0xf4f7f8,{roughness:.29}),black=standard(0x19232a,{roughness:.72})
