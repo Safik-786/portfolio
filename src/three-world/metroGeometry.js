@@ -1,10 +1,11 @@
 import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
+import {makeDriverBay,metroDriverPoint} from './metroDriverBay.js'
 import {DUAL_TRACKS} from './metroDualLayout.js'
 import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
 import {createLiftFinishes} from './liftFinishes.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
+import {METRO_STATIONS,METRO_LENGTH,METRO_TRACK_SEPARATION,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METRO_LIFT_OFFSET,METRO_LIFT_LATERAL,METRO_LIFT_SHAFT_HALF,METRO_LIFT_SHAFT_DEPTH,METRO_STREET_OFFSET,METRO_BOARD_LATERAL,metroPoint,stationPoint,metroStreetLandingHeight,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
@@ -330,16 +331,26 @@ function makeStation(parent,station,index,heightAt){
  }
  const groundFootprints=[]
  const half=METRO_PLATFORM_LENGTH/2,edge=METRO_PLATFORM_EDGE,out=METRO_PLATFORM_OUTER
- const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=1.29,shaftDepth=1.37
+ const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=METRO_LIFT_SHAFT_HALF,shaftDepth=METRO_LIFT_SHAFT_DEPTH
  const stationFloor=(x0,x1,z0,z1)=>{
   if(x1<=x0||z1<=z0)return
   box(g,material.slab,(x0+x1)/2,-.275,(z0+z1)/2,x1-x0,.45,z1-z0,'Solid station platform')
   box(g,material.stone,(x0+x1)/2,-.025,(z0+z1)/2,x1-x0,.05,z1-z0,'Polished station walking surface')
  }
+ const tileMatA=material.stationSteel,tileMatB=material.brushed
+ function liftTiles(parent,x0,x1,z0,z1,y=0){
+  const nx=Math.ceil((x1-x0)/.62),nz=Math.ceil((z1-z0)/.62),w=(x1-x0)/nx,d=(z1-z0)/nz
+  for(let ix=0;ix<nx;ix++)for(let iz=0;iz<nz;iz++)box(parent,(ix+iz)%2?tileMatA:tileMatB,x0+(ix+.5)*w,y+.001,z0+(iz+.5)*d,w-.009,.006,d-.009,'Flush brushed metallic lift floor tile')
+ }
  // Actual shaft opening (no slab clipping through a moving lift cabin).
  stationFloor(edge,out,-half,shaftZ-shaftDepth);stationFloor(edge,out,shaftZ+shaftDepth,half)
  stationFloor(edge,shaftX-shaftHalf,shaftZ-shaftDepth,shaftZ+shaftDepth)
  stationFloor(shaftX+shaftHalf,out,shaftZ-shaftDepth,shaftZ+shaftDepth)
+ // Premium platform waiting pad, with continuous level tiles to the door.
+ liftTiles(g,edge+.49,shaftX-shaftHalf,shaftZ-2.70,shaftZ+2.70)
+ const sillStart=1.15*1.42+.012,sillEnd=shaftHalf+.016
+ box(g,material.stationSteel,shaftX-(sillStart+sillEnd)/2,-.023,shaftZ,sillEnd-sillStart,.046,1.90,'Solid flush platform lift threshold plate')
+
  box(g,material.line,edge+.26,.006,0,.22,.012,METRO_PLATFORM_LENGTH,'Tactile boarding line')
  for(let z=-half+1;z<half;z+=2.4)box(g,material.brushed,edge+.265,.013,z,.14,.018,.068,'Tactile warning studs')
  // Elegant glass platform screen; three paired doors align exactly with
@@ -374,8 +385,8 @@ function makeStation(parent,station,index,heightAt){
  for(const [a,b] of [[-half,half]])outerBarrier(g,METRO_TRACK_SEPARATION+2.46,a,b)
  for(const side of [-1,1]){
   const z=side*half
-  box(g,material.bronze,xMid,.73,z,out-edge,.095,.07,'Platform end rail')
-  box(g,material.platformGlass,xMid,.7,z,out-edge-.13,1.26,.055,'Platform end glazing')
+  const spans=index===0&&side===1?[[edge,3.35],[5.65,out]]:[[edge,out]]
+  for(const [a,b] of spans){box(g,material.bronze,(a+b)/2,.73,z,b-a,.095,.07,'Platform end rail');box(g,material.platformGlass,(a+b)/2,.7,z,b-a-.06,1.26,.055,'Platform end glazing')}
  }
  // Structural steel portal frames are fixed to a continuous deck edge;
  // no track-side post ends in empty air. The maintenance ledge is outside
@@ -461,7 +472,7 @@ function makeStation(parent,station,index,heightAt){
  // A station building with luxury upholstered seating and visible ticket
  // infrastructure, leaving the central route wide enough for players.
  const waitingSeats=[]
- for(const z of [-23,-12,14.5,27]){
+ for(const z of [-27,-15.5,14.5,28]){
   for(const dz of [-.84,0,.84]){const p=stationPoint(station,out-1.08,z+dz),a=stationPoint(station,out-2.10,z+dz),c=stationPoint(station,out-3.1,z+dz+1.1);waitingSeats.push({id:station.id+'-waiting-'+z+'-'+dz,label:'Metro waiting seat',x:p.x,z:p.z,heading:station.heading-station.side*Math.PI/2,approach:[a.x,a.z],camera:[c.x,c.z],work:false,level:.08,floorY:station.y})}
   box(g,material.jade,out-1.08,.45,z,.73,.18,2.60,'Station lounge bench',true)
   box(g,material.leather,out-.72,.82,z,.20,.62,2.65,'Premium upholstered backrest',true)
@@ -535,37 +546,46 @@ function makeStation(parent,station,index,heightAt){
  const street=stationPoint(station,METRO_STREET_OFFSET,shaftZ)
  const streetHeight=metroStreetLandingHeight(station,heightAt)
  const travel=station.y-streetHeight
- const shaft=new THREE.Group();shaft.name='Panoramic station lift shaft';shaft.position.set(shaftX,0,shaftZ);g.add(shaft)
+ const shaft=new THREE.Group();shaft.name='Panoramic station lift shaft';shaft.position.set(shaftX,0,shaftZ);shaft.scale.set(1.42,1,1.67);g.add(shaft)
  for(const x of [-1,1])for(const z of [-1,1]){
-  box(shaft,luxuryLift.satinBronze,x*1.27,-travel/2+1.55,z*1.36,.105,travel+3.1,.105,'Lift shaft column')
+  box(shaft,material.stationSteel,x*1.27,-travel/2+1.72,z*1.36,.20,travel+3.44,.20,'Solid brushed stainless steel shaft column')
  }
  for(let y=-travel+3.1;y<2.8;y+=5.4){
   for(const s of [-1,1]){
-   box(shaft,material.brushed,s*1.27,y,0,.095,.095,2.78,'Lift shaft cross brace')
-   box(shaft,material.brushed,0,y,s*1.36,2.62,.095,.095,'Lift shaft cross brace')
+   if(!(y>-.12&&y<3.14)&&!(y>-travel-.12&&y<-travel+3.14))box(shaft,material.stationSteel,s*1.27,y,0,.16,.19,2.78,'Lift shaft cross brace')
+   box(shaft,material.stationSteel,0,y,s*1.36,2.62,.19,.16,'Lift shaft cross brace')
   }
  }
  // Continuous bronze-and-glass tower-style enclosure. The only
  // openings are framed landings with independently interlocked doors.
- for(const side of [-1,1])box(shaft,material.platformGlass,0,-travel/2+1.25,side*1.36,2.43,travel+2.9,.035,'Panoramic shaft glass')
+ for(const side of [-1,1])box(shaft,material.platformGlass,0,-travel/2+1.52,side*1.36,2.43,travel+3.44,.035,'Panoramic shaft glass')
+ // Stainless cladding is supported by the continuous shaft columns, with
+ // narrow full-height panoramic glazing between the metallic panels.
+ for(const side of [-1,1]){
+   for(const edge of [-1,1]){
+     box(shaft,material.stationSteel,edge*.96,-travel/2+1.52,side*1.38,.52,travel+3.44,.12,'Continuous brushed steel exterior cladding')
+     box(shaft,luxuryLift.satinBronze,edge*.70,-travel/2+1.52,side*1.45,.042,travel+3.44,.05,'Champagne metallic shaft reveal')
+   }
+   for(let y=-travel+.2;y<2.85;y+=5.4)box(shaft,material.stationSteel,0,y,side*1.39,2.54,.25,.13,'Anchored steel shaft facade belt')
+ }
  const landingDoors=[]
  for(const side of [-1,1]){
   const landingY=side<0?0:-travel
-  const lower=-travel-.12,upper=2.86
-  for(const [a,b] of [[lower,landingY],[landingY+2.60,upper]])if(b-a>.05)box(shaft,material.platformGlass,side*1.29,(a+b)/2,0,.045,b-a,2.68,'Completed bronze lift shaft glazing')
+  const lower=-travel-.12,upper=3.32
+  for(const [a,b] of [[lower,landingY],[landingY+2.99,upper]])if(b-a>.05)box(shaft,material.stationSteel,side*1.29,(a+b)/2,0,.095,b-a,2.68,'Continuous metallic lift shaft enclosure')
   for(const z of [-1,1]){
-   box(shaft,material.platformGlass,side*1.29,landingY+1.30,z*.975,.045,2.60,.72,'Landing glass sidelight')
-   box(shaft,luxuryLift.satinBronze,side*1.30,landingY+1.30,z*.61,.13,2.60,.10,'Luxury bronze landing jamb')
-   const panel=new THREE.Group();panel.name='Interlocked landing sliding door';panel.position.set(side*1.282,landingY,z*.28);shaft.add(panel)
+   box(shaft,material.platformGlass,side*1.29,landingY+1.495,z*.975,.045,2.99,.72,'Landing glass sidelight')
+   box(shaft,luxuryLift.satinBronze,side*1.30,landingY+1.495,z*.61,.13,2.99,.10,'Luxury bronze landing jamb')
+   const panel=new THREE.Group();panel.name='Interlocked landing sliding door';panel.position.set(side*1.282,landingY,z*.28);shaft.add(panel);panel.scale.y=1.15
    box(panel,material.platformGlass,0,1.27,0,.046,2.51,.55,'Landing door glass')
    for(const edge of [-1,1])box(panel,luxuryLift.satinBronze,0,1.27,edge*.258,.075,2.52,.042,'Bronze landing door stile')
    for(const y of [.045,2.51])box(panel,luxuryLift.satinBronze,0,y,0,.075,.074,.56,'Bronze landing door rail')
    landingDoors.push({panel,z:panel.position.z,sign:z,side})
   }
-  box(shaft,luxuryLift.blackTrim,side*1.32,landingY+2.65,0,.19,.16,2.68,'Finished luxury bronze portal lintel')
-  box(shaft,luxuryLift.warmLight,side*1.335,landingY+2.55,0,.035,.032,2.40,'Warm portal light')
+  box(shaft,material.stationSteel,side*1.32,landingY+3.17,0,.22,.22,2.68,'Anchored structural portal header');box(shaft,luxuryLift.blackTrim,side*1.32,landingY+3.0475,0,.19,.16,2.68,'Finished luxury bronze portal lintel')
+  box(shaft,luxuryLift.warmLight,side*1.335,landingY+2.9325,0,.035,.032,2.40,'Warm portal light')
  }
- const liftCabin=new THREE.Group();liftCabin.name='Moving station lift cabin';liftCabin.position.y=-travel;shaft.add(liftCabin)
+ const liftCabin=new THREE.Group();liftCabin.name='Moving station lift cabin';liftCabin.position.y=-travel;liftCabin.scale.y=1.15;shaft.add(liftCabin)
  box(liftCabin,luxuryLift.blackTrim,0,-.19,0,2.34,.16,2.54,'Luxury lift floor base')
  box(liftCabin,luxuryLift.cabinStone,0,-.055,0,2.30,.11,2.52,'Solid lift floor')
  // Dark polished border and bright bronze door sill contrast with the
@@ -586,8 +606,8 @@ function makeStation(parent,station,index,heightAt){
  const trim=new THREE.Mesh(new THREE.TorusGeometry(.76,.015,8,64),luxuryLift.satinBronze);trim.rotation.x=Math.PI/2;trim.position.copy(ring.position);trim.scale.x=1.16;liftCabin.add(trim)
  for(const x of [-.8,.8])for(const z of [-.83,.83]){cyl(liftCabin,luxuryLift.blackTrim,x,2.50,z,.049,.025,'Inset lift downlight rim');cyl(liftCabin,luxuryLift.warmLight,x,2.48,z,.032,.013,'Warm recessed downlight')}
  for(const s of [-1,1]){
-  box(liftCabin,material.platformGlass,0,1.28,s*1.20,2.28,2.56,.055,'Lift clear side wall')
-  for(const x of [-1.11,0,1.11])box(liftCabin,luxuryLift.satinBronze,x,1.28,s*1.20,.070,2.56,.09,'Luxury observation window bronze mullion')
+  box(liftCabin,material.platformGlass,0,1.65,s*1.20,2.10,1.70,.055,'Panoramic observation window');box(liftCabin,material.stationSteel,0,.43,s*1.20,2.28,.86,.085,'Solid brushed metal cabin lower wall');box(liftCabin,material.stationSteel,0,2.48,s*1.20,2.28,.20,.085,'Metal observation window frame')
+  for(const x of [-1.11,0,1.11])box(liftCabin,material.stationSteel,x,1.28,s*1.20,.12,2.56,.12,'Luxury observation window bronze mullion')
   box(liftCabin,luxuryLift.blackTrim,0,.17,s*1.18,2.22,.30,.075,'Dark bronze window skirting')
   box(liftCabin,luxuryLift.railMat,0,1.02,s*1.14,2.18,.058,.082,'Polished bronze handrail',true)
   for(const x of [-.78,.78])box(liftCabin,luxuryLift.satinBronze,x,1.02,s*1.18,.055,.055,.13,'Bronze handrail mount')
@@ -602,16 +622,22 @@ function makeStation(parent,station,index,heightAt){
   for(const y of [.045,2.55])box(panel,luxuryLift.satinBronze,0,y,0,.075,.075,.55,'Bronze door rail')
   cabinDoors.push({panel,z:panel.position.z,sign:s,side})
  }
+ const controls=new THREE.Group();controls.name='Saffix Tower style stainless control panel';controls.position.set(.74,1.13,-1.13);liftCabin.add(controls)
+ box(controls,material.stationSteel,0,.14,0,.27,.76,.07,'Brushed metal control fascia')
+ box(controls,luxuryLift.blackTrim,0,.39,.05,.20,.16,.045,'Digital floor indicator')
+ sign(controls,signMat('↑ ↓','LIFT'),0,.39,.08,.18,.14,0,'Illuminated cabin status display')
+ for(const y of [-.05,.15]){box(controls,luxuryLift.blackTrim,0,y,.055,.14,.14,.035,'Control button housing');box(controls,luxuryLift.warmLight,0,y,.08,.09,.09,.018,'Illuminated floor selector')}
  const liftMarker=anchor(liftCabin,0,0,0,'Lift passenger floor position')
  const streetLanding=new THREE.Group();streetLanding.name=station.name+' street lift entrance';streetLanding.position.y=-travel;g.add(streetLanding)
  // The landing starts at the lift threshold and never overlaps the
  // moving cabin floor. Slab and finish occupy distinct height layers.
- const landingStart=shaftX+1.15,landingEnd=METRO_STREET_LANDING_END,landingWidth=landingEnd-landingStart,landingMid=(landingEnd+landingStart)/2
- box(streetLanding,material.concrete,landingMid,-.26,shaftZ,landingWidth,.416,3.65,'Raised street lift foundation')
- box(streetLanding,material.stone,landingMid,-.026,shaftZ,landingWidth,.052,3.65,'Street access floor')
- box(streetLanding,luxuryLift.darkPanel,landingStart+.065,.009,shaftZ,.13,.018,3.55,'Contrasting street lift sill')
- box(streetLanding,luxuryLift.satinBronze,landingStart+.015,.012,shaftZ,.03,.024,3.55,'Street lift bronze threshold')
- box(streetLanding,material.charcoal,landingEnd-.035,-.064,shaftZ,.075,.128,3.65,'Visible raised street landing edge')
+ const landingStart=shaftX+1.15*1.42,landingEnd=METRO_STREET_LANDING_END,landingWidth=landingEnd-landingStart,landingMid=(landingEnd+landingStart)/2
+ box(streetLanding,material.concrete,landingMid,-.26,shaftZ,landingWidth,.416,5.2,'Raised street lift foundation')
+ box(streetLanding,material.stone,landingMid,-.026,shaftZ,landingWidth,.052,5.2,'Street access floor')
+ liftTiles(streetLanding,landingStart,landingEnd,shaftZ-2.58,shaftZ+2.58)
+ box(streetLanding,luxuryLift.darkPanel,landingStart+.065,.009,shaftZ,.13,.018,5.1,'Contrasting street lift sill')
+ box(streetLanding,luxuryLift.satinBronze,landingStart+.015,.012,shaftZ,.03,.024,5.1,'Street lift bronze threshold')
+ box(streetLanding,material.charcoal,landingEnd-.035,-.064,shaftZ,.075,.128,5.2,'Visible raised street landing edge')
  // Continuous accessibility transition for uneven terrain by the entrance.
  const rampVertices=[],rampIndices=[],rampSections=8
  for(let i=0;i<=rampSections;i++){
@@ -620,19 +646,23 @@ function makeStation(parent,station,index,heightAt){
   if(i<rampSections){const k=i*2;rampIndices.push(k,k+1,k+2,k+1,k+3,k+2)}
  }
  const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVertices,3));rampGeo.setIndex(rampIndices);rampGeo.computeVertexNormals()
- const ramp=new THREE.Mesh(rampGeo,material.stone);ramp.name='Raised lift entrance access ramp';ramp.receiveShadow=true;streetLanding.add(ramp)
- box(streetLanding,luxuryLift.blackTrim,shaftX+2.05,2.8,shaftZ,4.0,.18,3.65,'Finished street entrance canopy')
- box(streetLanding,luxuryLift.satinBronze,shaftX+2.05,2.68,shaftZ,3.87,.075,3.52,'Bronze street entrance soffit')
- box(streetLanding,luxuryLift.warmLight,shaftX+2.05,2.63,shaftZ,2.8,.025,.07,'Warm street entrance light')
- for(const s of [-1,1]){box(streetLanding,luxuryLift.satinBronze,shaftX+2.4,1.4,shaftZ+s*1.70,.11,2.8,.11);box(streetLanding,material.platformGlass,shaftX+2.72,1.38,shaftZ+s*1.70,3.15,2.55,.045,'Finished street entrance side glazing');box(streetLanding,luxuryLift.satinBronze,shaftX+2.72,.10,shaftZ+s*1.70,3.15,.12,.07,'Bronze entrance glazed wall base')}
- sign(streetLanding,signMaterial,shaftX+2.5,2.52,shaftZ,2.75,.65,Math.PI/2,'Street-level station sign')
+ const ramp=new THREE.Mesh(rampGeo,material.brushed);ramp.name='Raised lift entrance access ramp';ramp.receiveShadow=true;streetLanding.add(ramp)
+ // Low-profile anti-slip strips follow the continuous slope rather than
+ // making raised obstacles in the walking path.
+ for(let i=1;i<8;i++){const x=landingEnd+(METRO_STREET_RAMP_END-landingEnd)*i/8;const y=metroStreetRampHeight(station,x,shaftZ,streetHeight,heightAt)-streetHeight;box(streetLanding,material.stationDark,x,y+.006,shaftZ,.022,.012,5.08,'Flush non-slip metal ramp seam')}
+ box(streetLanding,luxuryLift.blackTrim,shaftX+2.05,3.32,shaftZ,4.0,.18,5.2,'Finished street entrance canopy')
+ box(streetLanding,luxuryLift.satinBronze,shaftX+2.05,3.20,shaftZ,3.87,.075,5.07,'Bronze street entrance soffit')
+ box(streetLanding,luxuryLift.warmLight,shaftX+2.05,3.15,shaftZ,2.8,.025,.07,'Warm street entrance light')
+ for(const s of [-1,1]){box(streetLanding,material.stationSteel,shaftX+2.4,1.66,shaftZ+s*2.45,.20,3.32,.20);box(streetLanding,material.platformGlass,shaftX+2.72,1.63,shaftZ+s*2.45,3.15,3.09,.045,'Finished street entrance side glazing');box(streetLanding,material.stationSteel,shaftX+2.72,.28,shaftZ+s*2.45,3.15,.56,.10,'Bronze entrance glazed wall base')}
+ for(const side of [-1,1]){box(streetLanding,material.stationSteel,landingEnd-.20,1.66,shaftZ+side*2.45,.19,3.32,.19,'Anchored outer entrance canopy column');box(streetLanding,material.stationSteel,landingEnd-.20,3.28,shaftZ+side*2.45,.36,.12,.36,'Canopy steel connection plate')}
+ sign(streetLanding,signMaterial,shaftX+2.5,3.03,shaftZ,2.75,.65,Math.PI/2,'Street-level station sign')
  // Purchase tickets upstairs at the three shared platform vending machines.
  // Keep the street vestibule empty so the lift entrance is clear.
  const streetTickets=[]
  const liftUpMat=signMat('LIFT ↑','Elevated platform')
  const liftDownMat=signMat('LIFT ↓','Street entrance')
  sign(streetLanding,liftUpMat,shaftX+2.55,2.01,shaftZ+1.22,1.22,.46,Math.PI/2,'Shared street lift directions')
- sign(g,liftDownMat,shaftX-.1,2.90,shaftZ-1.40,2.25,.55,Math.PI,'Shared platform lift directions')
+ sign(g,liftDownMat,shaftX-.1,2.90,shaftZ-2.32,2.25,.55,Math.PI,'Shared platform lift directions')
  const boarding=anchor(g,METRO_BOARD_LATERAL,0,METRO_DOOR_OFFSET,'Metro boarding point')
  const access=anchor(g,FARE_GATE_CENTER,0,FARE_GATE_APPROACH,'Station unpaid ticket scanner approach')
  const topLift=anchor(g,shaftX,0,shaftZ,'Platform lift point')
@@ -1078,43 +1108,37 @@ export function makeTrain(parent,pointAt=metroPoint){
 // A light exterior consist for distant service. A single full-detail
 // reverse train takes over the exact same timetable pose near boarding
 // or when occupied, so mobile devices need not render nine interiors.
-function makeServiceExterior(parent,pointAt){
- const root=new THREE.Group();root.name='Scheduled orange metro service';parent.add(root)
- const cars=CAR_OFFSETS.map((offset,index)=>{
-  const body=new THREE.Group();body.name='Service coach';root.add(body)
-  box(body,material.trainOrange,0,1.95,0,2.96,2.65,15.75,'Saffron enamel metro body',true)
-  box(body,material.trainDark,0,3.22,0,2.69,.32,15.55,'Graphite aerodynamic roof',true)
-  box(body,material.trainTrim,0,.41,0,2.56,.45,15.4,'Metro underframe',true)
-  for(const side of [-1,1]){
-   for(const z of [-5.7,-3.4,3.4,5.7])box(body,material.darkGlass,side*1.49,2.25,z,.045,1.12,1.89,'Coach window',true)
-   for(const z of [-.59,.59])box(body,material.trainSteel,side*1.51,1.88,z,.06,2.29,1.1,'Coach sliding door')
-  }
-  if(index===0||index===2)box(body,material.trainDark,0,2.23,index===0?-7.85:7.85,2.55,1.7,.11,'Panoramic windshield',true)
-  for(const z of [-4.8,4.8])for(const side of [-1,1]){const w=cyl(body,material.rail,side*.72,.33,z,.33,.16,'Rail wheels');w.rotation.z=Math.PI/2}
-  batchStatic(body,2);return {body,offset}
- })
+// Clone the exact original three-car mesh hierarchy. Geometry/materials
+// are shared across the fleet, not rebuilt into flat box-shaped proxies.
+function cloneServiceTrain(parent,template,pointAt){
+ const root=template.root.clone(true);root.name='Original detailed metro train · service clone';parent.add(root)
+ const mapping=new Map();function map(a,b){mapping.set(a,b);a.children.forEach((o,i)=>map(o,b.children[i]))}map(template.root,root)
+ const cars=template.cars.map(c=>({body:mapping.get(c.body),offset:c.offset,doors:c.doors.map(d=>({...d,panel:mapping.get(d.panel)}))}))
  function update(state){const p=pointAt(state.distance),q=headingQuat(p),inv=q.clone().invert();root.position.set(p.x,p.y,p.z);root.quaternion.copy(q)
-  for(const car of cars){const s=pointAt(state.distance+car.offset);car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(headingQuat(s)))}
+  for(const car of cars){const s=pointAt(state.distance+car.offset);car.body.position.copy(v(s.x-p.x,s.y-p.y,s.z-p.z).applyQuaternion(inv));car.body.quaternion.copy(inv.clone().multiply(headingQuat(s)));for(const d of car.doors)d.panel.position.z=d.z+(d.side===(state.doorSide??1)?THREE.MathUtils.smoothstep(state.doors??0,0,1)*d.sign*.91:0)}
  }
  return {root,cars,update}
 }
 export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
  const root=new THREE.Group();root.name='Saffix Puri elevated metropolitan rail network';parent.add(root)
- const track=makeTrack(root,terrainHeight),stations=METRO_STATIONS.map((s,i)=>makeStation(root,s,i,terrainHeight)),train=makeTrain(root)
- const reverseService=FLEET_SERVICES[1],reverseTrain=makeTrain(root,DUAL_TRACKS[1].point);reverseTrain.root.name='Boardable Track 2 service train';reverseTrain.root.visible=false
- const reverseExteriors=Array.from({length:reverseService.trainCount},()=>makeServiceExterior(root,DUAL_TRACKS[1].point))
- let reverseSnapshot=[]
- function updateFleet(elapsed,selectedId=null,camera=null){
-  reverseSnapshot=fleetSnapshot(reverseService,elapsed);const chosen=reverseSnapshot.find(t=>t.id===selectedId);reverseTrain.root.visible=!!chosen
-  if(chosen)reverseTrain.update({...chosen,doorSide:1})
-  for(let i=0;i<reverseSnapshot.length;i++){const t=reverseSnapshot[i],model=reverseExteriors[i],p=DUAL_TRACKS[1].point(t.distance);model.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<380);if(model.root.visible)model.update(t)}
-  for(let i=0;i<stations.length;i++){const t=reverseSnapshot.find(t=>t.station===i);stations[i].setReverseScreen(t?.doors??0)}
+ const track=makeTrack(root,terrainHeight),stations=METRO_STATIONS.map((s,i)=>makeStation(root,s,i,terrainHeight)),train=makeTrain(root,metroDriverPoint),driverBay=makeDriverBay(root,terrainHeight)
+ const forwardService=FLEET_SERVICES[0],reverseService=FLEET_SERVICES[1],forwardTrain=makeTrain(root,DUAL_TRACKS[0].point),reverseTrain=makeTrain(root,DUAL_TRACKS[1].point)
+ forwardTrain.root.visible=false;reverseTrain.root.visible=false
+ const forwardExteriors=Array.from({length:forwardService.trainCount},()=>cloneServiceTrain(root,forwardTrain,DUAL_TRACKS[0].point)),reverseExteriors=Array.from({length:reverseService.trainCount},()=>cloneServiceTrain(root,reverseTrain,DUAL_TRACKS[1].point))
+ let reverseSnapshot=[],forwardSnapshot=[]
+ function updateFleet(elapsed,selectedId=null,camera=null,forwardOverride=null){
+  forwardSnapshot=forwardOverride??fleetSnapshot(forwardService,elapsed);reverseSnapshot=fleetSnapshot(reverseService,elapsed)
+  for(const [rows,model,pool,line] of [[forwardSnapshot,forwardTrain,forwardExteriors,DUAL_TRACKS[0]],[reverseSnapshot,reverseTrain,reverseExteriors,DUAL_TRACKS[1]]]){
+   const chosen=rows.find(t=>t.id===selectedId);model.root.visible=!!chosen
+   if(chosen)model.update({...chosen,doorSide:1})
+   for(let i=0;i<rows.length;i++){const t=rows[i],clone=pool[i],p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<360);if(clone.root.visible)clone.update({...t,doorSide:1})}
+  }
+  for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i),r=reverseSnapshot.find(t=>t.station===i);stations[i].setScreen(f?.doors??0);stations[i].setReverseScreen(r?.doors??0)}
   return reverseSnapshot
  }
  function update(state){
   if(!state)return
   train.update(state)
-  for(let i=0;i<stations.length;i++)stations[i].setScreen(state.station===i?(state.doors??0):0)
  }
  function setLift(index,fraction,doors=0){stations[index]?.setLift(fraction,doors)}
  update({distance:METRO_STATIONS[0].distance,doors:0,station:0,doorSide:METRO_STATIONS[0].side,speed:0})
@@ -1129,5 +1153,5 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
   for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)for(const p of groundGrid.get(i+':'+j)||[])if(Math.hypot(x-p.x,z-p.z)<p.r+r)return true
   return false
  }
- return {root,track,stations,train,reverseTrain,reverseExteriors,reverseService,updateFleet,get reverseSnapshot(){return reverseSnapshot},update,setLift,groundContains}
+ return {root,track,stations,train,driverBay,forwardTrain,reverseTrain,forwardExteriors,reverseExteriors,forwardService,reverseService,updateFleet,get reverseSnapshot(){return reverseSnapshot},get forwardSnapshot(){return forwardSnapshot},update,setLift,groundContains}
 }

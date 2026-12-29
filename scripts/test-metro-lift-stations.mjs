@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {transportCameraLook} from '../src/three-world/cameraRig.js'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {METRO_STATIONS,metroLiftPoint,metroLiftApproachPoint,metroStreetPoint,stationPoint} from '../src/three-world/metroLayout.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
@@ -41,7 +42,7 @@ for(const st of METRO_STATIONS){
  const a=metroLiftApproachPoint(st);assert(Math.hypot(player.x-a.x,player.z-a.z)<.015);assert(controller.walkable(player.x,player.z))
  controller.goTicketMachine();assert(ui.nearTicket,'walkable upper vending machine');const dest=METRO_STATIONS[(st.index+1)%METRO_STATIONS.length].id;controller.metroTicket(dest);assert(ui.hasTicket&&ui.ticketDestination===dest,'purchase destination ticket upstairs')
  controller.metroGate();controller.metroGate(); // walk to scanner, then scan
- assert(ui.gateOpen,'valid ticket opens passenger gate');assert(Number.isInteger(ui.arrivalEta),'actual train countdown after scan');assert.equal(ui.arrivalTrack,2);assert(ui.arrivalEta<=43)
+ assert(ui.gateOpen,'valid ticket opens passenger gate');assert(Number.isInteger(ui.arrivalEta),'actual train countdown after scan');assert.equal(ui.arrivalTrack,1,'next clockwise station uses Track 1');assert(ui.arrivalEta<=43)
  console.log(st.name,'street & platform lift, timer, smooth transfers, vending and gate PASS')
 }
 // Walk toward a street lift from ordinary outdoor exploration, rather than
@@ -56,8 +57,17 @@ controller.goStationLift();controller.metroCallLift();until(()=>ui.liftCanEnter,
 const walk=(lat,along=20)=>{const p=stationPoint(st,lat,along);assert(controller.walkable(p.x,p.z,.25),'physical cabin path '+lat+','+along);player.set(p.x,controller.onFootHeight(p.x,p.z),p.z);controller.afterWalk();step()}
 for(let l=8.5;l>=6.1;l-=.1)walk(l)
 assert.equal(controller.zone,'lift');assert(controller.walkInLift);assert(!ui.liftTransfer,'no auto-glide when walking through door')
+// A full-size cabin supports camera orbit, first person and character view.
+assert.equal(ui.liftView,'third');let pose=controller.cameraPose(0,0);assert(!pose.hideAvatar,'default character view inside enlarged cabin');controller.toggleCamera();assert.equal(ui.liftView,'first');pose=controller.cameraPose(0,0);assert(pose.hideAvatar)
+const base=Math.atan2(pose.target[0]-pose.position[0],pose.target[2]-pose.position[2])
+let look={yaw:0,pitch:0}
+for(let i=0;i<40;i++)look=transportCameraLook(look.yaw,look.pitch,-100,8,true,true,true)
+assert(Math.abs(look.yaw)<=Math.PI&&look.pitch>.75)
+pose=controller.cameraPose(Math.PI,0);const rear=Math.atan2(pose.target[0]-pose.position[0],pose.target[2]-pose.position[2]);assert(Math.abs(Math.atan2(Math.sin(rear-base),Math.cos(rear-base)))>3,'360 degree camera turns to rear')
+controller.toggleCamera();assert.equal(ui.liftView,'third');assert(!controller.cameraPose(0,0).hideAvatar)
+
 walk(6.5,20.4);walk(5.7,19.6);const moved=player.clone();step();assert(player.distanceTo(moved)<.001,'free cabin movement persists')
-controller.metroTravelLift('platform');step();assert(!controller.walkable(...[stationPoint(st,4.7,20).x,stationPoint(st,4.7,20).z],.25),'moving cabin door remains interlocked')
-until(()=>ui.canExitLift,'upper doors open');walk(6.1);for(let l=6.1;l>=4.5;l-=.1)walk(l)
+controller.metroTravelLift('platform');step();assert(!controller.walkable(...[stationPoint(st,3.75,20).x,stationPoint(st,3.75,20).z],.25),'moving cabin door remains interlocked')
+until(()=>ui.canExitLift,'upper doors open');walk(6.1);for(let l=6.1;l>=3.25;l-=.1)walk(l)
 assert.equal(controller.zone,'platform','walking out automatically changes to platform')
 controller.release()

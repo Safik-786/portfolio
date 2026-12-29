@@ -8,12 +8,12 @@ export const METRO_PLATFORM_LENGTH=64
 export const METRO_PLATFORM_OFFSET=4.5
 export const METRO_DOOR_OFFSET=-6
 export const METRO_LIFT_OFFSET=20
-export const METRO_LIFT_LATERAL=6.1
+export const METRO_LIFT_LATERAL=5.55
 export const METRO_STREET_OFFSET=8.5
 export const METRO_STREET_LANDING_RISE=.15
 export const METRO_STREET_LANDING_END=10.175
 export const METRO_STREET_RAMP_END=13.0
-export const METRO_STREET_LANDING_HALF_DEPTH=1.825
+export const METRO_STREET_LANDING_HALF_DEPTH=2.6
 export function metroStreetRampHeight(station,lateral,along,landingHeight,heightAt){
  const frac=Math.max(0,Math.min(1,(lateral-METRO_STREET_LANDING_END)/(METRO_STREET_RAMP_END-METRO_STREET_LANDING_END)))
  const a=stationPoint(station,METRO_STREET_RAMP_END,METRO_LIFT_OFFSET-METRO_STREET_LANDING_HALF_DEPTH),b=stationPoint(station,METRO_STREET_RAMP_END,METRO_LIFT_OFFSET+METRO_STREET_LANDING_HALF_DEPTH)
@@ -25,7 +25,7 @@ export function metroStreetRampHeight(station,lateral,along,landingHeight,height
 // not just the call point. Prevent terrain or adjacent paving hiding the floor.
 export function metroStreetLandingHeight(station,heightAt){
  let height=-Infinity
- for(const lateral of [4.82,5.5,6.1,6.7,7.4,8.5,9.5,10.175])for(const along of [18.175,19,20,21,21.825]){
+ for(const lateral of [3.69,4.3,5.55,6.7,7.41,8.5,9.5,10.175])for(const along of [17.4,18.7,20,21.3,22.6]){
   const p=stationPoint(station,lateral,along),y=heightAt(p.x,p.z)
   if(Number.isFinite(y))height=Math.max(height,y)
  }
@@ -37,15 +37,15 @@ export function metroStationLocal(station,x,z){
 }
 export function metroLiftInterior(station,x,z,r=.25){
  const {lateral,along}=metroStationLocal(station,x,z)
- return Math.abs(lateral-METRO_LIFT_LATERAL)<=1.12-r&&Math.abs(along-METRO_LIFT_OFFSET)<=1.18-r
+ return Math.abs(lateral-METRO_LIFT_LATERAL)<=1.59-r&&Math.abs(along-METRO_LIFT_OFFSET)<=1.97-r
 }
 export function metroLiftDoorPassage(station,x,z,floor,r=.25){
  const {lateral,along}=metroStationLocal(station,x,z),side=floor==='street'?1:-1
- return Math.abs(along-METRO_LIFT_OFFSET)<=.56-r&&side*(lateral-METRO_LIFT_LATERAL)>=.65-r&&side*(lateral-METRO_LIFT_LATERAL)<=1.78+r
+ return Math.abs(along-METRO_LIFT_OFFSET)<=.93-r&&side*(lateral-METRO_LIFT_LATERAL)>=.92-r&&side*(lateral-METRO_LIFT_LATERAL)<=2.37+r
 }
 export function metroLiftPastDoor(station,x,z,floor){
  const {lateral,along}=metroStationLocal(station,x,z),side=floor==='street'?1:-1
- return Math.abs(along-METRO_LIFT_OFFSET)<=.56&&side*(lateral-METRO_LIFT_LATERAL)>=1.42
+ return Math.abs(along-METRO_LIFT_OFFSET)<=.93&&side*(lateral-METRO_LIFT_LATERAL)>=2.02
 }
 export function metroLiftCallNearby(station,x,z,level){
  const dx=x-station.x,dz=z-station.z,h=station.heading
@@ -59,8 +59,8 @@ export function metroLiftCallNearby(station,x,z,level){
 export const METRO_BOARD_LATERAL=2.24
 export const METRO_PLATFORM_EDGE=1.56
 export const METRO_PLATFORM_OUTER=7.48
-export const METRO_LIFT_SHAFT_HALF=1.29
-export const METRO_LIFT_SHAFT_DEPTH=1.37
+export const METRO_LIFT_SHAFT_HALF=1.86
+export const METRO_LIFT_SHAFT_DEPTH=2.30
 export const METRO_STATION_HALF=METRO_PLATFORM_LENGTH/2
 const PI=Math.PI
 const definitions=[

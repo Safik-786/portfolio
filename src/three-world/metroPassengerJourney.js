@@ -2,13 +2,13 @@ import {FLEET_SERVICES,fleetArrival,fleetSnapshot} from './metroFleetTimetable.j
 import {PASSENGER_CAR_OFFSETS,passengerCarAt,passengerContains,movePassenger,passengerSeatLocations} from './metroPassengerSpace.js'
 const seats=passengerSeatLocations(),findSeat=id=>seats.find(s=>s.id===id)
 const worldAt=(track,d,x,z)=>{const car=passengerCarAt(z),p=track.point(d+PASSENGER_CAR_OFFSETS[car]),along=z-PASSENGER_CAR_OFFSETS[car];return {x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*along,y:p.y+.95+Math.sin(p.pitch)*along,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*along,heading:p.heading}}
-export function createPassengerJourney(service=FLEET_SERVICES[1]){
+export function createPassengerJourney(service=FLEET_SERVICES[1],controller=null){
  let ride=null,clock=0
- const snapshot=()=>fleetSnapshot(service,clock)
+ const snapshot=()=>controller?controller.snapshot():fleetSnapshot(service,clock)
  const train=()=>ride?snapshot().find(t=>t.id===ride.id):null
  const currentStation=()=>train()?.station??-1
  function update(elapsed){clock=elapsed;return train()}
- function next(station){return fleetArrival(service,station,clock)}
+ function next(station){return controller?controller.next(station):fleetArrival(service,station,clock)}
  function board(station,destination,trainId,local,{ticketScanned=false}={}){
   if(ride||!ticketScanned||station===destination||!service.track.stations.some(s=>s.index===destination))return false
   const t=snapshot().find(t=>t.id===trainId&&t.station===station&&t.speed===0&&t.doors>=.999)

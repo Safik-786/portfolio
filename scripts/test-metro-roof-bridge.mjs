@@ -7,7 +7,7 @@ globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new
 const scene=new THREE.Group(),player=new THREE.Vector3(0,ROOF_HEIGHT,16),avatar={root:new THREE.Group()}
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState(){},walkTo(){return true}})
 t.goMetro()
-const points=[[-27.8,9],[-27.8,22],[-35.5,22],[-35.5,34.2],[-37.1,34.2],[-37.1,19],[-34.6,17.35]]
+const points=[[-27.8,9],[-27.8,22],[-35.5,22],[-35.5,32.9],[-37.1,32.9],[-37.1,19],[-34.6,17.35]]
 let prev=0
 for(let k=1;k<points.length;k++){const a=points[k-1],b=points[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1);for(let i=0;i<=n;i++){
  const f=i/n,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;assert(t.walkable(x,z),'continuous bridge walking route '+x+','+z);const h=t.onFootHeight(x,z)-ROOF_HEIGHT;assert(Math.abs(h-prev)<.15,'continuous ramp height');prev=h

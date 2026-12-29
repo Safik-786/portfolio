@@ -524,7 +524,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const dx=e.clientX-drag.x,dy=e.clientY-drag.y
         if(drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5){
           drag.moved=true
-          if(moving)stopPath();if(intercity||ride||(car&&!region?.onFoot)||heli||transport?.mounted()){const next=intercity?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,!intercityExterior):['train','lift'].includes(transport?.zone)?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,transport.zone==='lift'||transport.interiorCamera):cameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,true);rideOrbit=next.yaw;ridePitch=next.pitch}else{const next=cameraLook(yaw,pitch,dx,dy,drag.touch,!!transport?.zone||outdoors||isRoofLanding(journey)&&player.z<36);yaw=next.yaw;pitch=next.pitch}
+          if(moving)stopPath();if(intercity||ride||(car&&!region?.onFoot)||heli||transport?.mounted()){const next=intercity?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,!intercityExterior):['train','lift'].includes(transport?.zone)?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,transport.zone==='lift'||transport.interiorCamera,transport.zone==='lift'):cameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,true);rideOrbit=next.yaw;ridePitch=next.pitch}else{const next=cameraLook(yaw,pitch,dx,dy,drag.touch,!!transport?.zone||outdoors||isRoofLanding(journey)&&player.z<36);yaw=next.yaw;pitch=next.pitch}
         }
         drag.x=e.clientX;drag.y=e.clientY
       })
@@ -656,6 +656,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           vehicle.rig.updateMatrixWorld(true);vehicle.riderAnchor.getWorldPosition(player)
           yaw=vehicle.heading+Math.PI;vehicle.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)
         }else{
+        if(transport.walkInLift)yaw=transport.heading+Math.PI+rideOrbit
         const {forward:f,side:s,speed}=movementInput(keys,stick,autoRunning,touchSprint)
         const manual=f!==0||s!==0
         if(manual){
