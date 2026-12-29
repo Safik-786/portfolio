@@ -5,6 +5,7 @@ import {buildCarShell,buildCarCanopy,sweepTrim,rodBetween,headlampPatch} from '.
 import {makeCarContactFx} from './carContactFx.js'
 import {makeGuardrails} from './guardrails.js'
 import {FUEL_STOP} from './fuelStationLayout.js'
+import {TOURISM_PARKING,sitePoint} from './tourismLayout.js'
 import {finishGWagon} from './gwagonExterior.js'
 import {finishAventador} from './aventadorModel.js'
 import {finishAudi} from './audiExterior.js'
@@ -146,6 +147,16 @@ export function makeCoastalDrive(root){
  curvedBorder(-.035,ivory,.039,.10,'Rounded lane edge paint')
  curvedBorder(SIDEWALK-.12,kerb,.008,.18,'Rounded outside footpath border')
  patch('Coastal supercar hire parking',asphalt,PARK.minX,PARK.maxX,PARK.minZ,PARK.maxZ,.012)
+ for(const p of TOURISM_PARKING){
+  const r=p.rect,s=p.site
+  patch(s.name+' visitor parking layby',asphalt,r.minX,r.maxX,r.minZ,r.maxZ,.013)
+  for(let i=0;i<=5;i++){
+   const a=s.park+(i-2.5)*3.05,q=sitePoint(s,a,17.3),t=sitePoint(s,a,23.4)
+   patch('Visitor parking bay divider',ivory,Math.min(q.x,t.x)-.035,Math.max(q.x,t.x)+.035,Math.min(q.z,t.z)-.035,Math.max(q.z,t.z)+.035,.038,.55)
+  }
+  const q=sitePoint(s,s.park-7.625,23.4),t=sitePoint(s,s.park+7.625,23.4)
+  patch('Visitor parking bay end line',ivory,Math.min(q.x,t.x)-.04,Math.max(q.x,t.x)+.04,Math.min(q.z,t.z)-.04,Math.max(q.z,t.z)+.04,.037,.55)
+ }
  const fuel=FUEL_STOP.apron
  patch('Continuous drive-through fuel forecourt',asphalt,fuel.minX,fuel.maxX,fuel.minZ,fuel.maxZ,.013)
  for(const x of [30.8,39,55,63.8])patch('Fuel lane markings',ivory,x-.045,x+.045,-258,-237,.035,.8)
