@@ -9,13 +9,14 @@ import {makeDhauliScene} from './dhauliGeometry.js'
 import {OLD_TOWN_DESTINATION} from './oldTownVisit.js'
 import {RASULGARH_DESTINATION,RASULGARH_GATEWAY_DESTINATION} from './rasulgarhVisit.js'
 import {BARAMUNDA_DESTINATION} from './baramundaVisit.js'
+import {BBI_AIRPORT_DESTINATION} from './bbiAirportVisit.js'
 export const REGIONAL_DESTINATIONS=[
  {id:'sakhigopal',name:'Sakhigopal Temple',road:'Sakhigopal Temple Road',exit:SAKHIGOPAL_EXIT,length:SAKHIGOPAL_LENGTH,center:SAKHIGOPAL_CENTER,gate:SAKHIGOPAL_GATE,park:SAKHIGOPAL_PARK,points:SAKHIGOPAL_ROUTE_POINTS,at:sakhigopalAt,walkable:sakhigopalFootWalkable,inside:sakhigopalInside,makeScene:makeSakhigopalScene},
  {id:'dasia',name:'Dasia Bauri Pitha',road:'Nirmala · Baligaon',exit:DASIA_EXIT,length:DASIA_LENGTH,center:DASIA_CENTER,gate:DASIA_GATE,park:DASIA_PARK,points:DASIA_ROUTE_POINTS,at:dasiaAt,walkable:dasiaFootWalkable,inside:dasiaInside,makeScene:makeDasiaScene},
  {id:'pipili',name:'Pipili Chandua Market',road:'Pipili · Chandua Market',exit:PIPILI_EXIT,length:PIPILI_LENGTH,center:PIPILI_CENTER,park:PIPILI_PARK,points:PIPILI_ROUTE_POINTS,at:pipiliAt,walkable:pipiliFootWalkable,inside:pipiliInside,makeScene:makePipiliScene},
  {id:'dhauli',name:'Dhauli Shanti Stupa',road:'Dhauli Hills · Peace Pagoda',exit:DHAULI_EXIT,length:DHAULI_LENGTH,center:DHAULI_CENTER,park:DHAULI_PARK,points:DHAULI_ROUTE_POINTS,at:dhauliAt,walkable:dhauliWalkable,walkHeight:dhauliWalkHeight,inside:dhauliInside,makeScene:makeDhauliScene},
- {...OLD_TOWN_DESTINATION,nextDistrict:'rasulgarh-district',nextDistricts:['rasulgarh-district','baramunda-district']},
- RASULGARH_DESTINATION,RASULGARH_GATEWAY_DESTINATION,BARAMUNDA_DESTINATION,
+ {...OLD_TOWN_DESTINATION,nextDistrict:'rasulgarh-district',nextDistricts:['rasulgarh-district','baramunda-district','bbi-airport-district']},
+ RASULGARH_DESTINATION,RASULGARH_GATEWAY_DESTINATION,BARAMUNDA_DESTINATION,BBI_AIRPORT_DESTINATION,
 ]
 export const regionalDestination=id=>REGIONAL_DESTINATIONS.find(d=>d.id===id)
 export const upcomingDestination=distance=>REGIONAL_DESTINATIONS.find(d=>!d.connectedOnly&&distance<=d.exit&&distance>=d.exit-350)??null
