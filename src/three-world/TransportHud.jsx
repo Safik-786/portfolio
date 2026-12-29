@@ -1,4 +1,5 @@
 import {planDrivingRoute} from './cityDirections.js'
+import {searchMetroDestinations} from './metroFareGate.js'
 import CityMap from './CityMap.jsx'
 import {useState,useMemo,createElement} from 'react'
 import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Map as MapIcon} from 'lucide-react'
@@ -12,11 +13,11 @@ function Hold({Icon,label,k,commands}){
  return <button type="button" aria-label={label} title={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className="flex size-[clamp(48px,8vh,72px)] touch-none items-center justify-center rounded-full border-2 border-white/55 bg-black/40 text-white shadow-lg active:bg-[#e9c78b]/70">{createElement(Icon,{size:32})}</button>
 }
 export default function TransportHud({transport,commands,mobile,hidden}){
- const [selected,setSelected]=useState(''),[showMap,setShowMap]=useState(false),[destination,setDestination]=useState(null)
+ const [selected,setSelected]=useState(''),[ticketQuery,setTicketQuery]=useState(''),[showMap,setShowMap]=useState(false),[destination,setDestination]=useState(null)
  const x=Math.round((transport?.location?.x??0)/8)*8,z=Math.round((transport?.location?.z??30)/8)*8
  const drivingRoute=useMemo(()=>destination?planDrivingRoute({x,z},destination):null,[destination,x,z])
  if(!transport?.zone||hidden)return null
- const t=transport,route=t.stations??[]
+ const t=transport,route=t.stations??[],ticketMatches=searchMetroDestinations(route,t.stationId,ticketQuery)
  const mapButton=<><div className="absolute left-3 top-3 z-30"><button className={button} aria-label="Expand city map" onClick={()=>setShowMap(true)} aria-expanded={showMap}><MapIcon size={17}/>{!mobile?'City map':null}</button></div><CityMap open={showMap} onClose={()=>setShowMap(false)} stationId={t.stationId} location={t.location} destination={destination} route={drivingRoute} onDestination={setDestination}/></>
  const liftAction=t.nearLift?t.liftCanEnter?<button className={primary} onClick={()=>commands.current?.metroEnterLift()}><DoorOpen size={16}/>Enter lift</button>:t.liftCalling?<div role="status" className={button+' tabular-nums text-[#e9c78b]'}><ArrowUpDown size={15}/>Lift arriving · {t.liftEta}s</div>:<button className={primary} onClick={()=>commands.current?.metroCallLift()}><ArrowUpDown size={16}/>Call lift</button>:null
  if(t.zone==='jet'){
@@ -47,9 +48,13 @@ export default function TransportHud({transport,commands,mobile,hidden}){
   {mapButton}
   <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[65vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17} className="shrink-0 text-[#e9c78b]"/><span className="truncate">{t.stationName}</span><span className="border-l border-white/20 pl-2">{t.doorsOpen?'Boarding':'Platform'}</span></div>
   {t.gateOpen&&t.arrivalEta!==null&&t.arrivalEta!==undefined&&<div role="status" className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 flex -translate-x-1/2 items-center gap-2 px-3 py-2 text-xs'}><TrainFront size={16} className="text-[#e9c78b]"/><span>Track {t.arrivalTrack} · {t.arrivalDirection}</span><strong className="tabular-nums text-[#f8e7c9]">{t.arrivalEta===0?'Boarding':t.arrivalEta+'s'}</strong></div>}
-  {(t.nearTicket&&!t.hasTicket&&!t.driveRequested||t.nearGate&&t.hasTicket&&!t.gateOpen||t.canBoard||t.driveAvailable)&&<div className={panel+' absolute bottom-14 left-1/2 z-30 w-[min(90vw,375px)] -translate-x-1/2 p-2'}>
-   {t.nearTicket&&!t.hasTicket&&!t.driveRequested&&<div className="flex gap-2"><select aria-label="Metro ticket destination" value={selected} onChange={e=>setSelected(e.target.value)} className="min-w-0 flex-1 rounded bg-[#284840] px-2 py-1.5 text-xs"><option value="">Choose destination</option>{route.filter(s=>s.id!==t.stationId).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button className={primary} onClick={()=>commands.current?.metroTicket(selected)} disabled={!selected||selected===t.stationId}><Ticket size={16}/>Buy ticket</button></div>}
+  {(t.nearTicket&&!t.hasTicket&&!t.driveRequested||t.nearGate&&t.hasTicket&&!t.gateOpen||t.nearGate&&t.fareGateMoving||t.canBoard||t.driveAvailable)&&<div className={panel+' absolute bottom-14 left-1/2 z-30 w-[min(90vw,375px)] -translate-x-1/2 p-2'}>
+   {t.nearTicket&&!t.hasTicket&&!t.driveRequested&&<div className="space-y-1.5">
+    <input type="search" aria-label="Search metro destinations" value={ticketQuery} onChange={e=>{setTicketQuery(e.target.value);setSelected('')}} placeholder="Search destination" className="w-full rounded bg-[#284840] px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-[#e9c78b]"/>
+    <div className="flex gap-2"><select aria-label="Metro ticket destination" value={selected} onChange={e=>setSelected(e.target.value)} className="min-w-0 flex-1 rounded bg-[#284840] px-2 py-1.5 text-xs"><option value="">{ticketMatches.length?'Choose destination':'No stations found'}</option>{ticketMatches.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button className={primary} onClick={()=>commands.current?.metroTicket(selected)} disabled={!ticketMatches.some(s=>s.id===selected)}><Ticket size={16}/>Buy ticket</button></div>
+   </div>}
    {t.nearGate&&t.hasTicket&&!t.gateOpen&&<button className={primary+' w-full'} onClick={()=>commands.current?.metroGate()}><DoorOpen size={16}/>Scan ticket</button>}
+   {t.nearGate&&t.fareGateMoving&&<div role="status" className="text-center text-[11px] text-[#e9c78b]">{t.gateOpen?'Ticket accepted · gate opening':'Gate moving'}</div>}
    {t.canBoard&&<button className={primary+' w-full'} onClick={()=>commands.current?.metroBoard(t.ticketDestination,false)} disabled={!t.ticketDestination}><TrainFront size={16}/>Board · {route.find(s=>s.id===t.ticketDestination)?.name??'Train'}</button>}
    {t.driveAvailable&&<button className={primary+' w-full '+(t.canBoard||t.nearTicket&&!t.hasTicket?'mt-2':'')} onClick={()=>commands.current?.requestMetroDrive()}><Navigation size={15}/>{t.driveRequested?'Waiting for train · Cancel':'Drive metro'}</button>}
   </div>}

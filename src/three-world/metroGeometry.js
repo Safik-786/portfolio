@@ -5,6 +5,7 @@ import {METRO_STATIONS,METRO_LENGTH,METRO_PLATFORM_LENGTH,METRO_DOOR_OFFSET,METR
 import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
+import {FARE_GATE_Z,FARE_GATE_LEFT,FARE_GATE_RIGHT,FARE_GATE_CENTER,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS} from './metroFareGate.js'
 const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&!metroAccessContains(x,z,r)
 
 export const METRO_TRAIN_HALF_WIDTH=1.48
@@ -342,7 +343,7 @@ function makeStation(parent,station,index,heightAt){
  const stopFace=sign(stopMarker,signMat('STOP','',null),edge+.28,2.28,-.054,.80,.45,Math.PI,'STOP face');stopFace.scale.x*=station.side
 
  // Outer glazed barrier, with the tower-side connector opening left clear.
- const outerSpans=index===0?[[-half,-8],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
+ const outerSpans=index===0?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
  for(const [a,b] of outerSpans)if(b-a>.05)outerBarrier(g,out,a,b)
  for(const side of [-1,1]){
   const z=side*half
@@ -427,20 +428,43 @@ function makeStation(parent,station,index,heightAt){
  }
  // A station building with luxury upholstered seating and visible ticket
  // infrastructure, leaving the central route wide enough for players.
- for(const z of [-23,-12,5,12,27]){
+ for(const z of [-23,-12,14.5,27]){
   box(g,material.jade,out-1.08,.45,z,.73,.18,2.60,'Station lounge bench',true)
   box(g,material.leather,out-.72,.82,z,.20,.62,2.65,'Premium upholstered backrest',true)
   for(const side of [-1,1])box(g,material.bronze,out-1.08,.21,z+side*.92,.14,.42,.11,'Station bench leg')
  }
- const platformTickets=[-3,-1.8,1.8].map(z=>{ticketMachine(g,out-.44,z);return stationPoint(station,out-1.16,z)})
- // Compact spaced turnstiles beside the primary arrival aisle; the
- // central gate lane remains wide and is intentionally traversable.
- const gateZ=0
+ const platformTickets=PLATFORM_TICKET_OFFSETS.map(z=>{ticketMachine(g,out-.44,z);return stationPoint(station,out-1.16,z)})
+ // Complete fare line with fixed side partitions and a two-leaf
+ // automatic glass speed gate. The only entrance to the paid boarding area
+ // is the clear central lane, with a physically animated ticket reader.
+ const gateZ=FARE_GATE_Z,gateAssembly=new THREE.Group();gateAssembly.name='Animated contactless fare gate';g.add(gateAssembly)
  for(const x of [4.2,6.55]){
-  box(g,material.brushed,x,.58,gateZ,.40,1.16,1.05,'Contactless access gate',true)
-  box(g,material.charcoal,x,1.17,gateZ,.36,.07,.80,'Reader housing',true)
-  box(g,material.green,x,1.211,gateZ-.25,.17,.012,.15,'Gate ready indicator')
+  box(gateAssembly,material.stationSteel,x,.58,gateZ,.40,1.16,1.05,'Grounded stainless fare gate pedestal',true)
+  box(gateAssembly,material.trainTrim,x,1.17,gateZ,.36,.07,.80,'Reader housing',true)
+  box(gateAssembly,material.trainTrim,x,1.212,gateZ+.24,.22,.012,.25,'Contactless card reader',true)
  }
+ const gateLight=box(gateAssembly,material.red,4.2,1.215,gateZ+.26,.17,.015,.12,'Fare reader red / green status')
+ for(const [a,b] of [[edge,4.0],[6.75,out]]){
+  box(gateAssembly,material.platformGlass,(a+b)/2,.70,gateZ,b-a,1.24,.045,'Fixed fare partition safety glazing')
+  for(const y of [.09,1.36])box(gateAssembly,material.stationSteel,(a+b)/2,y,gateZ,b-a,.09,.08,'Connected fare partition steel rail')
+  for(const x of [a+.033,b-.033])box(gateAssembly,material.stationSteel,x,.70,gateZ,.075,1.4,.08,'Grounded fare partition post')
+ }
+ const leafWidth=(FARE_GATE_RIGHT-FARE_GATE_LEFT)/2
+ const fareLeaves=[-1,1].map(side=>{
+  const pivot=new THREE.Group();pivot.name='Swinging glass fare gate leaf';pivot.position.set(side<0?FARE_GATE_LEFT:FARE_GATE_RIGHT,.14,gateZ);gateAssembly.add(pivot)
+  const x=-side*leafWidth/2
+  box(pivot,material.platformGlass,x,.54,0,leafWidth-.035,1.08,.055,'Ticket gate glass leaf')
+  for(const y of [.035,1.075])box(pivot,material.stationSteel,x,y,0,leafWidth,.065,.075,'Ticket gate leaf stainless trim')
+  box(pivot,material.stationSteel,-side*(leafWidth-.035),.54,0,.068,1.08,.075,'Ticket gate vertical edge')
+  return {side,pivot}
+ })
+ function setFareGate(amount){
+  const t=THREE.MathUtils.smoothstep(amount,0,1)
+  for(const {side,pivot} of fareLeaves)pivot.rotation.y=-side*Math.PI/2*t
+  gateLight.material=amount>.95?material.green:material.red
+ }
+ setFareGate(0)
+ batchStatic(gateAssembly,2);for(const leaf of fareLeaves)batchStatic(leaf.pivot,2)
  // Support the broad platform itself, not just the rail guideway. Each
  // column lands on the rendered terrain at this exact oriented station.
  for(const z of [-26,-10,7,26]){
@@ -566,7 +590,7 @@ function makeStation(parent,station,index,heightAt){
  sign(streetLanding,liftUpMat,shaftX+2.55,2.01,shaftZ+1.22,1.22,.46,Math.PI/2,'Shared street lift directions')
  sign(g,liftDownMat,shaftX-.1,2.90,shaftZ-1.40,2.25,.55,Math.PI,'Shared platform lift directions')
  const boarding=anchor(g,METRO_BOARD_LATERAL,0,METRO_DOOR_OFFSET,'Metro boarding point')
- const access=anchor(g,5.6,0,0,'Station entrance / ticket point')
+ const access=anchor(g,FARE_GATE_CENTER,0,FARE_GATE_APPROACH,'Station unpaid ticket scanner approach')
  const topLift=anchor(g,shaftX,0,shaftZ,'Platform lift point')
  const groundLift=anchor(g,METRO_STREET_OFFSET,-travel,shaftZ,'Street entrance point')
  function setLift(fraction=1,amount=0){
@@ -580,7 +604,7 @@ function makeStation(parent,station,index,heightAt){
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
  for(const d of [...doors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
  function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(amount,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,5.6,0),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,stopMarker,setLift,setScreen}
+ return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,stopMarker,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))

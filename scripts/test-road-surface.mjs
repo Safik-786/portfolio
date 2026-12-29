@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeCoastalLandscape,worldGroundHeight} from '../src/three-world/coastalLandscape.js'
+import {DISTRICT_PLACEMENTS,templeSkylineHeight} from '../src/three-world/districtLayout.js'
 import {CITY_STREETS, ROAD_LENGTH, ROAD_HALF, SIDEWALK, roadPoint, roadReserved} from '../src/three-world/roadLayout.js'
 
 // Build the actual landscape, skipping only async texture downloads in Node.
@@ -38,5 +39,10 @@ for(const [x,z] of positions.filter(([x,z])=>roadReserved(x,z,0))){
  assert.ok(above<.085,`landscape masks roadway at ${x.toFixed(1)},${z.toFixed(1)} by ${above.toFixed(3)}m`)
 }
 for(const p of sceneData.skylineFootprints)assert.ok(!roadReserved(p.x,p.z,Math.hypot(p.w+5,p.d+5)*.5+.75),'skyline pedestal intrudes into road reservation')
+const [tx,tz]=DISTRICT_PLACEMENTS.temple
+const nearHeritage=sceneData.skylineFootprints.filter(p=>Math.hypot(p.x-tx,p.z-tz)<=160)
+assert(nearHeritage.length>0,'heritage surroundings populated')
+for(const p of nearHeritage)assert(p.h<=16,'low-rise heritage skyline instead of towers dominating temple')
+assert.equal(templeSkylineHeight(tx+500,tz,90),90,'distant skyline remains tall')
 sceneData.release()
 console.log(`Road surface: ${checked} center and sidewalk samples; maximum landscape above sampled terrain ${maxAbove.toFixed(4)}m; ${sceneData.skylineFootprints.length} clear building lots`)

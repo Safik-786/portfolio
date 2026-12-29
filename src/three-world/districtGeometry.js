@@ -10,14 +10,16 @@ export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
 // inspired by Odisha's Kalinga traditions; Pearl Mosque by Mughal courtyard
 // mosques. They are not replicas of real-world places of worship.
 const palette={infocityRose:0xbb6c5c,infocityEdge:0xd69a82,templeRoof:0x574337,templeRib:0x745b49,templeCornice:0x96836c,templeStone:0x8b7b68,templeShadow:0x3e3831,templeAsh:0xa69279,templeMortar:0x61594e,templeBlockA:0x80715f,templeBlockB:0x968572,templeBlockC:0x746857,templeCourt:0xbdb2a0,templePaving:0xc3b09a,templeHallFloor:0xa59582,templeCrown:0xdcd7cb,templeKalasha:0xbb8068,templeChakra:0x46605a,templeFlag:0xffd224,mosqueWhite:0xffffff,mosqueTrim:0xe8e7e1,mosqueGold:0xd6b779,mosqueCrystal:0xfff4d8,mosqueCarpet:0x4495b5,mosqueWood:0x52342b,mosqueInlay:0x668071,mosquePetal:0xbb9e82,mosqueBlue:0x7d99ad,sand:0xc7a580,cut:0xb08a60,stone:0x92734f,cream:0xf6efe1,marble:0xf5f3eb,ivory:0xd9d9ce,bronze:0xa18050,black:0x283036,glass:0x315a70,blue:0x6c9daa,green:0x3c7155,grass:0x739768,water:0x5897a8,roof:0x466d71,copper:0x7a5943,red:0x8f302e,amber:0xffd19b,white:0xffffff}
-export const TEMPLE_MAIN_HEIGHT=66*.3048
+export const TEMPLE_MAIN_HEIGHT=120*.3048
+export const TEMPLE_HALL_SCALE_X=1.35,TEMPLE_HALL_SCALE_Z=1.23
 export const TEMPLE_PLATFORM_HEIGHT=1.8
 const definitions=DISTRICT_DEFINITIONS
 const coord=(s,k)=>Number(s[k])
 export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null}={}){
  const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[]
  const unitBox=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,16),sphere=new THREE.SphereGeometry(1,16,10),cone=new THREE.ConeGeometry(1,1,16)
- geometries.push(unitBox,cyl,sphere,cone)
+ const foliageLow=new THREE.SphereGeometry(1,10,6)
+ geometries.push(unitBox,cyl,sphere,cone,foliageLow)
  const mat=(name)=>materials[name]||=new THREE.MeshStandardMaterial({color:palette[name]??0xffffff,roughness:name==='glass'||name==='water'?.25:.76,metalness:name==='bronze'||name==='glass'?.42:.06,emissive:name==='amber'?0xc78530:0,emissiveIntensity:name==='amber'?.38:0})
  const batches=new Map(),dummy=new THREE.Object3D();let districtId=''
  const districtRoot=new THREE.Group();districtRoot.name='City landmark precincts';root.add(districtRoot)
@@ -25,7 +27,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  const box=(g,m,x,y,z,w,h,d)=>add(g,unitBox,m,x,y,z,w,h,d)
  const pillar=(g,m,x,y,z,r,h)=>add(g,cyl,m,x,y,z,r,h,r)
  const round=(g,m,x,y,z,w,h,d)=>add(g,sphere,m,x,y,z,w,h,d)
- function rect(g,x,z,w,d){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);const a=g.rotation.y,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));return {x:p.x,z:p.z,w:w*c+d*s,d:w*s+d*c}}
+ function rect(g,x,z,w,d){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);const a=g.rotation.y,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));return {x:p.x,z:p.z,w:w*Math.abs(g.scale.x)*c+d*Math.abs(g.scale.z)*s,d:w*Math.abs(g.scale.x)*s+d*Math.abs(g.scale.z)*c}}
  function block(g,x,z,w,d,h=0){const b=rect(g,x,z,w,d);coastalObstacles.push([b.x-b.w/2,b.x+b.w/2,b.z-b.d/2,b.z+b.d/2]);if(h>0)districtFootprints.push({...b,h:g.position.y+h})}
  function surface(g,x,z,w,d,y){coastalSurfaces.push({...rect(g,x,z,w,d),y:g.position.y+y})}
  function plaza(g,w,d){const b=rect(g,0,0,w,d);let bottom=g.position.y-.3;for(let i=0;i<=5;i++)for(let j=0;j<=5;j++)bottom=Math.min(bottom,heightAt(b.x+(i/5-.5)*b.w,b.z+(j/5-.5)*b.d)-.2);const depth=g.position.y-bottom;box(g,'ivory',0,-depth/2,0,w,depth,d);surface(g,0,0,w,d,0)
@@ -33,7 +35,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(let x=-w/2+4;x<w/2;x+=8)box(g,'cream',x,.012,0,.13,.025,d-.2);for(let z=-d/2+4;z<d/2;z+=8)box(g,'cream',0,.014,z,w-.2,.028,.13)}
  function sign(g,text,x,y,z,w=20,h=2.6){box(g,'black',x,y,z,w+.3,h+.3,.14);if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#172f2c';ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#b99b64';ctx.lineWidth=4;ctx.strokeRect(8,8,1008,144);ctx.fillStyle='#fff5e5';ctx.font='600 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,79,960);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,h);geometries.push(geo);const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));mesh.position.set(x,y,z+.08);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.matrix.premultiply(g.matrix);mesh.matrixWorldNeedsUpdate=true;mesh.userData.districtId=districtId;districtRoot.add(mesh)}
  function bench(g,x,z){box(g,'copper',x,.48,z,2.4,.15,.60);box(g,'black',x-.85,.23,z,.12,.46,.45);box(g,'black',x+.85,.23,z,.12,.46,.45);box(g,'copper',x,.85,z-.25,2.4,.55,.11);block(g,x,z,2.5,.7)}
- function tree(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add){vegetation.add(root,'street',p.x,g.position.y,p.z,7.5+i%3,i*.71,true)}else{pillar(g,'copper',x,2.5,z,.19,5);round(g,'green',x,5.6,z,2,2.8,2)}block(g,x,z,.8,.8)}
+ function tree(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add){vegetation.add(root,'street',p.x,g.position.y,p.z,7.5+i%3,i*.71,true)}else{pillar(g,'copper',x,2.5,z,.19,5);add(g,districtId==='temple'?foliageLow:sphere,'green',x,5.6,z,2,2.8,2)}block(g,x,z,.8,.8)}
  function garden(g,x,z,w,d){box(g,'stone',x,.18,z,w,.36,d);box(g,'grass',x,.365,z,w-.45,.06,d-.45);block(g,x,z,w,d);for(let i=0;i<Math.max(2,Math.floor(d/9));i++)tree(g,x,z-d/2+2.5+i*(d-5)/Math.max(1,Math.floor(d/9)-1),i)}
  function lamp(g,x,z){pillar(g,'black',x,2.3,z,.105,4.6);round(g,'amber',x,4.7,z,.32,.34,.32);block(g,x,z,.42,.42)}
  function plazaFurniture(g,w,d){for(const side of [-1,1])for(let z=-d/2+8;z<d/2-2;z+=14){lamp(g,side*(w/2-3),z);if(z%2===0)bench(g,side*(w/2-6),z+3)}}
@@ -177,6 +179,10 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const side of [-1,1]){subsidiary(side*18,-19,4.7,5.5,5.3);subsidiary(side*18,15,4.1,4.4,4.7);subsidiary(side*21,-6,3.6,4.3,4.1);subsidiary(side*24,25,3.4,4.1,3.9);garden(g,side*26,-22,3.5,11)}
  // Four attached structures: shrine, assembly hall, dance hall and offering hall.
  // All building heights reference the common plinth's top (not terrain).
+ // Enlarge only the connected central shrine and halls; the sacred
+ // precinct, four gates, small shrines, and avatar scale stay intact.
+ // The same group transform is used by mesh batches and collision surfaces.
+ g.scale.set(TEMPLE_HALL_SCALE_X,1,TEMPLE_HALL_SCALE_Z);g.updateMatrix()
  const base=TEMPLE_PLATFORM_HEIGHT,main=TEMPLE_MAIN_HEIGHT
  const plinthW=18.4,plinthD=37.5,plinthFront=17.25
  box(g,'templeStone',0,base/2,-1.5,plinthW,base,plinthD);surface(g,0,-1.5,plinthW,plinthD,base)
@@ -211,11 +217,11 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  }
  // Low rear parapet, with no opening to the restricted sanctum.
  box(g,'templeRib',0,base+.25,-20.13,plinthW,.5,.30);block(g,0,-20.13,plinthW,.30)
- const halls=[{z:-12.5,w:8.1,d:10.4,wall:4.65,peak:main},{z:-3.2,w:10.5,d:8.5,wall:4.8,peak:11.8},{z:4.1,w:11.4,d:6.4,wall:3.9,peak:8.7},{z:10.6,w:12.2,d:6.8,wall:3.65,peak:7.2}]
+ const halls=[{z:-12.5,w:8.1,d:10.4,wall:6.65,peak:main},{z:-3.2,w:10.5,d:8.5,wall:6.1,peak:20.0},{z:4.1,w:11.4,d:6.4,wall:5.1,peak:15.0},{z:10.6,w:12.2,d:6.8,wall:4.7,peak:11.8}]
  // Proper connected public hall interiors; the sacred vimana is visible
  // from the prescribed darshan threshold but never physically enterable.
  function decoratedHall({z,w,d,wall,peak},front=false,sanctum=false){
-  const a=base,doorW=sanctum?4.0:Math.min(3.7,w-.9),doorH=Math.min(front?2.55:2.9,wall-.35),face=z+d/2
+  const a=base,doorW=sanctum?4.0:Math.min(3.7,w-.9),doorH=Math.min(front?3.10:3.35,wall-.35),face=z+d/2
   const sideW=(w-doorW)/2,openMandapa=front||z>0
   // Thick sandstone side walls, connected doors at each end and stone lintels.
   for(const side of [-1,1]){
@@ -344,11 +350,11 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  }
  const top=base+h.peak-.48;lathe(g,[[0,0],[.48,0],[.55,.11],[.43,.23],[.17,.34],[0,.34]],'templeCornice',0,top,h.z,20);round(g,'templeRoof',0,top+.39,h.z,.16,.09,.16)
  }
- pidha(halls[1],16);pidha(halls[2],12);pidha(halls[3],9)
+ pidha(halls[1],22);pidha(halls[2],16);pidha(halls[3],12)
  // The rear rekha deul is not a simple pyramid. Its lower profile stays
  // broad and vertical, then curves towards the crown, with deeply offset
- // central and flanking rib channels running through 40 stone courses.
- const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-3.6,n=47,dy=(bodyTop-roofY)/n
+ // central and flanking rib channels running through 56 closely spaced stone courses.
+ const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-5.4,n=56,dy=(bodyTop-roofY)/n
  for(let i=0;i<n;i++){
   const t=(i+.5)/n,w=shrine.w*(1-.72*Math.pow(t,4.2)),d=shrine.d*(1-.76*Math.pow(t,4.0)),y=roofY+(i+.5)*dy
   box(g,'templeRoof',0,y,shrine.z,w,dy+.016,d)
@@ -359,30 +365,32 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   }
   if(i%4===0)box(g,'templeRib',0,y-dy*.38,shrine.z,w+.17,.065,d+.17)
  }
- // The amalaka crown, tapering kalasha finial and uppermost mast are
- // dimensioned to an exact 66 feet (20.1168 m) above the platform.
- // Pale ribbed amalaka, collar and terracotta kalasha from the real
- // Puri crown reference; a weathered green Nilachakra and yellow pennant.
- lathe(g,[[0,0],[1.55,0],[1.84,.15],[2.03,.29],[2.10,.47],[2.02,.68],[1.80,.83],[1.32,.94],[0,1.0]],'templeCrown',0,bodyTop,shrine.z,36)
- for(let i=0;i<28;i++){
-  const a=i*Math.PI/14
-  add(g,unitBox,'templeCrown',Math.cos(a)*2.04,bodyTop+.49,shrine.z+Math.sin(a)*2.04,.13,.56,.20,0,-a)
+ // Taller pale ribbed amalaka, terracotta kalasha and the weathered
+ // Nilachakra follow the supplied Puri reference. The flag mast is exactly
+ // 120 feet (36.576 m) above the unchanged common plinth.
+ const crownScale=1.5,crownProfile=p=>p.map(([r,h])=>[r,h*crownScale])
+ lathe(g,crownProfile([[0,0],[1.55,0],[1.84,.15],[2.03,.29],[2.10,.47],[2.02,.68],[1.80,.83],[1.32,.94],[0,1.0]]),'templeCrown',0,bodyTop,shrine.z,36)
+ for(let i=0;i<40;i++){
+  const a=i*Math.PI/20
+  add(g,unitBox,'templeCrown',Math.cos(a)*2.04,bodyTop+.49*crownScale,shrine.z+Math.sin(a)*2.04,.13,.56*crownScale,.20,0,-a)
  }
- lathe(g,[[0,0],[.54,0],[.65,.16],[.55,.39],[.31,.60],[.31,.72],[0,.82]],'templeKalasha',0,bodyTop+1.0,shrine.z,24)
- const peak=base+main,chakraY=bodyTop+2.38
- pillar(g,'templeChakra',0,(peak+bodyTop+1.82)/2,shrine.z,.035,peak-bodyTop-1.82)
- const chakra=new THREE.TorusGeometry(.39,.045,8,24);geometries.push(chakra);add(g,chakra,'templeChakra',0,chakraY,shrine.z,1,1,1)
+ lathe(g,crownProfile([[0,0],[.54,0],[.65,.16],[.55,.39],[.31,.60],[.31,.72],[0,.82]]),'templeKalasha',0,bodyTop+crownScale,shrine.z,24)
+ const peak=base+main,chakraY=bodyTop+2.38*crownScale
+ pillar(g,'templeChakra',0,(peak+bodyTop+1.82*crownScale)/2,shrine.z,.040,peak-bodyTop-1.82*crownScale)
+ const chakra=new THREE.TorusGeometry(.39,.045,8,24);geometries.push(chakra);add(g,chakra,'templeChakra',0,chakraY,shrine.z,1.35,1.35,1)
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4
-  add(g,unitBox,'templeChakra',Math.sin(a)*.19,chakraY+Math.cos(a)*.19,shrine.z,.035,.38,.035,0,0,-a)
-  add(g,lionGeo,'templeChakra',Math.sin(a)*.44,chakraY+Math.cos(a)*.44,shrine.z,.075,.10,.04)
+  add(g,unitBox,'templeChakra',Math.sin(a)*.19*1.35,chakraY+Math.cos(a)*.19*1.35,shrine.z,.04,.38*1.35,.04,0,0,-a)
+  add(g,lionGeo,'templeChakra',Math.sin(a)*.44*1.35,chakraY+Math.cos(a)*.44*1.35,shrine.z,.09,.125,.05)
  }
  const flag=new THREE.BufferGeometry()
  flag.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,.45,-.10,.04,.30,-.28,.04, .30,-.28,.04,.88,-.35,-.07,.72,-.53,-.06, .72,-.53,-.06,1.15,-.63,.08,1.0,-.66,.04, 0,0,0,.30,-.28,.04,0,-.39,0, 0,-.39,0,.30,-.28,.04,.72,-.53,-.06],3))
  flag.computeVertexNormals();geometries.push(flag);mat('templeFlag').side=THREE.DoubleSide
- add(g,flag,'templeFlag',0,peak-.02,shrine.z,1,1,1)
- // Main approach sign is on the outer east gate beam, not a blocking wall.
- sign(g,'Singhadwara • Jagannath Temple',0,4.5,56.24,7.4,.7);sign(g,'Darshan Area • Sanctum Closed',0,base+2.75,-6.9,3.7,.37)
+ add(g,flag,'templeFlag',0,peak-.02,shrine.z,1.25,1.35,1.25)
+ // Darshan sign follows the scaled hall, while the main gate is unchanged.
+ sign(g,'Darshan Area • Sanctum Closed',0,base+3.2,-6.9,3.7,.37)
+ g.scale.set(1,1,1);g.updateMatrix()
+ sign(g,'Singhadwara • Jagannath Temple',0,4.5,56.24,7.4,.7)
 
  }
 
