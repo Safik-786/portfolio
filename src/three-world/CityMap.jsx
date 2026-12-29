@@ -8,7 +8,7 @@ import {AIRPORT_STATION} from './airportLayout.js'
 const points=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const path=pts=>pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const rail=path(METRO_ROUTE_SAMPLES.filter((_,i)=>i%8===0)),roads=path(points)
-const landmarks=[{name:'Saffix Tower',x:0,z:30},{name:'Puri Golden Beach',x:0,z:110},{name:'Coastal Energy',x:47.5,z:-248},...DISTRICT_DEFINITIONS.filter(d=>d.id!=='coastal').map(d=>({name:d.title,x:DISTRICT_PLACEMENTS[d.id][0],z:DISTRICT_PLACEMENTS[d.id][1]})),{name:'Executive Airport',x:AIRPORT_STATION.spawn[0],z:AIRPORT_STATION.spawn[1]}]
+const landmarks=[{name:'Saffix Tower',x:0,z:30},{name:'Puri Golden Beach',x:0,z:110},{name:'Coastal Energy',x:47.5,z:-248},{name:'NH316 Bhubaneswar Gateway',x:0,z:-710},...DISTRICT_DEFINITIONS.filter(d=>d.id!=='coastal').map(d=>({name:d.title,x:DISTRICT_PLACEMENTS[d.id][0],z:DISTRICT_PLACEMENTS[d.id][1]})),{name:'Executive Airport',x:AIRPORT_STATION.spawn[0],z:AIRPORT_STATION.spawn[1]}]
 export default function CityMap({open,onClose,location={},stationId,destination,route,onDestination,currentPlace}){
  const [query,setQuery]=useState(''),[searchOpen,setSearchOpen]=useState(false)
  const matches=ROAD_DESTINATIONS.filter(d=>d.name.toLowerCase().includes(query.trim().toLowerCase()))
