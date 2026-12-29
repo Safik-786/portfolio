@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {metroAccessContains} from './metroAccess.js'
+import {landmarkRailOpening} from './landmarkRoads.js'
 import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CITY_STREETS,STREET_HALF,SIDEWALK,JUNCTION_CORNERS,cornerPoint,roadPoint,roadClearance} from './roadLayout.js'
 
 const RAIL_HALF=.085, OFFSET=RAIL_HALF+.012, GRID=8
@@ -10,7 +11,7 @@ const segmentDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.
 // access to the city blocks. The exact parking reservation stays unobstructed.
 function pedestrianGate(x,z){
  // Cut the visual beam AND its collision segments at station entrances.
- if(metroAccessContains(x,z,.9))return true
+ if(metroAccessContains(x,z,.9)||landmarkRailOpening(x,z,1.1))return true
  // The short heritage drop-off is an open pedestrian plaza approach.
  if(Math.abs(x-580)<12&&z<-40&&z>-60)return true
  if(Math.abs(Math.abs(z-BEACH_ROAD_Z)-(ROAD_HALF+SIDEWALK))<.45&&Math.abs(x-CROSS_X)<2.5)return true
