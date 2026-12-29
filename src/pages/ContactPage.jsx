@@ -15,6 +15,8 @@ import {
 import { FaFacebook, FaGithub, FaInstagram, FaLinkedin } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { contactFaqs } from '../constants/portfolioData';
+import EditorialHero from '../components/EditorialHero';
+import contactHero from '../assets/contact-hero-cutout.webp';
 
 const projectTypes = [
   'Full-Stack Web App',
@@ -109,26 +111,30 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen pt-28 pb-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-12">
+    <div className="min-h-screen pt-20 pb-24 px-4 sm:px-6 lg:px-8 lg:pt-28">
+      <div className="max-w-7xl mx-auto space-y-12">
+        <EditorialHero eyebrow="Have something in mind?" lead="Let’s build" accent="something real."
+          description="Great products start with a conversation. Tell me what you're imagining, and let's find the right way to bring it to life."
+          image={contactHero} alt="Safik at his studio on a phone call, ready to discuss a project">
+          <button type="button" onClick={()=>document.getElementById('contact-form')?.scrollIntoView({behavior:'smooth'})}
+            className="inline-flex items-center gap-2 rounded-full bg-[#0a3d2e] px-6 py-3 text-xs font-semibold uppercase tracking-wider text-[#F8E7C9] shadow-md transition-colors hover:bg-[#06261d]">
+            Start a conversation <Send className="h-4 w-4"/>
+          </button>
+          <a href="mailto:ytsafik2@gmail.com" className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-xs font-semibold uppercase tracking-wider text-[#132a22] shadow-sm transition-colors hover:bg-amber-300">
+            Email me <Mail className="h-4 w-4"/>
+          </a>
+        </EditorialHero>
         {/* ── 50/50 Split Studio Card ── */}
-        <section className="rounded-3xl overflow-hidden border-2 border-[#0a3d2e]/20 shadow-2xl grid grid-cols-1 lg:grid-cols-12">
+        <section id="contact-form" className="scroll-mt-24 rounded-3xl overflow-hidden border border-[#0a3d2e]/20 shadow-xl grid grid-cols-1 lg:grid-cols-12">
           {/* Left Concierge Panel (Dark Forest) */}
           <div className="lg:col-span-5 bg-[#0a3d2e] text-[#F8E7C9] p-7 sm:p-10 flex flex-col justify-between space-y-8">
             <div className="space-y-5">
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-semibold uppercase tracking-widest">
                 <Sparkles className="w-3.5 h-3.5" />
-                Booking & Inquiry Concierge
+                Available for collaborations
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-medium text-white tracking-tight leading-tight">
-                Let’s build your next product together.
-              </h1>
-
-              <p className="text-sm text-[#F8E7C9]/80 leading-relaxed">
-                Available for full-time SDE opportunities, SaaS MVP architecture, and production
-                Generative AI or Voice integrations.
-              </p>
+              <h2 className="font-cursive-lead text-3xl sm:text-4xl font-normal text-white leading-tight">Get in touch.</h2>
 
               {/* Live IST Status Pill */}
               <div className="rounded-2xl bg-white/10 border border-white/15 p-4 flex items-center justify-between gap-3">

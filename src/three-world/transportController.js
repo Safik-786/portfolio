@@ -1,0 +1,558 @@
+import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
+import {intercityYardWalkable,intercityYardHeight,intercityWaitingSeats} from './intercity/intercityStationLayout.js'
+import {roofBridgeHeight,roofBridgeBarrier,roofBridgeEntry} from './metroRoofBridge.js'
+import {createPassengerJourney} from './metroPassengerJourney.js'
+import {DUAL_TRACKS} from './metroDualLayout.js'
+import {createForwardMetroFleet} from './metroForwardFleet.js'
+import {DRIVER_BOARD_POINT,driverBayHeight,driverBayBarrier,metroDriverPoint} from './metroDriverBay.js'
+import {PASSENGER_CAR_OFFSETS} from './metroPassengerSpace.js'
+import {makeTourismGeometry} from './tourismGeometry.js'
+import {tourismWalkable} from './tourismLayout.js'
+import * as THREE from 'three'
+import {METRO_STATIONS,metroPoint,stationPoint,metroBoardPoint,metroLiftApproachPoint,metroLiftPoint,metroStreetPoint,metroPlatformContains,metroLiftCallNearby,metroLiftInterior,metroLiftDoorPassage,metroLiftPastDoor,metroStreetRampHeight,METRO_STREET_RAMP_END,METRO_STREET_LANDING_END,METRO_STREET_LANDING_HALF_DEPTH} from './metroLayout.js'
+import {makeMetroTransit,stepMetroTransit,requestMetroTrain,buyMetroTicket,useMetroGate as scanMetroGate,boardMetro,leaveMetro,metroCanBoard,metroCanDrive,metroCanLeave,openMetroDoors,closeMetroDoors,callMetroLift,metroLiftCanEnter,metroLiftEta,enterMetroLift,travelMetroLift,metroLiftCanLeave,leaveMetroLift,metroStatus,metroTrainEta} from './metroTransit.js'
+import {makeMetro} from './metroGeometry.js'
+import {makeDistrictGeometry} from './districtGeometry.js'
+import {makeFuelStationGeometry} from './fuelStationGeometry.js'
+import {worldGroundHeight} from './coastalLandscape.js'
+import {canWalkRoof} from './roofLayout.js'
+import {onRoad} from './roadLayout.js'
+import {metroAccessContains} from './metroAccess.js'
+import {makeMetroAccessPaths} from './metroAccessGeometry.js'
+import {FARE_GATE_CENTER,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS,fareGateBlocks,fareGatePassable} from './metroFareGate.js'
+import {makeAirport} from './airportGeometry.js'
+import {AIRPORT_Y,airportReserved,canWalkAirport} from './airportLayout.js'
+import {stepJet,parkJet,cancelJetPark,canExitJet,jetApproach,jetContains,jetAltitude} from './jetFlight.js'
+
+const vector=()=>new THREE.Vector3()
+const wp=o=>o.getWorldPosition(vector())
+const near=(p,q,range=2.2)=>Math.hypot(p.x-(q.x??q[0]),p.z-(q.z??q[1]))<=range
+const inside=(x,z,b,r=0)=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r
+export function createTransportController({scene,player,avatar,vegetation,notify,stop,walkTo,restoreWalking,onState,onLiftArrival=()=>{},onIntercityBoard=()=>false,coastalObstacles=[],skylineFootprints=[]}){
+ const district=makeDistrictGeometry(scene,METRO_STATIONS,{heightAt:worldGroundHeight,vegetation})
+ const fuel=makeFuelStationGeometry(scene,{heightAt:worldGroundHeight})
+ const airport=makeAirport(scene,{terrainHeight:worldGroundHeight,vegetation})
+ const surfaces=[...district.coastalSurfaces,...(fuel.coastalSurfaces??fuel.surfaces??[]),...(airport.surfaces??[])]
+ const ob=[...coastalObstacles,...district.coastalObstacles,...(fuel.coastalObstacles??fuel.obstacles??[]),...(airport.obstacles??[]),
+  ...skylineFootprints.map(p=>[p.x-p.w/2,p.x+p.w/2,p.z-p.d/2,p.z+p.d/2])]
+ const ground=(x,z)=>{
+  if(airportReserved(x,z))return AIRPORT_Y
+  let h=worldGroundHeight(x,z)+(onRoad(x,z,.10)?.085:0)
+  for(const f of surfaces)if(Math.abs(x-f.x)<=f.w/2&&Math.abs(z-f.z)<=f.d/2)h=Math.max(h,f.y)
+  return h
+ }
+ // Use the rendered station's exact raised landing height for simulation.
+ const metro=makeMetro(scene,{terrainHeight:ground}),state=makeMetroTransit((_x,_z,st)=>metro.stations[st.index].streetHeight)
+ // Track 1 remains a working automatic/driveable service, while nine
+ // independent public trains run on Track 2. Start after a short tower dwell.
+ state.service=false;state.homeStation=0;state.requested=0;state.dwell=0
+ const forwardFleet=createForwardMetroFleet(),journeys=[createPassengerJourney(metro.forwardService,forwardFleet),createPassengerJourney(metro.reverseService)];let passengerIndex=1,passenger=journeys[1];let reverseBoardingId=null,passengerWalkSpeed=0,passengerExitRequested=false,passengerStopSerial=0,lastPassengerStop=-1,announcement=null
+ const accessPaths=makeMetroAccessPaths(scene,ground)
+ const tourism=makeTourismGeometry(scene,{heightAt:worldGroundHeight,vegetation});ob.push(...tourism.obstacle)
+ const jet=airport.jet,flight=jet.flight??jet.state
+ let zone=null,station=0,leavingRoof=false,signature='',lastNotice=null,trainSignature='',liftSignatures=Array(METRO_STATIONS.length).fill(''),jetSignature='',interiorView=false,driveRequested=false,lastVisibility=-Infinity,trainCameraHeading=null,trainCameraOrbit=null,trainCameraPitch=null,trainCameraGrade=null,cameraStep=1/60
+ // A local visual hint, not a notification or a change to the interlock.
+ let blockedThrottle=false,doorHintRemaining=0,doorHintSerial=0
+ let intercityTicket=null,intercityBoardPending=false
+ let fareAmount=0,fareTarget=0,fareDirection=null,farePending=null,fareExit=false,farePassed=false,fareRearm=true
+ let liftTransfer=null,pendingLiftEnter=false,liftEtaCache={key:"",eta:null},arrivalCache={key:"",eta:null}
+ const s=()=>METRO_STATIONS[station]
+ const railwayDistrict=()=>district.districts.find(d=>d.id==='central')
+ const railWorld=(x,z)=>{const d=railwayDistrict();return {x:d.x-x,z:d.z-z,y:d.y}}
+ const railLocal=()=>railwayYardLocal(player.x,player.z)
+ const atRailway=()=>zone==='street'&&s().id==='railway'
+ const nearRailTicket=()=>{if(!atRailway())return false;const p=railLocal();return Math.abs(Math.abs(p.x)-15)<3.2&&Math.abs(p.z+26.3)<2.8}
+ const intercityDoor=(type)=>{const trackZ=type==='blue'?-45:-57;return {x:-8.2,z:trackZ+1.9}}
+ const nearRailTrain=()=>{if(!atRailway()||!intercityTicket)return false;const p=railLocal(),door=intercityDoor(intercityTicket.type);return Math.hypot(p.x-door.x,p.z-door.z)<2.2}
+ function goIntercityTickets(){if(!atRailway())return;const p=railLocal();route(railWorld(p.x<0?-15:15,-25.9),'Railway ticket counter')}
+ function buyIntercityTicket(type){if(!atRailway())return;if(!nearRailTicket()){goIntercityTickets();return}if(type!=='blue'&&type!=='vande')return;intercityTicket={type,destination:'BBS'};intercityBoardPending=false;tell('Ticket ready. Follow the platform signs.');publish()}
+ function goIntercityPlatform(){if(!atRailway()||!intercityTicket)return;const door=intercityDoor(intercityTicket.type);route(railWorld(door.x,door.z+.6),'Railway boarding platform '+(intercityTicket.type==='blue'?1:2))}
+ function intercityBoard(){if(!nearRailTrain()){goIntercityPlatform();return}intercityBoardPending=true;const d=intercityDoor(intercityTicket.type);route(railWorld(d.x,d.z-.65),'Walk through the open railway door')}
+ function recognizeIntercityDoor(){if(!atRailway()||!intercityTicket||!intercityBoardPending)return false;const p=railLocal(),d=intercityDoor(intercityTicket.type);if(Math.abs(p.x-d.x)>.68||p.z>d.z-.35)return false
+  const ticket=intercityTicket;intercityTicket=null;intercityBoardPending=false;stop();zone=null;resetFareGate();publish();return onIntercityBoard(ticket.type,{x:-1.16,z:-8.2})}
+
+ const gate=()=>metro.stations[station].gate??stationPoint(s(),FARE_GATE_CENTER,FARE_GATE_APPROACH)
+ const passengerTrack=()=>DUAL_TRACKS[passengerIndex]
+ const passengerDoorOffsets=()=>PASSENGER_CAR_OFFSETS.map(z=>passengerIndex===1?-z:z).filter(z=>z<-.75)
+ const passengerBoardPoint=()=>passengerTrack().stations.find(v=>v.index===station).boarding
+ const board=()=>driveRequested?DRIVER_BOARD_POINT:passengerBoardPoint()
+ const reverseAtPlatform=()=>passenger.snapshot().find(t=>t.station===station&&t.doors>=.999&&t.speed===0)
+ const doorLateral=()=>passengerIndex===1?7.84:1.20
+ function nearestPassengerDoor(along){return passengerDoorOffsets().reduce((a,b)=>Math.abs(b-along)<Math.abs(a-along)?b:a)}
+ function reverseDoorNear(x,z,r=.25){const {lateral,along}=stationLocal(x,z),nearDoor=Math.abs(along-nearestPassengerDoor(along))<1.04-r,side=passengerIndex===1?lateral>=6.55-r&&lateral<=8.02:lateral>=1.02&&lateral<=2.95+r;return side&&nearDoor&&!!reverseAtPlatform()&&farePassed&&paidSide()&&!driveRequested&&state.ticket?.station===station}
+ const liftApproach=()=>zone==='street'||zone==='airport'?metro.stations[station].streetExit??metroStreetPoint(s()):metroLiftApproachPoint(s())
+ const landingFloor=()=>zone==='platform'?'platform':'street'
+ const ticketPoints=()=>zone==='platform'?metro.stations[station].platformTickets:[]
+ const nearestTicket=()=>ticketPoints().slice().sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
+ const nearTicket=()=>{const p=nearestTicket();return !!p&&near(player,p,2.3)}
+ function stationLocal(x,z){
+  const st=s(),dx=x-st.x,dz=z-st.z,h=st.heading
+  return {lateral:(dx*Math.cos(h)-dz*Math.sin(h))*st.side,along:dx*Math.sin(h)+dz*Math.cos(h)}
+ }
+ function liftAndVendingBlocked(x,z,r){
+  const {lateral:l,along:a}=stationLocal(x,z)
+  if(zone==='platform')return PLATFORM_TICKET_OFFSETS.some(z=>Math.abs(l-(7.48-.44))<.265+r&&Math.abs(a-z)<.32+r)||[-27,-15.5,14.5,28].some(z=>Math.abs(l-(7.48-1.08))<.42+r&&Math.abs(a-z)<1.32+r)
+  if(!['street','airport'].includes(zone))return false
+  // Visitors never walk through the shaft, fixed glass walls or kiosks.
+  if(Math.abs(l-6.1)<1.29+r&&Math.abs(a-20)<1.37+r)return true
+  if(l>7.245-r&&l<10.395+r&&Math.abs(Math.abs(a-20)-1.70)<.025+r)return true
+  return false
+ }
+ function resetFareGate(){
+  metro.stations[station]?.setFareGate(0);fareAmount=0;fareTarget=0;fareDirection=null;farePending=null;fareExit=false;farePassed=false;fareRearm=true
+ }
+ function openFareGate(direction,end=null,label=''){
+  fareDirection=direction;fareTarget=1
+  if(end)farePending={end,label}
+ }
+ function paidSide(){return stationLocal(player.x,player.z).along<-.75}
+ function fareAuthorized(){return state.gate===station||(station===0&&driveRequested)||fareExit||farePassed}
+ function fareBlocked(x,z,r){
+  const {lateral,along}=stationLocal(x,z)
+  if(lateral<1.56-r||lateral>7.48+r)return false
+  // A player arriving from the lift/teleport cannot bypass the paid
+  // boundary via the tower rooftop, the side partitions, or a fast sprint.
+  if(along<-.30&&!fareAuthorized())return true
+  if(station===0&&along<-.15&&along>=-8-r&&lateral>7.48-r)return true
+  return fareGateBlocks(lateral,along,r,fareAmount)
+ }
+ function stepFareGate(dt){
+  if(zone!=='platform')return
+  const {along,lateral}=stationLocal(player.x,player.z)
+  const nearby=Math.abs(along)<2.5&&Math.abs(lateral-FARE_GATE_CENTER)<2.4
+  if(!nearby)fareRearm=true
+  if(!fareDirection&&fareRearm&&nearby&&fareAuthorized())openFareGate(along<0?'exit':'entry')
+  fareAmount=THREE.MathUtils.clamp(fareAmount+Math.sign(fareTarget-fareAmount)*Math.min(Math.abs(fareTarget-fareAmount),dt*1.8),0,1)
+  metro.stations[station].setFareGate(fareAmount)
+  if(farePending&&fareGatePassable(fareAmount)){
+   const pending=farePending;farePending=null;route(pending.end,pending.label)
+  }
+  if(fareDirection==='entry'&&along<-.9){farePassed=true;fareTarget=0;fareDirection=null;fareRearm=false}
+  if(fareDirection==='exit'&&along>.9){fareExit=false;farePassed=false;fareTarget=0;fareDirection=null;fareRearm=false}
+ }
+ function inStreetLanding(x,z,r=0){
+  const st=s(),dx=x-st.x,dz=z-st.z,h=st.heading,lateral=(dx*Math.cos(h)-dz*Math.sin(h))*st.side,along=dx*Math.sin(h)+dz*Math.cos(h)
+  return lateral>=7.25+r&&lateral<=METRO_STREET_RAMP_END-r&&Math.abs(along-20)<=METRO_STREET_LANDING_HALF_DEPTH-r
+ }
+
+ const nearLift=()=>['platform','street','airport'].includes(zone)&&metroLiftCallNearby(s(),player.x,player.z,landingFloor())
+ function liftETA(floor){
+  const l=state.lifts[station],key=[station,floor,l.phase,l.target,l.requested,Math.floor(state.elapsed*4)].join(':')
+  if(liftEtaCache.key!==key)liftEtaCache={key,eta:metroLiftEta(state,station,floor)}
+  return liftEtaCache.eta
+ }
+
+ function arrivalEta(){
+  if(zone!=='platform'||state.gate!==station&&!driveRequested)return null
+  if(!driveRequested)return Math.ceil(passenger.next(station)?.eta??60)
+  const key=[station,state.phase,state.station,Math.floor(state.elapsed)].join(':')
+  if(arrivalCache.key!==key)arrivalCache={key,eta:metroTrainEta(state,station)}
+  return arrivalCache.eta
+ }
+ function tell(m){notify(m)}
+ function route(p,label){const ok=walkTo([p.x??p[0],p.z??p[1]],label);if(!ok)tell('Walk toward '+label.toLowerCase()+'.');return ok}
+ function setPosition(p,y=p.y){player.set(p.x??p[0],y,p.z??p[1])}
+ function publish(){
+  const status=metroStatus(state),st=s(),floor=state.lifts[station],rTrain=passenger.train,role=passenger.ride?'passenger':state.role,nearGate=zone==='platform'&&near(player,gate(),3.0),nearBoard=zone==='platform'&&(driveRequested?near(player,board(),2.25):Math.abs(stationLocal(player.x,player.z).along-nearestPassengerDoor(stationLocal(player.x,player.z).along))<2.25&&Math.abs(stationLocal(player.x,player.z).lateral-(passengerIndex===1?6.8:2.24))<2.25)
+  const atLift=nearLift(),desiredFloor=zone==='lift'?floor.target:landingFloor(),eta=(atLift||zone==='lift')?liftETA(desiredFloor):null
+  const data={zone,location:zone?{x:Math.round(player.x/4)*4,z:Math.round(player.z/4)*4,heading:zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:avatar.root.rotation.y}:undefined,stationId:st.id,stationName:zone==='jet'?'Executive Jet':st.name,role,stations:METRO_STATIONS.map(({id,name})=>({id,name})),
+   speed:zone==='jet'?Math.round(Math.abs(flight.speed)*3.6):rTrain?Math.round(rTrain.speed*3.6):status.speedKmh,altitude:zone==='jet'?Math.round(jetAltitude(flight)):0,stage:zone==='jet'?flight.stage:rTrain?rTrain.phase:status.phase,
+   parking:zone==='jet'&&flight.parking,interiorView,nearGate,nearTicket:nearTicket(),hasTicket:state.ticket?.station===station,ticketDestination:state.ticket?.destination==null?null:METRO_STATIONS[state.ticket.destination].id,gateOpen:state.gate===station,fareGateOpen:fareGatePassable(fareAmount),fareGateMoving:Math.abs(fareAmount-fareTarget)>.001,arrivalEta:arrivalEta(),arrivalTrack:driveRequested?'Bay':passengerIndex+1,arrivalDirection:driveRequested?'Private driver train':METRO_STATIONS[(station+(passengerIndex===0?1:-1)+METRO_STATIONS.length)%METRO_STATIONS.length].name,trackArrivals:zone==='platform'?[0,1].map(i=>({track:i+1,eta:Math.ceil(journeys[i].next(station)?.eta??60),direction:METRO_STATIONS[(station+(i===0?1:-1)+METRO_STATIONS.length)%METRO_STATIONS.length].name})):null,
+   doorsOpen:rTrain?rTrain.doors>=.999:zone==='platform'&&!driveRequested?!!reverseAtPlatform():status.doors>=.999,doorHint:zone==='train'&&role==='driver'&&doorHintRemaining>0?doorHintSerial:0,doorHintText:state.phase==='stationStop'?'Please open the doors':'Please close the doors',canBoard:farePassed&&paidSide()&&nearBoard&&!!reverseAtPlatform()&&!driveRequested&&state.ticket?.station===station,canDrive:near(player,DRIVER_BOARD_POINT,2.25)&&metroCanDrive(state,station),driveTrainReady:metroCanDrive(state,0),mergeWaiting:forwardFleet.waiting,
+   driveAvailable:zone==='platform'&&station===0&&role==='none',driveRequested,
+   canDoor:role==='driver'&&((['ready','stationStop'].includes(status.phase)&&state.doors<.001)||(status.phase==='dwelling'&&status.doorWaitSeconds===0)),doorWaitSeconds:status.doorWaitSeconds,stopName:rTrain&&rTrain.station>=0?METRO_STATIONS[rTrain.station].name:status.station?.name,stopDistance:Math.ceil(status.remaining),nextName:rTrain?METRO_STATIONS[passenger.ride.destination].name:status.target?.name,passengerWalking:!!passenger.ride,passengerSeated:!!passenger.ride?.seat,passengerSeat:passenger.nearbySeat()?.id??null,passengerExitRequested,atTicketDestination:!!(passenger.ride&&rTrain?.station===passenger.ride.destination),
+   canExit:zone==='jet'?canExitJet(flight):passenger.ride?!!(rTrain.station>=0&&rTrain.doors>=.999):metroCanLeave(state),
+   nearLift:atLift,liftCanEnter:atLift&&metroLiftCanEnter(state,station,desiredFloor),liftEta:eta,liftCalling:atLift&&eta!==null&&eta>0,liftTransfer:zone==='lift'&&Boolean(liftTransfer),
+   liftFloor:floor.floor,liftTarget:floor.target,liftMoving:floor.phase!=='open'||Boolean(liftTransfer),canExitLift:!liftTransfer&&metroLiftCanLeave(state,station),
+   nearJet:zone==='airport'&&near(player,jetApproach(flight),3.1),intercityStation:atRailway(),intercityNearTicket:nearRailTicket(),intercityTicket:intercityTicket?.type??null,intercityNearTrain:nearRailTrain()}
+  const key=JSON.stringify(data);if(key!==signature){signature=key;onState(data)}
+ }
+ // Fast travel is a deliberate on-foot action; never abandon an occupied
+ // train, aircraft, or moving lift, and never spawn inside a wall.
+ function clearZone(){
+  if(mounted())return false
+  resetFareGate();driveRequested=false;pendingLiftEnter=false;leavingRoof=false;zone=null;intercityTicket=null;intercityBoardPending=false;state.ticket=null;state.gate=null;publish();return true
+ }
+ function teleportTo(id){
+  if(mounted())return false
+  let nextStation=-1,nextZone='street',point=null
+  if(id.startsWith('station:')){
+   nextStation=METRO_STATIONS.findIndex(v=>v.id===id.slice(8));nextZone='platform'
+   if(nextStation>=0)point=metro.stations[nextStation].gate
+  }else if(id==='airport'){
+   nextStation=METRO_STATIONS.findIndex(v=>v.id==='airport');nextZone='airport'
+   point=metro.stations[nextStation].streetExit
+  }else if(id.startsWith('landmark:')){
+   const d=district.districts.find(v=>v.id===id.slice(9))
+   if(d){nextStation=METRO_STATIONS.findIndex(v=>v.id===d.station);point=d.entrance}
+  }
+  if(!point||nextStation<0)return false
+  const oldZone=zone,oldStation=station
+  resetFareGate();zone=nextZone;station=nextStation
+  let safe=walkable(point.x,point.z,.34)?point:null
+  for(let r=.7;!safe&&r<=10;r+=.7)for(let i=0;i<16;i++){
+   const p={x:point.x+r*Math.cos(i*Math.PI/8),z:point.z+r*Math.sin(i*Math.PI/8)}
+   if(walkable(p.x,p.z,.34)){safe=p;break}
+  }
+  if(!safe){zone=oldZone;station=oldStation;tell('This destination has no open visiting point.');return false}
+  stop();driveRequested=false;pendingLiftEnter=false;leavingRoof=false;state.ticket=null;state.gate=null
+  setPosition(safe,nextZone==='platform'?s().y:ground(safe.x,safe.z));restoreWalking(s().heading);publish();return true
+ }
+ function goMetro(){
+  stop();resetFareGate();zone='platform';station=0;leavingRoof=false;driveRequested=false
+  route(gate(),'Walking to the rooftop metro');publish()
+ }
+ function recognizeTowerRoof(isRoof){
+  if(!zone&&isRoof&&roofBridgeEntry(player.x,player.z)){station=0;zone='platform';publish()}
+ }
+ function recognizeStreetLift(isOutdoors){
+  if(zone||!isOutdoors)return false
+  if(railwayYardReserved(player.x,player.z,0)){station=METRO_STATIONS.findIndex(v=>v.id==='railway');zone='street';publish();return true}
+  const st=METRO_STATIONS.find(st=>metroLiftCallNearby(st,player.x,player.z,'street')&&Math.abs(player.y-ground(player.x,player.z))<1.2)
+  if(!st)return false
+  station=st.index;zone=st.id==='airport'?'airport':'street';driveRequested=false;pendingLiftEnter=false;publish();return true
+ }
+ function metroBackToRoof(){
+  if(zone!=='platform'||station!==0)return
+  driveRequested=false;leavingRoof=true;route({x:-24,z:16},'Walking back to the rooftop terrace')
+ }
+ function goTicketMachine(){
+  if(zone!=='platform')return
+  driveRequested=false;pendingLiftEnter=false;const point=nearestTicket();if(point)route(point,'Ticket vending machine');publish()
+ }
+ function metroTicket(destination){
+  driveRequested=false
+  if(zone!=='platform')return
+  if(!nearTicket()){goTicketMachine();return}
+  const index=METRO_STATIONS.findIndex(st=>st.id===destination)
+  if(index<0||index===station){tell('Select your destination at the ticket machine.');return}
+  if(state.ticket?.station===station&&state.ticket.destination===index){publish();return}
+  if(buyMetroTicket(state,station,index)){const clockwise=(index-station+METRO_STATIONS.length)%METRO_STATIONS.length,counter=METRO_STATIONS.length-clockwise;passengerIndex=clockwise<counter?0:clockwise>counter?1:(journeys[0].next(station)?.eta??Infinity)<(journeys[1].next(station)?.eta??Infinity)?0:1;passenger=journeys[passengerIndex];tell('Ticket ready. Scan at the entry gate.')}publish()
+ }
+ function metroGate(){
+  driveRequested=false;pendingLiftEnter=false
+  if(zone!=='platform'||!near(player,gate(),3)){route(gate(),'Ticket gates');return}
+  if(scanMetroGate(state,station)){openFareGate('entry',board(),'Track '+(passengerIndex+1)+' boarding point');tell('Gate accepted. Follow Track '+(passengerIndex+1)+' for your arriving train.')}else tell('Buy a valid ticket before entering.');publish()
+ }
+ function goStationBoarding(){
+  pendingLiftEnter=false
+  if(zone!=='platform')return
+  if(driveRequested){requestMetroTrain(state,0);route(DRIVER_BOARD_POINT,'Driver bay boarding point');publish();return}
+  if(state.gate===station){if(paidSide())route(board(),'Platform boarding point');else openFareGate('entry',board(),'Platform boarding point')}
+  else route(gate(),'Ticket gates')
+  publish()
+ }
+ function requestMetroDrive(){
+  if(zone!=='platform'||station!==0||state.role!=='none')return
+  if(driveRequested){driveRequested=false;state.requested=0;if(state.station===0)state.service=false;farePending=null;stop();publish();return}
+  driveRequested=true;requestMetroTrain(state,0)
+  if(near(player,DRIVER_BOARD_POINT,2.25)&&metroCanDrive(state,0)){metroBoard(null,true);return}
+  // The driver train waits in its own bay. The grade-separated bridge
+  // reaches the bay without passing through an active railway track.
+  if(!near(player,DRIVER_BOARD_POINT,2.25))route(DRIVER_BOARD_POINT,'Walking to the private driver bay')
+  else tell('The driver train is returning to Saffix Tower.')
+  publish()
+ }
+ function metroBoard(dest,driver=false){
+  if(zone!=='platform')return
+  if(!driver){if(!farePassed||!paidSide()||!state.ticket||state.ticket.station!==station){tell('Scan your ticket first.');return}if(!reverseAtPlatform()){tell('Wait for Track '+(passengerIndex+1)+' to arrive.');return}const along=nearestPassengerDoor(stationLocal(player.x,player.z).along),threshold=stationPoint(s(),doorLateral(),along);route(threshold,'Walk through the open train door');return}
+  if(!near(player,DRIVER_BOARD_POINT,2.25)){route(DRIVER_BOARD_POINT,'Private driver bay');return}
+  const index=driver?-1:state.ticket?.destination
+  if(!driver&&(!Number.isInteger(index)||index===station)){tell('Choose a destination at the ticket machine.');return}
+  if(!driver&&dest&&METRO_STATIONS[index]?.id!==dest){tell('Board using your selected ticket destination.');return}
+  if(!boardMetro(state,station,{driver,destination:index<0?null:index})){tell(driver?'Driving is available only at Saffix Tower Central.':'Get and scan a ticket, then wait for open train doors.');return}
+  resetFareGate();driveRequested=false;stop();zone='train';leavingRoof=false;interiorView=driver;resetTrainCamera();blockedThrottle=false;doorHintRemaining=0
+  metro.update(state)
+  const a=driver?metro.train.driverAnchor:metro.train.passengerAnchor
+  player.copy(wp(a));avatar.root.quaternion.copy(a.getWorldQuaternion(new THREE.Quaternion()))
+  tell(driver?'Close the doors, then accelerate.':'On board. The metro stops at your selected station.');publish()
+ }
+ function beginPassengerBoard(){
+  const t=reverseAtPlatform();if(!t||!state.ticket||driveRequested||!farePassed||!paidSide())return false
+  const local=stationLocal(player.x,player.z),along=nearestPassengerDoor(local.along)
+  if((passengerIndex===1?local.lateral<7.66:local.lateral>1.43)||Math.abs(local.along-along)>.75)return false
+  if(!passenger.board(station,state.ticket.destination,t.id,{x:1.20,z:passengerIndex===1?-along:along},{ticketScanned:true}))return false
+  reverseBoardingId=t.id;passengerExitRequested=false;lastPassengerStop=t.station;state.ticket=null;state.gate=null;resetFareGate();stop();zone='train';interiorView=true;leavingRoof=false;resetTrainCamera()
+  const p=passenger.position();setPosition(p,p.y);restoreWalking(p.heading);publish();return true
+ }
+ function passengerSeatAction(){const seat=passenger.nearbySeat();if(passenger.ride&&(passenger.ride.seat||seat)){passenger.toggleSeat(seat?.id);const p=passenger.position();setPosition(p,p.y);publish()}}
+ function movePassengerWalk(f,side,dt,orbit){
+  if(!passenger.ride)return
+  if(passengerExitRequested){
+   const t=passenger.train;if(t.station<0||t.doors<.999){passengerExitRequested=false;publish();return}
+   if(passenger.ride.seat)passenger.toggleSeat()
+   const p=passenger.ride.local,door=PASSENGER_CAR_OFFSETS.reduce((a,b)=>Math.abs(a-p.z)<Math.abs(b-p.z)?a:b),rate=2.8*dt
+   if(Math.abs(p.x)>.17&&Math.abs(p.z-door)>.22)passenger.walk(-Math.sign(p.x)*Math.min(Math.abs(p.x),rate),0)
+   else if(Math.abs(p.z-door)>.10)passenger.walk(0,Math.sign(door-p.z)*Math.min(Math.abs(door-p.z),rate))
+   else passenger.walk(Math.min(1.39-p.x,rate),0)
+   const v=passenger.position();setPosition(v,v.y);passengerWalkSpeed=2.8
+   if(passenger.canExit()&&passenger.ride.local.x>=1.33)metroExit();return
+  }
+  const old={...passenger.ride.local};const pace=1.9,n=Math.max(1,Math.hypot(f,side))
+  passenger.walk((Math.sin(orbit)*f+Math.cos(orbit)*side)*pace*dt/n,(Math.cos(orbit)*f-Math.sin(orbit)*side)*pace*dt/n)
+  const p=passenger.position();setPosition(p,p.y);passengerWalkSpeed=dt>0?Math.hypot(passenger.ride.local.x-old.x,passenger.ride.local.z-old.z)/dt:0
+  if(passenger.canExit()&&passenger.ride.local.x>=1.33)metroExit()
+ }
+ function metroDoors(){
+  if(zone!=='train'||state.role!=='driver')return
+  if(state.doors>.99){if(closeMetroDoors(state,{start:true}))doorHintRemaining=0}else if(openMetroDoors(state))doorHintRemaining=0
+  publish()
+ }
+ function metroExit(){
+  if(passenger.ride){const at=passenger.train;if(at.station<0||at.doors<.999){tell('Wait for the next station stop.');return}const arrived=passenger.exit();if(!arrived){passengerExitRequested=true;if(passenger.ride.seat)passenger.toggleSeat();tell('Walking to the open door.');publish();return}station=arrived.station;reverseBoardingId=null;passengerExitRequested=false;zone='platform';resetFareGate();fareExit=true;farePassed=true;interiorView=false;resetTrainCamera();stop();const p=stationPoint(s(),passengerIndex===1?6.7:2.32,passengerIndex===1?-arrived.local.z:arrived.local.z);setPosition(p,s().y);if(station!==arrived.destination){state.ticket={station,destination:arrived.destination};state.gate=station;tell('Ticket still valid. You can take the next train.')}else{state.ticket=null;state.gate=null;tell('Destination reached.')}restoreWalking(s().heading);publish();return}
+  if(zone!=='train'||!metroCanLeave(state)){tell('Wait for the train to stop and the doors to open.');return}
+  const at=state.station;leaveMetro(state,at);resetFareGate();station=at;zone='platform';fareExit=true;farePassed=true;interiorView=false;resetTrainCamera();blockedThrottle=false;doorHintRemaining=0
+  stop();setPosition(at===0?DRIVER_BOARD_POINT:metroBoardPoint(s()),s().y);restoreWalking(s().heading);publish()
+ }
+ function goStationLift(){
+  driveRequested=false;pendingLiftEnter=false
+  if(!['platform','street','airport'].includes(zone))return
+  if(!near(player,liftApproach(),.45)){if(zone==='platform'&&paidSide())openFareGate('exit',liftApproach(),'Station lift');else route(liftApproach(),'Station lift')}
+  publish()
+ }
+ function metroCallLift(){
+  if(!nearLift())return
+  driveRequested=false;callMetroLift(state,station,landingFloor());publish()
+ }
+ function beginLiftEntry(){
+  if(!near(player,liftApproach(),.55)||Math.abs(stationLocal(player.x,player.z).along-20)>.23||!metroLiftCanEnter(state,station,landingFloor()))return false
+  if(!enterMetroLift(state,station,landingFloor()))return false
+  pendingLiftEnter=false;stop();zone='lift'
+  const p=metroLiftPoint(s()),y=state.lifts[station].y
+  liftTransfer={from:player.clone(),to:new THREE.Vector3(p.x,y,p.z),elapsed:0,duration:.85,exit:false}
+  publish();return true
+ }
+ function metroEnterLift(){
+  driveRequested=false
+  if(!nearLift())return
+  const floor=landingFloor()
+  if(!metroLiftCanEnter(state,station,floor)){metroCallLift();return}
+  if(beginLiftEntry())return
+  pendingLiftEnter=route(liftApproach(),'Entering lift');if(pendingLiftEnter)beginLiftEntry();publish()
+ }
+ function metroTravelLift(to){if(zone==='lift'&&!liftTransfer&&travelMetroLift(state,station,to)){stop()}publish()}
+ function metroLeaveLift(){
+  if(zone!=='lift'||liftTransfer||!metroLiftCanLeave(state,station))return
+  const f=state.lifts[station].floor,p=f==='platform'?metroLiftApproachPoint(s()):metroStreetPoint(s())
+  stop();liftTransfer={from:player.clone(),to:new THREE.Vector3(p.x,f==='platform'?s().y:state.lifts[station].streetY,p.z),elapsed:0,duration:.85,exit:true}
+  publish()
+ }
+ function stepLiftTransfer(dt){
+  if(!liftTransfer)return false
+  const t=liftTransfer;t.elapsed=Math.min(t.duration,t.elapsed+dt)
+  const u=t.elapsed/t.duration,e=u*u*(3-2*u);player.copy(t.from).lerp(t.to,e)
+  if(u>=1){
+   liftTransfer=null
+   if(t.exit){const f=state.lifts[station].floor;leaveMetroLift(state,station);zone=f==='platform'?'platform':s().id==='airport'?'airport':'street';restoreWalking(s().heading)}
+  }
+  return true
+ }
+ function goTemple(){
+  if(zone!=='street'||s().id!=='heritage')return
+  const landmark=district.districts.find(d=>d.id==='temple');if(landmark)route(landmark.entrance,'Walking to Jagannath Temple')
+ }
+ function goAirportJet(){
+  if(zone!=='airport')return
+  route(jetApproach(flight),'Walking to the executive jet')
+ }
+ function mountJet(){
+  if(zone!=='airport'||!near(player,jetApproach(flight),3.1)||!canExitJet(flight)){tell('Walk to the parked private jet.');return}
+  stop();zone='jet';interiorView=false;player.copy(wp(jet.anchor));publish()
+ }
+ function exitJet(){
+  if(zone!=='jet'||!canExitJet(flight)){tell('Land and park before leaving the jet.');return}
+  const p=jetApproach(flight);zone='airport';interiorView=false;stop();setPosition(p,ground(p[0],p[1]));restoreWalking(flight.heading);publish()
+ }
+ function parkJetAction(){if(zone!=='jet')return;if(flight.parking)cancelJetPark(flight);else parkJet(flight);publish()}
+ const mounted=()=>['train','jet','lift'].includes(zone)
+ function walkable(x,z,r=.25){
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);if(intercityTicket&&intercityBoardPending){const d=intercityDoor(intercityTicket.type);if(Math.abs(p.x-d.x)<.8-r&&p.z>=d.z-.9&&p.z<=d.z+.65)return true}return intercityYardWalkable(p.x,p.z,r)}
+  const lift=state.lifts[station]
+  if(zone==='lift'){
+   if(liftTransfer)return false
+   return metroLiftInterior(s(),x,z,r)||(metroLiftCanLeave(state,station)&&metroLiftDoorPassage(s(),x,z,lift.floor,r))
+  }
+  if(['platform','street','airport'].includes(zone)&&metroLiftCanEnter(state,station,landingFloor())&&
+   (metroLiftInterior(s(),x,z,r)||metroLiftDoorPassage(s(),x,z,landingFloor(),r)))return true
+  if(zone==='platform'&&reverseDoorNear(x,z,r))return true
+  if(zone==='platform'&&station===0&&driverBayHeight(x,z)!==null)return !driverBayBarrier(x,z,r)
+  if(liftAndVendingBlocked(x,z,r))return false
+  if(zone==='platform'){
+   if(fareBlocked(x,z,r))return false
+   // The rooftop connector is grade-separated above the outside track.
+   // Its balustrades and continuous ramp form the only cross-track passage.
+   if(station===0){
+    if(roofBridgeBarrier(x,z,r))return false
+    const one=(a,b)=>roofBridgeHeight(a,b)!==null||driverBayHeight(a,b)!==null||canWalkRoof(a,b,0)||metroPlatformContains(s(),a,b,0,false)
+    if(!one(x,z))return false
+    for(let i=0;i<12;i++){const q=i*Math.PI/6;if(!one(x+Math.cos(q)*r,z+Math.sin(q)*r))return false}
+    return true
+   }
+   return metroPlatformContains(s(),x,z,r,false)
+  }
+  if(['street','airport'].includes(zone)&&inStreetLanding(x,z,r)&&!metro.groundContains(x,z,r))return true
+  if(zone==='airport')return canWalkAirport(x,z,airport.obstacles??[],r)&&!jetContains(flight,x,z,r)
+  if(zone==='street'){
+   const p=metroStreetPoint(s()),d=district.districts.find(d=>d.station===s().id)
+   const allowed=Math.hypot(x-p.x,z-p.z)<210||(d&&Math.abs(x-d.x)<d.w/2+20&&Math.abs(z-d.z)<d.d/2+20)
+   return Boolean(allowed&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
+  }
+  return false
+ }
+ function outdoorWalkable(x,z,r=.25){
+  if(railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return intercityYardWalkable(p.x,p.z,r)}
+  // Walk from the new road-side temple drop-off into the real precinct.
+  const temple=district.districts.find(d=>d.id==='temple')
+  const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
+  const inDistrict=district.districts.some(d=>Math.abs(x-d.x)<d.w/2+2&&Math.abs(z-d.z)<d.d/2+2)
+  const approach=Math.abs(x-580)<5&&z>=-59.5-r&&z<=-32
+  return Boolean((inTemple||inDistrict||approach||tourismWalkable(x,z,r)||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
+ }
+ function onFootHeight(x,z){
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),h=intercityYardHeight(p.x,p.z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z);if(h!==null)return base+h;return Math.max(base,ground(x,z))}
+  if(zone==='lift')return state.lifts[station].y
+  if(zone==='platform')return s().y+(station===0?(driverBayHeight(x,z)??roofBridgeHeight(x,z)??0):0)
+  if(['street','airport'].includes(zone)&&metroLiftCanEnter(state,station,'street')&&
+   (metroLiftInterior(s(),x,z,0)||metroLiftDoorPassage(s(),x,z,'street',0)))return state.lifts[station].streetY
+  if(inStreetLanding(x,z)){const {lateral,along}=stationLocal(x,z),h=metro.stations[station].streetHeight
+   if(lateral<=METRO_STREET_LANDING_END)return h
+   return Math.max(ground(x,z),metroStreetRampHeight(s(),lateral,along,h,ground))
+  }
+  return ground(x,z)
+ }
+ function afterWalk(){
+  if(recognizeIntercityDoor())return false
+  if(zone==='platform'&&beginPassengerBoard())return false
+  // The visible door opening is the interaction. Approaching a closed
+  // cabin offers Call lift; entering an open cabin requires no button.
+  const lift=state.lifts[station]
+  if(['platform','street','airport'].includes(zone)&&metroLiftInterior(s(),player.x,player.z,.25)&&metroLiftCanEnter(state,station,landingFloor())){
+   if(enterMetroLift(state,station,landingFloor())){pendingLiftEnter=false;stop();zone='lift';player.y=lift.y;publish()}
+  }else if(zone==='lift'&&!liftTransfer&&metroLiftCanLeave(state,station)&&metroLiftPastDoor(s(),player.x,player.z,lift.floor)){
+   const at=lift.floor
+   if(leaveMetroLift(state,station)){zone=at==='platform'?'platform':s().id==='airport'?'airport':'street';player.y=onFootHeight(player.x,player.z);publish()}
+  }
+  if(leavingRoof&&zone==='platform'&&station===0&&player.x>-26.3&&player.y<=s().y+.12){resetFareGate();leavingRoof=false;zone=null;publish();return true}
+ }
+ function step(dt,input,time){
+  cameraStep=Math.min(.10,Math.max(0,dt))
+  stepFareGate(dt)
+  // Trigger once per attempted acceleration (keyboard or mobile hold).
+  // Holding throttle cannot spam or extend the brief hint indefinitely.
+  doorHintRemaining=Math.max(0,doorHintRemaining-dt)
+  const waitingForDoors=zone==='train'&&state.role==='driver'&&(state.phase==='dwelling'||state.phase==='opening'||state.phase==='stationStop')
+  const blocked=waitingForDoors&&Number(input.throttle??input.accelerate??0)>.05
+  if(blocked&&!blockedThrottle){doorHintRemaining=1.8;doorHintSerial++}
+  blockedThrottle=blocked
+  if(!waitingForDoors)doorHintRemaining=0
+  const previousLiftPhase=state.lifts[station].phase
+  const driveInput=forwardFleet.driverInput(state,zone==='train'&&!passenger.ride?input:{},dt,state.elapsed);stepMetroTransit(state,dt,driveInput);const forwardSnapshot=forwardFleet.update(dt,state.elapsed,state)
+  for(const j of journeys)j.update(state.elapsed);if(passenger.ride){const at=passenger.train.station;if(at>=0&&at!==lastPassengerStop){lastPassengerStop=at;passengerStopSerial++}else if(at<0)lastPassengerStop=-1}const serviceTrain=passenger.ride?.id??(zone==='platform'&&!driveRequested?passenger.next(station)?.trainId:null);metro.updateFleet(state.elapsed,serviceTrain,player,forwardSnapshot)
+  const arriving=passenger.ride?passenger.train:zone==='platform'?(passengerIndex===0?metro.forwardSnapshot:metro.reverseSnapshot).find(v=>v.station===station):null
+  if(arriving?.station>=0){
+   const id=Number(arriving.id.split('-').at(-1))-1,cycle=Math.floor((state.elapsed+id*(passengerIndex===0?metro.forwardService:metro.reverseService).headway)/(passengerIndex===0?metro.forwardService:metro.reverseService).lap),eventId=arriving.id+':'+arriving.station+':'+cycle
+   announcement={eventId,stationId:METRO_STATIONS[arriving.station].id,audible:true}
+  }else if((zone==='train'&&!passenger.ride||zone==='platform'&&state.station===station)&&state.station>=0&&state.speed<.025&&state.phase!=='ready'){
+   announcement={eventId:'manual:'+state.stationStops+':'+state.station,stationId:METRO_STATIONS[state.station].id,audible:true}
+  }else if(zone!=='train'&&(zone!=='platform'||announcement?.stationId!==s().id))announcement=null
+
+  if(previousLiftPhase==='opening'&&state.lifts[station].phase==='open'&&(nearLift()||zone==='lift'))onLiftArrival()
+  const trainKey=[state.distance,state.station,state.doors,state.doorSide,state.speed,state.acceleration,state.phase,state.target].join(':')
+  if(trainKey!==trainSignature){metro.update(state);trainSignature=trainKey}
+  for(const l of state.lifts){
+   const key=l.y+':'+l.doors
+   if(liftSignatures[l.station]!==key){metro.setLift(l.station,(l.y-l.streetY)/Math.max(.01,l.platformY-l.streetY),l.doors);liftSignatures[l.station]=key}
+  }
+  if(zone==='jet'||flight.parking)stepJet(flight,input.throttle-input.brake,input.steer,input.vertical,dt,zone==='jet'||flight.parking,input.handbrake)
+  const jetKey=[flight.x,flight.y,flight.z,flight.heading,flight.speed,flight.gear,flight.bank,flight.pitch].join(':')
+  if(jetKey!==jetSignature||zone==='jet'){airport.update(time);jetSignature=jetKey}
+  if(passenger.ride){const p=passenger.position();setPosition(p,p.y);avatar.root.rotation.y=p.heading}
+  else if(zone==='train'){
+   const driver=state.role==='driver',a=driver?metro.train.driverAnchor:metro.train.passengerAnchor
+   player.copy(wp(a));a.getWorldQuaternion(avatar.root.quaternion)
+  }else if(zone==='jet'){player.copy(wp(jet.anchor));jet.body.getWorldQuaternion(avatar.root.quaternion)}
+  else if(zone==='lift'&&!stepLiftTransfer(dt))player.y=state.lifts[station].y
+  if(pendingLiftEnter&&(Math.abs(input.throttle??0)+Math.abs(input.brake??0)+Math.abs(input.steer??0)>.1||!nearLift()))pendingLiftEnter=false
+  if(pendingLiftEnter&&nearLift())beginLiftEntry()
+  if(driveRequested&&zone==='platform'&&station===0&&near(player,DRIVER_BOARD_POINT,2.25)&&metroCanDrive(state,0))metroBoard(null,true)
+  if(flight.notice&&flight.notice!==lastNotice&&zone==='jet')tell(flight.notice);lastNotice=flight.notice
+  publish()
+ }
+ function rideTargets(){
+  const p=zone==='train'&&state.role==='driver'?metro.train:zone==='jet'?jet:null
+  if(!p)return null
+  return {car:true,grips:(p.driverGrips??p.grips).map(wp),feet:(p.driverFeet??p.feet).map(wp)}
+ }
+ function resetTrainCamera(){trainCameraHeading=trainCameraOrbit=trainCameraPitch=trainCameraGrade=null}
+ function toggleCamera(){if(zone==='train'||zone==='jet'){interiorView=!interiorView;resetTrainCamera();publish()}}
+ function cameraPose(orbit,pitch){
+  if(passenger.ride){const p=passenger.position(),t=passenger.train;if(!p||!t)return null;const heading=p.heading+orbit,tilt=THREE.MathUtils.clamp(-pitch,-.9,.8),origin=player.clone().add(new THREE.Vector3(0,passenger.ride.seat?1.13:1.56,0));if(interiorView)return {position:origin.toArray(),target:origin.clone().add(new THREE.Vector3(Math.sin(heading)*Math.cos(tilt),Math.sin(tilt),Math.cos(heading)*Math.cos(tilt)).multiplyScalar(6)).toArray(),hideAvatar:true,fov:78};const q=passengerTrack().point(t.distance),target=new THREE.Vector3(q.x,q.y+2,q.z);return {position:[target.x+Math.sin(heading+Math.PI)*22,target.y+7.5,target.z+Math.cos(heading+Math.PI)*22],target:target.toArray()}}
+  if(zone==='lift'){
+   const origin=player.clone().add(new THREE.Vector3(0,1.56,0)),heading=s().heading+orbit,tilt=THREE.MathUtils.clamp(-pitch,-1.08,1.08)
+   const target=origin.clone().add(new THREE.Vector3(Math.sin(heading)*Math.cos(tilt),Math.sin(tilt),Math.cos(heading)*Math.cos(tilt)).multiplyScalar(6))
+   return {position:origin.toArray(),target:target.toArray(),hideAvatar:true,fov:78}
+  }
+  if(zone!=='train'&&zone!=='jet')return null
+  const pos=zone==='train'?metroDriverPoint(state.distance):flight
+  // The camera remains inside the actual cab (so it cannot lag through a
+  // windshield), but all angular components use frame-rate independent
+  // damping. Shortest-angle interpolation crosses the route seam cleanly.
+  let cameraHeading=pos.heading,viewOrbit=orbit,viewPitch=pitch,grade=0
+  if(zone==='train'){
+   const track=interiorView?metroDriverPoint(state.distance+metro.train.cars[state.role==='driver'?2:1].offset):pos
+   const targetOrbit=Math.atan2(Math.sin(orbit),Math.cos(orbit))
+   const targetPitch=interiorView?THREE.MathUtils.clamp(pitch,-.90,.75):pitch
+   const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
+   const follow=(current,target,rate)=>current===null?target:current+angleDelta(current,target)*(1-Math.exp(-cameraStep*rate))
+   trainCameraHeading=follow(trainCameraHeading,track.heading,interiorView?10:7.5)
+   // Bound the bearing lag to the windshield even on tighter bends.
+   const lag=angleDelta(track.heading,trainCameraHeading)
+   trainCameraHeading=track.heading+THREE.MathUtils.clamp(lag,-.18,.18)
+   trainCameraOrbit=follow(trainCameraOrbit,targetOrbit,11)
+   trainCameraPitch=follow(trainCameraPitch,targetPitch,10)
+   trainCameraGrade=follow(trainCameraGrade,track.pitch??0,8)
+   cameraHeading=trainCameraHeading;viewOrbit=trainCameraOrbit;viewPitch=trainCameraPitch;grade=trainCameraGrade
+  }
+  if(interiorView){
+   const h=cameraHeading+(zone==='train'?viewOrbit:THREE.MathUtils.clamp(viewOrbit,-1.15,1.15)),origin=zone==='jet'?wp(jet.camera):state.role==='driver'?wp(metro.train.cockpitCamera):player.clone().add(new THREE.Vector3(0,1.55,0))
+   const a=THREE.MathUtils.clamp(-viewPitch-(zone==='train'&&state.role==='driver'?.24:0)+grade,zone==='train'?-.90:-.40,zone==='train'?.70:.44),target=origin.clone().add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(13))
+   return {position:origin.toArray(),target:target.toArray(),hideAvatar:true,fov:zone==='train'&&state.role==='driver'?78:undefined}
+  }
+  const heading=cameraHeading+Math.PI+viewOrbit,d=zone==='train'?24:19,h=zone==='train'?7.5:5.8
+  const target=zone==='train'?new THREE.Vector3(pos.x,pos.y+2.0,pos.z):new THREE.Vector3(flight.x,flight.y+1.6,flight.z)
+  return {position:[target.x+Math.sin(heading)*d,target.y+Math.max(2.4,h+viewPitch*d*.9),target.z+Math.cos(heading)*d],target:target.toArray()}
+ }
+ // Static scenery is culled at the group/tile level as well as ordinary
+ // frustum culling. The rooftop and active carriage / aircraft stay visible.
+ function updateVisibility(camera,time,quality='auto'){
+  if(time-lastVisibility<250)return;lastVisibility=time
+  const range=quality==='low'?520:850
+  for(const st of metro.stations){
+   const p=st.group.position
+   st.group.visible=(zone&&st.station.index===station)||Math.hypot(p.x-camera.x,p.z-camera.z)<range
+  }
+  for(const o of metro.track.layer.children){
+   const p=o.boundingSphere?.center
+   if(p)o.visible=Math.hypot(p.x-camera.x,p.z-camera.z)<range+100
+  }
+  for(const d of district.districts){const visible=Math.hypot(d.x-camera.x,d.z-camera.z)<range+100;for(const o of district.districtRoot.children){if(o.userData.districtId===d.id)o.visible=visible}}
+  fuel.root.visible=Math.hypot(fuel.root.position.x+47.5-camera.x,fuel.root.position.z-248-camera.z)<range
+  const trainPos=metro.train.root.position
+  metro.train.root.visible=zone==='train'&&!passenger.ride||Math.hypot(trainPos.x-camera.x,trainPos.z-camera.z)<360
+  airport.root.visible=zone==='airport'||zone==='jet'||Math.hypot(flight.x-camera.x,flight.z-camera.z)<range+100
+ }
+ function interact(){
+  if(passenger.ride){if(passenger.nearbySeat()){passengerSeatAction();return true}metroExit();return true}
+  if(zone==='train'){metroExit();return true}
+  if(zone==='jet'){exitJet();return true}
+  if(zone==='lift'){metroLeaveLift();return true}
+  if(['platform','street','airport'].includes(zone)&&nearTicket()&&state.ticket?.station!==station){metroTicket();return true}
+  if(zone==='platform'&&near(player,gate(),2.8)){if(!state.ticket)metroTicket();else metroGate();return true}
+  if(nearLift()){metroEnterLift();return true}
+  if(zone==='airport'&&near(player,jetApproach(flight),3.1)){mountJet();return true}
+  return false
+ }
+ return {waitingSeats:()=>{if(zone==='platform')return metro.stations[station].waitingSeats;if(zone==='street'&&s().id==='railway'){const d=district.districts.find(v=>v.id==='central');return intercityWaitingSeats().map(v=>({...v,x:d.x-v.x,z:d.z-v.z,heading:v.heading+Math.PI,floorY:d.y+v.floorY,approach:[d.x-v.approach[0],d.z-v.approach[1]],camera:[d.x-v.camera[0],d.z-v.camera[1]]}))}return []},get zone(){return zone},get heading(){return zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:s().heading},
+  get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,groundContains:(x,z,r=.25)=>metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
+  goIntercityTickets,buyIntercityTicket,goIntercityPlatform,intercityBoard,fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,goTicketMachine,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,goStationLift,metroCallLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){tourism.release();district.release?.();fuel.release?.();airport.release?.();accessPaths.removeFromParent();const mats=new Set();accessPaths.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material)}});for(const m of mats)m.dispose()}}
+}

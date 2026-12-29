@@ -9,16 +9,19 @@ export const RECEPTION_START=[0,27.4]
 export const LIFT_FLOORS=[
  {id:'G',label:'Ground Reception',short:'Ground',height:GROUND_HEIGHT,stable:'waiting'},
  {id:'20',label:'Floor 20 · Portfolio',short:'Floor 20',height:TOWER_HEIGHT,stable:'complete'},
- {id:'H',label:'Rooftop Helipad',short:'Helipad',height:ROOF_HEIGHT,stable:'roof'}
+ {id:'H',label:'Rooftop Metro & Helipad',short:'Rooftop',height:ROOF_HEIGHT,stable:'roof'}
 ]
 export const floorById=Object.fromEntries(LIFT_FLOORS.map(f=>[f.id,f]))
 const ease=t=>t*t*(3-2*t)
 export const newJourney=(direct=false)=>({phase:direct?'complete':'waiting',floor:direct?'20':'G',target:null,elapsed:0,height:TOWER_HEIGHT,doors:0,fromHeight:TOWER_HEIGHT})
 export const onMarker=(p,m)=>Math.hypot(p.x-m.x,p.z-m.z)<=m.radius
+// The visible ring guides visitors; the whole landing in front of the
+// lift is a valid call zone, including both sides of the ring.
+export const nearLiftEntrance=p=>Math.abs(p.x)<=3.5&&p.z>=31.15&&p.z<=36.05
 const stable=j=>j.phase===floorById[j.floor]?.stable
 export const destinationsFor=j=>LIFT_FLOORS.filter(f=>f.id!==j.floor).map(({id,label,short})=>({id,label,short}))
 export function liftAction(j,p){
- if(stable(j)&&onMarker(p,CALL_MARKER))return 'call'
+ if(stable(j)&&nearLiftEntrance(p))return 'call'
  if((j.phase==='board'||j.phase==='exit')&&onMarker(p,CAB_MARKER))return 'choose'
  return null
 }
@@ -34,7 +37,7 @@ export function beginLift(j,action,p,target=null){
  j.elapsed=0;return true
 }
 const rideDuration=(distance,reduced,empty=false)=>empty?Math.max(1.5,distance/(reduced?42:27)):Math.max(reduced?1.25:2.3,distance/(reduced?24:6.5))
-export function tickLift(j,dt,reduced=false){
+export function tickLift(j,dt,reduced=false,onArrival=null){
  let remaining=Math.max(0,dt)
  while(remaining>0){
   const target=floorById[j.target]?.height??j.height
@@ -47,10 +50,10 @@ export function tickLift(j,dt,reduced=false){
   if(j.phase==='closing')j.doors=1-t
   if(j.elapsed<duration-1e-8)break
   const was=j.phase;j.elapsed=0
-  if(was==='calling'){j.height=target;j.phase='opening'}
+  if(was==='calling'){j.height=target;j.phase='opening';onArrival?.(j.floor)}
   else if(was==='opening'){j.doors=1;j.phase='board'}
   else if(was==='closing'){j.doors=0;j.phase='travel'}
-  else if(was==='travel'){j.height=target;j.floor=j.target;j.phase='arriving'}
+  else if(was==='travel'){j.height=target;j.floor=j.target;j.phase='arriving';onArrival?.(j.floor)}
   else if(was==='arriving'){j.doors=1;j.phase='exit'}
  }
 }
@@ -74,9 +77,9 @@ export function canWalkReception(x,z,j,colliders,r=.25){
 export function liftLabel(j,p){
  const action=liftAction(j,p),floor=floorById[j.floor],target=floorById[j.target],moving=isMovingLift(j),up=target&&target.height>j.fromHeight
  const info={
-  waiting:[floor.label,'Walk onto the glowing circle to call the lift.'],
-  complete:['Grand Entrance','Stand on the lift circle to visit the roof or ground.'],
-  roof:['Rooftop Helipad','Explore the terrace. Return to the lift circle to change floors.'],
+  waiting:[floor.label,'Walk near the lift entrance to call it.'],
+  complete:['Grand Entrance','Approach the lift entrance to visit the roof or ground.'],
+  roof:['Rooftop Metro & Helipad','Explore the terrace, metro station or helipad.'],
   calling:['Lift approaching','The empty cabin is travelling to your floor.'],
   opening:['Doors opening','Wait until the doors open fully.'],
   board:['Lift ready','Enter the cabin and stand on the lit circle. Choose a destination.'],

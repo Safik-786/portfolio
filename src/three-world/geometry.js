@@ -41,7 +41,7 @@ export function makeWorld(vegetation=null){
  }
  pbr(materials.oak,'oak',2);pbr(materials.stone,'stone',5)
  const gBox=new THREE.BoxGeometry(),gRound=new RoundedBoxGeometry(1,1,1,3,.09),gCylinder=new THREE.CylinderGeometry(1,1,1,24),gSphere=new THREE.SphereGeometry(1,12,8)
- const colliders=[],targets=[],floating=[],hanging=[],roomGroups={},deviceGroups=[],agencyChairs=[],agencySeats=[],cafeSeats=[],agencyDoors=[],entranceSeats=[]
+ const colliders=[],targets=[],floating=[],hanging=[],roomGroups={},roomShells={},deviceGroups=[],agencyChairs=[],agencySeats=[],cafeSeats=[],agencyDoors=[],entranceSeats=[]
  const box=(g,mat,x,y,z,w,h,d,rounded=false)=>{const o=new THREE.Mesh(rounded?gRound:gBox,typeof mat==='string'?materials[mat]:mat);o.scale.set(w,h,d);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o}
  const cylinder=(g,mat,x,y,z,r,h,rb=r)=>{let o=new THREE.Mesh(rb===r?gCylinder:new THREE.CylinderGeometry(r,rb,h,24),materials[mat]||mat);if(rb===r)o.scale.set(r,h,r);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o}
  const ball=(g,mat,x,y,z,sx,sy,sz,rot=0)=>{const o=new THREE.Mesh(gSphere,materials[mat]||mat);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.z=rot;g.add(o);o.castShadow=true;return o}
@@ -144,7 +144,10 @@ export function makeWorld(vegetation=null){
  for(const a of [-1,1])box(floor,'led',a*1.7,4,0,.045,.045,50)
  wall(floor,0,-25,6,.18)
  // Room groups positioned physically adjacent to the corridor.
- for(const r of rooms){const g=new THREE.Group();g.position.set(r.position[0],0,r.position[1]);root.add(g);g.updateMatrixWorld(true);roomGroups[r.id]=g;shell(g,r)}
+ for(const r of rooms){
+  const architecture=new THREE.Group();architecture.name=r.name+' · permanent architecture';architecture.position.set(r.position[0],0,r.position[1]);root.add(architecture);architecture.updateMatrixWorld(true);roomShells[r.id]=architecture;shell(architecture,r)
+  const interior=new THREE.Group();interior.name=r.name+' · interior furnishings';interior.position.copy(architecture.position);root.add(interior);interior.updateMatrixWorld(true);roomGroups[r.id]=interior
+ }
  function entrance(g){
   arch(g,-7.79,.35,2.8,4.2,4.4,Math.PI/2)
   hotspot(sign(g,'SAFIK MAHAMMAD',-7.65,3.45,2.8,4.0,.75,Math.PI/2),'entrance',0)
@@ -662,5 +665,5 @@ export function makeWorld(vegetation=null){
  }
  function contact(g){arch(g,0,.3,-7.78,6,3.7);sign(g,'LET’S CONNECT',0,3,-7.65,5,.65);slattedCounter(g,0,-5.7,4.7,1.45,1.35);roomItems.contact.forEach((item,i)=>hotspot(sign(g,item.title,-4.5+i*2.25,2.45,-7.6,2,.55),'contact',i));sofa(g,-5.1,2.7,3,'cream',Math.PI/2);sofa(g,5.1,2.7,3,'green',-Math.PI/2);coffee(g,-3.6,2.7);coffee(g,3.6,2.7);table(g,0,4.3,2,1.1);chair(g,0,3.3,Math.PI);chair(g,0,5.3,0);plant(g,-7,6.3,1.3);plant(g,7,-6.5,1.3);lightRing(g,0,3.5,-1,1.45)}
  entrance(roomGroups.entrance);cafe(roomGroups.cafe);agency(roomGroups.agency);gallery(roomGroups.projects,'projects');gallery(roomGroups.products,'products');skillsLab(roomGroups.skills);contact(roomGroups.contact);
- return {root,colliders,targets,floating,hanging,roomGroups,deviceGroups,agencyChairs,agencySeats,cafeSeats,entranceSeats,agencyDoors,updateOfficeDoors:(dt,reduced)=>agencyDoors.forEach(door=>stepOfficeDoor(door,dt,colliders,reduced)),release:()=>{released=true}}
+ return {root,colliders,targets,floating,hanging,roomGroups,roomShells,deviceGroups,agencyChairs,agencySeats,cafeSeats,entranceSeats,agencyDoors,updateOfficeDoors:(dt,reduced)=>agencyDoors.forEach(door=>stepOfficeDoor(door,dt,colliders,reduced)),release:()=>{released=true}}
 }

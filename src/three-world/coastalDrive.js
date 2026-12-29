@@ -1,9 +1,19 @@
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {createCarBadges,placeBadge,plateMaterial} from './carBadges.js'
-import {sampledCoastalHeight} from './coastalLandscape.js'
+import {buildCarShell,buildCarCanopy,sweepTrim,rodBetween,headlampPatch} from './vehicleSurfaces.js'
+import {makeCarContactFx} from './carContactFx.js'
+import {makeGuardrails} from './guardrails.js'
+import {FUEL_STOP} from './fuelStationLayout.js'
+import {TOURISM_PARKING,sitePoint} from './tourismLayout.js'
+import {finishGWagon} from './gwagonExterior.js'
+import {finishAventador} from './aventadorModel.js'
+import {finishAudi} from './audiExterior.js'
+import {finishPhantom} from './phantomExterior.js'
+import {finishBMW} from './bmwExterior.js'
+import {worldGroundHeight} from './coastalLandscape.js'
 import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CAR_HOMES,CITY_STREETS,STREET_HALF,SIDEWALK,ROAD_JUNCTIONS,JUNCTION_CORNERS,JUNCTION_RADIUS,cornerPoint,roadPoint,newCar} from './roadLayout.js'
-export const roadHeight=(x,z)=>sampledCoastalHeight(x,z)+.085
+export const roadHeight=(x,z)=>worldGroundHeight(x,z)+.085
 export function makeCoastalDrive(root){
  const group=new THREE.Group();group.name='Coastal driving boulevard';root.add(group)
  const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.75,...extra})
@@ -59,6 +69,14 @@ export function makeCoastalDrive(root){
   patch('City avenue sidewalks',pavement,x0-(horizontal?0:STREET_HALF+SIDEWALK),x1+(horizontal?0:STREET_HALF+SIDEWALK),z0-(horizontal?STREET_HALF+SIDEWALK:0),z1+(horizontal?STREET_HALF+SIDEWALK:0),-.010,2)
   patch('City avenue',asphalt,x0-(horizontal?0:STREET_HALF),x1+(horizontal?0:STREET_HALF),z0-(horizontal?STREET_HALF:0),z1+(horizontal?STREET_HALF:0),.008,2)
   const length=horizontal?x1-x0:z1-z0
+  if(r.dropoff){
+   // Terrain-following rounded drop-off head matches the collision envelope.
+   for(const [m,radius,lift] of [[pavement,STREET_HALF+SIDEWALK,-.007],[asphalt,STREET_HALF,.010]]){
+    const cx=r.x1,cz=r.z1,heading=Math.atan2(r.x1-r.x0,r.z1-r.z0),pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
+    for(let i=0;i<=32;i++){const a=heading-Math.PI/2+Math.PI*i/32,x=cx+Math.sin(a)*radius,z=cz+Math.cos(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i,i+1)}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded '+r.access+' landmark drop-off approach';group.add(cap)
+   }
+  }
   // Terminate straight lane and curb markings at the curved intersection.
   const intervals=[];let a=null
   for(let d=0;d<=length;d+=1){const xx=horizontal?x0+d:x0,zz=horizontal?z0:z0+d,clear=!nearJunction(xx,zz,1)
@@ -83,6 +101,22 @@ export function makeCoastalDrive(root){
    for(const [x,z] of coords)pos.push(x,roadHeight(x,z)+.035,z);idx.push(i,i+2,i+1,i+1,i+2,i+3)
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const lane=new THREE.Mesh(geo,yellow);lane.name='City road center paint';group.add(lane)
+ }
+ // Northbound highway gateway. Frame and name sign are overhead and
+ // outside the car/footpath footprint, not a floating board on the road.
+ for(const side of [-1,1]){
+  const x=side*10.0,z=-710,h=roadHeight(x,z)
+  box(group,kerb,x,h+.15,z,1.0,.30,1.0,true)
+  box(group,mat(0x788377,{metalness:.45}),x,h+3.0,z,.28,6,.28,true)
+ }
+ const gantryY=Math.max(roadHeight(-10,-710),roadHeight(10,-710))+6.0
+ box(group,mat(0x777e79,{metalness:.45}),0,gantryY,-710,20.4,.26,.36,true)
+ box(group,mat(0x123e36),0,gantryY-.48,-710,10.6,1.03,.2)
+ if(typeof document!=='undefined'){
+  const c=document.createElement('canvas');c.width=1024;c.height=128;const ctx=c.getContext('2d')
+  ctx.fillStyle='#123e36';ctx.fillRect(0,0,1024,128);ctx.strokeStyle='#f8e7c9';ctx.lineWidth=5;ctx.strokeRect(12,12,1000,104);ctx.fillStyle='#fff4de';ctx.font='600 47px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('NH316  •  BHUBANESWAR  ↑',512,64)
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(10.4,.93),new THREE.MeshBasicMaterial({map:tex}));face.name='NH316 Bhubaneswar gateway sign';face.position.set(0,gantryY-.48,-709.89);group.add(face)
  }
  // Sweep concave quarter-circle fillets into each real intersection
  // quadrant. Asphalt and sidewalk use the same coordinates as collision.
@@ -113,53 +147,52 @@ export function makeCoastalDrive(root){
  curvedBorder(-.035,ivory,.039,.10,'Rounded lane edge paint')
  curvedBorder(SIDEWALK-.12,kerb,.008,.18,'Rounded outside footpath border')
  patch('Coastal supercar hire parking',asphalt,PARK.minX,PARK.maxX,PARK.minZ,PARK.maxZ,.012)
+ for(const p of TOURISM_PARKING){
+  const r=p.rect,s=p.site
+  patch(s.name+' visitor parking layby',asphalt,r.minX,r.maxX,r.minZ,r.maxZ,.013)
+  for(let i=0;i<=5;i++){
+   const a=s.park+(i-2.5)*3.05,q=sitePoint(s,a,17.3),t=sitePoint(s,a,23.4)
+   patch('Visitor parking bay divider',ivory,Math.min(q.x,t.x)-.035,Math.max(q.x,t.x)+.035,Math.min(q.z,t.z)-.035,Math.max(q.z,t.z)+.035,.038,.55)
+  }
+  const q=sitePoint(s,s.park-7.625,23.4),t=sitePoint(s,s.park+7.625,23.4)
+  patch('Visitor parking bay end line',ivory,Math.min(q.x,t.x)-.04,Math.max(q.x,t.x)+.04,Math.min(q.z,t.z)-.04,Math.max(q.z,t.z)+.04,.037,.55)
+ }
+ const fuel=FUEL_STOP.apron
+ patch('Continuous drive-through fuel forecourt',asphalt,fuel.minX,fuel.maxX,fuel.minZ,fuel.maxZ,.013)
+ for(const x of [30.8,39,55,63.8])patch('Fuel lane markings',ivory,x-.045,x+.045,-258,-237,.035,.8)
+
  for(let i=0;i<Math.floor((ROAD_HALF+SIDEWALK)*2/.76);i++){const z=BEACH_ROAD_Z-ROAD_HALF-SIDEWALK+.14+i*.76;patch('Pedestrian crossing',ivory,CROSS_X-1.17,CROSS_X+1.17,z,z+.36,.035,.45)}
  for(const car of CAR_HOMES){for(const s of [-1,1])patch('Parking bay line',ivory,car.x+s*2.55-.04,car.x+s*2.55+.04,45,52.2,.037,.7);patch('Parking bay line',ivory,car.x-2.55,car.x+2.55,44.92,45.02,.037,.7)}
  // Low, original sculpted supercars with functional suspension, steering
  // wheels, rolling tires, brake lights, transparent cabin and cockpit.
  const tireMat=mat(0x181c20,{roughness:.91}),rubber=mat(0x30343a),carbon=mat(0x222a2d,{roughness:.42,metalness:.25}),rimMat=mat(0xbcc3c8,{metalness:.8,roughness:.24}),headlight=new THREE.MeshBasicMaterial({color:0xe4f3ff}),rearOff=mat(0x6f0c13,{roughness:.5})
  const glass=new THREE.MeshPhysicalMaterial({color:0x66828f,metalness:.06,roughness:.14,transparent:true,opacity:.43,depthWrite:false,side:THREE.DoubleSide})
- function loft(g,m,rings){
-  const pos=[],idx=[],profile=[[-1,.36],[-.86,1],[-.42,1],[.42,1],[.86,1],[1,.36],[.82,0],[-.82,0]]
-  for(const [z,w,bottom,top] of rings)for(const [x,y] of profile)pos.push(x*w,bottom+(top-bottom)*y,z)
-  const n=profile.length
-  for(let r=0;r<rings.length-1;r++)for(let j=0;j<n;j++){const a=r*n+j,b=r*n+(j+1)%n;idx.push(a,b,a+n,b,b+n,a+n)}
-  for(let j=1;j<n-1;j++){idx.push(0,j+1,j);const k=(rings.length-1)*n;idx.push(k,k+j,k+j+1)}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals()
-  const mesh=new THREE.Mesh(geo,m);mesh.material.side=THREE.DoubleSide;g.add(mesh);return mesh
- }
- // Smooth longitudinal shell with wheel wells carved out of the side
- // surfaces, crowned bonnet and more finely sampled body contours.
- function sculptBody(g,m,rings,radius,suv,phantom){
-  const pos=[],idx=[],count=88,n=14
-  const section=z=>{let i=Math.max(0,rings.findIndex(r=>r[0]>=z)-1);if(z>=rings.at(-1)[0])i=rings.length-2
-   const a=rings[i],b=rings[i+1],t=THREE.MathUtils.clamp((z-a[0])/(b[0]-a[0]),0,1),u=t*t*(3-2*t)
-   return [a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[3]+(b[3]-a[3])*u]
-  }
-  for(let i=0;i<=count;i++){
-   const z=rings[0][0]+(rings.at(-1)[0]-rings[0][0])*i/count
-   let [w,bot,top]=section(z)
-   const d=Math.min(Math.abs(z-1.42),Math.abs(z+1.42)),archR=radius+.065
-   const arch=d<archR?radius+Math.sqrt(archR*archR-d*d):bot
-   const flank=Math.max(bot,arch),shoulder=Math.max(top-(suv?.045:.07),flank+.035)
-   w+=Math.exp(-((d/.53)**2))*(suv?.025:.035)
-   const rear=(suv||phantom)?-1.45:-1.02,front=.68,cut=THREE.MathUtils.smoothstep(z,rear,rear+.22)*(1-THREE.MathUtils.smoothstep(z,front-.22,front)),floor=bot+.045
-   const inner=THREE.MathUtils.lerp(top+.026,floor,cut),edge=THREE.MathUtils.lerp(top+.018,bot+.13,cut*.92)
-   const profile=[[-.80,bot],[-.98,flank],[-1,Math.max(flank,shoulder-.09)],[-.91,shoulder],[-.69,edge],[-.35,inner],[0,inner],[.35,inner],[.69,edge],[.91,shoulder],[1,Math.max(flank,shoulder-.09)],[.98,flank],[.80,bot],[0,bot]]
-   for(const [x,y] of profile)pos.push(w*x,y,z)
-  }
-  for(let i=0;i<count;i++)for(let j=0;j<n;j++){const a=i*n+j,b=i*n+(j+1)%n;idx.push(a,b,a+n,b,b+n,a+n)}
-  for(let i=1;i<n-1;i++){idx.push(0,i+1,i);const k=count*n;idx.push(k,k+i,k+i+1)}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();m.side=THREE.DoubleSide
-  const mesh=new THREE.Mesh(geo,m);mesh.name='Sculpted body with wheel arches';g.add(mesh);return mesh
- }
  // Distinct editable car bodies and cockpit details.
  const designs=[
-  {label:'BMW 4 Series Convertible',brand:'bmw',color:0x245d91,type:'open',wheel:.37,seat:.38,anchor:.045,steerY:.89},
-  {label:'Lamborghini Huracan EVO',brand:'lamborghini',color:0xe9bc29,type:'wedge',wheel:.36,seat:.33,anchor:.005,steerY:.84},
-  {label:'Mercedes G-Wagon',brand:'mercedes',color:0x343c39,type:'suv',wheel:.43,seat:.67,anchor:.29,steerY:1.15},
-  {label:'Audi R8 V10',brand:'audi',color:0x145f9c,type:'coupe',wheel:.37,seat:.39,anchor:.055,steerY:.90},
-  {label:'Rolls-Royce Phantom',brand:'rollsroyce',color:0x627c81,type:'phantom',wheel:.40,seat:.51,anchor:.19,steerY:1.04}
+  {label:'BMW 4 Series Convertible',brand:'bmw',color:0x245d91,type:'open',wheel:.37,seat:.38,steerY:.89,scaleX:1.065,scaleZ:1.07,
+   body:[[-2.17,.88,.25,.65],[-1.77,1.02,.215,.79],[-1.23,1.01,.21,.84],[-.30,.98,.21,.85],[.70,1.0,.21,.83],[1.28,1.03,.22,.72],[1.83,1.015,.24,.64],[2.19,.86,.25,.57]],
+   rear:-1.51,front:.83,
+   canopy:[[.36,.79,.81,1.36],[.48,.81,.80,1.30],[.68,.84,.78,1.13],[.90,.88,.74,.86],[1.03,.87,.72,.75]]},
+  {label:'Lamborghini Aventador',brand:'lamborghini',color:0x28ac42,type:'wedge',wheel:.36,seat:.33,steerY:.84,scaleX:1.065,scaleZ:1.055,
+   body:[[-2.17,.88,.20,.70],[-1.77,1.04,.18,.83],[-.96,1.02,.18,.82],[-.10,.96,.18,.79],[.65,1.01,.17,.75],[1.18,1.04,.16,.70],[1.60,1.035,.17,.64],[1.84,1.02,.18,.54],[2.19,.81,.20,.39]],
+   rear:-1.06,front:.87,
+   canopy:[[-1.48,.77,.79,.83],[-1.21,.80,.78,1.02],[-.81,.83,.78,1.37],[-.34,.85,.77,1.43],[.10,.86,.75,1.42],[.48,.88,.72,1.26],[.87,.86,.67,.91],[1.08,.80,.64,.66]],
+   roof:[-.85,.13],pillars:[{z:-.68,width:.084},{z:.14,width:.075}],exponent:3.45},
+  {label:'Mercedes G-Wagon',brand:'mercedes',color:0x343c39,type:'suv',wheel:.43,seat:.67,steerY:1.15,scaleX:1.07,scaleZ:1.075,
+   body:[[-2.16,.95,.34,1.05],[-1.96,1.04,.31,1.16],[-1.15,1.04,.33,1.19],[.64,1.03,.33,1.19],[1.23,1.04,.34,1.12],[1.85,1.03,.34,1.05],[2.16,.94,.36,1.00]],
+   rear:-1.64,front:1.08,
+   canopy:[[-1.86,.88,1.15,1.21],[-1.76,.95,1.15,1.91],[-1.69,.97,1.15,2.12],[-1.17,.97,1.15,2.15],[.33,.97,1.15,2.15],[.77,.96,1.14,2.09],[1.13,.95,1.11,1.32],[1.27,.89,1.08,1.12]],
+   roof:[-1.74,.75],pillars:[{z:-1.65,width:.13},{z:-.75,width:.105},{z:.24,width:.105},{z:.77,width:.10}],exponent:5.0},
+  {label:'Audi R8 V10',brand:'audi',color:0x145f9c,type:'coupe',wheel:.37,seat:.39,steerY:.90,scaleX:1.06,scaleZ:1.065,
+   body:[[-2.17,.85,.24,.63],[-1.83,1.02,.20,.83],[-1.04,1.03,.21,.86],[-.18,.97,.20,.84],[.68,1.01,.19,.79],[1.32,1.03,.19,.72],[1.82,1.02,.20,.61],[2.19,.82,.24,.47]],
+   rear:-1.11,front:.90,
+   canopy:[[-1.48,.79,.82,.86],[-1.13,.83,.82,1.13],[-.66,.85,.81,1.48],[-.20,.88,.79,1.51],[.20,.86,.77,1.49],[.60,.87,.73,1.29],[.92,.85,.67,.91],[1.10,.81,.65,.67]],
+   roof:[-.72,.19],pillars:[{z:-.72,width:.085},{z:.20,width:.085}],exponent:3.3},
+  {label:'Rolls-Royce Phantom',brand:'rollsroyce',color:0x627c81,type:'phantom',wheel:.40,seat:.51,steerY:1.04,scaleX:1.065,scaleZ:1.24,
+   body:[[-2.17,.89,.26,.83],[-1.90,.99,.24,.94],[-1.30,1.04,.23,.98],[-.55,1.03,.23,1.01],[.40,1.03,.23,1.01],[1.12,1.035,.23,1.02],[1.78,1.03,.26,1.015],[2.17,.94,.30,.96]],
+   rear:-1.66,front:.89,
+   canopy:[[-1.71,.82,.94,.97],[-1.49,.88,.94,1.24],[-1.18,.91,.96,1.69],[-.74,.93,.96,1.80],[.03,.94,.97,1.83],[.44,.93,.96,1.79],[.77,.91,.96,1.52],[1.02,.89,.98,1.03]],
+   roof:[-1.22,.45],pillars:[{z:-1.19,width:.10},{z:-.47,width:.12},{z:.45,width:.09}],exponent:4.6}
  ]
  const badges=createCarBadges()
  const leatherColors=[0x8b5a3a,0x222427,0x9c795f,0x24272d,0xe9d8bd]
@@ -168,34 +201,48 @@ export function makeCoastalDrive(root){
  const chrome=mat(0xe0e5e7,{metalness:.85,roughness:.25}),black=mat(0x14191b,{roughness:.48})
  const disk=(g,m,r,h,x,y,z)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),m);o.rotation.x=Math.PI/2;o.position.set(x,y,z);g.add(o);return o}
  const cars=CAR_HOMES.map((home,index)=>{
-  const design=designs[index],{type,wheel:wheelRadius,seat:seatY,anchor:anchorY,steerY}=design,suv=type==='suv',open=type==='open',wedge=type==='wedge',phantom=type==='phantom'
+  const design=designs[index],{type,wheel:wheelRadius,seat:seatY,steerY}=design,suv=type==='suv',open=type==='open',wedge=type==='wedge',phantom=type==='phantom'
   const car=newCar(home),rig=new THREE.Group();rig.name='Rideable '+design.label;group.add(rig)
   const body=new THREE.Group();rig.add(body);const paint=new THREE.MeshPhysicalMaterial({color:design.color,metalness:.58,roughness:.29,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.3})
-  const rings=suv?[[-2.16,.92,.36,.96],[-1.96,1,.31,1.11],[-1.15,.96,.33,1.12],[.64,.96,.33,1.12],[1.73,.97,.34,1.02],[2.16,.92,.36,.96]]:
-   wedge?[[-2.17,.88,.20,.67],[-1.78,1,.18,.79],[-.94,.98,.18,.66],[-.1,.86,.18,.55],[.88,.98,.16,.52],[1.83,1,.18,.32],[2.19,.80,.20,.27]]:
-   open?[[-2.17,.84,.25,.59],[-1.77,.99,.22,.71],[-.89,.92,.21,.66],[-.10,.90,.22,.62],[.99,.97,.22,.67],[1.83,.99,.24,.58],[2.19,.83,.25,.50]]:
-   phantom?[[-2.17,.86,.26,.73],[-1.90,.95,.24,.79],[-1.30,.99,.23,.83],[-.55,.97,.23,.83],[.40,.96,.23,.85],[1.12,.98,.23,.92],[1.78,.99,.26,.93],[2.17,.92,.30,.89]]:
-   [[-2.17,.82,.24,.55],[-1.83,.99,.20,.78],[-1.04,1,.21,.69],[-.18,.91,.20,.62],[.88,.96,.19,.60],[1.72,.97,.20,.50],[2.19,.80,.24,.37]]
-  const shell=sculptBody(body,paint,rings,wheelRadius,suv,phantom)
-  box(body,carbon,0,suv?.46:.20,-1.84,1.70,.18,.57,true);box(body,carbon,0,suv?.46:.20,1.91,1.76,.13,.45,true)
+  const rings=design.body,coachwork=buildCarShell(body,paint,rings,{wheelRadius,cabinRear:design.rear,cabinFront:design.front,sideInset:.76,archLip:suv?.02:.024,name:design.label+' continuous sculpted coachwork'})
+  const shell=coachwork.mesh, sills=carbon
+  // Winged rocker and under-bumper sections meet the actual fascia instead of
+  // hanging below/in front of it. The polished body remains one continuous mesh.
+  box(body,carbon,0,suv?.47:.26,-2.01,1.64,.13,.32,true)
+  box(body,carbon,0,suv?.46:.24,2.02,1.65,.13,.34,true)
+  const upper=phantom?new THREE.MeshPhysicalMaterial({color:0x1a2226,metalness:.57,roughness:.24,clearcoat:1,clearcoatRoughness:.10}):paint
+  const cabinGlass=glass.clone();cabinGlass.opacity=open?.34:phantom?.47:.42;cabinGlass.color.setHex(open?0x6e8d99:0x456674)
+  const canopy=buildCarCanopy(body,{paint:upper,glass:cabinGlass,trim:phantom?chrome:black,sections:design.canopy,roofRange:design.roof??[0,0],pillars:design.pillars??[],exponent:design.exponent??2.65,convertible:open,name:design.label+' joined '+(open?'panoramic windshield':'roof and glazing')})
+  // Channel that follows the actual shell/sill curve on each side. The lower
+  // glazing line is continuous from the A-pillar through the quarter panel.
+  for(const side of [-1,1]){
+   const points=Array.from({length:25},(_,i)=>coachwork.sillPoint(THREE.MathUtils.lerp(design.rear+.12,design.front-.06,i/24),side))
+   sweepTrim(body,points,suv||phantom?chrome:sills,.017,'Coachwork sill and glass gasket')
+  }
   if(suv){
-   box(body,glass,0,1.42,-.35,1.73,.65,2.62)
-   box(body,paint,0,1.78,-.35,1.80,.13,2.68,true)
-   for(const side of [-1,1]){for(const z of [-1.61,-.70,.22,.96])box(body,paint,side*.87,1.43,z,.085,.69,.086,true);box(body,black,side*.89,1.14,-.34,.08,.065,2.62,true)}
+   // Genuine roof rails tied into the square G-Wagon canopy, and its spare
+   // wheel is still mounted at the rear rather than floating off the body.
+   for(const side of [-1,1]){
+    const x=side*.70
+    sweepTrim(body,[[x,2.115,-1.46],[x,2.19,-1.22],[x,2.22,-.72],[x,2.22,.38],[x,2.14,.67]],black,.027,'Integrated roof rail')
+   }
    disk(body,black,.34,.15,0,1.12,-2.085);disk(body,paint,.26,.16,0,1.12,-2.12)
   }else if(phantom){
-   // Stately, long-wheelbase two-tone Phantom with a tall, flowing cabin.
-   const upper=new THREE.MeshPhysicalMaterial({color:0x1a2226,metalness:.55,roughness:.26,clearcoat:1})
-   loft(body,glass,[[-1.70,.70,.80,.81],[-1.22,.75,.83,1.35],[-.65,.76,.83,1.53],[.24,.75,.85,1.54],[.81,.70,.89,1.22],[1.01,.71,.89,.92]])
-   loft(body,upper,[[-1.74,.65,.79,.83],[-1.31,.67,1.23,1.30],[-.73,.73,1.48,1.55],[.23,.72,1.50,1.57],[.46,.66,1.44,1.47]])
-   // Black bonnet and trunk with bright coachline, silver window trim.
-   loft(body,upper,[[.79,.74,.90,.915],[1.22,.83,.92,.955],[1.77,.85,.94,.965],[2.14,.76,.895,.925]])
-   loft(body,upper,[[-2.16,.78,.73,.757],[-1.81,.87,.78,.82],[-1.37,.85,.82,.855]])
+   // Stately two-tone hood and rear deck, sculpted against the EXACT top
+   // profile instead of a second solid box or a detached roof plate.
+   const panel=(z0,z1,name)=>{
+    const verts=[],faces=[],steps=24,across=12
+    for(let i=0;i<=steps;i++){
+     const z=THREE.MathUtils.lerp(z0,z1,i/steps),{w,top}=coachwork.section(z)
+     for(let k=0;k<=across;k++){const n=-1+2*k/across;verts.push(n*w*.70,top+.013,z)}
+    }
+    for(let i=0;i<steps;i++)for(let k=0;k<across;k++){const a=i*(across+1)+k,b=a+across+1;faces.push(a,b,a+1,b,b+1,a+1)}
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geometry.setIndex(faces);geometry.computeVertexNormals()
+    const mesh=new THREE.Mesh(geometry,upper);mesh.name=name;body.add(mesh)
+   }
+   panel(.98,2.14,'Continuous two-tone bonnet');panel(-2.14,-1.69,'Continuous two-tone rear deck')
    for(const side of [-1,1]){
-    for(const [zz,y,h] of [[-1.32,1.11,.45],[-.54,1.20,.68],[.35,1.17,.57],[.89,.99,.20]])box(body,upper,side*.73,y,zz,.065,h,.085,true)
-    box(body,chrome,side*.95,.86,-.50,.025,.023,2.60,true)
-    box(body,chrome,side*.95,.77,-.25,.016,.043,.22,true);box(body,chrome,side*.95,.77,-.71,.016,.043,.22,true)
-    box(body,black,side*.95,.55,-.47,.014,.49,.012)
+    sweepTrim(body,Array.from({length:32},(_,i)=>coachwork.sidePoint(THREE.MathUtils.lerp(-1.84,1.86,i/31),.94,side)),chrome,.012,'Silver Phantom coachline')
    }
    const grille=box(body,chrome,0,.63,2.165,.82,.65,.075,true);grille.name='Polished Pantheon grille'
    box(body,black,0,.63,2.214,.72,.55,.025,true)
@@ -207,38 +254,42 @@ export function makeCoastalDrive(root){
    const head=new THREE.Mesh(new THREE.SphereGeometry(.029,12,8),chrome);head.position.set(0,.169,.028);mascot.add(head)
    for(const side of [-1,1]){const wing=box(mascot,chrome,side*.052,.104,-.045,.13,.024,.055,true);wing.rotation.z=side*.62;wing.rotation.y=side*.38}
   }else if(open){
-   const screen=new THREE.Group();screen.position.set(0,.93,.65);screen.rotation.x=-.47;body.add(screen)
-   box(screen,glass,0,0,0,1.48,.60,.035)
-   for(const side of [-1,1])box(screen,paint,side*.75,0,0,.045,.67,.05,true)
-   box(screen,paint,0,.30,0,1.56,.045,.06,true)
-   for(const side of [-1,1]){const hoop=new THREE.Mesh(new THREE.TorusGeometry(.17,.036,8,24,Math.PI),carbon);hoop.position.set(side*.37,.83,-.78);body.add(hoop)}
-  }else{
-   loft(body,glass,wedge?[[-1.16,.71,.60,.68],[-.43,.62,.63,1.14],[.15,.56,.61,1.16],[.90,.68,.51,.64]]:[[-1.05,.69,.65,.75],[-.44,.63,.70,1.25],[.21,.61,.69,1.27],[.88,.72,.58,.72]])
-   box(body,paint,0,wedge?1.15:1.26,-.10,1.10,.075,.65,true)
+   // Roll-over protection belongs immediately behind the two front headrests.
+   for(const side of [-1,1]){
+    sweepTrim(body,[[side*.56,.87,-.87],[side*.51,1.03,-.87],[side*.37,1.12,-.87],[side*.23,1.03,-.87],[side*.18,.87,-.87]],carbon,.034,'Flush roll-over protection hoop')
+   }
   }
   for(const side of [-1,1]){
-   box(body,carbon,side*.94,suv?.42:.30,-.29,.12,.16,2.50,true)
-   box(body,paint,side*(suv?.91:.82),suv?1.31:.84,.54,.30,.10,.17,true)
+   sweepTrim(body,Array.from({length:20},(_,i)=>coachwork.sidePoint(THREE.MathUtils.lerp(-.88,.87,i/19),.12,side)),carbon,.030,'Joined lower rocker trim')
+   const mountZ=suv?.76:phantom?.67:.56,[mountX,mountY]=coachwork.sidePoint(mountZ,.93,side)
+   const mirrorY=mountY+(suv?.17:.115),mirrorX=mountX+side*.112
+   rodBetween(body,carbon,[mountX,mountY,mountZ],[mirrorX,mirrorY,mountZ],.024,'Anchored exterior mirror stalk')
+   const mirror=box(body,paint,mirrorX+side*.055,mirrorY,mountZ,.23,.137,.17,true);mirror.name='Finished exterior mirror housing'
+   box(body,chrome,mirrorX+side*.055,mirrorY,mountZ-.082,.185,.096,.017,true)
+
    if(suv){
-    disk(body,chrome,.19,.055,side*.65,.88,2.14);disk(body,headlight,.145,.062,side*.65,.88,2.16)
+    disk(body,chrome,.19,.055,side*.65,.88,2.183);disk(body,headlight,.145,.062,side*.65,.88,2.205)
     for(const z of [-1.42,1.42])box(body,black,side*.97,.73,z,.10,.22,.91,true)
     box(body,chrome,side*.96,1.05,-.22,.045,.055,.23,true)
    }else if(phantom){
     box(body,chrome,side*.69,.82,2.17,.40,.22,.08,true);box(body,black,side*.69,.82,2.225,.35,.17,.035,true);box(body,headlight,side*.69,.84,2.249,.31,.095,.024,true);box(body,black,side*.68,.40,2.18,.44,.13,.07,true);
    }else{
-    const light=box(body,headlight,side*.58,wedge?.33:.52,1.85,wedge?.58:.50,.069,.23,true);light.rotation.y=-side*(wedge?.35:.17)
-    box(body,carbon,side*.48,.29,2.15,.55,.13,.08,true)
+    const lens=wedge?[[1.59,.70,.025],[1.78,.66,.23],[2.05,.59,.30],[2.14,.58,.025]]:type==='coupe'?[[1.71,.60,.025],[1.91,.59,.33],[2.13,.63,.40],[2.17,.64,.018]]:[[1.77,.68,.025],[1.94,.65,.32],[2.12,.62,.42],[2.17,.60,.028]]
+    headlampPatch(body,coachwork,black,lens,side,.017,'Integrated dark headlamp bezel')
+    const luminous=lens.map(([z,x,w],i)=>[z+(i===0?.042:i===lens.length-1?-.023:0),x,w*.73])
+    headlampPatch(body,coachwork,headlight,luminous,side,.028,'Sculpted flush LED headlamp')
+    box(body,carbon,side*.48,.32,2.195,.54,.145,.065,true)
     if(wedge){box(body,carbon,side*.96,.45,-.66,.075,.29,.68,true);box(body,carbon,side*.83,.73,-1.74,.12,.19,.17,true)}
     if(type==='coupe')box(body,carbon,side*.96,.48,-.57,.071,.34,.74,true)
    }
-   const tail=box(body,rearOff,side*(phantom?.76:.59),suv?.77:phantom?.64:.56,-2.10,suv?.23:phantom?.19:.53,suv||phantom?.21:.078,.09,true);tail.name='Brake lamp '+side
+   const tail=box(body,rearOff,side*(phantom?.76:.59),suv?.87:phantom?.75:wedge?.65:.67,-2.153,suv?.23:phantom?.19:.53,suv||phantom?.21:.078,.09,true);tail.name='Brake lamp '+side
    box(body,carbon,side*.64,suv?.47:.38,-2.13,.22,.13,.07,true)
   }
   if(phantom){box(body,chrome,0,.73,-2.18,.86,.047,.035,true);box(body,carbon,0,.31,-2.155,1.68,.13,.10,true)}
   if(open){
-   for(const side of [-1,1]){box(body,chrome,side*.21,.50,2.156,.35,.31,.06,true);box(body,black,side*.21,.50,2.197,.29,.25,.028,true);for(let n=0;n<4;n++)box(body,chrome,side*.21-.105+n*.07,.50,2.215,.015,.21,.016)}
-  }else if(suv){box(body,black,0,.87,2.17,.85,.36,.07,true);for(let n=0;n<3;n++)box(body,chrome,0,.76+n*.11,2.216,.75,.026,.035)}
-  else if(type==='coupe'){box(body,black,0,.38,2.15,.92,.29,.10,true);for(let n=0;n<4;n++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,8,16),chrome);ring.position.set(-.14+n*.093,.56,2.09);body.add(ring)}}
+   for(const side of [-1,1]){box(body,chrome,side*.21,.50,2.194,.35,.31,.06,true);box(body,black,side*.21,.50,2.232,.29,.25,.028,true);for(let n=0;n<4;n++)box(body,chrome,side*.21-.105+n*.07,.50,2.250,.015,.21,.016)}
+  }else if(suv){box(body,black,0,.87,2.189,.85,.36,.07,true);for(let n=0;n<3;n++)box(body,chrome,0,.76+n*.11,2.235,.75,.026,.035)}
+  else if(type==='coupe'){box(body,black,0,.39,2.205,.98,.35,.065,true);for(let n=0;n<4;n++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,8,16),chrome);ring.position.set(-.14+n*.093,.56,2.243);body.add(ring)}}
   if(wedge){box(body,carbon,0,.91,-1.88,1.73,.075,.36,true);for(const side of [-1,1])box(body,paint,side*.61,.78,-1.84,.10,.23,.16,true)}
   else if(type==='coupe')box(body,paint,0,.81,-1.85,1.64,.085,.31,true)
   // Badges are real recognizable manufacturer artwork from the existing
@@ -250,10 +301,10 @@ export function makeCoastalDrive(root){
   const frontY=suv||phantom?faceY:(hit?.point.y??faceY)+.027
   placeBadge(body,badge,design.brand+' front emblem',0,frontY,frontZ,faceSize,faceSize,suv||phantom?0:-Math.PI/2+.14)
   placeBadge(body,badge,design.brand+' rear emblem',0,suv?1.12:(rings[0][3]-.075),suv?-2.215:-2.205,type==='coupe'?.29:.18,type==='coupe'?.29:.18,0,Math.PI)
-  const rearPlate=plateMaterial(suv?'G-WAGON':open?'BMW 430i':wedge?'HURACAN EVO':phantom?'PHANTOM':'AUDI R8 V10',wedge)
+  const rearPlate=plateMaterial(suv?'G-WAGON':open?'BMW 430i':wedge?'AVENTADOR':phantom?'PHANTOM':'AUDI R8 V10',wedge)
   placeBadge(body,rearPlate,'Model rear plate',0,suv?.69:phantom?.49:.40,-2.234,.59,.147,0,Math.PI)
   const frontPlate=plateMaterial('SAFIK 3D')
-  placeBadge(body,frontPlate,'Front license plate',0,suv?.54:phantom?.35:open?.38:.25,2.235,.51,.127)
+  placeBadge(body,frontPlate,'Front license plate',0,suv?.54:phantom?.35:open?.38:.25,2.267,.51,.127)
   const flames=[]
   for(const side of [-1,1]){
    // Round exhaust tips, inset lenses and slim body seams.
@@ -261,35 +312,42 @@ export function makeCoastalDrive(root){
    const flame=new THREE.Group();flame.name='Exhaust backfire flame';flame.position.set(side*.67,suv?.46:.29,-2.26);flame.visible=false;body.add(flame);flames.push(flame)
    for(const [material,radius,length,offset] of [[flameOrange,.10,.69,.33],[flameYellow,.067,.48,.23],[flameBlue,.043,.23,.10]]){const plume=new THREE.Mesh(new THREE.ConeGeometry(radius,length,11,1,true),material);plume.rotation.x=-Math.PI/2;plume.position.z=-offset;flame.add(plume)}
    const spark=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),flameYellow);spark.position.z=-.54;flame.add(spark)
-   const door=box(body,black,side*.94,suv?1.05:phantom?.77:.55,-.32,.015,.036,.20,true)
-   door.name='Door handle'
-   if(suv)for(const zz of [-.72,.22])box(body,black,side*.98,.77,zz,.014,.65,.017)
-   else box(body,black,side*.98,.45,.06,.014,.37,.014)
+   const handleZ=phantom?-.24:suv?-.19:-.27
+   const [hx,hy,hz]=coachwork.sidePoint(handleZ,.92,side)
+   const door=box(body,phantom?chrome:black,hx,hy,hz,.035,.046,.21,true);door.name='Flush door handle'
+   // Curved, subtle shut lines stay attached to the body even beside an arch.
+   for(const zz of suv||phantom?[-.74,.26]:[-.80,.70]){
+    const points=Array.from({length:12},(_,i)=>coachwork.sidePoint(zz,.12+.87*i/11,side))
+    sweepTrim(body,points,carbon,.009,'Flush panel shut line')
+   }
+
   }
+  // Preserve the simulation hull and build cabin/driver separately from the visible, licensed exterior.
+  const exteriorChildren=body.children.slice()
   // Individually styled interiors: recessed floor, high-quality stitched
   // leather bucket seats, door panels, dashboard instruments and console.
   const leather=mat(leatherColors[index],{roughness:.68}),inlay=phantom?walnut:wedge?carbon:chrome
   const dashY=steerY+.015,floorY=suv?.40:phantom?.31:.22
-  box(body,cabinLining,0,floorY,-.26,1.39,.075,1.72,true)
+  const cabinFloor=box(body,cabinLining,0,floorY,-.26,1.49,.075,1.94,true);cabinFloor.name='Driver footwell floor'
   for(const side of [-1,1]){
    const seatX=side*.36
    box(body,black,seatX,seatY-.095,-.37,.48,.12,.61,true)
-   box(body,leather,seatX,seatY,-.36,.48,.17,.57,true)
+   const cushion=box(body,leather,seatX,seatY,-.36,.48,.17,.57,true);cushion.name=side<0?'Driver seat cushion':'Passenger seat cushion'
    for(const dx of [-1,1])box(body,leather,seatX+dx*.211,seatY+.055,-.34,.09,.14,.50,true)
    const back=box(body,leather,seatX,seatY+.31,-.68,.49,.62,.17,true);back.rotation.x=-.13
    const center=box(body,cabinLining,seatX,seatY+.33,-.581,.32,.43,.026,true);center.rotation.x=-.13
    for(let i=0;i<4;i++)box(body,leather,seatX,seatY+.17+i*.102,-.562,.29,.062,.025,true)
    box(body,leather,seatX,seatY+.71,-.71,.29,.19,.16,true)
    for(const dx of [-1,1])box(body,stitched,seatX+dx*.203,seatY+.10,-.344,.011,.013,.48,true)
-   box(body,cabinLining,side*.83,seatY+.26,-.18,.09,.34,1.50,true)
-   box(body,inlay,side*.79,seatY+.37,-.16,.035,.052,1.30,true)
-   box(body,leather,side*.75,seatY+.19,-.25,.13,.09,.63,true)
+   box(body,cabinLining,side*.77,seatY+.255,-.18,.075,.39,1.64,true)
+   box(body,inlay,side*.736,seatY+.37,-.16,.030,.042,1.30,true)
+   box(body,leather,side*.727,seatY+.19,-.25,.095,.09,.63,true)
   }
   if(suv||phantom||open){
-   const backY=seatY+.03
+   const backY=open?seatY-.045:seatY+.03
    box(body,leather,0,backY,-1.11,1.38,.18,.46,true)
-   box(body,leather,0,backY+.28,-1.36,1.38,.54,.16,true)
-   for(const side of [-1,1])box(body,leather,side*.43,backY+.60,-1.39,.29,.17,.15,true)
+   box(body,leather,0,backY+(open?.21:.28),-1.36,1.38,open?.42:.54,.16,true)
+   for(const side of [-1,1])box(body,leather,side*.43,backY+(open?.49:.60),-1.39,.29,.17,.15,true)
    if(phantom){box(body,walnut,0,backY+.20,-1.02,.28,.09,.35,true);box(body,chrome,0,backY+.26,-1.03,.17,.03,.19,true)}
   }
   const dashboard=box(body,cabinLining,0,dashY,.48,1.56,.17,.33,true);dashboard.name='Leather-trimmed dashboard'
@@ -306,15 +364,18 @@ export function makeCoastalDrive(root){
   box(body,black,0,seatY+.41,.09,.079,.06,.073,true)
   box(body,leather,0,seatY+.35,-.45,.21,.09,.34,true)
   for(const z of [-.04,-.18]){const cup=new THREE.Mesh(new THREE.TorusGeometry(.042,.009,6,20),chrome);cup.rotation.x=-Math.PI/2;cup.position.set(0,seatY+.327,z);body.add(cup)}
-  const steering=new THREE.Group();steering.position.set(-.35,steerY,.16);steering.rotation.x=-.26;body.add(steering)
+  const steering=new THREE.Group();steering.position.set(-.35,steerY,phantom?.025:.08);steering.rotation.x=-.26;body.add(steering)
+  rodBetween(body,carbon,[-.35,steerY,.33],[-.35,steerY,phantom?.025:.08],.039,'Dashboard-mounted steering column')
   const wheel=new THREE.Mesh(new THREE.TorusGeometry(.19,.026,10,32),carbon);steering.add(wheel);box(steering,rimMat,0,0,0,.34,.035,.035,true)
   placeBadge(steering,badge,design.brand+' steering emblem',0,0,-.022,.105,.105,0,Math.PI)
   const grips=[],feet=[]
   for(const side of [1,-1]){
    const hand=new THREE.Object3D();hand.position.set(side*.19,0,0);steering.add(hand);grips.push(hand)
-   const foot=new THREE.Object3D();foot.position.set(-.35+side*.11,suv?.45:.20,.12);body.add(foot);feet.push(foot)
+   const foot=new THREE.Object3D();foot.position.set(-.35+side*.11,floorY+(suv?.15:.14),.20);body.add(foot);feet.push(foot)
   }
-  const riderAnchor=new THREE.Object3D();riderAnchor.position.set(-.35,anchorY,-.23);body.add(riderAnchor)
+  const riderAnchor=new THREE.Object3D();// The seated GLB places its pelvis about .55 m up and .69 m rearward from the root.
+  // Put that pelvis on the cushion rather than behind the seat back.
+  riderAnchor.position.set(-.325,seatY+.17-.552,-.42+.69/design.scaleZ);body.add(riderAnchor)
   const wheels=[]
   for(const side of [-1,1])for(const front of [-1,1]){
    const pivot=new THREE.Group();pivot.position.set(side*.94,wheelRadius,front*1.42);body.add(pivot)
@@ -325,15 +386,26 @@ export function makeCoastalDrive(root){
    const tread=new THREE.Mesh(new THREE.TorusGeometry(wheelRadius-.028,.023,7,32),tireMat);tread.rotation.y=Math.PI/2;tread.position.x=side*.111;spin.add(tread)
    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.28,16),rimMat);hub.rotation.z=Math.PI/2;spin.add(hub);placeBadge(spin,badge,design.brand+' wheel emblem',side*.145,0,0,.11,.11,0,side*Math.PI/2)
   }
-  if(phantom){ // Extend the sedan without stretching its wheels.
-   body.scale.z=1.23
-   for(const w of wheels)w.pivot.scale.z=1/1.23
-   steering.scale.z=1/1.23
-  }
+  // Slightly enlarged road-legal proportions; the body, cockpit and rider
+  // targets scale together. Wheel/rim diameter and steering hoop stay round.
+  body.scale.set(design.scaleX,1,design.scaleZ)
+  for(const w of wheels)w.pivot.scale.set(1/design.scaleX,1,1/design.scaleZ)
+  steering.scale.set(1/design.scaleX,1,1/design.scaleZ)
+  // Conservative footprint matches the larger body and mirror tips; exclude
+  // animated exhaust flames, whose length is visual and not a collision shape.
+  const halfWidth=1.30*design.scaleX,halfLength=2.28*design.scaleZ
   const lamps=body.children.filter(o=>o.name.startsWith('Brake lamp'));for(const lamp of lamps)lamp.material=rearOff.clone()
-  return Object.assign(car,{rig,body,steering,grips,feet,riderAnchor,wheels,lamps,flames,index,label:design.label, wheelRadius,halfWidth:1.10,halfLength:phantom?2.80:2.28})
+  Object.assign(car,{rig,body,steering,grips,feet,riderAnchor,wheels,lamps,flames,index,label:design.label, wheelRadius,halfWidth,halfLength,coachwork,canopy})
+  if(open)return finishBMW(car)
+  if(suv)return finishGWagon(car,exteriorChildren)
+  if(wedge)return finishAventador(car,exteriorChildren)
+  if(type==='coupe')return finishAudi(car,exteriorChildren)
+  if(phantom)return finishPhantom(car,exteriorChildren)
+  return car
  })
- function update(){
+ const guardrails=makeGuardrails(group,roadHeight)
+ const contactFx=makeCarContactFx(group,cars,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
+ function update(time){
   for(const car of cars){car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
    const front=roadHeight(car.x+Math.sin(car.heading)*1.35,car.z+Math.cos(car.heading)*1.35),back=roadHeight(car.x-Math.sin(car.heading)*1.35,car.z-Math.cos(car.heading)*1.35)
    car.body.rotation.x=-Math.atan2(front-back,2.7);car.body.rotation.z=car.steer*Math.min(.028,Math.abs(car.speed)*.002)
@@ -344,7 +416,21 @@ export function makeCoastalDrive(root){
    }
    for(const lamp of car.lamps){lamp.material.emissive.setHex(car.braking?0xff2134:0x450008);lamp.material.emissiveIntensity=car.braking?1.8:.30}
   }
+  // The FX layer deduplicates contact event IDs; actual elapsed seconds also
+  // prevent double emission when the renderer revisits the pose in one frame.
+  contactFx.update(time)
  }
  update()
- return {group,cars,update}
+ // High-detail vehicle meshes are unnecessary when several city blocks
+ // away. Keep every nearby/occupied car fully detailed and use hysteresis
+ // so a moving camera never flickers at the edge of the visibility range.
+ function updateVisibility(camera,active=null,quality='auto'){
+  const far=quality==='low'?110:170,near=far-15
+  for(const car of cars){
+   const dx=car.x-camera.x,dz=car.z-camera.z,dy=car.rig.position.y-camera.y
+   const distance=dx*dx+dy*dy+dz*dz
+   car.rig.visible=car===active||distance<(car.rig.visible?far*far:near*near)
+  }
+ }
+ return {group,cars,update,guardrails,updateVisibility}
 }

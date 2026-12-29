@@ -1,0 +1,6 @@
+# Classic portfolio hero refresh
+The Projects, Roadmap and Contact pages use the existing source character and warm champagne/emerald palette. All three hero images appear before copy on a small screen, and longer copy is hidden on mobile; desktop retains the description and side-by-side composition. The Roadmap and Contact share `EditorialHero` and keep all original milestone/form controls.
+
+Original user-approved homepage photo was used as the visual identity reference for two built-in image generation requests. The resulting transparent cutouts were optimized into project-local WebP assets, preserving alpha. Roadmap prompt: same young developer in cream knit, jeans and glasses, thoughtfully writing in a notebook with a few wooden milestone models on the table, orange lounge chair, studio light, transparent background. Contact prompt: same developer in cream knit and jeans, taking a phone call beside an open laptop and small plant, rust-orange chair, transparent background, editorial light. No text overlay or fake interface was requested.
+
+Test: `node scripts/test-classic-heroes.mjs`. Interactive browser review: 390×844 and 1440×900 classic page viewports; image order, mobile description visibility, desktop descriptions and CTA scroll targets.

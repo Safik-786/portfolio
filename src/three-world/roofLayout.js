@@ -1,4 +1,5 @@
 import {rooms,corridor} from './worldData.js'
+export const METRO_ROOF_CONNECTOR={x0:-32.60,x1:-27,z0:8,z1:24}
 export const ROOF_RECTS=[...rooms,corridor].map(({position:[x,z],size:[w,d]})=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2}))
 export const HELIPAD={x:32,z:16,radius:6.45}
 const inside=(x,z)=>ROOF_RECTS.some(r=>x>=r.x0-1e-6&&x<=r.x1+1e-6&&z>=r.z0-1e-6&&z<=r.z1+1e-6)
@@ -12,6 +13,8 @@ export function canWalkRoof(x,z,r=.25){
 const xs=[...new Set(ROOF_RECTS.flatMap(r=>[r.x0,r.x1]))].sort((a,b)=>a-b),zs=[...new Set(ROOF_RECTS.flatMap(r=>[r.z0,r.z1]))].sort((a,b)=>a-b)
 const segments=[]
 function edge(ax,az,bx,bz){
+ // This west opening meets the elevated station platform at the same grade.
+ if(ax===METRO_ROOF_CONNECTOR.x0&&bx===METRO_ROOF_CONNECTOR.x0&&az>=8&&bz<=24)return
  // Leave only the cabin threshold unrailed; the landing doors guard it.
  if(az===36&&bz===36&&ax<2.42&&bx>-2.42){
   if(ax<-2.42)segments.push([ax,az,-2.42,bz]);if(bx>2.42)segments.push([2.42,az,bx,bz]);return

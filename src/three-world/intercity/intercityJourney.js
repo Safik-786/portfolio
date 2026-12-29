@@ -1,0 +1,66 @@
+import {REGIONAL_RAIL_LENGTH,regionalRailwayTrip,regionalRailwayAt} from '../regional/regionalRailwayRoute.js'
+import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR} from './intercityTrainLayout.js'
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+export function extendedRailPose(distance,track,direction=1){
+ const d=clamp(distance,0,REGIONAL_RAIL_LENGTH),p=regionalRailwayAt(d,track,direction)
+ // Author a straight terminal throat over the first/last 75m; ease back
+ // to the real mapped alignment through the following 145m.
+ const edge=Math.min(d,REGIONAL_RAIL_LENGTH-d),endpoint=d<REGIONAL_RAIL_LENGTH/2?0:REGIONAL_RAIL_LENGTH
+ if(edge<220){const e=regionalRailwayAt(endpoint,track,direction),t=clamp((edge-75)/145,0,1),blend=t*t*(3-2*t),along=d-endpoint
+  const ex=e.x+e.tx*direction*along,ez=e.z+e.tz*direction*along;p.x=ex*(1-blend)+p.x*blend;p.z=ez*(1-blend)+p.z*blend
+  if(edge<=75){p.heading=e.heading;p.tx=e.tx;p.tz=e.tz;p.nx=e.nx;p.nz=e.nz}
+ }
+ // Fan out from the 6m open corridor to 12m platform centres at termini.
+ const f=clamp(1-(Math.min(d,REGIONAL_RAIL_LENGTH-d)-75)/145,0,1),extra=(track-1)*6*f*f*(3-2*f)
+ return {...p,distance,x:p.x+p.nx*extra+(distance-d)*p.tx*direction,z:p.z+p.nz*extra+(distance-d)*p.tz*direction}
+}
+export function createIntercityJourney(type,origin='PURI',destination='BBS'){
+ const spec=TRAIN_TYPES[type];if(!spec)throw Error('Invalid train')
+ const trip=regionalRailwayTrip(origin,destination,{service:type==='vande'?'express':'local'})
+ // Game travel intentionally compresses distance-time while rail geometry
+ // retains true geographical scale. Physical traction audio uses speed/scale.
+ const scale=type==='vande'?10:9,peak=spec.speed*scale,accel=type==='vande'?42:65,brake=type==='vande'?55:70
+ let stopIndex=0,elapsed=0
+ const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',local:{x:-1.16,z:-8.2},furniture:null,finished:false,departureRequested:false}
+ const seats=trainFurniture(type)
+ function start(){if(state.phase==='boarding'){state.departureRequested=true;state.dwell=Math.min(state.dwell,1.2);return true}return false}
+ function update(dt){
+  dt=clamp(dt,0,.15);elapsed+=dt
+  if(state.phase==='boarding'){
+   state.dwell=Math.max(0,state.dwell-dt);if(state.dwell===0)state.phase='closing'
+  }else if(state.phase==='closing'){
+   state.doors=Math.max(0,state.doors-dt/.9);if(state.doors===0){state.phase='moving';state.station=null;stopIndex++}
+  }else if(state.phase==='moving'){
+   const target=trip.stops[stopIndex],remaining=Math.max(0,Math.abs(target.distance-state.distance)),old=state.speed
+   const vmax=Math.min(peak,Math.sqrt(2*brake*remaining))
+   state.speed=old<vmax?Math.min(vmax,old+accel*dt):Math.max(vmax,old-brake*dt)
+   const ds=(old+state.speed)*.5*dt
+   if(remaining<=ds+.03){state.distance=target.distance;state.speed=0;state.station=target;state.stationStops++;state.arrivalSerial++;state.phase='opening'}
+   else state.distance+=trip.direction*ds
+  }else if(state.phase==='opening'){
+   state.doors=Math.min(1,state.doors+dt/.9)
+   if(state.doors===1){state.finished=stopIndex===trip.stops.length-1;state.phase=state.finished?'arrived':'dwell';state.dwell=state.finished?Infinity:5}
+  }else if(state.phase==='dwell'){
+   state.dwell=Math.max(0,state.dwell-dt);if(state.dwell===0)state.phase='closing'
+  }
+  state.physicalSpeed=state.speed/scale;return state
+ }
+ function move(dx,dz){
+  if(state.furniture)return false
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05))
+  for(let i=0;i<n;i++){const p=state.local,x=p.x+dx/n,z=p.z+dz/n,opts={doors:state.doors>=.999,side:-1};if(trainWalkable(type,x,z,.24,opts)){p.x=x;p.z=z}else if(trainWalkable(type,x,p.z,.24,opts))p.x=x;else if(trainWalkable(type,p.x,z,.24,opts))p.z=z}
+  return true
+ }
+ function nearFurniture(){return state.furniture??seats.find(s=>Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)<.65)??null}
+ function choose(kind='seat'){
+  if(state.furniture){state.local={...state.furniture.approach};state.furniture=null;return true}
+  const p=seats.find(s=>s.kind===kind&&Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)<.65)
+  if(!p)return false;state.furniture=p;state.local={x:p.x,z:p.z};return true
+ }
+ function position(){
+  const car=trainCarAt(state.local.z),relative=state.local.z-INTERCITY_CAR_OFFSETS[car],p=extendedRailPose(state.distance+trip.direction*INTERCITY_CAR_OFFSETS[car],trip.trackIndex,trip.direction)
+  return {x:p.x+Math.cos(p.heading)*state.local.x+Math.sin(p.heading)*relative,z:p.z-Math.sin(p.heading)*state.local.x+Math.cos(p.heading)*relative,y:INTERCITY_FLOOR+(state.furniture?.level??0),heading:p.heading+(state.furniture?.heading??0)}
+ }
+ const canExit=()=>state.station!==null&&state.speed===0&&state.doors>=.999&&!state.furniture&&trainDoorAt(state.local.z,.24)&&state.local.x<-1.1
+ return {state,update,start,move,nearFurniture,choose,position,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
+}

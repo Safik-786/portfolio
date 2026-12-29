@@ -1,5 +1,10 @@
 import * as THREE from 'three'
 import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from './roadLayout.js'
+import {METRO_STATIONS,metroReserved} from './metroLayout.js'
+import {fuelStopReserved} from './fuelStationLayout.js'
+import {districtReserved,templeSkylineHeight} from './districtLayout.js'
+import {metroAccessContains} from './metroAccess.js'
+import {tourismReserved} from './tourismLayout.js'
 
 // A resort landscape built for the moving lift's elevated perspective.
 // The land, buildings, foliage and ocean are geometry; the sky and sand
@@ -22,6 +27,18 @@ export function sampledCoastalHeight(x,z){
  const a=heightAt(x0,z0),b=heightAt(x0,z0+dz),c=heightAt(x0+dx,z0+dz),d=heightAt(x0+dx,z0)
  return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
 }
+// Exact sampling on the expanded far terrain for station streets, support
+// columns and the airport approach; never clamp distant players to the
+// nearest edge of the original detailed beach surface.
+const farTerrainY=(x,z)=>heightAt(x,z)-THREE.MathUtils.lerp(.75,.04,smooth(0,40,Math.max(Math.abs(x)-700,-817-z)))
+export function worldGroundHeight(x,z){
+ if(x>=-700&&x<=700&&z>=-817&&z<=183)return sampledCoastalHeight(x,z)
+ const dx=2640/132,dz=1510/76,gx=THREE.MathUtils.clamp((x+1320)/dx,0,132),gz=THREE.MathUtils.clamp((z+1345)/dz,0,76)
+ const ix=Math.min(131,Math.floor(gx)),iz=Math.min(75,Math.floor(gz)),fx=gx-ix,fz=gz-iz
+ const x0=-1320+ix*dx,z0=-1345+iz*dz,a=farTerrainY(x0,z0),b=farTerrainY(x0,z0+dz),c=farTerrainY(x0+dx,z0+dz),d=farTerrainY(x0+dx,z0)
+ return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
+}
+const transportReserved=(x,z,margin=0)=>tourismReserved(x,z,margin)||metroAccessContains(x,z,margin)||fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
 export function makeCoastalLandscape(root,vegetation=null){
  const coastalObstacles=[],coastalSurfaces=[]
  // Explicit compact collision volumes for furnishings and tree trunks,
@@ -267,7 +284,7 @@ export function makeCoastalLandscape(root,vegetation=null){
   for(const sx of [-1,1])sunLounger(g,sx*1.23,.20)
  }
  // Licensed textured palm meshes, shared and batched by vegetation manager.
- function palm(x,z,h,seed){if(roadReserved(x,z,1.4)||z>33&&z<dockStart+1&&Math.abs(x-boardwalkX(z,dockStart))<2.2)return;vegetation?.add(root,'palm',x,heightAt(x,z),z,h,seed*1.71,true);obstacle(x,z,.50,.50)}
+ function palm(x,z,h,seed){if(tourismReserved(x,z,1.5)||metroAccessContains(x,z,.6)||roadReserved(x,z,1.4)||z>33&&z<dockStart+1&&Math.abs(x-boardwalkX(z,dockStart))<2.2)return;vegetation?.add(root,'palm',x,heightAt(x,z),z,h,seed*1.71,true);obstacle(x,z,.50,.50)}
  const clusters=[[-40,50],[-22,65],[25,48],[47,61],[-62,63],[70,66],[-10,45],[10,69],[-87,66],[84,54],[-108,62],[108,62],[-141,68],[141,68],[-182,72],[182,72],[-216,68],[216,68]]
  for(let i=0;i<clusters.length;i++){
   const [x,z]=clusters[i]
@@ -328,7 +345,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  // coastal district: a few taller landmarks, mid-rise blocks, villas,
  // tiered roof gardens and a tree-lined boulevard. West/east skyline
  // remains distinct from the open sea to the north.
- const asphalt=mat(0x606a6b,{roughness:.96}),paving=mat(0xd1cbbd,{roughness:.9}),lawn=mat(0x92a47f)
+ const paving=mat(0xd1cbbd,{roughness:.9})
  const facade=[mat(0xd9d9ce),mat(0xc5c8c1),mat(0xe0d4c1),mat(0xa9b1ad)]
  const facadeGlass=[mat(0x456b78,{roughness:.23,metalness:.24,envMapIntensity:1.3}),mat(0x547b7d,{roughness:.19,metalness:.32,envMapIntensity:1.4}),mat(0x677f8b,{roughness:.22,metalness:.26})]
  const metalFrame=mat(0x5a6668,{metalness:.48,roughness:.42})
@@ -338,29 +355,27 @@ export function makeCoastalLandscape(root,vegetation=null){
  // All modern buildings and roads belong to the inland city, well behind
  // the wooden resort and coastal vegetation.
  const cityRoot=new THREE.Group();cityRoot.name='Inland city district';cityRoot.position.z=-84;root.add(cityRoot)
- function cityPedestal(x,z,w,d){
-  box(cityRoot,paving,x,cityY-.16,z,w,.32,d)
+ // Ground each plinth on the lowest nearby terrain sample and keep its
+ // footprint inside its building lot instead of a district-wide slab.
+ function foundationBottom(x,z,w,d,top){
+  let bottom=top-.32
+  for(let ix=0;ix<=4;ix++)for(let iz=0;iz<=4;iz++)bottom=Math.min(bottom,worldGroundHeight(x+(ix/4-.5)*w,z+(iz/4-.5)*d)-.08)
+  return bottom
  }
- for(const side of [-1,1]){
-  const x=side*116
-  box(cityRoot,lawn,x,cityY-.29,-16,130,.45,102)
-  box(cityRoot,asphalt,x,cityY+.035,1.6,126,.10,8.6)
-  box(cityRoot,paving,x,cityY+.10,8,126,.15,3.3)
-  box(cityRoot,paving,x,cityY+.10,-4.8,126,.15,3.3)
-  for(const offset of [-35,8,40]){
-   box(cityRoot,asphalt,x+offset,cityY+.036,-16,7.2,.10,85)
-   box(cityRoot,paving,x+offset-5,cityY+.09,-16,2.6,.14,85)
-   box(cityRoot,paving,x+offset+5,cityY+.09,-16,2.6,.14,85)
-  }
-  for(let k=0;k<18;k++){
-   const xx=x-58+k*6.8
-   box(cityRoot,cream,xx,cityY+.097,1.6,2.1,.012,.10)
-   if(k%2===0){
-    vegetation?.add(cityRoot,'street',xx,cityY,9.4,4.9+(k%3)*.32,k*.72,true)
-   }
-  }
+ function cityPedestal(x,z,w,d,top=cityY){
+  const bottom=foundationBottom(x,z-84,w,d,top)
+  box(cityRoot,paving,x,(top+bottom)/2,z,w,top-bottom,d)
+ }
+ // The drivable network is rendered exclusively by makeCoastalDrive.
+ // Former skyline-only roads and lawns were fixed-height slabs: they cut
+ // through live vehicles where they crossed the terrain-following road.
+ // Keep the street trees, grounded and clear of the real road reservation.
+ for(const side of [-1,1])for(let k=0;k<18;k+=2){
+  const x=side*116-58+k*6.8,z=9.4
+  if(!roadReserved(x,z-84,3))vegetation?.add(cityRoot,'street',x,sampledCoastalHeight(x,z-84),z,4.9+(k%3)*.32,k*.72,true)
  }
  function modernBuilding(x,z,w,d,h,i){
+  h=templeSkylineHeight(x,z-84,h)
   const group=new THREE.Group();group.name='Coastal skyline building '+i;group.position.set(x,cityY,z);cityRoot.add(group)
   const shell=facade[i%facade.length],glazing=facadeGlass[i%3],floors=Math.max(3,Math.floor(h/3.15)),fh=h/floors
   cityPedestal(x,z,w+4,d+4)
@@ -417,13 +432,13 @@ export function makeCoastalLandscape(root,vegetation=null){
   [70,-45,16,14,29],[100,-46,15,18,49],[131,-46,18,17,76],[163,-43,15,15,45],
   [72,22,12,12,18],[112,21,14,13,28],[146,22,12,14,22],
  ]
- blocks.forEach((b,i)=>{if(!roadReserved(b[0],b[1]-84,Math.hypot(b[2],b[3])*.55+2))modernBuilding(...b,i)})
+ blocks.forEach((b,i)=>{if(!roadReserved(b[0],b[1]-84,Math.hypot(b[2]+4,b[3]+4)*.5+.75)&&!transportReserved(b[0],b[1]-84,Math.hypot(b[2]+4,b[3]+4)*.5))modernBuilding(...b,i)})
  // Low-rise contemporary houses with roof terraces, timber privacy screens
  // and landscaped courtyards transition the city toward the beachfront.
  function smallHouse(x,z,rot,i){
   const g=new THREE.Group();g.position.set(x,Math.max(cityY,heightAt(x,z-84)),z);g.rotation.y=rot;cityRoot.add(g)
   const w=6.8,d=5.25,h=i%3===0?5.75:3.25
-  cityPedestal(x,z,w+2.8,d+2.4)
+  cityPedestal(x,z,w+2.8,d+2.4,g.position.y)
   box(g,facade[i%4],0,h/2,0,w,h,d)
   box(g,facadeGlass[i%3],-w*.20,1.45,d/2+.06,w*.46,2.25,.11)
   box(g,timber,w*.28,1.32,d/2+.075,w*.25,2.42,.12)
@@ -437,7 +452,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  for(const side of [-1,1])for(let i=0;i<8;i++){
   const x=side*(59+i*13.1),z=36+(i%2)*5.5
   if(blocks.some(b=>Math.abs(x-b[0])<b[2]/2+5&&Math.abs(z-b[1])<b[3]/2+5))continue
-  if(!roadReserved(x,z-84,7))smallHouse(x,z,side*(i%3-1)*.11,i+(side===1?8:0))
+  if(!roadReserved(x,z-84,7)&&!transportReserved(x,z-84,7))smallHouse(x,z,side*(i%3-1)*.11,i+(side===1?8:0))
  }
 
  // Mid-distance and far skyline fill the lateral view past the existing
@@ -450,11 +465,13 @@ export function makeCoastalLandscape(root,vegetation=null){
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const skylineFootprints=[]
  function skylineBlock(x,z,w,d,h,i){
-  if(roadReserved(x,z,Math.hypot(w,d)*.55+2))return
-  const y=heightAt(x,z)+.12,shell=distanceFacades[i%4],glass=distanceGlazing[i%3]
+  h=templeSkylineHeight(x,z,h)
+  if(roadReserved(x,z,Math.hypot(w+5,d+5)*.5+.75)||transportReserved(x,z,Math.hypot(w+5,d+5)*.5))return
+  const y=worldGroundHeight(x,z)+.12,shell=distanceFacades[i%4],glass=distanceGlazing[i%3]
   const g=new THREE.Group();g.name='Distant district building '+i;g.position.set(x,y,z);distantBuildings.add(g)
   skylineFootprints.push({x,z,w,d,h})
-  box(g,paving,0,-.16,0,w+5,.54,d+5)
+  const bottom=foundationBottom(x,z,w+5,d+5,y+.11)-y
+  box(g,paving,0,(.11+bottom)/2,0,w+5,.11-bottom,d+5)
   box(g,shell,0,h*.5,0,w,h,d)
   const bands=Math.min(12,Math.max(3,Math.floor(h/6)))
   // Continuous horizontal glazing strips, recessed behind limestone caps.
@@ -493,19 +510,20 @@ export function makeCoastalLandscape(root,vegetation=null){
    skylineBlock(x,z,14+random()*11,16+random()*13,h,skylineIndex++)
   }
  }
- // Broad linear roads between districts provide visible depth and an
- // urban ground plane, rather than a floating patch of isolated towers.
- for(const side of [-1,1]){
-  for(let col=0;col<12;col++){
-   const x=side*(231+col*46)
-   box(root,asphalt,x,1.32,-174,7.5,.10,338)
-  }
-  for(let row=0;row<6;row++){
-   const z=-49.5-row*49
-   box(root,asphalt,side*493,1.32,z,614,.10,7.4)
-  }
+ // Extend the inhabited skyline well beyond the original driving loop.
+ // Reserved station/district parcels remain clear for their designed buildings.
+ for(const side of [-1,1])for(let col=0;col<4;col++)for(let row=0;row<15;row++){
+  const x=side*(825+col*61+(random()-.5)*14),z=-75-row*76+(random()-.5)*15
+  const w=20+random()*16,d=16+random()*17,h=12+random()*52
+  skylineBlock(x,z,w,d,h,skylineIndex++)
  }
- // Instance-batched roads and simple architecture keep the distant
+ for(let col=0;col<16;col++)for(let row=0;row<3;row++){
+  const x=-660+col*87+(random()-.5)*16,z=-910-row*83+(random()-.5)*14
+  skylineBlock(x,z,21+random()*15,19+random()*14,14+random()*44,skylineIndex++)
+ }
+ // No duplicate elevated skyline road mesh. The real city grid supplies
+ // the continuous avenues, markings and sidewalks at the driving height.
+ // Instance-batched architecture keeps the distant
  // expansion inexpensive without overloading the original scenery.
  // Batch identical architectural solids by material. The villas and
  // boardwalk keep their detail without hundreds of individual draw calls.
