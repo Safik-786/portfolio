@@ -49,8 +49,28 @@ export function makeIntercityTrain(type='blue'){
    }
   }
  }
+ function pantograph(g,z=0){
+  box(g,'black',0,3.93,z,1.70,.15,2.88,true,'Electric roof equipment enclosure')
+  for(const side of [-1,1]){const x=side*.42;for(const [zz,yy,rot] of [[z-.52,4.52,-.70],[z+.52,4.52,.70]]){const rod=box(g,'steel',x,yy,zz,.055,1.32,.06,false,'Pantograph lower linkage');rod.rotation.x=rot}
+   for(const [zz,yy,rot] of [[z-.33,5.07,.58],[z+.33,5.07,-.58]]){const rod=box(g,'steel',x,yy,zz,.055,.95,.06,false,'Pantograph upper linkage');rod.rotation.x=rot}}
+  box(g,'steel',0,5.53,z,1.45,.06,.19,false,'Overhead contact strip')
+ }
  for(let i=0;i<5;i++){
   const body=new THREE.Group();body.name=spec.name+' · Coach '+(i+1);body.position.z=INTERCITY_CAR_OFFSETS[i];root.add(body);cars.push(body)
+  if(classic&&i===4){
+   body.name='Blue electric locomotive'
+   box(body,'body',0,2.08,0,3.12,2.87,19.8,true,'Electric locomotive body')
+   box(body,'accent',0,2.03,0,3.18,.32,19.85,true,'Ivory locomotive waist stripe')
+   box(body,'roof',0,3.62,0,3.15,.28,19.72,true,'Rounded locomotive roof')
+   box(body,'black',0,.65,0,2.9,.41,19.4,true,'Locomotive steel frame')
+   for(const side of [-1,1]){
+    for(let z=-5.7;z<5.8;z+=.58)box(body,'black',side*1.575,2.71,z,.06,.83,.39,true,'Locomotive ventilation grille')
+    for(const z of [-6.8,6.8])box(body,'glass',side*1.59,2.67,z,.07,1.0,1.3,true,'Driver side window')
+    for(const zz of [-6.7,6.7])for(const k of [-1,0,1]){const o=new THREE.Mesh(wheel,m.steel);o.rotation.z=Math.PI/2;o.scale.set(.42,.18,.42);o.position.set(side*.838,.42,zz+k*.72);body.add(o)}
+   }
+   for(const end of [-1,1]){box(body,'black',0,2.85,end*9.94,2.35,1.06,.10,true,'Locomotive panoramic cab glazing');for(const x of [-.92,.92])box(body,'lamp',x,1.43,end*10,.33,.27,.08,true,'Locomotive headlamp')}
+   pantograph(body,0);batch(body);continue
+  }
   box(body,'floor',0,INTERCITY_FLOOR-.075,0,3.04,.15,19.92,false,'Solid accessible floor')
   box(body,'black',0,.64,0,2.95,.36,19.5,true,'Rail underframe')
   box(body,'roof',0,3.67,0,3.12,.27,19.86,true,'Rounded coach roof')
@@ -61,7 +81,7 @@ export function makeIntercityTrain(type='blue'){
   }
   for(const side of [-1,1]){
    const end=side*9.92
-   if(i===0&&side<0||i===4&&side>0){
+   if(i===0&&side<0||i===4&&side>0||classic&&i===3&&side>0){
     // Distinct front/rear express nose or blue conventional end face with
     // open cab glazing, not an opaque box placed across the passenger aisle.
     box(body,classic?'body':'accent',0,2.06,end,3.08,2.4,.12,true,'Train end bulkhead')
@@ -83,7 +103,7 @@ export function makeIntercityTrain(type='blue'){
     box(body,'steel',0,INTERCITY_FLOOR-.03,end,1.24,.075,.36,false,'Inter-coach bridge plate')
    }
   }
-  seats(body,i);batch(body)
+  if(!classic&&i===2)pantograph(body,0);seats(body,i);batch(body)
  }
  function setDoors(amount,side=1){for(const d of allDoors)d.panel.position.z=d.base+(d.side===side?d.dir*.85*amount:0)}
  setDoors(0)

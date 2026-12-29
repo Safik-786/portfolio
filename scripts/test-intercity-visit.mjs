@@ -24,7 +24,7 @@ function walkTo(x,z){
  }
  assert.fail('Bhubaneswar walking path blocked: '+JSON.stringify(ride.foot)+' to '+x+','+z)
 }
-walkTo(ride.foot.x,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(-8.2,-51);walkTo(-8.2,-47.4)
+walkTo(ride.foot.x,-65);walkTo(31,-65);walkTo(31,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(31,-49);walkTo(-8.2,-49);walkTo(-8.2,-47.4)
 assert(ride.status().intercityCanReturn,'return train reachable via grade-separated bridge')
 assert(ride.boardReturn());assert.equal(ride.journey.state.trip.direction,-1);ride.start()
 for(let i=0;i<2000&&!ride.journey.state.finished;i++)ride.journey.update(.15)

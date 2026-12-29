@@ -71,8 +71,8 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   }
   render();return getPosition()
  }
- function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+47.4)<1.3&&INTERCITY_CAR_OFFSETS.some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x-(c+d))<1.5))}
- function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-1.16,z:door};foot=null;exitRequested=false;render();return true}
+ function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+47.4)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
+ function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-1.16,z:door};foot=null;exitRequested=false;render();return true}
  function passengerCamera(orbit,pitch){
   if(foot)return null
   const s=journey.state,car= trainCarAt(s.local.z),o=train.cars[car],z=s.local.z-INTERCITY_CAR_OFFSETS[car],sleep=s.furniture?.kind==='sleep'

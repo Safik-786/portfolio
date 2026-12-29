@@ -17,5 +17,5 @@ function accessible(start,end,sp=1.2){
 }
 const start=[player.x,player.z],ticket=world(15,-25.9)
 assert(accessible(start,ticket),'street to ticket counter')
-for(const [i,z] of [-42.5,-54.5,-66.5,-75].entries())assert(accessible(ticket,world(-8.2,z)),'ticket counter → usable platform '+(i+1))
+for(const [i,z] of [-42.5,-54.5,-66.5,-77].entries())assert(accessible(ticket,world(-8.2,z)),'ticket counter → usable platform '+(i+1))
 t.release();console.log('Real station walkable route from street entrance to ticket desk and every platform PASS')

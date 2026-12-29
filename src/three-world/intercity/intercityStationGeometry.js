@@ -1,3 +1,4 @@
+import {makeBallastTexture} from './ballastTexture.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,intercityYardHeight} from './intercityStationLayout.js'
@@ -7,7 +8,7 @@ const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughn
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[]
- const mat=n=>{if(!mats.has(n))mats.set(n,material(n));return mats.get(n)}
+ const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0){
   const key=geo.uuid+n;if(!batches.has(key))batches.set(key,{geo,n,mat:mat(n),items:[]})
   const o=new THREE.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);o.updateMatrix();batches.get(key).items.push(o.matrix.clone())

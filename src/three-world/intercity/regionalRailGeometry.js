@@ -1,9 +1,10 @@
+import {makeBallastTexture} from './ballastTexture.js'
 import * as THREE from 'three'
 import {REGIONAL_RAIL_TILE_COUNT,REGIONAL_RAIL_LENGTH,regionalRailwayTileRange,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles,regionalRailwayAt,REGIONAL_RAIL_STATIONS} from '../regional/regionalRailwayRoute.js'
 import {extendedRailPose} from './intercityJourney.js'
 const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
 const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445}
-function makeMaterials(){return Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]))}
+function makeMaterials(){const m=Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]));const texture=makeBallastTexture();if(texture){m.ballast.map=texture;m.ballast.color.set(0xffffff)}return m}
 const point=(d,t,off,y,origin)=>{const p=extendedRailPose(d,t);return new THREE.Vector3(p.x+p.nx*off-origin.x,y,p.z+p.nz*off-origin.z)}
 export function makeRailwayTile(index,materials=makeMaterials()){
  const {start,end}=regionalRailwayTileRange(index),origin=regionalRailwayAt(start),root=new THREE.Group();root.name='Three track intercity corridor tile '+index;root.userData={index,origin:{x:origin.x,z:origin.z}}
@@ -15,9 +16,9 @@ export function makeRailwayTile(index,materials=makeMaterials()){
   batches.get(k).list.push(new THREE.Matrix4().compose(pos,quaternion,scale))
  }
  function strip(name,track,left,right,y0,y1=null,step=4){
-  const n=Math.ceil((b-a)/step),vertices=[],indices=[]
-  for(let i=0;i<=n;i++){const d=a+(b-a)*i/n;for(const [offset,y] of [[left,y0],[right,y1??y0]])vertices.push(...point(d,track,offset,y,origin).toArray());if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,materials[name]);mesh.name=name;root.add(mesh)
+  const n=Math.ceil((b-a)/step),vertices=[],indices=[],uv=[]
+  for(let i=0;i<=n;i++){const d=a+(b-a)*i/n;for(const [offset,y] of [[left,y0],[right,y1??y0]]){vertices.push(...point(d,track,offset,y,origin).toArray());uv.push(offset/1.8,d/1.8)}if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,materials[name]);mesh.name=name;root.add(mesh)
  }
  function line(name,track,offset,y,w,h){
   for(let d=a;d<b;d+=4){const u=point(d,track,offset,y,origin),v=point(Math.min(b,d+4),track,offset,y,origin),dir=v.clone().sub(u);append(name,box,u.clone().addScaledVector(dir,.5),new THREE.Vector3(w,h,dir.length()+.035),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().normalize()))}
@@ -61,8 +62,12 @@ export function createRegionalRailStreamer(scene){
   origin=regionalRailwayFloatingOrigin(distance)
   const wanted=desiredRegionalRailwayTiles(distance,{ahead:5,behind:2,direction})
   for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.traverse(o=>o.geometry?.dispose());tiles.delete(i)}
-  for(const i of wanted)if(!tiles.has(i)){const t=makeRailwayTile(i,mats);group.add(t);tiles.set(i,t)}
+  // Build the current and nearest tile first, then prefetch only one
+  // additional tile per frame. This bounds main-thread geometry spikes
+  // when the express crosses a 512m streaming boundary on mobile.
+  const current=Math.min(REGIONAL_RAIL_TILE_COUNT-1,Math.floor(distance/512)),missing=wanted.filter(i=>!tiles.has(i)).sort((a,b)=>Math.abs(a-current)-Math.abs(b-current));const limit=tiles.size===0?Math.min(3,missing.length):1
+  for(const i of missing.slice(0,limit)){const t=makeRailwayTile(i,mats);group.add(t);tiles.set(i,t)}
   for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z)}
   return origin
- },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>o.geometry?.dispose());for(const m of Object.values(mats))m.dispose();tiles.clear()}}
+ },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>o.geometry?.dispose());for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
 }

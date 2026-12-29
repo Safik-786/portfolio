@@ -8,8 +8,8 @@ const yard=makeIntercityRailYard(),root=yard.root;root.updateMatrixWorld(true)
 assert.equal(yard.platforms.length,4);assert.equal(yard.tracks.length,3)
 for(let i=0;i<4;i++){
  const p=INTERCITY_PLATFORMS[i]
- assert(root.getObjectByName('PLATFORM '+p.number));assert(intercityYardWalkable(0,p.z))
- const ray=new THREE.Raycaster(new THREE.Vector3(0,p.height+.05,p.z),new THREE.Vector3(0,-1,0),0,.2)
+ assert(root.getObjectByName('PLATFORM '+p.number));assert(intercityYardWalkable(1.2,p.z-1.3))
+ const ray=new THREE.Raycaster(new THREE.Vector3(1.2,p.height+.05,p.z-1.3),new THREE.Vector3(0,-1,0),0,.2)
  assert(ray.intersectObject(root,true).some(h=>Math.abs(h.point.y-p.height)<.02),'solid platform floor')
  for(let x=31.6;x<=45.9;x+=.1)assert(intercityYardWalkable(x,p.z),'connected stair to platform '+p.number)
 }
@@ -24,8 +24,8 @@ for(const t of INTERCITY_TRACKS){
 }
 for(const type of ['blue','vande']){
  const train=makeIntercityTrain(type);train.root.updateMatrixWorld(true)
- assert.equal(train.cars.length,5);assert.equal(train.doors.length,40)
- for(let z=-48.5;z<48.5;z+=.2)assert(trainWalkable(type,0,z),'continuous carriage aisle')
+ assert.equal(train.cars.length,5);assert.equal(train.doors.length,type==='blue'?32:40)
+ for(let z=-48.5;z<(type==='blue'?29:48.5);z+=.2)assert(trainWalkable(type,0,z),'continuous carriage aisle')
  const furniture=trainFurniture(type)
  assert(furniture.filter(v=>v.kind==='seat').length>=40)
  for(const f of furniture)assert(trainWalkable(type,f.approach.x,f.approach.z),'real seat/berth approach')
