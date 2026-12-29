@@ -30,12 +30,13 @@ for(const [index,car] of train.cars.entries()){
 }
 assert.ok(track.instances>4000&&track.instances<20000,'mobile batched rail network')
 assert.ok(track.layer.children.every(o=>o.isInstancedMesh&&o.boundingSphere),'guideway frustum-cullable instancing')
-assert.equal(METRO_PIER_SPACING,44)
+assert.equal(METRO_PIER_SPACING,176)
 const supports=[...new Set(track.pierFootprints.map(p=>p.d))].sort((a,b)=>a-b)
-assert(supports.length<110,'fewer wider-spaced supports')
+assert.equal(supports.length,Math.round(METRO_LENGTH/METRO_PIER_SPACING),'one support location per roughly four former spans')
 assert(track.layer.children.some(o=>o.name==='Rounded thick elevated concrete pier'&&o.geometry.type==='CylinderGeometry'))
 const gaps=supports.slice(1).map((d,i)=>d-supports[i]);gaps.push(METRO_LENGTH-supports.at(-1)+supports[0])
-assert(Math.max(...gaps)<=65,'no excessive unsupported virtual guideway spans: '+Math.max(...gaps))
+assert(Math.min(...gaps)>=140,'no clustered viaduct supports: '+Math.min(...gaps))
+assert(Math.max(...gaps)<=210,'no oversized gap in evenly distributed virtual viaduct: '+Math.max(...gaps))
 for(const p of [...track.pierFootprints,...stations.flatMap(s=>s.groundFootprints)]){
  assert.ok(roadClearance(p.x,p.z)+p.r<-.05,'grounded pier foundation must not obstruct drivable street/sidewalk')
  assert.ok(metro.groundContains(p.x,p.z,0),'indexed ground pillar collision')

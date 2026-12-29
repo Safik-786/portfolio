@@ -8,7 +8,8 @@ export const METRO_TRAIN_HALF_WIDTH=1.48
 export const METRO_TRAIN_FLOOR=.95
 export const METRO_CARRIAGE_LENGTH=16
 export const METRO_COACH_LENGTH_SCALE=METRO_CARRIAGE_LENGTH/13
-export const METRO_PIER_SPACING=44
+// Keep one out of each four of the former 44 m track supports.
+export const METRO_PIER_SPACING=176
 export const METRO_PLATFORM_EDGE=1.56
 export const METRO_PLATFORM_OUTER=7.48
 const DOOR_WIDTH=1.86
@@ -115,7 +116,10 @@ function makeTrack(root,heightAt){
   }
  }
  for(let d=0;d<METRO_LENGTH;d+=1.72){const p=metroPoint(d),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??0),p.heading,0,'YXZ'));append('Rail sleepers',material.tie,cube,p.x,p.y-.201,p.z,q,v(2.57,.12,.20))}
- const pierSpacing=METRO_PIER_SPACING
+ // Distribute the reduced piers evenly around the closed route so the
+ // seam does not create a noticeably short spacing at the loop closure.
+ const pierCount=Math.max(1,Math.round(METRO_LENGTH/METRO_PIER_SPACING))
+ const pierSpacing=METRO_LENGTH/pierCount
  function supportsAt(d){
   const p=metroPoint(d),top=p.y-1.19,q=new THREE.Quaternion().setFromAxisAngle(v(0,1,0),p.heading)
   const right={x:Math.cos(p.heading),z:-Math.sin(p.heading)}
@@ -123,7 +127,7 @@ function makeTrack(root,heightAt){
   let supports=[roadside(0)]
   // Road-crossing portal frames remain outside sidewalks; for a long
   // boulevard alignment, adjust the support along the guideway instead
-  // of leaving an entire 88m double-span unsupported in the game.
+  // of placing a column on a road or leaving an extra-long visual gap.
   if(roadClearance(p.x,p.z)>-2.2){
    supports=[]
    for(const side of [-1,1])for(let n=3;n<=30;n+=.5){const a=roadside(n*side);if(roadClearance(a.x,a.z)<=-2.2){supports.push(a);break}}
@@ -131,7 +135,8 @@ function makeTrack(root,heightAt){
   supports=supports.filter(a=>top-heightAt(a.x,a.z)>.8)
   return supports.length?{d,p,top,q,roadside,supports}:null
  }
- for(let nominal=0;nominal<METRO_LENGTH;nominal+=pierSpacing){
+ for(let index=0;index<pierCount;index++){
+  const nominal=index*pierSpacing
   let pier=null
   for(const delta of [0,-5,5,-10,10,-14,14]){
    const d=nominal+delta;if(d<0||d>=METRO_LENGTH)continue
