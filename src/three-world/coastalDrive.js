@@ -101,6 +101,22 @@ export function makeCoastalDrive(root){
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const lane=new THREE.Mesh(geo,yellow);lane.name='City road center paint';group.add(lane)
  }
+ // Northbound highway gateway. Frame and name sign are overhead and
+ // outside the car/footpath footprint, not a floating board on the road.
+ for(const side of [-1,1]){
+  const x=side*10.0,z=-710,h=roadHeight(x,z)
+  box(group,kerb,x,h+.15,z,1.0,.30,1.0,true)
+  box(group,mat(0x788377,{metalness:.45}),x,h+3.0,z,.28,6,.28,true)
+ }
+ const gantryY=Math.max(roadHeight(-10,-710),roadHeight(10,-710))+6.0
+ box(group,mat(0x777e79,{metalness:.45}),0,gantryY,-710,20.4,.26,.36,true)
+ box(group,mat(0x123e36),0,gantryY-.48,-710,10.6,1.03,.2)
+ if(typeof document!=='undefined'){
+  const c=document.createElement('canvas');c.width=1024;c.height=128;const ctx=c.getContext('2d')
+  ctx.fillStyle='#123e36';ctx.fillRect(0,0,1024,128);ctx.strokeStyle='#f8e7c9';ctx.lineWidth=5;ctx.strokeRect(12,12,1000,104);ctx.fillStyle='#fff4de';ctx.font='600 47px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('NH316  •  BHUBANESWAR  ↑',512,64)
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(10.4,.93),new THREE.MeshBasicMaterial({map:tex}));face.name='NH316 Bhubaneswar gateway sign';face.position.set(0,gantryY-.48,-709.89);group.add(face)
+ }
  // Sweep concave quarter-circle fillets into each real intersection
  // quadrant. Asphalt and sidewalk use the same coordinates as collision.
  function fillet(extra,material,lift,name){

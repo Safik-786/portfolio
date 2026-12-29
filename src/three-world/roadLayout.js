@@ -10,7 +10,7 @@ export const CROSS_X=14.2
 const H=ROAD_STRAIGHT*2,V=BEACH_ROAD_Z-INLAND_ROAD_Z-2*ROAD_RADIUS,A=Math.PI*ROAD_RADIUS/2
 export const ROAD_LENGTH=2*(H+V)+4*A
 export const STREET_HALF=5.7,SIDEWALK=3.1,JUNCTION_RADIUS=8.0
-export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:580,z0:-32,x1:580,z1:-41,access:'temple'}]
+export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:580,z0:-32,x1:580,z1:-41,access:'temple'},{x0:0,z0:-730,x1:0,z1:INLAND_ROAD_Z,access:'regional'}]
 // Roads that meet at right angles, including the four perimeter straights.
 // Enumerate only the quadrants that have two connecting road arms.
 const network=[...CITY_STREETS.map(r=>({...r,half:STREET_HALF})),

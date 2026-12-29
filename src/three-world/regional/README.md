@@ -1,15 +1,15 @@
 # Explore Odisha — regional foundation
-Phase 1 introduces a geographically aligned road and a bounded renderer. No public Puri entrance or unbuilt landmark is advertised yet.
+Phase 1 introduces a geographically aligned road and a bounded renderer. The Puri city gateway is connected to the authored NH316 corridor in the development branch; the Bhubaneswar city endpoint and landmark access roads remain unbuilt.
 
 - The corridor is a **61.524 km** continuous directed alignment from the southern Puri highway gateway to the Rasulgarh highway approach, not the exact door-to-door city-centre distance.
 - 1,109 points are extracted from [OpenStreetMap relation 3281634](https://www.openstreetmap.org/relation/3281634); the import script retains only coordinates and OSM way IDs, not contributor details. The data file is licensed [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), separate from original authored game code. Display **© OpenStreetMap contributors** and link [copyright](https://www.openstreetmap.org/copyright) in all map/road previews and eventual production views. No Google Maps geometry, data or imagery is copied.
 - The northbound carriageway source is offset toward a nominal game median. Its four lanes, shoulders, paint and flat field landscape are authored approximations; survey-accurate paired lanes, crossroads, bridges, terrain elevations, local roads and railway alignment remain future work.
 - 121 chainage chunks of up to 512 m, a 7-chunk active window, material-batched road meshes and a floating origin keep regional coordinates and allocations bounded.
-- Vehicle preview: run Vite and open `/scripts/regional-highway-preview.html`. W/S moves forward/brakes/reverses, A/D adjusts the northbound lanes, slider jumps along the corridor. It is an isolated development harness, **not** a connection from the existing /3d scene yet.
+- Vehicle preview: run Vite and open `/scripts/regional-highway-preview.html`. W/S moves forward/brakes/reverses, A/D adjusts the northbound lanes, slider jumps along the corridor. It is an isolated development harness. In the integrated development world, drive any current car north through the signed NH316 gateway near the end of the central avenue (the map search names it NH316 Bhubaneswar Gateway). The same car and avatar enter the streamed corridor within the existing renderer; its meter and controls remain visible. Drive the two northbound lanes and brake normally. The return icon explicitly restores the prior Puri scene and car at a safe southbound point. The southbound driving lanes and all rural/site exit interactions will be enabled as those destination areas are implemented.
 - `node scripts/test-regional-highway.mjs` validates distance, geometry normals, lane widths, tile boundaries, full-route streaming traversal, origin bounds and cleanup.
 
 ## Planned landmark sequence
-1. Regional highway boundary gateways, bridges, rural access roads and a proper Puri city connection.
+1. Regional highway boundary gateway and Puri city connection (implemented); bridges, terrain elevations, rural access roads and the Bhubaneswar endpoint remain next.
 2. Sakhigopal Temple public precinct; Nirmala highway gate and Dasia Bauri Pitha at Baligaon (separate village access); Pipili Chandua Market.
 3. Puri–Bhubaneswar regional railway with express and local service; game airport and helicopter connections. No real-world flight service is implied.
 4. Bhubaneswar southern gateway: Dhauli, Lingaraj and Bindu Sagar, Ravi Talkies, Odisha State Museum/Kalpana, Bhubaneswar railway station, Rasulgarh.
