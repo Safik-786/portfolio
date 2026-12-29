@@ -25,6 +25,6 @@ export function createPassengerJourney(service=FLEET_SERVICES[1]){
  }
  function canExit(){const t=train();return !!(ride&&!ride.seat&&t.station>=0&&t.speed===0&&t.doors>=.999&&ride.local.x>1.0&&PASSENGER_CAR_OFFSETS.some(z=>Math.abs(z-ride.local.z)<.75))}
  function exit(){if(!canExit())return null;const result={station:currentStation(),local:{...ride.local},destination:ride.destination};ride=null;return result}
- function position(){const t=train();if(!t)return null;const p=worldAt(service.track,t.distance,ride.local.x,ride.local.z);if(ride.seat){const s=findSeat(ride.seat);p.y+=s.level;p.heading+=s.heading}return p}
+ function position(){const t=train();if(!t)return null;const p=worldAt(service.track,t.distance,ride.local.x-(ride.seat?Math.sign(ride.local.x)*.21:0),ride.local.z);if(ride.seat){const s=findSeat(ride.seat);p.y+=s.level;p.heading+=s.heading}return p}
  return {update,next,board,walk,nearbySeat,toggleSeat,canExit,exit,position,snapshot,get ride(){return ride},get train(){return train()},get currentStation(){return currentStation()}}
 }

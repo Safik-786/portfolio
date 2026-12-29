@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {makeMetro} from '../src/three-world/metroGeometry.js'
-import {METRO_STATIONS,stationPoint} from '../src/three-world/metroLayout.js'
+import {METRO_STATIONS,stationPoint,METRO_TRACK_SEPARATION} from '../src/three-world/metroLayout.js'
 globalThis.document={createElement:()=>({width:640,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const root=new THREE.Group(),metro=makeMetro(root),ray=new THREE.Raycaster()
 const world=o=>o.getWorldPosition(new THREE.Vector3())
@@ -21,7 +21,7 @@ for(const st of METRO_STATIONS){
   assert(ray.intersectObject(frame,true).length,'trackside steel post connected to deck at '+st.id)
  }
  for(const along of [-30,-22.5,15,30]){
-  const p=stationPoint(st,7.31,along)
+  const p=stationPoint(st,METRO_TRACK_SEPARATION+2.18,along)
   ray.set(new THREE.Vector3(p.x,st.y+.1,p.z),new THREE.Vector3(0,-1,0));ray.far=.9
   assert(ray.intersectObject(frame,true).length,'platform steel column foot and girder connected')
  }

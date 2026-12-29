@@ -27,7 +27,7 @@ export function passengerSeatLocations(){
  const seats=[]
  for(let car=0;car<3;car++)for(const side of [-1,1])for(const offset of [-4.35,-3.46,-2.57,-1.68,1.68,2.57,3.46,4.35]){
   if(car===2&&offset>2.9||car===0&&offset< -4)continue
-  const z=PASSENGER_CAR_OFFSETS[car]+offset*scale,x=side*(car===2?1.04:1.06)
+  const z=PASSENGER_CAR_OFFSETS[car]+offset*scale,x=side*1.06
   seats.push({id:car+':'+side+':'+offset,car,x,z,approach:{x:side*.40,z},heading:-side*Math.PI/2,level:.08})
  }
  return seats

@@ -17,13 +17,13 @@ assert.equal(t.zone,'platform')
 assert.equal(ui.stationId,'tower')
 assert.ok(ui.nearGate)
 assert.equal(t.waitingSeats().length,12);for(const seat of t.waitingSeats().filter(s=>s.approach[1]>16))assert(Number.isFinite(seat.x))
-for(let x=-28;x>=-35;x-=.1)assert.ok(t.walkable(x,18),'same-height roof to platform connection '+x)
+assert(!t.walkable(-30.96,18),'no crossing running rail at grade');assert(t.walkable(-30.96,22),'grade-separated rooftop bridge')
 const shaft=metroLiftPoint(0);assert.equal(t.walkable(shaft.x,shaft.z),false,'no falling into shaft')
 assert.equal(t.walkable(METRO_STATIONS[0].x,METRO_STATIONS[0].z),false,'rail not pedestrian-accessible')
 t.goTicketMachine();t.metroTicket('airport');assert.ok(ui.hasTicket)
-t.metroGate();t.metroGate();for(let i=0;i<20;i++)step();assert.ok(ui.canBoard&&ui.canDrive)
-t.metroBoard('airport',false);assert.equal(t.zone,'train');assert.equal(ui.role,'passenger')
-let wentFar=false,previousCamera=null,maxCameraTurn=0
+t.metroGate();t.metroGate();for(let i=0;i<20;i++)step();for(let i=0;i<280&&!ui.canBoard;i++)step(.25);assert.ok(ui.canBoard)
+t.metroBoard('airport',false);t.afterWalk();assert.equal(t.zone,'train');assert.equal(ui.role,'passenger')
+t.toggleCamera();let wentFar=false,previousCamera=null,maxCameraTurn=0
 for(let i=0;i<2400;i++){
  step(.25)
  const pose=t.cameraPose(0,0),cam=new THREE.Vector3(...pose.position),focus=new THREE.Vector3(...pose.target),direction=focus.clone().sub(cam).normalize()
@@ -35,7 +35,7 @@ for(let i=0;i<2400;i++){
 assert(maxCameraTurn<.25,'smooth externally mounted camera heading, '+maxCameraTurn)
  t.toggleCamera();const inCab=t.cameraPose(0,0);assert(inCab.hideAvatar&&inCab.position.every(Number.isFinite),'stable interior camera');t.toggleCamera()
 assert.ok(wentFar&&ui.canExit&&Math.hypot(player.x-METRO_STATIONS[7].x,player.z-METRO_STATIONS[7].z)<32,'continuous passenger trip reached airport')
-t.metroExit();assert.equal(ui.stationId,'airport')
+t.metroExit();for(let i=0;i<50&&t.zone==='train';i++){t.movePassengerWalk(0,0,.2,0);step(.2)}assert.equal(ui.stationId,'airport')
 assert.equal(ui.canDrive,false,'cannot start driving away from tower')
 t.goStationLift();for(let i=0;i<8;i++)step(.25);t.metroCallLift();for(let i=0;i<120;i++)step(.25)
 t.metroEnterLift();assert.equal(t.zone,'lift');

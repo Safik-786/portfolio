@@ -25,4 +25,4 @@ for(const st of metro.stations){
   assert(ray.intersectObject(st.group,true).length,'physical island platform under both boarding sides')
  }
 }
-console.log('Dual island geometry: both rolling-stock envelopes clear, twelve gate leaves, measured reverse door alignment, solid island floor PASS. Tower roof bridge and fleet integration pending.')
+console.log('Dual island geometry: both rolling-stock envelopes clear, twelve gate leaves, measured reverse door alignment, solid island floor PASS.')

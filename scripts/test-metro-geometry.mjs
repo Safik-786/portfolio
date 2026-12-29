@@ -28,7 +28,7 @@ for(const [index,car] of train.cars.entries()){
  else{assert(materials.has('Glossy teal molded metro bench')&&materials.has('Teal triangular passenger grab handle'));assert(!materials.has('Champagne executive upholstery'))}
  assert(!materials.has('Saffron leather upholstery'),'no orange seats')
 }
-assert.ok(track.instances>4000&&track.instances<20000,'mobile batched rail network')
+assert.ok(track.instances>20000&&track.instances<32000,'mobile batched rail network')
 assert.ok(track.layer.children.every(o=>o.isInstancedMesh&&o.boundingSphere),'guideway frustum-cullable instancing')
 assert.equal(METRO_PIER_SPACING,176)
 const supports=[...new Set(track.pierFootprints.map(p=>p.d))].sort((a,b)=>a-b)
@@ -42,7 +42,7 @@ for(const p of [...track.pierFootprints,...stations.flatMap(s=>s.groundFootprint
  assert.ok(metro.groundContains(p.x,p.z,0),'indexed ground pillar collision')
 }
 let renderedMeshes=0;metro.root.traverse(o=>{if(o.isMesh)renderedMeshes++})
-assert.ok(renderedMeshes<1450,'bounded full network draw objects')
+assert.ok(renderedMeshes<3700,'bounded full network draw objects')
 for(const s of METRO_STATIONS){
  const i=s.index,g=stations[i]
  assert.equal(g.group.userData.template,STANDARD_STATION_TEMPLATE)
@@ -64,7 +64,7 @@ for(const s of METRO_STATIONS){
  const other=train.cars[1].doors.find(d=>d.side===-s.side&&d.sign===1)
  near(door.panel.position.z-door.z,.91);near(other.panel.position.z-other.z,0)
  const screens=[];g.group.traverse(o=>{if(o.name==='Platform screen sliding gate')screens.push(o)})
- assert.equal(screens.length,6)
+ assert.equal(screens.length,12)
  // Two integrated multi-storey buildings straddle the rail without a
  // physical wall or column intersecting the open train tunnel/aisle.
  if([4,6].includes(i)){

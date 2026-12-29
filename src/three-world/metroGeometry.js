@@ -1,3 +1,4 @@
+import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
 import {DUAL_TRACKS} from './metroDualLayout.js'
 import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
 import {createLiftFinishes} from './liftFinishes.js'
@@ -313,6 +314,20 @@ export const STANDARD_STATION_TEMPLATE='Saffix elevated station / lift access'
 function makeStation(parent,station,index,heightAt){
  const group=new THREE.Group();group.name=station.name;group.userData.template=STANDARD_STATION_TEMPLATE;group.position.set(station.x,station.y,station.z);group.rotation.y=station.heading;parent.add(group)
  const g=new THREE.Group();g.scale.x=station.side;group.add(g)
+ if(index===0){
+  const bridge=new THREE.Group();bridge.name='Grade-separated rooftop pedestrian bridge';g.add(bridge)
+  for(const q of ROOF_BRIDGE_PARTS){const x=(q.x0+q.x1)/2-station.x,z0=q.z0-station.z,z1=q.z1-station.z
+   between(bridge,material.stationDark,[x,q.y0-.16,z0],[x,q.y1-.16,z1],q.x1-q.x0,.27,'Connected rooftop bridge structural slab')
+   between(bridge,material.stone,[x,q.y0-.035,z0],[x,q.y1-.035,z1],q.x1-q.x0,.07,'Walkable rooftop bridge ramp surface')
+   if(q.id!=='crossing')for(const xx of [q.x0,q.x1]){
+    for(const y of [.10,1.12])between(bridge,material.stationSteel,[xx-station.x,q.y0+y,z0],[xx-station.x,q.y1+y,z1],.09,.08,'Rooftop ramp stainless balustrade')
+    for(let i=0;i<=9;i++){let f=i/9;box(bridge,material.stationSteel,xx-station.x,q.y0+(q.y1-q.y0)*f+.57,z0+(z1-z0)*f,.10,1.10,.10,'Grounded ramp rail post')}
+   }else{
+    for(const zz of [q.z0,q.z1]){const x0=zz===q.z0?q.x0:-34.35,x1=zz===q.z0?-28.9:q.x1;box(bridge,material.stationSteel,(x0+x1)/2-station.x,q.y0+1.1,zz-station.z,x1-x0,.08,.10,'Bridge landing guardrail');for(const xx of [x0,x1])box(bridge,material.stationSteel,xx-station.x,q.y0+.55,zz-station.z,.10,1.12,.10,'Landing rail support')}
+   }
+  }
+  batchStatic(bridge,2)
+ }
  const groundFootprints=[]
  const half=METRO_PLATFORM_LENGTH/2,edge=METRO_PLATFORM_EDGE,out=METRO_PLATFORM_OUTER
  const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=1.29,shaftDepth=1.37
@@ -388,19 +403,22 @@ function makeStation(parent,station,index,heightAt){
    box(frame,material.stationDark,x,.025,z,.40,.09,.39,'Bolted steel column foot plate')
    box(frame,material.stationSteel,x,roofEdgeY-.035,z,.32,.18,.36,'Continuous steel column head connection')
   }
+  if(index===0&&z>3.3&&z<19.0)continue
   const curve=[[leftPost,roofY-.16,z],[-1.75,roofY+.18,z],[.45,roofY+.49,z],[2.7,roofY+.56,z],[5.2,roofY+.56,z],[8.5,roofY+.43,z],[rightPost,roofY-.13,z]]
   for(let i=1;i<curve.length;i++)between(frame,material.stationSteel,curve[i-1],curve[i],.15,.17,'Connected stainless canopy rib')
  }
  // Instance the repeated ribs and columns without exceeding the mobile draw budget.
  batchStatic(frame,2)
  const profile=[[-2.24,roofY-.10],[-1.75,roofY+.18],[.45,roofY+.49],[2.7,roofY+.56],[5.2,roofY+.56],[8.5,roofY+.43],[rightPost+.06,roofY-.13]]
- const roofPos=[],roofIdx=[]
- for(const z of [-half-.25,half+.25])for(const [x,y] of profile)roofPos.push(x,y,z)
- for(let i=0;i<profile.length-1;i++){const k=i+profile.length;roofIdx.push(i,k,i+1,k,k+1,i+1)}
- const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(roofPos,3));canopyGeo.setIndex(roofIdx);canopyGeo.computeVertexNormals()
- const canopyMat=material.slab.clone();canopyMat.side=THREE.DoubleSide
- for(let i=0;i<profile.length-1;i++)canopyGeo.addGroup(i*6,6,i===2?1:0)
- const canopy=new THREE.Mesh(canopyGeo,[canopyMat,glass(0xa9ccd3,.36)]);canopy.name='Connected sweeping station canopy with panoramic skylight';g.add(canopy)
+ for(const [z0,z1] of (index===0?[[-half-.25,3.3],[19,half+.25]]:[[-half-.25,half+.25]])){
+  const roofPos=[],roofIdx=[]
+  for(const z of [z0,z1])for(const [x,y] of profile)roofPos.push(x,y,z)
+  for(let i=0;i<profile.length-1;i++){const k=i+profile.length;roofIdx.push(i,k,i+1,k,k+1,i+1)}
+  const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(roofPos,3));canopyGeo.setIndex(roofIdx);canopyGeo.computeVertexNormals()
+  const canopyMat=material.slab.clone();canopyMat.side=THREE.DoubleSide
+  for(let i=0;i<profile.length-1;i++)canopyGeo.addGroup(i*6,6,i===2?1:0)
+  const canopy=new THREE.Mesh(canopyGeo,[canopyMat,glass(0xa9ccd3,.36)]);canopy.name='Connected sweeping station canopy with panoramic skylight';g.add(canopy)
+ }
  for(const [x,y] of [profile[0],profile.at(-1)])box(g,material.stationSteel,x,y,0,.092,.12,METRO_PLATFORM_LENGTH+.55,'Continuous canopy edge fascia')
  // Finished portal end caps and roof fascia visually close the exposed
  // structural frame, without reducing the verified rolling-stock envelope.
@@ -499,6 +517,16 @@ function makeStation(parent,station,index,heightAt){
  for(const z of [-18,0,18]){
   box(g,material.jade,edge+.15,3.38,z,.12,.8,4.65,'Station name board',true)
   sign(g,signMaterial,edge+.226,3.38,z,4.60,.78,Math.PI/2,'Station name signage')
+ }
+ // Clear direction signs on the actual two sides of the island.
+ const forwardName=METRO_STATIONS[(index+1)%METRO_STATIONS.length].name,reverseName=METRO_STATIONS[(index+METRO_STATIONS.length-1)%METRO_STATIONS.length].name
+ const trackOneMat=signMat('TRACK 1',forwardName),trackTwoMat=signMat('TRACK 2',reverseName)
+ for(const z of [-24,-9]){
+  for(const [x,m,rotation] of [[edge+.12,trackOneMat,Math.PI/2],[out-.12,trackTwoMat,-Math.PI/2]]){
+   box(g,material.stationDark,x,3.36,z,.10,.82,3.9,'Connected track direction board',true)
+   sign(g,m,x+(rotation>0?.061:-.061),3.36,z,3.8,.76,rotation,'Track platform direction sign')
+   box(g,material.stationSteel,x,3.97,z,.10,.46,.12,'Direction board suspended support')
+  }
  }
  const fareMat=signMat('TICKETS  /  ENTRY','Contactless travel  ·  All eight stations')
  sign(g,fareMat,out-.025,2.45,gateZ,3.2,.73,-Math.PI/2,'Ticket gate signage')
