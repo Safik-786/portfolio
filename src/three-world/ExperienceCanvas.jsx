@@ -575,7 +575,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)-stick.y+(autoRunning?1:0),side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+stick.x
             const dx=-Math.sin(yaw)*forward+Math.cos(yaw)*side,dz=-Math.cos(yaw)*forward-Math.sin(yaw)*side
             const old=player.clone(),p=region.walk({x:dx,z:dz,boost:touchSprint||keys.has('shift')},dt)
-            if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(p.attire?'temple':null);avatar.update(dt,Math.hypot(player.x-old.x,player.z-old.z)/Math.max(dt,.001),prefs.current.reducedMotion,false,null,()=>.08)}
+            if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(p.attire?'temple':null);avatar.update(dt,Math.hypot(player.x-old.x,player.z-old.z)/Math.max(dt,.001),prefs.current.reducedMotion,false,null,()=>p.y)}
             const view=outdoorChasePose(player,yaw,pitch,4.4,4.4);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus)
           }else{
           stepVehicleArticulation(car,dt,prefs.current.reducedMotion)
@@ -588,7 +588,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           engineAudio.update(car,throttle,dt)
           }
           sky.position.copy(camera.position);atmosphere.time.value=time*.001
-          scene.fog.color.setHex(0xa5c4d4);scene.fog.near=100;scene.fog.far=640
+          scene.fog.color.setHex(0xa5c4d4);scene.fog.near=region.driver.route==='dhauli'?270:100;scene.fog.far=region.driver.route==='dhauli'?2000:640
           light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           publishBeach()
           try{renderer.render(scene,camera);if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}

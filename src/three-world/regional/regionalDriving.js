@@ -69,7 +69,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[]}={}){
   if(nearby&&!site){site=nearby.makeScene(root);siteId=nearby.id}
   site?.setOrigin(origin)
   vehicle.x=p.x-origin.x;vehicle.z=p.z-origin.z;vehicle.heading=p.heading;vehicle.speed=driver.speed
-  vehicle.rig.position.set(vehicle.x,.045,vehicle.z);vehicle.rig.rotation.y=p.heading
+  vehicle.rig.position.set(vehicle.x,p.y??.045,vehicle.z);vehicle.rig.rotation.set(-(p.grade??0)*(driver.returning?-1:1),p.heading,0,'YXZ')
   vehicle.body.rotation.set(0,0,vehicle.steer*Math.min(.025,Math.abs(vehicle.speed)*.0015))
   vehicle.steering.rotation.z=-vehicle.steer*.4
   for(const w of vehicle.wheels){w.spin.rotation.x=vehicle.wheelSpin*.36/vehicle.wheelRadius;if(w.front)w.pivot.rotation.y=-vehicle.steer*.26}
@@ -90,7 +90,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[]}={}){
   const branch=regionalDestination(driver.route)
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n;if(branch.walkable(x,z,.28)&&Math.hypot(x-mapCar().x,z-mapCar().z)>2.25){visitor.x=x;visitor.z=z;if(Math.hypot(dx,dz)>.01)visitor.heading=Math.atan2(dx,dz);}}
-  return {x:visitor.x-streamer.origin.x,y:.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch.inside(visitor.x,visitor.z)}
+  return {x:visitor.x-streamer.origin.x,y:branch.walkHeight?.(visitor.x,visitor.z)??.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:branch.inside(visitor.x,visitor.z)}
  }
  const mapCar=()=>regionalDriverPose(driver)
  function board(){if(!onFoot||Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)>4.5)return false;onFoot=false;visitor=null;return true}
