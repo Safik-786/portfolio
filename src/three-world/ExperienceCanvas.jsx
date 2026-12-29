@@ -199,10 +199,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const stopPath=()=>{path=[];destination=null;lookAt=null;moving=false;velocity.set(0,0);callbacks.current.onStatus?.('')}
             const stop=()=>{clearInput();stopPath();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
             const nearbySeat=()=>{
-        if(transport?.zone||outdoors||ride)return null
         if(seated)return seated
+        if(ride||transport?.zone&&transport.zone!=='platform'||outdoors&&!transport?.zone)return null
         const currentRoom=roomAt(player.x,player.z)
-        const candidates=journey.phase==='complete'?(currentRoom==='agency'?world.agencySeats:currentRoom==='cafe'?world.cafeSeats:currentRoom==='entrance'?world.entranceSeats:[]):isGround(journey)&&player.z<34&&!isMovingLift(journey)?tower.seats:[]
+        const candidates=transport?.zone==='platform'?transport.waitingSeats():journey.phase==='complete'?(currentRoom==='agency'?world.agencySeats:currentRoom==='cafe'?world.cafeSeats:currentRoom==='entrance'?world.entranceSeats:[]):isGround(journey)&&player.z<34&&!isMovingLift(journey)?tower.seats:[]
         let nearest=null,distance=1.13
         for(const item of candidates){
           const d=Math.hypot(player.x-item.approach[0],player.z-item.approach[1])
@@ -433,7 +433,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const select=()=>{
         if(region?.onFoot){if(region.board()){avatar.setReligiousAttire(null);engineAudio.start(car);clearInput();publishBeach()}return}
         if(vehicleDoor)return
-        if(transport?.zone){transport.interact();return}
+        if(transport?.zone){if(seated||transport.zone==='platform'&&nearbySeat()){actSeat();return}transport.interact();return}
         if(heli){dismountHeli();return}
         if(isRoofLanding(journey)){const a=helicopterApproach(tower.roof.heli.flight);if(Math.hypot(player.x-a[0],player.z-a[1])<2.2){mountHeli();return}}
         if(ride){dockSki();return}
@@ -522,7 +522,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const dx=e.clientX-drag.x,dy=e.clientY-drag.y
         if(drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5){
           drag.moved=true
-          if(moving)stopPath();if(ride||(car&&!region?.onFoot)||heli||transport?.mounted()){const next=transport?.zone==='train'?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,transport.interiorCamera):cameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,true);rideOrbit=next.yaw;ridePitch=next.pitch}else{const next=cameraLook(yaw,pitch,dx,dy,drag.touch,!!transport?.zone||outdoors||isRoofLanding(journey)&&player.z<36);yaw=next.yaw;pitch=next.pitch}
+          if(moving)stopPath();if(ride||(car&&!region?.onFoot)||heli||transport?.mounted()){const next=['train','lift'].includes(transport?.zone)?transportCameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,transport.zone==='lift'||transport.interiorCamera):cameraLook(rideOrbit,ridePitch,dx,dy,drag.touch,true);rideOrbit=next.yaw;ridePitch=next.pitch}else{const next=cameraLook(yaw,pitch,dx,dy,drag.touch,!!transport?.zone||outdoors||isRoofLanding(journey)&&player.z<36);yaw=next.yaw;pitch=next.pitch}
         }
         drag.x=e.clientX;drag.y=e.clientY
       })
@@ -669,8 +669,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(moving&&dt>0&&Math.hypot(player.x-oldX,player.z-oldZ)<.0001&&velocity.length()>.1){
           stop();callbacks.current.onStatus?.('Path blocked. Choose another point.')
         }
-        if(transport.zone){player.y=transport.onFootHeight(player.x,player.z);if(transport.afterWalk()){Object.assign(journey,newJourney(),{phase:'roof',floor:'H',height:ROOF_HEIGHT});player.y=ROOF_HEIGHT;publishJourney()}}
-        else if(isGround(journey)){
+        if(transport.zone&&!seated){player.y=transport.onFootHeight(player.x,player.z);if(transport.afterWalk()){Object.assign(journey,newJourney(),{phase:'roof',floor:'H',height:ROOF_HEIGHT});player.y=ROOF_HEIGHT;publishJourney()}}
+        else if(!transport.zone&&isGround(journey)){
           if(!outdoors&&player.x>EXIT_X+.1&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=true
           else if(outdoors&&player.x<5.72&&player.x>4.8&&Math.abs(player.z-EXIT_Z)<1.2)outdoors=false
           if(outdoors||exitPassage(player.x,player.z,0)&&player.x>5.7)player.y=Math.max(beachHeight(player.x,player.z,tower.coastalSurfaces),transport.groundHeight(player.x,player.z))
