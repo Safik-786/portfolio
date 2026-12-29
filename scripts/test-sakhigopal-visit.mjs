@@ -5,7 +5,7 @@ import {createRegionalDrive,makeRegionalDriver,stepRegionalDriver,regionalDriver
 import {makeSakhigopalScene} from '../src/three-world/regional/sakhigopalGeometry.js'
 import {SAKHIGOPAL_CENTER as C,SAKHIGOPAL_GATE as G,SAKHIGOPAL_EXIT,SAKHIGOPAL_LENGTH,SAKHIGOPAL_HEIGHT,SAKHIGOPAL_PARK,sakhigopalFootWalkable,sakhigopalAt,sakhigopalInside} from '../src/three-world/regional/sakhigopalRoute.js'
 import {highwayAt} from '../src/three-world/regional/regionalRoute.js'
-assert(SAKHIGOPAL_EXIT>17000&&SAKHIGOPAL_EXIT<18500);assert(SAKHIGOPAL_LENGTH>1250&&SAKHIGOPAL_LENGTH<1500)
+assert(SAKHIGOPAL_EXIT>900&&SAKHIGOPAL_EXIT<1500);assert(SAKHIGOPAL_LENGTH>1250&&SAKHIGOPAL_LENGTH<1500)
 const a=highwayAt(SAKHIGOPAL_EXIT,-5.7),b=sakhigopalAt(0);assert(Math.hypot(a.x-b.x,a.z-b.z)<.0001,'actual contiguous highway exit')
 assert(Math.hypot(sakhigopalAt(SAKHIGOPAL_LENGTH).x-SAKHIGOPAL_PARK.x,sakhigopalAt(SAKHIGOPAL_LENGTH).z-SAKHIGOPAL_PARK.z)<1e-6)
 const scene=new THREE.Group(),site=makeSakhigopalScene(scene)

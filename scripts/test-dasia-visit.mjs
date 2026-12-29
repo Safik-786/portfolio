@@ -6,7 +6,7 @@ import {makeDasiaScene} from '../src/three-world/regional/dasiaGeometry.js'
 import {DASIA_CENTER as C,DASIA_GATE as G,DASIA_EXIT,DASIA_LENGTH,DASIA_HEIGHT,DASIA_PARK,DASIA_ROADSIDE_GATE_DISTANCE,dasiaFootWalkable,dasiaAt,dasiaInside} from '../src/three-world/regional/dasiaRoute.js'
 import {highwayAt} from '../src/three-world/regional/regionalRoute.js'
 import {REGIONAL_DESTINATIONS,upcomingDestination} from '../src/three-world/regional/regionalDestinations.js'
-assert(REGIONAL_DESTINATIONS.length>=2);assert(DASIA_EXIT>26000&&DASIA_EXIT<29000);assert(DASIA_LENGTH>2700&&DASIA_LENGTH<2950)
+assert(REGIONAL_DESTINATIONS.length>=2);assert(DASIA_EXIT>2800&&DASIA_EXIT<3800);assert(DASIA_LENGTH>2700&&DASIA_LENGTH<2950)
 const a=highwayAt(DASIA_EXIT,-5.7),b=dasiaAt(0);assert(Math.hypot(a.x-b.x,a.z-b.z)<.0001)
 assert.equal(upcomingDestination(DASIA_EXIT-200).id,'dasia')
 const scene=new THREE.Group(),site=makeDasiaScene(scene);site.root.updateMatrixWorld(true)

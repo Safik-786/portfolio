@@ -1,3 +1,4 @@
+import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalRailRide} from './intercity/regionalRailRide.js'
 import {updateRoomVisibility} from './roomVisibility.js'
 import {createExteriorVisibility} from './exteriorVisibility.js'
@@ -27,7 +28,7 @@ import {findGroundRoute} from './groundPath.js'
 import {targetFrameRate,createFrameCadence,createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {createTransportController} from './transportController.js'
 import {religiousAttireAt} from './districtLayout.js'
-import {atPuriHighwayGate} from './regional/regionalGateway.js'
+import {PURI_HIGHWAY_GATE,atPuriHighwayGate} from './regional/regionalGateway.js'
 import {createRegionalDrive} from './regional/regionalDriving.js'
 import {HIGHWAY_LENGTH} from './regional/regionalRoute.js'
 import {articulationState,articulationBusy,setArticulation,requestRoofToggle,stepVehicleArticulation,roofUi,canMoveWithArticulation,advanceScissorSequence} from './vehicleArticulation.js'
@@ -314,7 +315,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const enterRegion=()=>{
         if(region||!car||vehicleDoor||!atPuriHighwayGate(car.x,car.z,car.heading))return false
         stopPath()
-        region=createRegionalDrive(scene,car,{keepVisible:[avatar.root,sky,sun.target]})
+        region=createRegionalDrive(scene,car,{keepVisible:[avatar.root,sky,sun.target],cityBackdrop:{root:tower.root,yOffset:.045-(worldGroundHeight(PURI_HIGHWAY_GATE.x,PURI_HIGHWAY_GATE.z)+.085)}})
         callbacks.current.onStatus?.('NH316 · Bhubaneswar highway');publishBeach();return true
       }
       const leaveRegion=()=>{

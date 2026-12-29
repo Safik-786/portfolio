@@ -1,3 +1,4 @@
+import {junctionMarkingClear} from './highwayJunctionLayout.js'
 import * as THREE from 'three'
 import {templeFrontApproach} from './templeSiteLayout.js'
 import {metroAccessContains} from './metroAccess.js'
@@ -13,7 +14,7 @@ const segmentDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.
 // access to the city blocks. The exact parking reservation stays unobstructed.
 function pedestrianGate(x,z){
  // Cut the visual beam AND its collision segments at station entrances.
- if(metroAccessContains(x,z,.9)||landmarkRailOpening(x,z,1.1)||tourismRailOpening(x,z,1.1))return true
+ if(junctionMarkingClear(x,z)||metroAccessContains(x,z,.9)||landmarkRailOpening(x,z,1.1)||tourismRailOpening(x,z,1.1))return true
  // The short heritage drop-off is an open pedestrian plaza approach.
  if(templeFrontApproach(x,z,2))return true
  if(Math.abs(Math.abs(z-BEACH_ROAD_Z)-(ROAD_HALF+SIDEWALK))<.45&&Math.abs(x-CROSS_X)<2.5)return true
@@ -49,7 +50,7 @@ export function makeGuardrailLayout(){
  for(const s of [-1,1]){
   run(ROAD_LENGTH,t=>roadPoint(t*ROAD_LENGTH,s*(ROAD_HALF+SIDEWALK)))
   for(const r of CITY_STREETS){
-   const dx=r.x1-r.x0,dz=r.z1-r.z0,L=Math.hypot(dx,dz),w=s*(STREET_HALF+SIDEWALK)
+   const dx=r.x1-r.x0,dz=r.z1-r.z0,L=Math.hypot(dx,dz),w=s*((r.half??STREET_HALF)+SIDEWALK)
    run(L,t=>({x:r.x0+dx*t+dz/L*w,z:r.z0+dz*t-dx/L*w}))
   }
  }

@@ -1,6 +1,7 @@
 import {REGIONAL_DESTINATIONS,regionalDestination} from './regionalDestinations.js'
 import {HIGHWAY_LENGTH,highwayAt,highwayMapSegment} from './regionalRoute.js'
 const byId=id=>regionalDestination(id)
+const cityGateway=byId('old-town').exit
 const branchTarget=(d,id)=>d.stops?.find(s=>s.id===id)?.distance??(d.id===id?d.length:null)
 const branchChain=new Map()
 for(const d of REGIONAL_DESTINATIONS){
@@ -28,7 +29,7 @@ export function planRegionalNavigation({routeId='highway',highwayDistance=0,bran
  let options=[]
  if(routeId==='highway'){
   const start=Math.max(0,Math.min(HIGHWAY_LENGTH,highwayDistance))
-  if(target==='bhubaneswar')options=[[highwaySegment(start,HIGHWAY_LENGTH)]]
+  if(target==='bhubaneswar'&&start<=cityGateway)options=[[highwaySegment(start,cityGateway)]]
   else for(const d of REGIONAL_DESTINATIONS)if(!d.connectedOnly&&d.exit>=start-.1)for(const tail of candidates(d,0,target))options.push([highwaySegment(start,Math.max(start,d.exit)),...tail])
  }else options=candidates(byId(routeId),Math.max(0,branchDistance),target)
  const plans=options.map(segments=>({segments,length:segments.reduce((n,s)=>n+s.length,0),firstBranch:segments.find(s=>s.id!=='highway')?.id??null,firstExit:segments[0]?.id==='highway'?segments[0].end:null}))

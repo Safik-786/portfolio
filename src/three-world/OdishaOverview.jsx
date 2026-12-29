@@ -1,4 +1,5 @@
-import {memo} from 'react'
+import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
+import {memo,useRef,useState} from 'react'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS} from './roadLayout.js'
 import {METRO_ROUTE_SAMPLES} from './metroLayout.js'
 import {highwayAt,HIGHWAY_LENGTH,highwayMapSegment} from './regional/regionalRoute.js'
@@ -6,55 +7,82 @@ import {REGIONAL_DESTINATIONS} from './regional/regionalDestinations.js'
 import {REGIONAL_RAIL_CENTERLINE,REGIONAL_RAIL_PASSENGER_STATIONS} from './regional/regionalRailwayRoute.js'
 import {HELIPAD} from './roofLayout.js'
 import {ROAD_DESTINATIONS} from './cityDirections.js'
+import {CITY_MAP_LANDMARKS} from './cityMapDestinations.js'
+import {METRO_STATIONS} from './metroLayout.js'
+import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {REGIONAL_MAP_ENTRIES} from './regional/mapDestinations.js'
 import {regionalGuidePath} from './regional/regionalNavigation.js'
 
-import {puriToOdisha} from './odishaMapCoordinates.js'
+import {puriToOdisha,railToOdisha} from './odishaMapCoordinates.js'
 const start=highwayAt(0)
 const roadPoints=highwayMapSegment(0,HIGHWAY_LENGTH)
 const cityRoad=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>puriToOdisha(roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18))))
 const poly=points=>points.map(p=>p.x+','+p.z).join(' ')
-const all=[...roadPoints,...cityRoad,...REGIONAL_RAIL_CENTERLINE,...REGIONAL_DESTINATIONS.flatMap(d=>[...d.points,...(d.returnPoints??[])])]
-const minX=Math.min(...all.map(p=>p.x))-5200,maxX=Math.max(...all.map(p=>p.x))+5200,minZ=Math.min(...all.map(p=>p.z))-2200,maxZ=Math.max(...all.map(p=>p.z))+3200
-const view=[minX,minZ,maxX-minX,maxZ-minZ].join(' ')
+const railPoints=REGIONAL_RAIL_CENTERLINE.map(railToOdisha),railStations=REGIONAL_RAIL_PASSENGER_STATIONS.map(railToOdisha)
+const all=[...roadPoints,...cityRoad,...railPoints,...REGIONAL_DESTINATIONS.flatMap(d=>[...d.points,...(d.returnPoints??[])])]
+const minX=Math.min(...all.map(p=>p.x))-600,maxX=Math.max(...all.map(p=>p.x))+600,minZ=Math.min(...all.map(p=>p.z))-1000,maxZ=Math.max(...all.map(p=>p.z))+600
+const fullBounds=[minX,minZ,maxX-minX,maxZ-minZ]
+const cityGateway=REGIONAL_MAP_ENTRIES.find(d=>d.id==='bhubaneswar')
+const corridorPoints=[...cityRoad,...highwayMapSegment(0,cityGateway.exit),...REGIONAL_DESTINATIONS.filter(d=>['sakhigopal','dasia','pipili','dhauli'].includes(d.id)).flatMap(d=>d.points)]
+const corridorBounds=[Math.min(...corridorPoints.map(p=>p.x))-800,Math.min(...corridorPoints.map(p=>p.z))-800,Math.max(...corridorPoints.map(p=>p.x))+3900,Math.max(...corridorPoints.map(p=>p.z))+500]
+function fitBounds(points){const [l,t,r,b]=corridorBounds;return [Math.min(l,...points.map(p=>p.x-250)),Math.min(t,...points.map(p=>p.z-250)),Math.max(r,...points.map(p=>p.x+250)),Math.max(b,...points.map(p=>p.z+250))]}
+const extent=b=>[b[0],b[1],b[2]-b[0],b[3]-b[1]]
 const cityCenter=puriToOdisha({x:0,z:30})
-const railPuri=REGIONAL_RAIL_PASSENGER_STATIONS.find(s=>s.code==='PURI')
-const railBbs=REGIONAL_RAIL_PASSENGER_STATIONS.find(s=>s.code==='BBS')
+const precinct=puriToOdisha(TEMPLE_SITE)
+const railPuri=railStations.find(s=>s.code==='PURI')
+const railBbs=railStations.find(s=>s.code==='BBS')
 const puriStation=puriToOdisha(ROAD_DESTINATIONS.find(d=>d.id==='railway'))
 const bbsStation=REGIONAL_MAP_ENTRIES.find(d=>d.id==='bhubaneswar-station').center
 const heliPad=puriToOdisha(HELIPAD)
 const labels=[
- ['sakhigopal','Sakhigopal'],['dasia','Dasia Pitha'],['pipili','Pipili'],['dhauli','Dhauli'],['bhubaneswar','Bhubaneswar']
-].map(([id,name])=>{const entry=REGIONAL_MAP_ENTRIES.find(d=>d.id===id)||REGIONAL_MAP_ENTRIES.find(d=>d.name.toLowerCase().includes(name.toLowerCase().split(' ')[0]));return entry?{...entry,label:name}:null}).filter(Boolean)
+ ['sakhigopal','Sakhigopal'],['dasia','Dasia Bauri'],['pipili','Pipili Chandua Market'],['dhauli','Dhauli'],['bhubaneswar','Bhubaneswar']
+].map(([id,name])=>{const entry=REGIONAL_MAP_ENTRIES.find(d=>d.id===id)||REGIONAL_MAP_ENTRIES.find(d=>d.name.toLowerCase().includes(name.toLowerCase().split(' ')[0]));return entry?{...entry,label:name,turnoff:highwayAt(entry.exit)}:null}).filter(Boolean)
 const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   <rect x={minX} y={minZ} width={maxX-minX} height={maxZ-minZ} fill="#314f46"/>
   <rect x={minX} y={cityCenter.z+500} width={maxX-minX} height={maxZ-cityCenter.z-500} fill="#287b89"/>
-  <polyline points={poly(roadPoints)} fill="none" stroke="#e0d4b4" strokeWidth="400" strokeLinejoin="round" data-testid="odisha-nh316"/>
-  {REGIONAL_DESTINATIONS.filter(d=>!d.mapHidden).map(d=><g key={d.id}><polyline points={poly(d.points)} fill="none" stroke="#d8b67e" strokeWidth="240" strokeLinejoin="round"/>{d.returnPoints&&<polyline points={poly(d.returnPoints)} fill="none" stroke="#c6b19a" strokeWidth="150" strokeDasharray="400 300"/>}</g>)}
-  <polyline points={poly(REGIONAL_RAIL_CENTERLINE)} fill="none" stroke="#9ecba7" strokeWidth="270" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>
-  <polyline points={poly(REGIONAL_RAIL_CENTERLINE)} fill="none" stroke="#314f46" strokeWidth="65" strokeDasharray="180 160"/>
+  <polyline points={poly(roadPoints)} fill="none" stroke="#e0d4b4" strokeWidth="58" strokeLinejoin="round" data-testid="odisha-nh316"/>
+  {REGIONAL_DESTINATIONS.filter(d=>!d.mapHidden).map(d=><g key={d.id}><polyline points={poly(d.points)} fill="none" stroke="#d8b67e" strokeWidth="30" strokeLinejoin="round"/>{d.returnPoints&&<polyline points={poly(d.returnPoints)} fill="none" stroke="#c6b19a" strokeWidth="25" strokeDasharray="400 300"/>}</g>)}
+  <polyline points={poly(railPoints)} fill="none" stroke="#9ecba7" strokeWidth="35" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>
+  <polyline points={poly(railPoints)} fill="none" stroke="#314f46" strokeWidth="8" strokeDasharray="180 160"/>
   <g stroke="#9ecba7" strokeWidth="170" strokeDasharray="260 220" fill="none" data-testid="odisha-rail-transfer"><title>Game station transfer, not a physical rail extension</title><path d={'M'+puriStation.x+' '+puriStation.z+' L'+railPuri.x+' '+railPuri.z}/><path d={'M'+railBbs.x+' '+railBbs.z+' L'+bbsStation.x+' '+bbsStation.z}/></g>
-  {REGIONAL_RAIL_PASSENGER_STATIONS.map(s=><circle key={s.code} cx={s.x} cy={s.z} r="210" fill="#9ecba7" stroke="#314f46" strokeWidth="75"><title>{s.name+" railway station"}</title></circle>)}
-  <polygon points={poly(cityRoad)} fill="none" stroke="#eee2c4" strokeWidth="180"/>
-  {CITY_STREETS.map((s,i)=>{const a=puriToOdisha({x:s.x0,z:s.z0}),b=puriToOdisha({x:s.x1,z:s.z1});return <line key={i} x1={a.x} y1={a.z} x2={b.x} y2={b.z} stroke="#eee2c4" strokeWidth="150"/>})}
-  <polyline points={poly(METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(puriToOdisha))} fill="none" stroke="#f5a54c" strokeWidth="90"/>
-  <g transform={'translate('+heliPad.x+' '+heliPad.z+')'} data-testid="odisha-helipad"><title>Saffix Tower helipad · local sightseeing</title><circle r="300" fill="#314f46" stroke="#dfb5ff" strokeWidth="100"/><text y="135" textAnchor="middle" fontSize="370" fontWeight="bold" fill="#dfb5ff">H</text></g>
-  <circle cx={start.x} cy={start.z} r="220" fill="#f8e7c9" stroke="#17392f" strokeWidth="90" data-testid="odisha-puri-gateway"/>
-  <g visibility={compact?"hidden":"visible"} fontSize="1500" fontWeight="600" fill="#f8e7c9" stroke="#314f46" strokeWidth="230" paintOrder="stroke" strokeLinejoin="round">
-   <text x={cityCenter.x-1500} y={cityCenter.z+1950} textAnchor="middle">Puri</text>
-   {labels.map(d=><g key={d.id}><circle cx={d.center.x} cy={d.center.z} r="210" fill="#e9c78b" strokeWidth="85"/><text x={d.center.x+(d.center.x>maxX-12000?-680:680)} y={d.center.z+150} textAnchor={d.center.x>maxX-12000?"end":"start"}>{d.label}</text></g>)}
+  {railStations.map(s=><circle key={s.code} cx={s.x} cy={s.z} r="72" fill="#9ecba7" stroke="#314f46" strokeWidth="75"><title>{s.name+" railway station"}</title></circle>)}
+  <rect x={precinct.x-TEMPLE_SITE.halfWidth} y={precinct.z-TEMPLE_SITE.halfDepth} width={TEMPLE_SITE.halfWidth*2} height={TEMPLE_SITE.halfDepth*2} fill="#9c835d" stroke="#f4dfb5" strokeWidth="5" data-testid="central-temple-precinct"/>
+  <polygon points={poly(cityRoad)} fill="none" stroke="#eee2c4" strokeWidth="23"/>
+  {CITY_STREETS.map((s,i)=>{const a=puriToOdisha({x:s.x0,z:s.z0}),b=puriToOdisha({x:s.x1,z:s.z1});return <line key={i} x1={a.x} y1={a.z} x2={b.x} y2={b.z} stroke="#eee2c4" strokeWidth="18"/>})}
+  <polyline points={poly(BYPASS_SLIP_POINTS.map(puriToOdisha))} fill="none" stroke="#eee2c4" strokeWidth="20" strokeLinejoin="round" data-testid="puri-bypass-slip-map"/><polygon points={poly(BYPASS_ISLAND_OUTLINE.map(puriToOdisha))} fill="#709154" stroke="#e9e6d8" strokeWidth="3"><title>Puri bypass statue island</title></polygon>
+  <polyline points={poly(METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(puriToOdisha))} fill="none" stroke="#f5a54c" strokeWidth="20"/>
+  {CITY_MAP_LANDMARKS.map((l,i)=>{const p=puriToOdisha(l);return <g key={l.id} transform={'translate('+p.x+' '+p.z+')'}><title>{l.name}</title><rect x="-36" y="-36" width="72" height="72" rx="8" fill="#f4dfb5"/><text fontSize="48" y="16" textAnchor="middle" fill="#153c32">{i+1}</text></g>})}
+  {METRO_STATIONS.map((s,i)=>{const p=puriToOdisha(s);return <g key={s.id} transform={'translate('+p.x+' '+p.z+')'}><title>{s.name}</title><circle r="35" fill="#f5a54c"/><text fontSize="40" y="14" textAnchor="middle" fill="#153c32">{i+1}</text></g>})}
+  <g transform={'translate('+heliPad.x+' '+heliPad.z+')'} data-testid="odisha-helipad"><title>Saffix Tower helipad · local sightseeing</title><circle r="75" fill="#314f46" stroke="#dfb5ff" strokeWidth="12"/><text y="28" textAnchor="middle" fontSize="85" fontWeight="bold" fill="#dfb5ff">H</text></g>
+  <circle cx={start.x} cy={start.z} r="80" fill="#f8e7c9" stroke="#17392f" strokeWidth="20" data-testid="odisha-puri-gateway"/>
+  <g visibility={compact?"hidden":"visible"} fontSize="380" fontWeight="600" fill="#f8e7c9" stroke="#314f46" strokeWidth="50" paintOrder="stroke" strokeLinejoin="round">
+   <text x={cityCenter.x-650} y={cityCenter.z+450} textAnchor="middle">Puri</text>
+   {labels.map(d=><g key={d.id}><circle cx={d.turnoff.x} cy={d.turnoff.z} r="90" fill="#e9c78b" strokeWidth="18"/><path d={'M'+d.turnoff.x+' '+d.turnoff.z+' L'+(d.turnoff.x+235)+' '+d.turnoff.z} strokeWidth="20" stroke="#e9c78b"/><text x={d.turnoff.x+295} y={d.turnoff.z+110} textAnchor="start">{d.label}</text></g>)}
   </g>
-  <text visibility={compact?"hidden":"visible"} x={highwayAt(9000).x+850} y={highwayAt(9000).z} fill="#f8e7c9" fontSize="1450" stroke="#314f46" strokeWidth="190" paintOrder="stroke">NH316</text>
+  <text visibility={compact?"hidden":"visible"} x={highwayAt(800).x+150} y={highwayAt(800).z} fill="#f8e7c9" fontSize="280" stroke="#314f46" strokeWidth="31" paintOrder="stroke">NH316 · {(cityGateway.exit/1000).toFixed(1)} km to Bhubaneswar</text>
 </>})
 export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false, className='h-[49dvh] w-full'}){
- const player=city?puriToOdisha(position):position
+ const player=city?puriToOdisha(position):mode==='rail'?railToOdisha(position):position
  const target=selected?.regionalId?REGIONAL_MAP_ENTRIES.find(d=>d.id===selected.regionalId)?.center:city&&selected?puriToOdisha(selected):null
- const camera=compact?[player.x-1800,player.z-1800,3600,3600].join(' '):view
- return <svg viewBox={camera} className={className+' bg-[#314f46]'} aria-label="Connected Puri to Bhubaneswar road map" data-testid="odisha-connected-map">
+ const [viewport,setViewport]=useState(null),drag=useRef(new Map()),svg=useRef(null)
+ const initial=extent(fitBounds([player,...(target?[target]:[])]))
+ const camera=compact?[player.x-1800,player.z-1800,3600,3600].join(' '):(viewport??initial).join(' ')
+ const zoom=(factor,px=.5,py=.5)=>setViewport(v=>{const a=v??initial,w=Math.max(450,Math.min(fullBounds[2]*1.5,a[2]*factor)),h=w*a[3]/a[2];return [a[0]+(a[2]-w)*px,a[1]+(a[3]-h)*py,w,h]})
+ const pointerDown=e=>{if(compact)return;e.currentTarget.setPointerCapture?.(e.pointerId);drag.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}
+ const pointerMove=e=>{
+  if(compact||!drag.current.has(e.pointerId))return
+  const points=drag.current,old=points.get(e.pointerId),next={x:e.clientX,y:e.clientY},other=[...points.entries()].find(([id])=>id!==e.pointerId)?.[1]
+  if(other){const d0=Math.hypot(old.x-other.x,old.y-other.y),d1=Math.hypot(next.x-other.x,next.y-other.y);if(d0>5&&d1>5)zoom(d0/d1)}
+  else{const r=svg.current?.getBoundingClientRect();if(r?.width&&r.height)setViewport(v=>{const a=v??initial,scale=Math.max(a[2]/r.width,a[3]/r.height);return [a[0]-(next.x-old.x)*scale,a[1]-(next.y-old.y)*scale,a[2],a[3]]})}
+  points.set(e.pointerId,next)
+ }
+ const pointerUp=e=>drag.current.delete(e.pointerId)
+
+ return <svg ref={svg} viewBox={camera} style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&zoom(.55)} onWheel={e=>{if(!compact)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#314f46]'} aria-label="Connected Puri to Bhubaneswar road map" data-testid="odisha-connected-map">
   <StaticOdishaNetwork compact={compact}/>
-  {cityRoute&&<polyline points={poly(cityRoute.points.map(puriToOdisha))} fill="none" stroke="#55c7ff" strokeWidth="320" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-city-route"/>}
-  {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth="320" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-regional-route"/>)}
-  {target&&<circle cx={target.x} cy={target.z} r="450" fill="#55c7ff" stroke="white" strokeWidth="130"/>}
-  <g transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker"><g transform={compact?"scale(.17)":undefined}><circle r="630" fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="120"/>{mode==='air'?<path d="M0 -440V440M-380 0H380M-210 -210L210 210M210 -210L-210 210" fill="none" stroke="white" strokeWidth="100" strokeLinecap="round"/>:<path d="M0 -490L300 380L0 160L-300 380Z" fill="white"/>}</g></g>
+  {cityRoute&&<polyline points={poly(cityRoute.points.map(puriToOdisha))} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-city-route"/>}
+  {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-regional-route"/>)}
+  {target&&<circle cx={target.x} cy={target.z} r="120" fill="#55c7ff" stroke="white" strokeWidth="25"/>}
+  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker"><g transform={compact?"scale(.42)":undefined}><circle r="160" fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g></g>
  </svg>
 }

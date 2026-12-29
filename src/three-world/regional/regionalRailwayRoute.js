@@ -1,5 +1,5 @@
 import data from './data/puri-bhubaneswar-rail.json' with {type:'json'}
-import {toRegionalMeters,REGIONAL_ORIGIN} from './regionalRoute.js'
+import {toSourceMeters as toRegionalMeters,REGIONAL_ORIGIN} from './regionalRoute.js'
 
 // One connected, OSM-derived reference alignment in the very same local
 // metre coordinates as NH316. All three track offsets and services below

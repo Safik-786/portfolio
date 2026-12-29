@@ -35,7 +35,7 @@ export function planDrivingRoute(origin,destination){
   for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
    if(!dx&&!dz)continue
    const x=p.x+dx,z=p.z+dz,k=key(x,z),cost=p.cost+Math.hypot(dx,dz)
-   if(Math.abs(x*STEP)>1050||z*STEP<-1100||z*STEP>140||cost>=(best.get(k)??Infinity)||!safe(x,z)||!segment({x:p.x*STEP,z:p.z*STEP},{x:x*STEP,z:z*STEP}))continue
+   if(Math.abs(x*STEP)>1050||z*STEP<Math.min(-1100,PURI_HIGHWAY_GATE.z-12)||z*STEP>140||cost>=(best.get(k)??Infinity)||!safe(x,z)||!segment({x:p.x*STEP,z:p.z*STEP},{x:x*STEP,z:z*STEP}))continue
    best.set(k,cost);parents.set(k,p.k);open.push({x,z,k,cost,f:cost+Math.hypot(x-end.x,z-end.z)})
   }
  }

@@ -1,3 +1,5 @@
+import {NH_APPROACH_HALF,BYPASS_SLIP_HALF,slipDistance,islandClearance,junctionReserved,nhApproachClearance} from './highwayJunctionLayout.js'
+import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION} from './regional/regionalGateway.js'
 import {TEMPLE_DROP_OFF,TEMPLE_METRO_DROP_OFF} from './templeSiteLayout.js'
 import {advanceTransmission,driveProfile} from './drivetrain.js'
 import {FUEL_STOP,FUEL_COLLIDERS} from './fuelStationLayout.js'
@@ -13,10 +15,10 @@ export const CROSS_X=14.2
 const H=ROAD_STRAIGHT*2,V=BEACH_ROAD_Z-INLAND_ROAD_Z-2*ROAD_RADIUS,A=Math.PI*ROAD_RADIUS/2
 export const ROAD_LENGTH=2*(H+V)+4*A
 export const STREET_HALF=5.7,SIDEWALK=3.1,JUNCTION_RADIUS=8.0
-export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:TEMPLE_DROP_OFF.x,z0:-230,x1:TEMPLE_DROP_OFF.x,z1:TEMPLE_DROP_OFF.z,access:'temple',dropoff:true},{x0:310,z0:TEMPLE_METRO_DROP_OFF.z,x1:TEMPLE_METRO_DROP_OFF.x,z1:TEMPLE_METRO_DROP_OFF.z,access:'temple-metro',dropoff:true},...LANDMARK_ROADS,{x0:0,z0:-730,x1:0,z1:INLAND_ROAD_Z,access:"regional"}]
+export const CITY_STREETS=[...[-32,-230,-440].map(z=>({x0:-ROAD_OUTER_X,z0:z,x1:ROAD_OUTER_X,z1:z})),...[-310,310].map(x=>({x0:x,z0:INLAND_ROAD_Z,x1:x,z1:BEACH_ROAD_Z})),{x0:0,z0:INLAND_ROAD_Z,x1:0,z1:-32},{x0:-42,z0:-32,x1:-42,z1:BEACH_ROAD_Z},{x0:49,z0:-32,x1:49,z1:BEACH_ROAD_Z},{x0:TEMPLE_DROP_OFF.x,z0:-230,x1:TEMPLE_DROP_OFF.x,z1:TEMPLE_DROP_OFF.z,access:'temple',dropoff:true},{x0:310,z0:TEMPLE_METRO_DROP_OFF.z,x1:TEMPLE_METRO_DROP_OFF.x,z1:TEMPLE_METRO_DROP_OFF.z,access:'temple-metro',dropoff:true},...LANDMARK_ROADS,{x0:PURI_HIGHWAY_JUNCTION.x,z0:PURI_HIGHWAY_GATE.z-5,x1:PURI_HIGHWAY_JUNCTION.x,z1:PURI_HIGHWAY_JUNCTION.z,access:"regional",half:NH_APPROACH_HALF}]
 // Roads that meet at right angles, including the four perimeter straights.
 // Enumerate only the quadrants that have two connecting road arms.
-const network=[...CITY_STREETS.map(r=>({...r,half:STREET_HALF})),
+const network=[...CITY_STREETS.map(r=>({...r,half:r.half??STREET_HALF})),
  {x0:-ROAD_STRAIGHT,x1:ROAD_STRAIGHT,z0:BEACH_ROAD_Z,z1:BEACH_ROAD_Z,half:ROAD_HALF},
  {x0:-ROAD_STRAIGHT,x1:ROAD_STRAIGHT,z0:INLAND_ROAD_Z,z1:INLAND_ROAD_Z,half:ROAD_HALF},
  ...[-ROAD_OUTER_X,ROAD_OUTER_X].map(x=>({x0:x,x1:x,z0:INLAND_ROAD_Z+ROAD_RADIUS,z1:BEACH_ROAD_Z-ROAD_RADIUS,half:ROAD_HALF}))]
@@ -49,7 +51,7 @@ export function inParking(x,z,margin=0){return x>=PARK.minX-margin&&x<=PARK.maxX
 export function streetDistance(x,z){let d=Infinity;for(const r of CITY_STREETS){const dx=r.x1-r.x0,dz=r.z1-r.z0,t=clamp(((x-r.x0)*dx+(z-r.z0)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-r.x0-dx*t,z-r.z0-dz*t))}return d}
 export function roadClearance(x,z){
  const a=FUEL_STOP.apron,bay=Math.min(x-a.minX,a.maxX-x,z-a.minZ,a.maxZ-z)
- let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay)
+ let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),nhApproachClearance(x,z,SIDEWALK),BYPASS_SLIP_HALF+SIDEWALK-slipDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay)
  for(const {rect:r} of TOURISM_PARKING)clearance=Math.max(clearance,Math.min(x-r.minX,r.maxX-x,z-r.minZ,r.maxZ-z))
  for(const b of PARKED_TOURISM_COLLIDERS){
   const dx=Math.max(b.minX-x,0,x-b.maxX),dz=Math.max(b.minZ-z,0,z-b.maxZ),outside=Math.hypot(dx,dz)
@@ -62,10 +64,10 @@ export function roadClearance(x,z){
   const outside=Math.hypot(dx,dz),signed=outside>0?outside:-Math.min(x-b[0],b[1]-x,z-b[2],b[3]-z)
   clearance=Math.min(clearance,signed)
  }
- return clearance
+ return Math.min(clearance,islandClearance(x,z))
 }
 export function onRoad(x,z,margin=0){return roadClearance(x,z)>=-margin}
-export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)
+export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)||junctionReserved(x,z,margin)
 export function boardwalkX(z,dockStart){
  const t=clamp((z-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK))/(dockStart-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK)),0,1)
  return CROSS_X+3.6*Math.sin(Math.PI*t)*Math.sin(2*Math.PI*t)

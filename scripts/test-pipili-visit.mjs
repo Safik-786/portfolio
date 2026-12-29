@@ -6,7 +6,7 @@ import {makePipiliScene} from '../src/three-world/regional/pipiliGeometry.js'
 import {PIPILI_EXIT,PIPILI_LENGTH,PIPILI_MARKET_START,PIPILI_MARKET_END,PIPILI_SHOPS,PIPILI_PARK,pipiliAt,pipiliFootWalkable,pipiliInside,localPoint} from '../src/three-world/regional/pipiliRoute.js'
 import {highwayAt} from '../src/three-world/regional/regionalRoute.js'
 import {REGIONAL_DESTINATIONS,upcomingDestination} from '../src/three-world/regional/regionalDestinations.js'
-assert(REGIONAL_DESTINATIONS.length>=3);assert(PIPILI_EXIT>37000&&PIPILI_EXIT<40000);assert(PIPILI_LENGTH>1600&&PIPILI_LENGTH<1800);assert.equal(PIPILI_SHOPS.length,36)
+assert(REGIONAL_DESTINATIONS.length>=3);assert(PIPILI_EXIT>4600&&PIPILI_EXIT<5700);assert(PIPILI_LENGTH>1600&&PIPILI_LENGTH<1800);assert.equal(PIPILI_SHOPS.length,36)
 assert.equal(upcomingDestination(PIPILI_EXIT-200).id,'pipili')
 const a=highwayAt(PIPILI_EXIT,-5.7),b=pipiliAt(0);assert(Math.hypot(a.x-b.x,a.z-b.z)<.001,'contiguous highway connection')
 assert(Math.hypot(pipiliAt(PIPILI_LENGTH).x-PIPILI_PARK.x,pipiliAt(PIPILI_LENGTH).z-PIPILI_PARK.z)<.001)

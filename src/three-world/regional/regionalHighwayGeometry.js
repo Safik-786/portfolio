@@ -23,7 +23,7 @@ function stripeGeometry(ranges,left,right,y,origin,step=10){
 const dashed=(start,end,period=9,length=3)=>{
  const result=[];for(let d=Math.floor(start/period)*period;d<end;d+=period){const a=Math.max(start,d),b=Math.min(end,d+length);if(b>a)result.push([a,b])}return result
 }
-export function makeHighwayTile(index,materials){
+export function makeHighwayTile(index,materials,signs=[]){
  const {start,end}=highwayTileRange(index),origin=highwayAt(start),root=new THREE.Group()
  root.name='NH316 tile '+index;root.userData={index,origin:{x:origin.x,z:origin.z},start,end}
  const batches=new Map()
@@ -65,11 +65,25 @@ export function makeHighwayTile(index,materials){
    dummy.position.set(t.x,3.6*t.s,t.z);dummy.scale.set(1.55*t.s,1.3*t.s,1.55*t.s);dummy.updateMatrix();leaf.setMatrixAt(i,dummy.matrix)})
   trunk.computeBoundingSphere();leaf.computeBoundingSphere();root.add(trunk,leaf)
  }
+ // Roadside advance direction boards, each attached to two solid poles.
+ for(const sign of signs){
+  const distance=Math.max(0,sign.exit-85)
+  if(distance<start||distance>=end)continue
+  const p=highwayAt(distance,-13),g=new THREE.Group();g.name='NH316 approach · '+sign.name;g.position.set(p.x-origin.x,0,p.z-origin.z);g.rotation.y=p.heading+Math.PI;root.add(g)
+  for(const x of [-1.75,1.75]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.10,.13,3.2,8),materials.curb);pole.position.set(x,1.6,0);g.add(pole)}
+  const boardMat=new THREE.MeshStandardMaterial({color:0x174b39,roughness:.75}),board=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.7,.13),boardMat);board.position.set(0,3.45,0);g.add(board);board.userData.ownedMaterial=true
+  if(typeof document!=='undefined'){
+   const c=document.createElement('canvas');c.width=1024;c.height=384;const ctx=c.getContext('2d')
+   ctx.fillStyle='#174b39';ctx.fillRect(0,0,1024,384);ctx.strokeStyle='#f4f5e4';ctx.lineWidth=12;ctx.strokeRect(12,12,1000,360);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 65px sans-serif';ctx.fillText(sign.name,512,140,950);ctx.font='44px sans-serif';ctx.fillText('Visitor turnoff · 85 m',512,255,940)
+   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace
+   const face=new THREE.Mesh(new THREE.PlaneGeometry(4.25,1.59),new THREE.MeshBasicMaterial({map:tex}));face.position.set(0,3.45,.071);face.userData.ownedMaterial=true;g.add(face)
+  }
+ }
  return root
 }
 // Streaming is by distance along the corridor, not a single 61km mesh.
 // Rebase on tile boundaries and dispose GPU geometry only after removal.
-export function createHighwayStreamer(scene,{behind=2,ahead=4}={}){
+export function createHighwayStreamer(scene,{behind=2,ahead=4,signs=[]}={}){
  const materials=createRegionalMaterials(),tiles=new Map()
  let origin={x:0,z:0},released=false
  return {get origin(){return origin},get activeTiles(){return [...tiles.keys()].sort((a,b)=>a-b)},
@@ -77,12 +91,12 @@ export function createHighwayStreamer(scene,{behind=2,ahead=4}={}){
    if(released)throw Error('Highway streamer released')
    if(!Number.isFinite(distance))throw TypeError('Invalid highway chainage')
    const d=Math.max(0,Math.min(HIGHWAY_LENGTH,distance)),next=floatingOrigin(d),wanted=new Set(desiredHighwayTiles(d,{behind,ahead,direction}))
-   for(const [id,mesh] of tiles)if(!wanted.has(id)){mesh.removeFromParent();mesh.traverse(o=>o.geometry?.dispose());tiles.delete(id)}
-   for(const id of wanted)if(!tiles.has(id)){const mesh=makeHighwayTile(id,materials);tiles.set(id,mesh);scene.add(mesh)}
+   for(const [id,mesh] of tiles)if(!wanted.has(id)){mesh.removeFromParent();mesh.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});tiles.delete(id)}
+   for(const id of wanted)if(!tiles.has(id)){const mesh=makeHighwayTile(id,materials,signs);tiles.set(id,mesh);scene.add(mesh)}
    origin=next
    for(const mesh of tiles.values()){const p=mesh.userData.origin;mesh.position.set(p.x-next.x,0,p.z-next.z)}
    return {origin:{...origin},activeTiles:[...wanted]}
   },
-  release(){if(released)return;released=true;for(const mesh of tiles.values()){mesh.removeFromParent();mesh.traverse(o=>o.geometry?.dispose())}tiles.clear();for(const m of Object.values(materials))m.dispose()}
+  release(){if(released)return;released=true;for(const mesh of tiles.values()){mesh.removeFromParent();mesh.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}})}tiles.clear();for(const m of Object.values(materials))m.dispose()}
  }
 }

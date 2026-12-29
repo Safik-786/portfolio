@@ -1,3 +1,4 @@
+import {puriToOdisha} from '../src/three-world/odishaMapCoordinates.js'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -64,11 +65,11 @@ try {
     const mini=renderToStaticMarkup(createElement(CoastalMap,{mobile:true,compact:true,stationId,currentPlace,location:{x,z,heading:0}}))
     assert.match(mini,/persistent-city-minimap/);assert(mini.includes(currentPlace));assert(mini.includes('data-world-position="'+x+' '+z+'"'),'centered marker retains actual world position')
     const full=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},stationId,currentPlace,location:{x,z,heading:0}}))
-    assert(full.includes('translate('+x+' '+z+')'),'full map marker tracks actual position')
+    const p=puriToOdisha({x,z});assert(full.includes('translate('+p.x+' '+p.z+')'),'full unified map marker tracks actual position')
   }
   const indoorFull=renderToStaticMarkup(createElement(CityMap,{open:true,onClose(){},location:{x:4,z:26,heading:.7},currentPlace:'Ground Reception · G'}))
   assert.match(indoorFull,/You are here · Ground Reception · G/)
-  assert.match(indoorFull,/city-player-marker" transform="translate\(4 26\)/)
+  const indoorPoint=puriToOdisha({x:4,z:26});assert(indoorFull.includes('odisha-player-marker"')&&indoorFull.includes('translate('+indoorPoint.x+' '+indoorPoint.z+')'))
   const {default:RegionalMap}=await vite.ssrLoadModule('/src/three-world/regional/RegionalMap.jsx')
   const regional=renderToStaticMarkup(createElement(RegionalMap,{commands,beach:{regionalRoute:'highway',regionalDistance:1000,regionalMap:{x:10,z:-1000,heading:Math.PI}},selectedDestination:{regionalId:'bhubaneswar-station'}}))
   assert.match(regional,/regional-scrolling-map/);assert.match(regional,/regional-guidance-segment/);assert.match(regional,/Bhubaneswar Railway Station/);assert.match(regional,/data-world-position="10 -1000"/)
@@ -78,7 +79,7 @@ try {
   assert.match(menuTeleport,/>Teleport<\/span>/)
   assert.match(fullMap,/Close city map/)
   assert.match(fullMap,/Bhubaneswar via NH316/)
-  assert.match(fullMap,/nh316-full-map-gateway/)
+  assert.match(fullMap,/odisha-puri-gateway/)
   assert.match(fullMap,/Follow current location/)
   assert.doesNotMatch(fullMap,/Saffix City Line/i)
   const orientation=renderToStaticMarkup(createElement(OrientationPrompt,{onRotate(){},onDismiss(){}}))

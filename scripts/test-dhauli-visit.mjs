@@ -5,7 +5,7 @@ import {DHAULI_CENTER as C,DHAULI_EXIT,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARK_HEI
 import {makeCoastalDrive} from '../src/three-world/coastalDrive.js'
 import {createRegionalDrive} from '../src/three-world/regional/regionalDriving.js'
 import {highwayAt} from '../src/three-world/regional/regionalRoute.js'
-assert(DHAULI_EXIT>49000&&DHAULI_EXIT<51000&&DHAULI_LENGTH>2900&&DHAULI_LENGTH<3200)
+assert(DHAULI_EXIT>8800&&DHAULI_EXIT<10000&&DHAULI_LENGTH>2900&&DHAULI_LENGTH<3200)
 const start=highwayAt(DHAULI_EXIT,-5.7),branch=dhauliAt(0);assert(Math.hypot(start.x-branch.x,start.z-branch.z)<.01)
 let maxGrade=0;for(let d=0;d<=DHAULI_LENGTH;d+=3)maxGrade=Math.max(maxGrade,Math.abs(dhauliAt(d).grade))
 assert(maxGrade<.10)

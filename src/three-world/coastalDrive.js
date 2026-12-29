@@ -1,3 +1,6 @@
+import {makeHighwayJunction} from './highwayJunctionGeometry.js'
+import {junctionMarkingClear,NH_APPROACH_HALF} from './highwayJunctionLayout.js'
+import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION} from './regional/regionalGateway.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {createCarBadges,placeBadge,plateMaterial} from './carBadges.js'
@@ -38,7 +41,7 @@ export function makeCoastalDrive(root){
  // Sidewalks share the grade and are deliberately drivable. The thin
  // curb stripe is visual only, not a raised collision barrier.
  for(const side of [-1,1])ribbons('Continuous paved footpath',pavement,[[0,ROAD_LENGTH]],Array.from({length:5},(_,i)=>side*(ROAD_HALF-.035+i*(SIDEWALK+.035)/4)),-.012)
- const nearJunction=(x,z,margin=0)=>ROAD_JUNCTIONS.some(j=>Math.hypot(x-j.x,z-j.z)<Math.max(j.horizontalHalf,j.verticalHalf)+JUNCTION_RADIUS+margin)
+ const nearJunction=(x,z,margin=0)=>junctionMarkingClear(x,z)||ROAD_JUNCTIONS.some(j=>Math.hypot(x-j.x,z-j.z)<Math.max(j.horizontalHalf,j.verticalHalf)+JUNCTION_RADIUS+margin)
  const loopEdges=[];let from=null
  for(let d=0;d<=ROAD_LENGTH;d+=1){const p=roadPoint(d),clear=!nearJunction(p.x,p.z,1)
   if(clear&&from===null)from=d
@@ -64,14 +67,14 @@ export function makeCoastalDrive(root){
  // Connected, drivable city grid. Every junction shares the same physical
  // road reservation and collision checks as the original perimeter loop.
  for(const r of CITY_STREETS){
-  const horizontal=r.z0===r.z1
+  const horizontal=r.z0===r.z1,half=r.half??STREET_HALF
   const x0=Math.min(r.x0,r.x1),x1=Math.max(r.x0,r.x1),z0=Math.min(r.z0,r.z1),z1=Math.max(r.z0,r.z1)
-  patch('City avenue sidewalks',pavement,x0-(horizontal?0:STREET_HALF+SIDEWALK),x1+(horizontal?0:STREET_HALF+SIDEWALK),z0-(horizontal?STREET_HALF+SIDEWALK:0),z1+(horizontal?STREET_HALF+SIDEWALK:0),-.010,2)
-  patch('City avenue',asphalt,x0-(horizontal?0:STREET_HALF),x1+(horizontal?0:STREET_HALF),z0-(horizontal?STREET_HALF:0),z1+(horizontal?STREET_HALF:0),.008,2)
+  patch('City avenue sidewalks',pavement,x0-(horizontal?0:half+SIDEWALK),x1+(horizontal?0:half+SIDEWALK),z0-(horizontal?half+SIDEWALK:0),z1+(horizontal?half+SIDEWALK:0),-.010,2)
+  patch('City avenue',asphalt,x0-(horizontal?0:half),x1+(horizontal?0:half),z0-(horizontal?half:0),z1+(horizontal?half:0),.008,2)
   const length=horizontal?x1-x0:z1-z0
   if(r.dropoff){
    // Terrain-following rounded drop-off head matches the collision envelope.
-   for(const [m,radius,lift] of [[pavement,STREET_HALF+SIDEWALK,-.007],[asphalt,STREET_HALF,.010]]){
+   for(const [m,radius,lift] of [[pavement,half+SIDEWALK,-.007],[asphalt,half,.010]]){
     const cx=r.x1,cz=r.z1,heading=Math.atan2(r.x1-r.x0,r.z1-r.z0),pos=[cx,roadHeight(cx,cz)+lift,cz],idx=[]
     for(let i=0;i<=32;i++){const a=heading-Math.PI/2+Math.PI*i/32,x=cx+Math.sin(a)*radius,z=cz+Math.cos(a)*radius;pos.push(x,roadHeight(x,z)+lift,z);if(i>0)idx.push(0,i,i+1)}
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const cap=new THREE.Mesh(geo,m);cap.name='Rounded '+r.access+' landmark drop-off approach';group.add(cap)
@@ -85,7 +88,7 @@ export function makeCoastalDrive(root){
   }
   if(a!==null&&length>a)intervals.push([a,length])
   for(const sign of [-1,1])for(const [a,b] of intervals){
-   const edge=sign*(STREET_HALF-.15),outer=sign*(STREET_HALF+SIDEWALK-.12),joint=sign*(STREET_HALF+SIDEWALK*.52)
+   const edge=sign*(half-.15),outer=sign*(half+SIDEWALK-.12),joint=sign*(half+SIDEWALK*.52)
    for(const [m,v,width,lift] of [[ivory,edge,.11,.028],[kerb,outer,.18,.004],[pavingJoint,joint,.045,.001]]){
     if(horizontal)patch('Avenue border marking',m,x0+a,x0+b,z0+v-width/2,z0+v+width/2,lift,2)
     else patch('Avenue border marking',m,x0+v-width/2,x0+v+width/2,z0+a,z0+b,lift,2)
@@ -96,27 +99,37 @@ export function makeCoastalDrive(root){
   const pos=[],idx=[]
   for(let d=2;d<length-2;d+=8){const xx=horizontal?x0+d:x0,zz=horizontal?z0:z0+d
    const cross=CITY_STREETS.some(q=>q!==r&&(horizontal?q.x0===q.x1&&Math.abs(xx-q.x0)<STREET_HALF+3&&zz>=Math.min(q.z0,q.z1)&&zz<=Math.max(q.z0,q.z1):q.z0===q.z1&&Math.abs(zz-q.z0)<STREET_HALF+3&&xx>=Math.min(q.x0,q.x1)&&xx<=Math.max(q.x0,q.x1)))
-   if(cross||nearJunction(xx,zz))continue
+   if(r.access==='regional'||cross||nearJunction(xx,zz))continue
    const coords=horizontal?[[xx,zz-.075],[xx+3.6,zz-.075],[xx,zz+.075],[xx+3.6,zz+.075]]:[[xx-.075,zz],[xx+.075,zz],[xx-.075,zz+3.6],[xx+.075,zz+3.6]],i=pos.length/3
    for(const [x,z] of coords)pos.push(x,roadHeight(x,z)+.035,z);idx.push(i,i+2,i+1,i+1,i+2,i+3)
   }
+  if(r.access==='regional'){
+   const lanePos=[],laneIdx=[]
+   const paint=(x,z0,z1)=>{const k=lanePos.length/3;for(const [xx,zz] of [[x-.07,z0],[x+.07,z0],[x-.07,z1],[x+.07,z1]])lanePos.push(xx,roadHeight(xx,zz)+.044,zz);laneIdx.push(k,k+2,k+1,k+1,k+2,k+3)}
+   for(const side of [-1,1]){
+    for(let zz=z0+8;zz<z1-10;zz+=10)if(!junctionMarkingClear(r.x0,zz))paint(r.x0+side*4.7,zz,zz+4)
+    for(const [lo,hi] of intervals)for(let d=lo;d<hi;d+=5)paint(r.x0+side*.19,z0+d,z0+Math.min(hi,d+5))
+   }
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lanePos,3));g.setIndex(laneIdx);g.computeVertexNormals();const marking=new THREE.Mesh(g,ivory);marking.name='NH316 four-lane road markings';group.add(marking)
+  }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();const lane=new THREE.Mesh(geo,yellow);lane.name='City road center paint';group.add(lane)
  }
+ makeHighwayJunction(group,roadHeight,{asphalt,pavement,ivory,yellow})
  // Northbound highway gateway. Frame and name sign are overhead and
  // outside the car/footpath footprint, not a floating board on the road.
  for(const side of [-1,1]){
-  const x=side*10.0,z=-710,h=roadHeight(x,z)
+  const x=PURI_HIGHWAY_GATE.x+side*14.5,z=PURI_HIGHWAY_JUNCTION.z-165,h=roadHeight(x,z)
   box(group,kerb,x,h+.15,z,1.0,.30,1.0,true)
   box(group,mat(0x788377,{metalness:.45}),x,h+3.0,z,.28,6,.28,true)
  }
- const gantryY=Math.max(roadHeight(-10,-710),roadHeight(10,-710))+6.0
- box(group,mat(0x777e79,{metalness:.45}),0,gantryY,-710,20.4,.26,.36,true)
- box(group,mat(0x123e36),0,gantryY-.48,-710,10.6,1.03,.2)
+ const signX=PURI_HIGHWAY_GATE.x,signZ=PURI_HIGHWAY_JUNCTION.z-165,gantryY=Math.max(roadHeight(signX-14.5,signZ),roadHeight(signX+14.5,signZ))+6.0
+ box(group,mat(0x777e79,{metalness:.45}),signX,gantryY,signZ,29.4,.26,.36,true)
+ box(group,mat(0x123e36),signX,gantryY-.48,signZ,10.6,1.03,.2)
  if(typeof document!=='undefined'){
   const c=document.createElement('canvas');c.width=1024;c.height=128;const ctx=c.getContext('2d')
   ctx.fillStyle='#123e36';ctx.fillRect(0,0,1024,128);ctx.strokeStyle='#f8e7c9';ctx.lineWidth=5;ctx.strokeRect(12,12,1000,104);ctx.fillStyle='#fff4de';ctx.font='600 47px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('NH316  •  BHUBANESWAR  ↑',512,64)
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(10.4,.93),new THREE.MeshBasicMaterial({map:tex}));face.name='NH316 Bhubaneswar gateway sign';face.position.set(0,gantryY-.48,-709.89);group.add(face)
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(10.4,.93),new THREE.MeshBasicMaterial({map:tex}));face.name='NH316 Bhubaneswar gateway sign';face.position.set(signX,gantryY-.48,signZ+.11);group.add(face)
  }
  // Sweep concave quarter-circle fillets into each real intersection
  // quadrant. Asphalt and sidewalk use the same coordinates as collision.

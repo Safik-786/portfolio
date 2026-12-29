@@ -1,4 +1,5 @@
 import source from './data/nh316.json' with {type:'json'}
+import {compactCoordinate,sourceCoordinate,compactHighwayPoints} from './compactCorridor.js'
 
 // OSM geographic input is isolated from authored gameplay rules. Units: metres.
 // East +x, south +z (same orientation as the existing Puri world).
@@ -7,15 +8,17 @@ export const REGIONAL_ORIGIN=Object.freeze(source.origin)
 export const HIGHWAY_TILE_LENGTH=512
 export const HIGHWAY_CROSS_SECTION=Object.freeze({laneWidth:3.5,lanesPerSide:2,medianHalf:1.2,shoulder:2,halfWidth:10.2,northboundOffset:4.7})
 export const ROAD_ATTRIBUTION='© OpenStreetMap contributors · ODbL 1.0'
-export function toRegionalMeters(lat,lon){
+export function toSourceMeters(lat,lon){
  const [a,b]=REGIONAL_ORIGIN
  return {x:(lon-b)*rad*R*Math.cos(a*rad),z:-(lat-a)*rad*R}
 }
+export function toRegionalMeters(lat,lon){const p=toSourceMeters(lat,lon);return compactCoordinate(p.x,p.z)}
 export function toLatLon(x,z){
+ ({x,z}=sourceCoordinate(x,z))
  const [a,b]=REGIONAL_ORIGIN
  return {lat:a-z/(rad*R),lon:b+x/(rad*R*Math.cos(a*rad))}
 }
-const points=source.points.map(([lat,lon])=>toRegionalMeters(lat,lon))
+const points=compactHighwayPoints(source.points.map(([lat,lon])=>toSourceMeters(lat,lon)))
 const chain=[0]
 for(let i=1;i<points.length;i++)chain.push(chain[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z))
 export const HIGHWAY_LENGTH=chain.at(-1)

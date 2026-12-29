@@ -1,3 +1,4 @@
+import {islandClearance} from './highwayJunctionLayout.js'
 import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
 import {makeDriverBay,metroDriverPoint} from './metroDriverBay.js'
 import {DUAL_TRACKS} from './metroDualLayout.js'
@@ -10,7 +11,7 @@ import {sampledCoastalHeight} from './coastalLandscape.js'
 import {roadClearance} from './roadLayout.js'
 import {metroAccessContains} from './metroAccess.js'
 import {FARE_GATE_Z,FARE_GATE_LEFT,FARE_GATE_RIGHT,FARE_GATE_CENTER,FARE_GATE_APPROACH,PLATFORM_TICKET_OFFSETS} from './metroFareGate.js'
-const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&!metroAccessContains(x,z,r)
+const clearPierGround=(x,z,r)=>roadClearance(x,z)<=-r&&islandClearance(x,z)>r&&!metroAccessContains(x,z,r)
 
 export const METRO_TRAIN_HALF_WIDTH=1.48
 export const METRO_TRAIN_FLOOR=.95

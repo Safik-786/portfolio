@@ -3,11 +3,12 @@ import {advanceTransmission,driveProfile} from '../drivetrain.js'
 import {HIGHWAY_LENGTH,highwayAt} from './regionalRoute.js'
 import {createHighwayStreamer} from './regionalHighwayGeometry.js'
 import {REGIONAL_DESTINATIONS,regionalDestination,upcomingDestination} from './regionalDestinations.js'
+import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 import {createRasulgarhShuttle} from './rasulgarhMetro.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function makeRegionalDriver(speed=0){
- return {distance:8,lateral:-5.7,lateralVelocity:0,speed:clamp(speed,0,12),arrived:false,returning:false,route:"highway",branchDistance:0,stopIndex:0,exitRequested:false,exitId:null,atParking:false}
+ return {distance:0,lateral:-3.2,lateralVelocity:0,speed:clamp(speed,0,12),arrived:false,returning:false,route:"highway",branchDistance:0,stopIndex:0,exitRequested:false,exitId:null,atParking:false}
 }
 // Road-constrained prototype. Smooth lane changes and acceleration retain
 // the chosen car's drivetrain; the centreline is real OSM, the road shell
@@ -56,17 +57,19 @@ export function regionalDriverPose(state){
  // Lateral rate rotates the car a small, bounded amount during lane changes.
  return {...p,heading:p.heading-Math.atan2(state.lateralVelocity,Math.max(4,state.speed))}
 }
-export function createRegionalDrive(scene,vehicle,{keepVisible=[]}={}){
+export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=null}={}){
  const root=new THREE.Group();root.name='Explore Odisha regional highway';scene.add(root)
  const preserved=new Set([root,...keepVisible]),hidden=[]
  for(const obj of scene.children)if(!preserved.has(obj)&&!obj.isLight){hidden.push([obj,obj.visible]);obj.visible=false}
  const parent=vehicle.rig.parent,driver=makeRegionalDriver(vehicle.speed)
+ driver.lateral=clamp(vehicle.x-PURI_HIGHWAY_GATE.x,-7.15,-2.55)
  root.add(vehicle.rig);vehicle.rig.visible=true
- const streamer=createHighwayStreamer(root),profile=driveProfile(vehicle.index)
+ const backdropPosition=cityBackdrop?.root.position.clone(),streamer=createHighwayStreamer(root,{signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}),profile=driveProfile(vehicle.index)
  let lastDistance=-Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null
  function updatePose(){
   if(Math.abs(driver.distance-lastDistance)>16||lastDistance===-Infinity){streamer.update(driver.distance);lastDistance=driver.distance}
   const p=regionalDriverPose(driver),origin=streamer.origin
+  if(cityBackdrop){const visible=driver.route==='highway'&&driver.distance<300;cityBackdrop.root.visible=visible;if(visible)cityBackdrop.root.position.set(backdropPosition.x+PURI_MAP_OFFSET.x-origin.x,backdropPosition.y+cityBackdrop.yOffset,backdropPosition.z+PURI_MAP_OFFSET.z-origin.z)}
   const nearby=regionalDestination(driver.route)??REGIONAL_DESTINATIONS.find(d=>!d.connectedOnly&&Math.abs(driver.distance-d.exit)<700)
   if(site&&siteId!==nearby?.id){site.release();site=null;siteId=null;shuttle=null}
   if(nearby&&!site){site=nearby.makeScene(root);siteId=nearby.id;if(site.updateMetro)shuttle=createRasulgarhShuttle()}
@@ -150,6 +153,6 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[]}={}){
  },release(){
   if(released)return;released=true
   parent.add(vehicle.rig);vehicle.x=PURI_HIGHWAY_GATE.returnX;vehicle.z=PURI_HIGHWAY_GATE.returnZ;vehicle.heading=PURI_HIGHWAY_GATE.returnHeading;vehicle.speed=0;vehicle.steer=0;vehicle.braking=false
-  site?.release();streamer.release();root.removeFromParent();for(const [o,wasVisible] of hidden)o.visible=wasVisible
+  site?.release();streamer.release();root.removeFromParent();if(cityBackdrop)cityBackdrop.root.position.copy(backdropPosition);for(const [o,wasVisible] of hidden)o.visible=wasVisible
  }}
 }

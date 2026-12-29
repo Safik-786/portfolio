@@ -1,10 +1,10 @@
 import RegionalMap from './regional/RegionalMap.jsx'
 import GameLoadingScreen from './GameLoadingScreen.jsx'
-import OrientationPrompt from './OrientationPrompt.jsx'
+import {enterGameFullscreen,unlockGameOrientation} from './nativeFullscreen.js'
 import LocationPicker from './LocationPicker.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation, Settings } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation, Settings, Smartphone } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
@@ -45,7 +45,7 @@ export default function PortfolioWorld() {
   const toggleAudio=()=>{const next=!soundMuted;setSoundMuted(next);commands.current?.muteAudio(next)}
   const roofFloor=journey.phase==='roof'
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
-  const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[orientationDismissed,setOrientationDismissed]=useState(false),[autoRun,setAutoRun]=useState(false),[boostRun,setBoostRun]=useState(false)
+  const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[landscapeLocked,setLandscapeLocked]=useState(()=>{try{return localStorage.getItem('odisha-landscape-lock')!=='off'}catch{return true}}),[autoRun,setAutoRun]=useState(false),[boostRun,setBoostRun]=useState(false)
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
   const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
   const [loadProgress,setLoadProgress]=useState({progress:0,stage:'Loading world engine'})
@@ -60,7 +60,9 @@ export default function PortfolioWorld() {
   const pullMove=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>8)suppressPullClick.current=true;p.distance=Math.abs(e.clientX-p.x)>70?0:Math.max(0,e.clientY-p.y);setPullDistance(Math.min(80,p.distance))}
   const pullEnd=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;pull.current=null;setPullDistance(0);if(e.type!=='pointerup')suppressPullClick.current=true;if(e.type==='pointerup'&&p.distance>=52)reload()}
   const [quality,setQuality]=useState('auto'),[reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const autoFullscreen=useRef({portrait:isPortrait(),attempted:false,pending:false,requesting:false})
+  const orientationDismissed=!landscapeLocked
+  const lockPreference=useRef(landscapeLocked);lockPreference.current=landscapeLocked
+  const autoFullscreen=useRef({portrait:isPortrait(),attempted:false,pending:isTouchDevice(),requesting:false})
   const [full,setFull]=useState(false),[copyStatus,setCopyStatus]=useState(''),[welcome,setWelcome]=useState(initial.current==='entrance')
   useEffect(()=>{if(help||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,mobile,portrait,orientationDismissed])
   const room=transportArea?{name:transport.stationName??(transport.zone==='jet'?'Executive Jet':'City Metro'),tagline:'Coastal transport',description:'Explore the city by rail or air.'}:current==='helicopter'?{name:'Emerald Helicopter',tagline:'Scenic coastal flight',description:'Fly around the city and land on the rooftop.'}:current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Puri Golden Beach',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
@@ -72,31 +74,29 @@ export default function PortfolioWorld() {
     const prev=document.body.style.overflow,html=document.documentElement.style.overflow,title=document.title
     document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden'
     document.title='Safik Mahammad | 3D Portfolio'
+    const game=container.current
     const tryLandscapeFullscreen=()=>{
-      const a=autoFullscreen.current;if(a.requesting||a.attempted||!a.pending||!isTouchDevice()||isPortrait()||document.fullscreenElement||!container.current?.requestFullscreen)return
-      // Chrome requires transient user activation. Arm the next real tap
-      // if the rotate event itself cannot enter native fullscreen.
+      const a=autoFullscreen.current
+      if(a.requesting||a.attempted||!a.pending||!isTouchDevice()||!lockPreference.current||!game?.requestFullscreen)return
       if(navigator.userActivation&&!navigator.userActivation.isActive)return
-      a.requesting=true;a.attempted=true;a.pending=false
-      container.current.requestFullscreen().catch(()=>{}).finally(()=>{a.requesting=false})
+      a.requesting=true
+      enterGameFullscreen(game,{landscape:true}).then(result=>{a.attempted=result.fullscreen;a.pending=!result.fullscreen}).catch(()=>{a.attempted=false;a.pending=true}).finally(()=>{a.requesting=false})
     }
-    const fn=()=>{setFull(Boolean(document.fullscreenElement));if(!document.fullscreenElement)screen.orientation?.unlock?.()}
+    const fn=()=>{const active=Boolean(document.fullscreenElement);setFull(active);if(!active){unlockGameOrientation();autoFullscreen.current.pending=false;autoFullscreen.current.attempted=true}}
     const resizeView=()=>{const p=isPortrait(),a=autoFullscreen.current;setMobile(isTouchDevice());setPortrait(p)
-      if(p!==a.portrait){a.portrait=p;a.attempted=false;a.pending=!p&&isTouchDevice();if(!p)setOrientationDismissed(true)}
-      if(!p)tryLandscapeFullscreen()
+      if(p!==a.portrait){a.portrait=p;if(!document.fullscreenElement&&lockPreference.current){a.attempted=false;a.pending=true}}
+      tryLandscapeFullscreen()
     }
-    // Touch browsers may only allow a native fullscreen request on the
-    // next tap. One capture listener, one attempt per landscape rotation.
-    const onGesture=()=>tryLandscapeFullscreen()
+    const onGesture=e=>{if(e.target?.closest?.('[data-fullscreen-control]'))return;tryLandscapeFullscreen()}
     const orientationQuery=window.matchMedia('(orientation: portrait)');orientationQuery.addEventListener?.('change',resizeView)
-    window.addEventListener('pointerup',onGesture,true);window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
-    if(isTouchDevice()&&!isPortrait()){autoFullscreen.current.pending=true;tryLandscapeFullscreen()}
+    window.addEventListener('pointerup',onGesture,true);window.addEventListener('click',onGesture,true);window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
+    if(isTouchDevice()&&lockPreference.current)tryLandscapeFullscreen()
     const esc=e=>{if(e.key==='Escape'){setSelected(null);setHelp(false)}}
     document.addEventListener('fullscreenchange',fn);window.addEventListener('keydown',esc)
     return ()=>{
       document.body.style.overflow=prev;document.documentElement.style.overflow=html;document.title=title
       document.removeEventListener('fullscreenchange',fn);window.removeEventListener('keydown',esc)
-      window.removeEventListener('pointerup',onGesture,true);window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);orientationQuery.removeEventListener?.('change',resizeView);screen.orientation?.unlock?.();clearInterval(tour.current)
+      window.removeEventListener('pointerup',onGesture,true);window.removeEventListener('click',onGesture,true);window.removeEventListener('resize',resizeView);screen.orientation?.removeEventListener?.('change',resizeView);orientationQuery.removeEventListener?.('change',resizeView);unlockGameOrientation();if(document.fullscreenElement===game)document.exitFullscreen?.().catch(()=>{});clearInterval(tour.current)
     }
   },[])
   useEffect(()=>{
@@ -135,25 +135,26 @@ export default function PortfolioWorld() {
     }
     run();tour.current=setInterval(run,13000)
   }
-  // Native fullscreen is browser-controlled; the landscape viewport
-  // always fills the visible screen even when Android requires a tap.
   const fullscreen=async()=>{
     const a=autoFullscreen.current;a.pending=false;a.attempted=true
     try{
-      if(document.fullscreenElement)await document.exitFullscreen()
-      else {screen.orientation?.unlock?.();await container.current.requestFullscreen()}
-    }catch{setStatus('Fullscreen is not supported in this browser.')}
+      if(document.fullscreenElement){unlockGameOrientation();await document.exitFullscreen()}
+      else await enterGameFullscreen(container.current,{landscape:mobile&&lockPreference.current})
+    }catch{setStatus('Tap to enter fullscreen, or rotate your phone manually.')}
   }
   const landscape=async()=>{
-    setOrientationDismissed(true)
-    // Keep the device free to rotate in either direction. Fullscreen is
-    // requested after the physical landscape turn, not by locking the screen.
-    screen.orientation?.unlock?.()
-    const a=autoFullscreen.current
-    if(isPortrait()){a.attempted=false;a.pending=true;setStatus('Turn your phone sideways.');return}
-    if(document.fullscreenElement||!container.current?.requestFullscreen)return
-    a.attempted=true;a.pending=false
-    try{await container.current.requestFullscreen()}catch{/* browser can still fill its viewport */}
+    const a=autoFullscreen.current;if(a.requesting)return
+    a.requesting=true
+    try{const result=await enterGameFullscreen(container.current,{landscape:true});a.attempted=result.fullscreen;a.pending=!result.fullscreen
+      if(!result.locked&&isPortrait())setStatus('Enable auto-rotate and turn your phone sideways.')
+    }catch{a.pending=true;a.attempted=false;setStatus('Enable auto-rotate and turn your phone sideways.')}
+    finally{a.requesting=false}
+  }
+  const toggleLandscape=()=>{
+    const next=!landscapeLocked;lockPreference.current=next;setLandscapeLocked(next)
+    try{localStorage.setItem('odisha-landscape-lock',next?'on':'off')}catch{}
+    if(next){autoFullscreen.current.pending=true;autoFullscreen.current.attempted=false;landscape()}
+    else{autoFullscreen.current.pending=false;unlockGameOrientation()}
   }
   const copyContact=async()=>{
     const address=item?.href?.startsWith('mailto:')?item.href.slice(7):''
@@ -165,21 +166,21 @@ export default function PortfolioWorld() {
     onSelect({room:current,index});commands.current?.inspect(current,index)
   }
   return (
-    <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:'100vw',height:mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
+    <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:full?'100%':'100vw',height:full?'100%':mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
       {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||(mobile&&portrait&&!orientationDismissed)}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
         <button type="button" className={accent+' mt-4 inline-flex items-center gap-2'} onClick={reload}><RefreshCw size={16}/>Reload 3D</button>
       </div></div>}
-      {!ready&&!error&&<GameLoadingScreen progress={loadProgress.progress} stage={loadProgress.stage} reduced={reduced}/>}
+      {!error&&(!ready||mobile&&portrait&&landscapeLocked)&&<GameLoadingScreen progress={ready?100:loadProgress.progress} stage={ready?'Ready to explore':loadProgress.stage} reduced={reduced} onEnter={ready&&mobile&&portrait&&landscapeLocked?landscape:undefined}/>}
 
       {recovering&&!error&&<div role="status" className="absolute inset-0 z-40 grid place-items-center bg-[#122a24]/95"><div className="text-center text-[#f8e7c9]"><RefreshCw size={24} className="mx-auto mb-3 motion-safe:animate-spin"/><p className="text-sm">Restoring 3D graphics…</p><button type="button" onClick={reload} className={button+' mt-3'}>Reload now</button></div></div>}
       {mobile&&<div className="absolute top-0 left-1/2 z-50 -translate-x-1/2 select-none touch-none">
         <button type="button" onPointerDown={pullStart} onPointerMove={pullMove} onPointerUp={pullEnd} onPointerCancel={pullEnd} onLostPointerCapture={pullEnd} onClick={e=>{if(e.detail===0||!suppressPullClick.current)reload()}} aria-label="Reload 3D (pull down or tap)" className="flex h-6 w-16 items-start justify-center pt-1 focus-visible:outline-2 focus-visible:outline-white"><span className="h-1 w-9 rounded-full bg-white/70 shadow-sm"/></button>
         {pullDistance>8&&<div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#122a24]/95 px-3 py-1.5 text-xs shadow-lg" style={{transform:'translate(-50%,'+Math.min(44,pullDistance*.6)+'px)'}}><RefreshCw size={14}/>{pullDistance>=52?'Release to reload':'Pull to reload'}</div>}
       </div>}
-      <header className={mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5"}>
+      <header className={(mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5")+(ready&&mobile&&portrait&&landscapeLocked?" z-[110]":"")}>
 
         <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
           <button type="button" className="grid size-10 place-items-center rounded-lg border border-white/20 bg-[#122a24]/95 text-[#f8e7c9] shadow-md hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
@@ -188,7 +189,8 @@ export default function PortfolioWorld() {
             <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
             <button type="button" className={topMenuRow} onClick={reload} aria-label="Reload 3D"><RefreshCw/><span>Reload</span></button>
             <button type="button" className={topMenuRow} onClick={()=>{setHelp(v=>!v);setSettingsOpen(false)}} aria-label="Controls and settings"><HelpCircle/><span>Help</span></button>
-            <button type="button" className={topMenuRow} onClick={()=>{setSettingsOpen(false);fullscreen()}} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize/>:<Maximize/>}<span>{full?'Exit full':'Fullscreen'}</span></button>
+            <button type="button" className={topMenuRow} data-fullscreen-control onClick={()=>{setSettingsOpen(false);fullscreen()}} aria-label={full?'Exit fullscreen':'Fullscreen'}>{full?<Minimize/>:<Maximize/>}<span>{full?'Exit full':'Fullscreen'}</span></button>
+            {mobile&&<button type="button" data-fullscreen-control className={topMenuRow} onClick={toggleLandscape} aria-pressed={landscapeLocked} aria-label="Landscape lock"><Smartphone/><span>Landscape {landscapeLocked?'On':'Off'}</span></button>}
             <Link className={topMenuRow} aria-label="Return to classic portfolio" title="Classic portfolio" to="/"><ArrowLeft/><span>Classic</span></Link>
           </nav>}
         </div>
@@ -283,7 +285,7 @@ export default function PortfolioWorld() {
       {ready&&!error&&(!transportArea||["street","airport"].includes(transport.zone))&&beach.outside&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full shadow-xl'}><CarFront size={17}/>Drive {beach.availableCar}{!mobile&&<kbd className="rounded border border-black/20 px-1 text-[10px]">E</kbd>}</button>}
       {ready&&!error&&!transportArea&&!beach.riding&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" onClick={()=>commands.current?.toggleBeachDoor()} className={button+' absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 shadow-xl'}><DoorOpen size={16}/>{beach.doorOpen?'Close beach door':'Open beach door'}</button>}
       {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.exitCarPending&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
-      {mobile&&portrait&&!orientationDismissed&&!error&&<OrientationPrompt onRotate={landscape} onDismiss={()=>setOrientationDismissed(true)} reduced={reduced}/>}
+
       {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&!beach.regional&&<footer className="absolute bottom-4 right-3 flex items-center gap-2 sm:bottom-5 sm:right-5">
         {ready&&!error&&current==='reception'&&<button type="button" className={accent+' flex items-center gap-1.5 !px-3 !py-2 text-xs'} onClick={()=>commands.current?.exitBeach()}><LogOut size={15}/>Exit to beach</button>}
         {ready&&!error&&beach.outside&&<><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goPier()}><Waves size={14}/>Jet skis</button><button type="button" className={button+' flex items-center gap-1.5'} onClick={()=>commands.current?.goGarage()}><CarFront size={14}/>Supercars</button><button type="button" className={button} onClick={()=>commands.current?.returnBeach()}>Reception</button></>}

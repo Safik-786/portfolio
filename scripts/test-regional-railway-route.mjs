@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import data from '../src/three-world/regional/data/puri-bhubaneswar-rail.json' with {type:'json'}
-import {REGIONAL_ORIGIN,toRegionalMeters} from '../src/three-world/regional/regionalRoute.js'
+import {REGIONAL_ORIGIN,toSourceMeters as toRegionalMeters} from '../src/three-world/regional/regionalRoute.js'
 import {REGIONAL_RAIL_STATIONS,REGIONAL_RAIL_PASSENGER_STATIONS,REGIONAL_RAIL_LENGTH,REGIONAL_RAIL_TRACKS,REGIONAL_RAIL_TRACK_SPACING,REGIONAL_RAIL_CENTERLINE,REGIONAL_RAIL_CHAINAGE,REGIONAL_RAIL_TILE_COUNT,regionalRailwayAt,regionalRailwayTrip,regionalRailwayTileRange,regionalRailwayNearest,regionalRailStationPoint,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles} from '../src/three-world/regional/regionalRailwayRoute.js'
 assert.deepEqual(data.origin,REGIONAL_ORIGIN)
 assert.deepEqual(REGIONAL_RAIL_STATIONS.map(s=>s.code),['PURI','MLT','JKDP','SIL','BRST','JPRD','DEG','KASR','MWQ','HPGM','KUR','RTN','SRKT','LGTR','BBS'])

@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {createServer} from 'vite'
 import {CITY_MAP_LANDMARKS,CITY_MAP_METRO_DESTINATIONS} from '../src/three-world/cityMapDestinations.js'
 import {REGIONAL_CITY_CHOICES} from '../src/three-world/regional/mapDestinations.js'
-import {puriToOdisha} from '../src/three-world/odishaMapCoordinates.js'
+import {puriToOdisha,railToOdisha} from '../src/three-world/odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from '../src/three-world/regional/regionalGateway.js'
 import {highwayAt} from '../src/three-world/regional/regionalRoute.js'
 import {planRegionalNavigation} from '../src/three-world/regional/regionalNavigation.js'
@@ -44,7 +44,7 @@ try{
  const {default:TransportHud}=await vite.ssrLoadModule('/src/three-world/TransportHud.jsx')
  const rail=renderToStaticMarkup(createElement(TransportHud,{transport:{zone:'intercity',intercityMap:{x:500,z:-1000,heading:Math.PI},intercityType:'blue',intercityDistance:1000,intercityTotal:63000},commands:{current:{}}}))
  assert(rail.includes('odisha-connected-map'),'rail uses same map')
- assert(rail.includes('translate(500 -1000)'),'live railway player marker')
+ const point=railToOdisha({x:500,z:-1000});assert(rail.includes('translate('+point.x+' '+point.z+')'),'live railway player marker')
  console.log('Connected map route seam, total distance, train and helipad layers PASS')
  console.log('All 18 local drop-offs reachable; all local and regional rows selectable; active route highlighted PASS')
 }finally{await vite.close()}
