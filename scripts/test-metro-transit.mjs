@@ -8,7 +8,7 @@ function until(s,predicate,input={},maxSeconds=1000,rate=60,onStep=null){
  for(let k=0;k<maxSeconds*rate;k++){
   if(predicate(s))return
   const before={distance:s.distance,speed:s.speed,doors:s.doors,phase:s.phase}
-  stepMetroTransit(s,1/rate,input)
+  stepMetroTransit(s,1/rate,typeof input==='function'?input(s):input)
   onStep?.(s,before)
  }
  assert.fail('timed out: '+JSON.stringify({role:s.role,phase:s.phase,station:s.station,speed:s.speed,target:s.target,distance:s.distance}))
@@ -93,7 +93,7 @@ test('driver starts only at own tower, has doors interlocked, obeys curvature li
  for(let i=0;i<120;i++)stepMetroTransit(s,1/60,{brake:1})
  assert.equal(s.distance,pause)
  const stops=[];let maxAdvance=0,lastStop=0,maxSpeed=0
- until(s,q=>q.tripCount===1&&q.phase==='dwelling',{throttle:1,closeDoors:true},1000,60,(q,b)=>{
+ until(s,q=>q.tripCount===1&&q.phase==='dwelling',q=>({throttle:1,closeDoors:q.phase==='dwelling',openDoors:q.phase==='stationStop'}),1000,60,(q,b)=>{
   maxAdvance=Math.max(maxAdvance,((q.distance-b.distance+METRO_LENGTH)%METRO_LENGTH))
   if(q.phase==='moving'){
    assert.equal(q.doors,0)
@@ -143,7 +143,7 @@ test('premium comfort: jerk-limited traction and braking, precise non-freezing a
  let peakAccel=0,peakJerk=0,maxArrival=0,stops=0
  for(let i=0;i<60000;i++){
   const prev={phase:s.phase,speed:s.speed,acceleration:s.acceleration,distance:s.distance,stops:s.stationStops}
-  stepMetroTransit(s,1/60,{throttle:1,closeDoors:true})
+  stepMetroTransit(s,1/60,{throttle:1,closeDoors:s.phase==='dwelling',openDoors:s.phase==='stationStop'})
   if(s.phase==='moving'&&prev.phase==='moving'){
    peakAccel=Math.max(peakAccel,Math.abs(s.acceleration));peakJerk=Math.max(peakJerk,Math.abs(s.acceleration-prev.acceleration)*60)
    assert(!(s.speed>.025&&s.distance===prev.distance),'no frozen position while moving')
@@ -153,4 +153,22 @@ test('premium comfort: jerk-limited traction and braking, precise non-freezing a
  }
  assert.equal(stops,8);assert(peakAccel<=transit.METRO_SERVICE_BRAKE+1e-8);assert(peakJerk<=transit.METRO_JERK+1e-8);assert(maxArrival<.009,'sub-centimetre final alignment')
  console.log('Comfort limits:',peakAccel.toFixed(2),'m/s², jerk',peakJerk.toFixed(2),'m/s³; final alignment',(100*maxArrival).toFixed(2),'cm')
+})
+
+test('manual Puri station stop, 10s boarding, close and start, brake overrides departure assist',()=>{
+ const s=makeMetroTransit();assert(boardMetro(s,0,{driver:true}));assert(closeMetroDoors(s))
+ until(s,q=>q.phase==='stationStop',{throttle:1},150)
+ assert.equal(s.station,1);assert.equal(s.doors,0);assert.equal(s.speed,0)
+ const point=s.distance
+ for(let i=0;i<120;i++)stepMetroTransit(s,1/60,{throttle:1})
+ assert.equal(s.distance,point);assert.equal(s.phase,'stationStop')
+ assert(openMetroDoors(s));until(s,q=>q.phase==='dwelling',{},5)
+ assert.equal(metroStatus(s).doorWaitSeconds,10)
+ assert.equal(leaveMetro(s,0),false);assert.equal(closeMetroDoors(s,{start:true}),false)
+ for(let i=0;i<540;i++)stepMetroTransit(s,1/60,{throttle:1})
+ assert(s.dwell>.9);assert.equal(closeMetroDoors(s,{start:true}),false);assert.equal(s.distance,point)
+ until(s,q=>metroStatus(q).doorWaitSeconds===0,{},2)
+ assert(closeMetroDoors(s,{start:true}))
+ until(s,q=>q.phase==='moving'&&q.speed>1,{},10,60,q=>{if(q.phase==='moving')assert.equal(q.doors,0)})
+ assert(s.distance>point);stepMetroTransit(s,.1,{brake:1});assert.equal(s.departureAssist,false)
 })

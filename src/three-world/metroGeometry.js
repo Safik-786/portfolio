@@ -15,6 +15,7 @@ export const METRO_PLATFORM_OUTER=7.48
 const DOOR_WIDTH=1.86
 const SCREEN_DOOR_WIDTH=DOOR_WIDTH*METRO_COACH_LENGTH_SCALE
 const CAR_OFFSETS=[METRO_DOOR_OFFSET-METRO_CARRIAGE_LENGTH,METRO_DOOR_OFFSET,METRO_DOOR_OFFSET+METRO_CARRIAGE_LENGTH]
+export const METRO_STOP_MARK_OFFSET=CAR_OFFSETS[2]+METRO_CARRIAGE_LENGTH/2
 const cube=new THREE.BoxGeometry()
 const rounded=new RoundedBoxGeometry(1,1,1,3,.12)
 const cylinder=new THREE.CylinderGeometry(1,1,1,18)
@@ -323,6 +324,14 @@ function makeStation(parent,station,index,heightAt){
   platformScreenDoors(g,center,doors);z0=center+SCREEN_DOOR_WIDTH/2
  }
  if(z0<half)screenSpan(g,edge,z0,half)
+ // Track-level stopping stripe at the leading nose, plus a visible STOP
+ // plate just outside the train envelope. No new walking/rail collider.
+ const stopMarker=new THREE.Group();stopMarker.name='Exact metro front stop marker';stopMarker.position.z=METRO_STOP_MARK_OFFSET;g.add(stopMarker)
+ for(const [x,w] of [[-1.4,.57],[0,1.18],[1.4,.57]])box(stopMarker,material.gold,x,-METRO_TRAIN_FLOOR-.294,0,w,.024,.22,'High visibility stop stripe')
+ box(stopMarker,material.charcoal,edge+.28,1.20,0,.075,2.4,.075,'Stop signal support')
+ box(stopMarker,material.red,edge+.28,2.28,0,.91,.56,.09,'Red station stop board',true)
+ const stopFace=sign(stopMarker,signMat('STOP','',null),edge+.28,2.28,-.054,.80,.45,Math.PI,'STOP face');stopFace.scale.x*=station.side
+
  // Outer glazed barrier, with the tower-side connector opening left clear.
  const outerSpans=index===0?[[-half,-8],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
  for(const [a,b] of outerSpans)if(b-a>.05)outerBarrier(g,out,a,b)
@@ -465,7 +474,7 @@ function makeStation(parent,station,index,heightAt){
  const building=integratedStationBuilding(g,station,index,heightAt)
  batchStatic(g);batchStatic(shaft);batchStatic(liftCabin);batchStatic(streetLanding)
  function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(amount,0,1)}
- return {group,building,station,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,5.6,0),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,setLift,setScreen}
+ return {group,building,station,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,5.6,0),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,stopMarker,setLift,setScreen}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))

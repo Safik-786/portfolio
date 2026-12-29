@@ -10,6 +10,14 @@ export function skiSoundState(ski,throttle=0){
  const speed=clamp(Math.abs(ski.speed||0)/19),load=clamp(Math.abs(throttle)),rpm=clamp(.12+.57*speed+.31*load)
  return {rate:.65+1.78*rpm,engine:.18+.22*rpm,hiss:.025+.23*speed**1.3,cutoff:500+2200*rpm}
 }
+export function metroSoundState(train){
+ const speed=clamp(Math.abs(train.speed||0)/25),load=clamp(Math.abs(train.acceleration||0)/1.35)
+ const moving=speed>.002||load>.02
+ const doors=train.phase==='opening'||train.phase==='closing',travel=clamp(train.doors||0)
+ return {motorRate:.55+speed*1.5+load*.22,motor:moving?.045+.14*speed+.065*load:0,
+  railRate:.45+1.6*speed,rail:.20*speed**.72,door:doors?.14*(.2+.8*Math.sin(Math.PI*travel)):0,
+  doorRate:train.phase==='closing'?.82:1.02}
+}
 // A short cyclic, textured sound bank. Rotor blade impacts, turbine whine,
 // four-cylinder marine exhaust and sea spray are independent layers.
 export function makeSoundBuffer(kind,sampleRate=24000){
@@ -25,6 +33,13 @@ export function makeSoundBuffer(kind,sampleRate=24000){
   }else if(kind==='marine'){
    const p=(t*48)%1,pulse=Math.exp(-p*12),body=Math.sin(t*tau*48)+.44*Math.sin(t*tau*96)+.22*Math.sin(t*tau*144)+.1*Math.sin(t*tau*240)
    buffer[i]=.29*body*(.60+.4*pulse)+.24*fast*(.18+pulse)+.10*slow
+  }else if(kind==='metroMotor'){
+   buffer[i]=.27*Math.sin(t*tau*96)+.13*Math.sin(t*tau*192)+.10*Math.sin(t*tau*288)+.14*slow
+  }else if(kind==='metroRail'){
+   const hit=Math.exp(-((t*5)%1)*24)
+   buffer[i]=.45*slow+.33*fast+.16*hit*(Math.sin(t*tau*140)+fast)
+  }else if(kind==='metroDoor'){
+   buffer[i]=.20*Math.sin(t*tau*180)+.10*Math.sin(t*tau*360)+.30*fast+.16*slow
   }else buffer[i]=.62*fast+.25*slow
  }
  // Crossfade the join, including the noise layers, to avoid audible loop clicks.
@@ -32,7 +47,7 @@ export function makeSoundBuffer(kind,sampleRate=24000){
  return buffer
 }
 export function createWorldAudio(){
- let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false;const chimes=new Set()
+ let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null;const chimes=new Set()
  const ramp=(p,value,time=.06)=>{if(ctx&&Number.isFinite(value))p.setTargetAtTime(value,ctx.currentTime,time)}
  const gain=(node,value)=>ramp(node.gain,value)
  function unlock(){
@@ -47,14 +62,14 @@ export function createWorldAudio(){
     buffer.getChannelData(0).set(data);source.buffer=buffer;source.loop=true;filter.type=type;filter.frequency.value=frequency;filter.Q.value=.65;volume.gain.value=0
     source.connect(filter);filter.connect(volume);volume.connect(master);source.start();return {source,filter,volume}
    }
-   parts={master,blades:layer('blades','lowpass',650),turbine:layer('turbine','lowpass',2200),wind:layer('spray','bandpass',1000),marine:layer('marine','lowpass',1200),water:layer('spray','highpass',640)}
+   parts={master,blades:layer('blades','lowpass',650),turbine:layer('turbine','lowpass',2200),wind:layer('spray','bandpass',1000),marine:layer('marine','lowpass',1200),water:layer('spray','highpass',640),metroMotor:layer('metroMotor','lowpass',1100),metroRail:layer('metroRail','lowpass',1050),metroDoor:layer('metroDoor','lowpass',1400)}
    ctx.resume().catch(()=>{})
   }catch{ctx?.close().catch(()=>{});ctx=null;parts=null}
  }
- function quiet(){if(parts)for(const key of ['blades','turbine','wind','marine','water'])gain(parts[key].volume,0)}
- function cancelChimes(){for(const voice of chimes){try{voice.stop()}catch{}}chimes.clear()}
+ function quiet(){if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor'])gain(parts[key].volume,0)}
+ function cancelChimes(){for(const voice of chimes){try{voice.stop()}catch{/* already ended */}}chimes.clear()}
  function start(kind){active=kind;unlock();quiet()}
- function stop(){active=null;quiet()}
+ function stop(){active=null;lastMetroStop=null;quiet()}
  function updateHelicopter(flight){
   if(!parts||active!=='helicopter'||muted||paused)return
   const s=rotorSoundState(flight);ramp(parts.blades.source.playbackRate,s.rate,.10);ramp(parts.turbine.source.playbackRate,.60+s.rate*.48,.1)
@@ -65,11 +80,23 @@ export function createWorldAudio(){
   const s=skiSoundState(ski,throttle);ramp(parts.marine.source.playbackRate,s.rate,.09);ramp(parts.marine.filter.frequency,s.cutoff,.12)
   gain(parts.marine.volume,s.engine);gain(parts.water.volume,s.hiss)
  }
- function arrival(){
-  // A single soft two-strike elevator bell: metallic attack, decaying tail.
+ function updateMetro(train){
+  if(!train){if(active==='metro')stop();return}
+  if(active!=='metro'){start('metro');lastMetroStop=train.stationStops}
+  const arrivalEvent=lastMetroStop!==null&&train.stationStops>lastMetroStop;lastMetroStop=train.stationStops
+  if(!parts||muted||paused)return
+  const s=metroSoundState(train)
+  ramp(parts.metroMotor.source.playbackRate,s.motorRate,.1);gain(parts.metroMotor.volume,s.motor)
+  ramp(parts.metroRail.source.playbackRate,s.railRate,.1);gain(parts.metroRail.volume,s.rail)
+  ramp(parts.metroDoor.source.playbackRate,s.doorRate,.07);gain(parts.metroDoor.volume,s.door)
+  if(arrivalEvent)bell([[0,820,.16]])
+ }
+ function arrival(){bell([[0,1320,.22],[.17,990,.17]])}
+ function bell(strikes){
+  // Original metallic attack and decaying tail, a short game cue.
   if(!parts||muted||paused||ctx.state!=='running')return
   const at=ctx.currentTime+.008
-  for(const [offset,hz,amp] of [[0,1320,.22],[.17,990,.17]])for(const [ratio,strength,decay] of [[1,1,.47],[2.01,.20,.16],[2.73,.07,.09]]){
+  for(const [offset,hz,amp] of strikes)for(const [ratio,strength,decay] of [[1,1,.47],[2.01,.20,.16],[2.73,.07,.09]]){
    const osc=ctx.createOscillator(),env=ctx.createGain(),t=at+offset;osc.type='sine';osc.frequency.value=hz*ratio
    env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(amp*strength,t+.009);env.gain.exponentialRampToValueAtTime(.0001,t+decay)
    osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+decay+.01)
@@ -79,5 +106,5 @@ export function createWorldAudio(){
  function resume(){paused=false;if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
  function setMuted(value){muted=!!value;if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
  function dispose(){disposed=true;cancelChimes();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
- return {unlock,start,stop,updateHelicopter,updateSki,arrival,pause,resume,setMuted,dispose}
+ return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,arrival,pause,resume,setMuted,dispose}
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
+import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_STOP_MARK_OFFSET,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
 import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint} from '../src/three-world/metroLayout.js'
 
@@ -46,6 +46,9 @@ assert.ok(renderedMeshes<1450,'bounded full network draw objects')
 for(const s of METRO_STATIONS){
  const i=s.index,g=stations[i]
  assert.equal(g.group.userData.template,STANDARD_STATION_TEMPLATE)
+ const marker=world(g.stopMarker),expectedMarker=stationPoint(s,0,METRO_STOP_MARK_OFFSET)
+ near(marker.x,expectedMarker.x);near(marker.z,expectedMarker.z)
+ assert(g.stopMarker.getObjectByName('STOP face'),'visible driver stop marker')
  const required=['Connected sweeping station canopy with panoramic skylight','Panoramic station lift shaft','Moving station lift cabin','Shared street lift directions','Shared platform lift directions']
  for(const name of required)assert.ok(g.group.getObjectByName(name),'Reusable station feature: '+name)
  assert.ok(!metro.groundContains(g.streetExit.x,g.streetExit.z,.25),'street lift exit access remains clear')

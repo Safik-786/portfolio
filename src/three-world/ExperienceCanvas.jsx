@@ -565,7 +565,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')?1:Math.max(0,stick.y),
           steer:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x,
           vertical:(keys.has('r')?1:0)-(keys.has('f')?1:0),handbrake:keys.has(' ')}
-        transport.step(dt,transportInput,time)
+        transport.step(dt,transportInput,time);worldAudio.updateMetro(transport.metroAudioState())
         if(doorLocked&&!car){clearInput();velocity.set(0,0)}
         else if(transport.mounted()){velocity.set(0,0);yaw=transport.heading+Math.PI}
         else if(heli){

@@ -27,6 +27,17 @@ assert.equal(ui.role,'driver');assert.equal(t.zone,'train');assert(ui.interiorVi
 const cockpit=t.cameraPose(0,0)
 assert(cockpit.hideAvatar&&cockpit.position.every(Number.isFinite))
 assert(cockpit.target[2]>cockpit.position[2],'actual forward-facing cockpit')
+// An abrupt drag must ease into its requested view, never snap in one frame.
+const angleOf=pose=>Math.atan2(pose.target[0]-pose.position[0],pose.target[2]-pose.position[2])
+const baseAngle=angleOf(cockpit)
+t.step(1/60,idle,time+=1000/60)
+const firstAngle=angleOf(t.cameraPose(1,0))
+assert(firstAngle-baseAngle>0&&firstAngle-baseAngle<.35,'cockpit drag eased')
+let previous=firstAngle
+for(let i=0;i<60;i++){t.step(1/60,idle,time+=1000/60);const a=angleOf(t.cameraPose(1,0));assert(Math.abs(a-previous)<.28,'no yaw snap');previous=a}
+assert(Math.abs(previous-baseAngle-1)<.01,'cockpit converges accurately')
+for(let i=0;i<60;i++){t.step(1/60,idle,time+=1000/60);t.cameraPose(0,0)}
+
 assert.equal(ui.doorsOpen,true)
 assert.equal(ui.doorHint,0,'no unsolicited hint')
 step({...idle,throttle:1})
@@ -46,8 +57,13 @@ const accelerated=ui.speed
 for(let i=0;i<80;i++)step({...idle,brake:1})
 assert(ui.speed<accelerated,'manual braking works')
 assert.equal(ui.canExit,false,'not at platform')
-for(let i=0;i<850;i++){step({...idle,throttle:1});if(ui.canExit)break}
-assert(ui.canExit,'driver can reach first platform with smooth stopping')
+for(let i=0;i<850;i++){step({...idle,throttle:1});if(ui.stage==='stationStop')break}
+assert.equal(ui.stage,'stationStop','manual driver reaches Puri at the stop marker')
+assert.equal(ui.stopName,'Puri Golden Beach');assert.equal(ui.speed,0);assert(!ui.doorsOpen);assert(ui.canDoor)
+step();step({...idle,throttle:1});assert.equal(ui.doorHintText,'Please open the doors')
+t.metroDoors()
+for(let i=0;i<10;i++){step();if(ui.doorsOpen)break}
+assert(ui.canExit,'exit available when doors opened');assert(ui.doorWaitSeconds>0);assert.equal(ui.canDoor,false)
 t.metroExit()
 assert.equal(ui.stationId,'coastal')
 assert.equal(ui.driveAvailable,false,'driving can only begin at own tower')

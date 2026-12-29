@@ -9,6 +9,8 @@ export const METRO_SERVICE_BRAKE=1.35
 export const METRO_JERK=1.05
 export const METRO_DOOR_TIME=1.2
 export const METRO_DWELL=5
+export const METRO_DRIVER_DWELL=10
+const METRO_DEPARTURE_ASSIST_SPEED=3
 export const METRO_LIFT_SPEED=5.2
 const STOP_SPEED=.025,STOP_DISTANCE=.035,TRAIN_STOP_DISTANCE=.006
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -26,7 +28,7 @@ function makeLift(station,terrainHeight){
 }
 export function makeMetroTransit(terrainHeight=()=>0){
  return {distance:0,speed:0,acceleration:0,doors:1,doorSide:METRO_STATIONS[0].side,station:0,target:1,phase:'dwelling',role:'none',
-  dwell:0,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
+  dwell:0,departureAssist:false,destination:null,requested:null,ticket:null,gate:null,service:false,tripCount:0,stationStops:0,
   lifts:METRO_STATIONS.map(s=>makeLift(s,terrainHeight)),activeLift:null,elapsed:0}
 }
 export function metroCanBoard(s,index){return validStation(index)&&s.role==='none'&&s.activeLift===null&&opened(s)&&s.station===index&&s.gate===index&&s.ticket?.station===index}
@@ -61,24 +63,24 @@ export function boardMetro(s,index,options={}){
  s.role=driver?'driver':'passenger';s.service=true;s.requested=null
  s.destination=driver?null:(destination??nextStation(index))
  s.ticket=null;s.gate=null
- s.dwell=driver?Infinity:1.6
+ s.dwell=driver?0:1.6;s.departureAssist=false
  return true
 }
 export function leaveMetro(s,index=s.station){
  if(!metroCanLeave(s,index))return false
- s.role='none';s.destination=null;s.requested=null
+ s.role='none';s.destination=null;s.requested=null;s.departureAssist=false
  // Once a rider leaves, the train returns to continuous automatic service
  // and can be called or boarded by another visitor.
  s.dwell=METRO_DWELL;s.service=true
  return true
 }
-export function closeMetroDoors(s){
- if(!opened(s)||s.role!=='driver')return false
- s.phase='closing';return true
+export function closeMetroDoors(s,{start=false}={}){
+ if(!opened(s)||s.role!=='driver'||s.dwell>1e-6)return false
+ s.phase='closing';s.departureAssist=Boolean(start);return true
 }
 export function openMetroDoors(s){
- if(s.role!=='driver'||!stable(s)||s.phase!=='ready'||s.doors>1e-6)return false
- s.phase='opening';return true
+ if(s.role!=='driver'||!stable(s)||!['ready','stationStop'].includes(s.phase)||s.doors>1e-6)return false
+ s.phase='opening';s.departureAssist=false;return true
 }
 // A lift call and lift boarding are separate. Calling the car does not move
 // the visitor, and riders must enter the open stable cabin before travel.
@@ -139,27 +141,35 @@ function trainStep(s,dt,input){
  // Open and close doors only at an exact platform stop.
  if(s.phase==='opening'){
   s.doors=Math.min(1,s.doors+dt/METRO_DOOR_TIME)
-  if(s.doors>=1){s.phase='dwelling';s.dwell=METRO_DWELL}
+  if(s.doors>=1){s.phase='dwelling';s.dwell=s.role==='driver'?METRO_DRIVER_DWELL:METRO_DWELL}
   return
  }
  if(s.phase==='dwelling'){
   // A chosen destination or requested platform holds the real stopped train
   // until the passenger exits/boards. Manual driving always requires an
   // explicit door-close control before acceleration.
-  if(s.role==='driver'||s.role==='passenger'&&s.destination===s.station||s.role==='none'&&(!s.service||s.requested===s.station))return
+  if(s.role==='driver'){s.dwell=Math.max(0,s.dwell-dt);return}
+  if(s.role==='passenger'&&s.destination===s.station||s.role==='none'&&(!s.service||s.requested===s.station))return
   s.dwell=Math.max(0,s.dwell-dt)
   if(s.dwell===0)s.phase='closing'
   return
  }
  if(s.phase==='closing'){
+  if(Number(input.brake??0)>0)s.departureAssist=false
   s.doors=Math.max(0,s.doors-dt/METRO_DOOR_TIME)
   if(s.doors===0)s.phase='ready'
   return
  }
- if(s.doors>1e-6)return
- const throttle=clamp(Number(input.throttle??input.accelerate??0),0,1)
+ // Manual station stops wait for the explicit open-door action.
+ if(s.phase==='stationStop'||s.doors>1e-6)return
  const brake=clamp(Number(input.brake??0),0,1)
+ const manualThrottle=clamp(Number(input.throttle??input.accelerate??0),0,1)
  const driver=s.role==='driver'
+ // Close & start supplies a short, gentle departure assist after closing.
+ // Manual throttle or brake takes control immediately; the assist never
+ // remains active past low departure speed.
+ if(s.departureAssist&&(brake>0||manualThrottle>0||s.speed>=METRO_DEPARTURE_ASSIST_SPEED))s.departureAssist=false
+ const throttle=s.departureAssist&&driver ? .7 : manualThrottle
  if(s.phase==='ready'){
   if(driver&&(throttle<=0||brake>0))return
   s.phase='moving';s.station=-1
@@ -194,7 +204,7 @@ function trainStep(s,dt,input){
  // speed and within centimetres of the exact aligned doorway position.
  if(remaining<=TRAIN_STOP_DISTANCE+distance&&s.speed<.02){
   s.distance=target.distance;s.speed=0;s.acceleration=0;s.station=s.target;s.target=nextStation(s.station)
-  s.phase='opening';s.doorSide=target.side;s.dwell=METRO_DWELL;s.stationStops++
+  s.phase=driver?'stationStop':'opening';s.doorSide=target.side;s.dwell=driver?0:METRO_DWELL;s.departureAssist=false;s.stationStops++
   if(s.station===0)s.tripCount++
  }else{
   s.distance=wrapMetroDistance(s.distance+Math.min(distance,remaining))
@@ -205,7 +215,7 @@ export function stepMetroTransit(s,dt,input={}){
  // Large background/resume frames are bounded and split, preventing
  // instantaneous movement, skipped stations or opening doors in transit.
  let remaining=clamp(Number.isFinite(dt)?dt:0,0,.25)
- if(input.closeDoors)closeMetroDoors(s)
+ if(input.closeDoors)closeMetroDoors(s,{start:Boolean(input.start)})
  if(input.openDoors)openMetroDoors(s)
  while(remaining>1e-8){const step=Math.min(remaining,1/60);trainStep(s,step,input);for(const lift of s.lifts)stepLift(lift,step);remaining-=step}
  return s
@@ -214,6 +224,7 @@ export function metroStatus(s){
  const st=validStation(s.station)?METRO_STATIONS[s.station]:null,target=METRO_STATIONS[s.target]
  return {role:s.role,phase:s.phase,station:st,target,destination:s.destination===null?null:METRO_STATIONS[s.destination],speed:s.speed,
   speedKmh:Math.round(s.speed*3.6),speedLimitKmh:Math.round(metroSpeedLimit(s.distance)*3.6),doors:s.doors,doorSide:s.doorSide,
+  doorWaitSeconds:s.role==='driver'&&s.phase==='dwelling'?Math.max(0,Math.ceil(s.dwell-1e-6)):0,
   point:metroPoint(s.distance),remaining:metroDistanceAhead(s.distance,target.distance),
   canBoard:!!st&&metroCanBoard(s,st.index),canDrive:!!st&&metroCanDrive(s,st.index),canLeave:metroCanLeave(s),activeLift:s.activeLift===null?null:s.lifts[s.activeLift]}
 }
