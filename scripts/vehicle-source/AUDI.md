@@ -10,3 +10,5 @@ blender -b -t 4 -P scripts/bake-audi.py -- /path/to/source.glb "$PWD/src/three-w
 ```
 
 The car uses the author's early Audi R8 coupe geometry, not the exact later facelift from the benchmark photograph. Brand marks identify the depicted car and do not imply Audi endorsement.
+
+The licensed coupe was subsequently modified into a working Spyder-inspired variant. The original painted body, actual front windshield, mirrors and wheels remain; the upper coupe cabin and rear glazing were clipped, and the original side windows can lower into the doors. The textile top folds into a covered rear storage shelf while the separate rear window retracts. Mechanism reference: [Audi MediaCenter, R8 press information, 2019, page 8](https://uploads.audi-mediacenter.com/system/production/uploaded_files/15424/file/bd4525980a25ef6842809522c47238ee9a688973/Press-Information_Audi_R8.pdf). The animated geometry is an original game adaptation, not Audi engineering CAD.

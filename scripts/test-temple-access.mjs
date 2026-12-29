@@ -14,7 +14,9 @@ for(let i=0;i<2400;i++){step();if(ui.canExit&&Math.hypot(player.x-600,player.z-8
 assert.ok(ui.canExit,'metro arrived');t.metroExit();assert.equal(ui.stationId,'heritage');t.goStationLift();for(let i=0;i<120;i++)step()
 t.metroEnterLift();t.metroTravelLift('street');for(let i=0;i<140;i++){step();if(ui.canExitLift)break}
 assert.ok(ui.canExitLift);t.metroLeaveLift();assert.equal(t.zone,'street')
+t.goTemple();
 const [x,z]=DISTRICT_PLACEMENTS.temple
+assert(Math.hypot(player.x-x,player.z-(z+58))<.15,'Temple shortcut routes to public entrance')
 for(let s=58;s>=-6.9;s-=.1)assert.ok(t.walkable(x,z+s),'actual player-safe public route '+s)
 assert.ok(t.onFootHeight(x,z+10)>t.onFootHeight(x,z+28)+.7,'raised temple floor')
 assert.ok(!t.walkable(x,z-7.86),'actual player collision blocks inner sanctum')

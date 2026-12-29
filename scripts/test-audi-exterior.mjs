@@ -50,7 +50,7 @@ try{
    o.getVertexPosition(i,pt);o.localToWorld(pt)
    if(pt.y<1.22)continue
    origin.set(pt.x,3,pt.z);ray.set(origin,new THREE.Vector3(0,-1,0))
-   const hit=ray.intersectObjects([car.exterior.paint,car.exterior.glass],false)[0]
+   const hit=ray.intersectObjects([car.exterior.paint,car.exterior.glass,car.convertibleRoof.roof],false)[0]
    assert.ok(hit&&hit.point.y>pt.y+.015,'real source roof/head clearance')
    min=Math.min(min,hit.point.y-pt.y);count++
   }

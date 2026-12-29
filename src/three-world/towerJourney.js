@@ -15,10 +15,13 @@ export const floorById=Object.fromEntries(LIFT_FLOORS.map(f=>[f.id,f]))
 const ease=t=>t*t*(3-2*t)
 export const newJourney=(direct=false)=>({phase:direct?'complete':'waiting',floor:direct?'20':'G',target:null,elapsed:0,height:TOWER_HEIGHT,doors:0,fromHeight:TOWER_HEIGHT})
 export const onMarker=(p,m)=>Math.hypot(p.x-m.x,p.z-m.z)<=m.radius
+// The visible ring guides visitors; the whole landing in front of the
+// lift is a valid call zone, including both sides of the ring.
+export const nearLiftEntrance=p=>Math.abs(p.x)<=3.5&&p.z>=31.15&&p.z<=36.05
 const stable=j=>j.phase===floorById[j.floor]?.stable
 export const destinationsFor=j=>LIFT_FLOORS.filter(f=>f.id!==j.floor).map(({id,label,short})=>({id,label,short}))
 export function liftAction(j,p){
- if(stable(j)&&onMarker(p,CALL_MARKER))return 'call'
+ if(stable(j)&&nearLiftEntrance(p))return 'call'
  if((j.phase==='board'||j.phase==='exit')&&onMarker(p,CAB_MARKER))return 'choose'
  return null
 }
@@ -74,8 +77,8 @@ export function canWalkReception(x,z,j,colliders,r=.25){
 export function liftLabel(j,p){
  const action=liftAction(j,p),floor=floorById[j.floor],target=floorById[j.target],moving=isMovingLift(j),up=target&&target.height>j.fromHeight
  const info={
-  waiting:[floor.label,'Walk onto the glowing circle to call the lift.'],
-  complete:['Grand Entrance','Stand on the lift circle to visit the roof or ground.'],
+  waiting:[floor.label,'Walk near the lift entrance to call it.'],
+  complete:['Grand Entrance','Approach the lift entrance to visit the roof or ground.'],
   roof:['Rooftop Metro & Helipad','Explore the terrace, metro station or helipad.'],
   calling:['Lift approaching','The empty cabin is travelling to your floor.'],
   opening:['Doors opening','Wait until the doors open fully.'],

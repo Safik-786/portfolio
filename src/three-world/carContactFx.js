@@ -17,8 +17,9 @@ function surfacePoint(car,side,a,y){
  car.body.localToWorld(start);car.body.localToWorld(end)
  const ray=new THREE.Raycaster(start,end.clone().sub(start).normalize(),0,start.distanceTo(end))
  const imported=car.exterior??car.licensedExterior
+ const effectiveVisible=o=>{for(let p=o;p&&p!==car.body;p=p.parent)if(!p.visible)return false;return true}
  const candidates=car.coachwork?.contactMesh
-   ? [...new Set([shell,...(Array.isArray(imported)?imported:imported&&!imported.isMesh?Object.values(imported):[])])].filter(o=>o?.isMesh&&o.visible&&!o.material?.transparent)
+   ? [...new Set([shell,...(car.coachwork.contactMeshes??[]),...(Array.isArray(imported)?imported:imported&&!imported.isMesh?Object.values(imported):[])])].filter(o=>o?.isMesh&&effectiveVisible(o)&&!o.material?.transparent)
    : [shell]
  // Imported grilles, bumpers and dark fascia are separate visible panels.
  // Choose the first real opaque surface, rather than tracing the hidden
@@ -30,6 +31,7 @@ function surfacePoint(car,side,a,y){
  // to offset the trace and keep the strip tangent to curved panels.
  const outward=sideHit?new THREE.Vector3(sign,0,0):new THREE.Vector3(0,0,sign)
  const normal=hit.face?.normal.clone()??outward.clone()
+ if(hit.face){const relative=car.body.matrixWorld.clone().invert().multiply(hit.object.matrixWorld);normal.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(relative))}
  if(normal.dot(outward)<0)normal.negate()
  normal.normalize();p.addScaledVector(normal,.006)
  return {point:p,normal}
@@ -169,6 +171,9 @@ export function makeCarContactFx(group,cars,roadHeight,railContact=()=>true){
    if(state.epoch!==(car.damageEpoch??0)){
     state.epoch=car.damageEpoch??0;state.marks.length=0;refreshScratch(state);particles=particles.filter(p=>p.car!==car);state.seen=car.impactId??0
    }
+   // Body-local scratches on a scissor door are only drawn once it is
+   // fully closed; keep them from floating while the articulated skin lifts.
+   state.mesh.visible=state.geometry.drawRange.count>0&&!(car.scissorDoorMotion?.progress>0)
    const event=car.lastImpact
    if(!event||event.id===state.seen)continue
    state.seen=event.id

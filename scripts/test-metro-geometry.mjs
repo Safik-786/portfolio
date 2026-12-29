@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
+import {makeMetro,STANDARD_STATION_TEMPLATE,METRO_PIER_SPACING,METRO_CARRIAGE_LENGTH,metroCoachY,METRO_TRAIN_FLOOR,METRO_PLATFORM_EDGE,METRO_PLATFORM_OUTER} from '../src/three-world/metroGeometry.js'
 import {roadClearance} from '../src/three-world/roadLayout.js'
 import {METRO_STATIONS,METRO_DOOR_OFFSET,METRO_LENGTH,METRO_RAIL_OFFSET,stationPoint,metroPoint} from '../src/three-world/metroLayout.js'
 
@@ -13,6 +13,10 @@ const eps=.018
 function near(a,b,tolerance=eps,msg='aligned'){assert.ok(Math.abs(a-b)<=tolerance,`${msg}: ${a} vs ${b}`)}
 assert.equal(stations.length,8)
 assert.equal(train.cars.length,3)
+assert.equal(METRO_CARRIAGE_LENGTH,16)
+assert.equal(train.cars[1].offset-train.cars[0].offset,16)
+assert(metroCoachY(2.70)-METRO_TRAIN_FLOOR>2.20,"adult standing headroom")
+assert(metroCoachY(3.18)>3.85,"full-size metro coach roof")
 for(const [index,car] of train.cars.entries()){
  const materials=new Map();car.body.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.set(m.name,m)})
  assert.equal(materials.get('Saffron orange enamel coachwork').color.getHex(),0xeb6616)
@@ -26,6 +30,12 @@ for(const [index,car] of train.cars.entries()){
 }
 assert.ok(track.instances>4000&&track.instances<20000,'mobile batched rail network')
 assert.ok(track.layer.children.every(o=>o.isInstancedMesh&&o.boundingSphere),'guideway frustum-cullable instancing')
+assert.equal(METRO_PIER_SPACING,44)
+const supports=[...new Set(track.pierFootprints.map(p=>p.d))].sort((a,b)=>a-b)
+assert(supports.length<110,'fewer wider-spaced supports')
+assert(track.layer.children.some(o=>o.name==='Rounded thick elevated concrete pier'&&o.geometry.type==='CylinderGeometry'))
+const gaps=supports.slice(1).map((d,i)=>d-supports[i]);gaps.push(METRO_LENGTH-supports.at(-1)+supports[0])
+assert(Math.max(...gaps)<=65,'no excessive unsupported virtual guideway spans: '+Math.max(...gaps))
 for(const p of [...track.pierFootprints,...stations.flatMap(s=>s.groundFootprints)]){
  assert.ok(roadClearance(p.x,p.z)+p.r<-.05,'grounded pier foundation must not obstruct drivable street/sidewalk')
  assert.ok(metro.groundContains(p.x,p.z,0),'indexed ground pillar collision')
@@ -114,6 +124,6 @@ try{
   assert.ok(foot.distanceTo(world(train.driverFeet[i]))<.07,'Driver foot on cabin floor')
  }
  const head=car.worldToLocal(world(p.root.getObjectByName('Head')))
- assert.ok(head.y<2.69&&head.z>3.5&&head.z<4.9,'Driver head in actual front cabin')
+ assert.ok(head.y<metroCoachY(2.69)&&head.z>3.5&&head.z<4.9,'Driver head in actual front cabin')
  console.log('Real driver avatar pelvis, grips, feet and roof clearance PASS')
 }finally{GLTFLoader.prototype.load=original}

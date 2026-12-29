@@ -39,6 +39,8 @@ export function HudIconButton({Icon,label,onClick,disabled=false,primary=false,p
 export default function VehicleHud({beach,commands}){
  const helicopter=beach.helicopter,driving=beach.driving&&!helicopter
  const label=helicopter?'Flight instruments':driving?'Driving instruments':'Jet ski instruments'
+ const articulationLocked=!!beach.vehicleBusy||!!beach.roofMoving
+ const roofLabel=beach.roofMoving?(beach.roofOpen?'Opening convertible roof':'Closing convertible roof'):beach.roofOpen?'Close convertible roof':'Open convertible roof'
  return <section className={`vehicle-hud ${helicopter?'vehicle-hud-flight':''}`} aria-label={label} data-testid="vehicle-hud">
   <div className="vehicle-instrument-cluster">
    <Speedometer speed={helicopter?beach.flightSpeed:beach.speed} maxSpeed={driving?180:helicopter?160:90} vehicleIcon={helicopter?Compass:driving?CarFront:Waves}/>
@@ -49,7 +51,7 @@ export default function VehicleHud({beach,commands}){
    </div>}
   </div>
   <div className="vehicle-hud-actions" aria-label="Vehicle actions">
-   {helicopter?<><HudIconButton Icon={ScanEye} label={beach.pilotView?'Switch to chase view':'Switch to cockpit view'} onClick={()=>commands.current?.switchPilotView()} pressed={!!beach.pilotView}/><HudIconButton Icon={PlaneLanding} primary pressed={!!beach.flightParking} label={beach.flightParking?'Cancel autopilot':'Return and land on helipad'} onClick={()=>commands.current?.parkHeli()}/><HudIconButton Icon={LogOut} label="Exit helicopter" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}/></>:driving?<><HudIconButton Icon={CircleParking} primary label="Park car" onClick={()=>commands.current?.returnCar()}/><HudIconButton Icon={LogOut} label="Exit car" disabled={beach.speed>2} onClick={()=>commands.current?.exitCar()}/></>:<HudIconButton Icon={Anchor} primary label="Return to dock" onClick={()=>commands.current?.dockSki()}/>}
+   {helicopter?<><HudIconButton Icon={ScanEye} label={beach.pilotView?'Switch to chase view':'Switch to cockpit view'} onClick={()=>commands.current?.switchPilotView()} pressed={!!beach.pilotView}/><HudIconButton Icon={PlaneLanding} primary pressed={!!beach.flightParking} label={beach.flightParking?'Cancel autopilot':'Return and land on helipad'} onClick={()=>commands.current?.parkHeli()}/><HudIconButton Icon={LogOut} label="Exit helicopter" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}/></>:driving?<>{beach.roofAvailable&&<HudIconButton Icon={CarFront} label={roofLabel} pressed={!!beach.roofOpen} disabled={beach.speed>2||articulationLocked} onClick={()=>commands.current?.toggleConvertibleRoof()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 15.5V12l3-1.5 3.3-4.3h5.6l3.1 4.3 3 1.5v3.5M3 15.5h18M7 17h.01M17 17h.01M7 11h10"/>{beach.roofOpen?<path d="M10 3.5l2 2 2-2"/>:<path d="M10 4.7l2-2 2 2"/>}</svg></HudIconButton>}<HudIconButton Icon={CircleParking} primary label="Park car" disabled={articulationLocked} onClick={()=>commands.current?.returnCar()}/><HudIconButton Icon={LogOut} label="Exit car" disabled={beach.speed>2||articulationLocked} onClick={()=>commands.current?.exitCar()}/></>:<HudIconButton Icon={Anchor} primary label="Return to dock" onClick={()=>commands.current?.dockSki()}/>}
   </div>
  </section>
 }

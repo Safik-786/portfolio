@@ -3,6 +3,7 @@
 // the paint is recoloured Verde Mantis and the geometry adapted to our rig.
 import * as THREE from 'three'
 import meshes from './assets/aventador.geometry.js'
+import {installAventadorOpenings} from './aventadorConvertible.js'
 
 function decode(data,Type){
  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
@@ -40,6 +41,13 @@ function poly(parent,mat,name,points){
 export function finishAventador(car,exteriorChildren){
  const {body,coachwork,wheels,flames}=car
  const exteriorSet=new Set(exteriorChildren),wheelPivots=new Set(wheels.map(w=>w.pivot))
+ // The existing game's three door-lining pieces were constructed as
+ // static cockpit furnishings. Identify only those exact pieces; the
+ // seats, driver, footwell, dashboard, grips and controls remain fixed.
+ const doorTrim=body.children.filter(o=>o.isMesh&&!exteriorSet.has(o)&&[
+   [.77,-.18],[.736,-.16],[.727,-.25]
+ ].some(([x,z])=>Math.abs(Math.abs(o.position.x)-x)<.0005&&Math.abs(o.position.z-z)<.0005))
+
  // Match the real source cockpit opening rather than putting the active
  // driver behind the door pillar. All IK targets and controls move together.
  for(const child of body.children)if(!exteriorSet.has(child)&&!wheelPivots.has(child))child.position.z+=.32
@@ -48,9 +56,18 @@ export function finishAventador(car,exteriorChildren){
  const material=new THREE.MeshPhysicalMaterial({color:atlas?0xffffff:0x28ac42,map:atlas,metalnessMap:mr,roughnessMap:mr,metalness:.48,roughness:.48,
   emissiveMap:brakes,emissive:0x450008,emissiveIntensity:.30,clearcoat:.8,clearcoatRoughness:.18,envMapIntensity:.90,side:THREE.DoubleSide})
  const glazing=new THREE.MeshPhysicalMaterial({color:0x10191c,metalness:.18,roughness:.15,clearcoat:1,transparent:true,opacity:.48,depthWrite:false,side:THREE.DoubleSide})
- const shell=mesh(body,meshGeometry(meshes[0]),material,'Aventador detailed licensed coachwork')
- mesh(body,meshGeometry(meshes[1]),glazing,'Aventador shaped dark glazing and light lenses')
- coachwork.contactMesh=shell
+ const openings=installAventadorOpenings(body,meshGeometry(meshes[0]),meshGeometry(meshes[1]),material,glazing)
+ const {shell}=openings
+ coachwork.contactMesh=shell;coachwork.contactMeshes=[shell,...openings.doors.map(d=>d.skin)]
+ car.convertibleRoof=openings.roof;car.scissorDoors=openings.doors;car.scissorDoor=openings.doors.find(d=>d.side===-1)
+ for(const trim of doorTrim){
+  const door=openings.doors.find(d=>d.side===Math.sign(trim.position.x))
+  if(Math.abs(Math.abs(trim.position.x)-.77)<.0005){trim.position.z=.33;trim.scale.z=1.29}
+  if(Math.abs(Math.abs(trim.position.x)-.736)<.0005){trim.position.z=.33;trim.scale.z=1.20}
+  trim.name='Aventador moving interior door lining'
+  door.pivot.add(trim);trim.position.sub(door.hinge)
+ }
+ car.openingTriangleCounts=openings.triangleCounts
  for(const wheel of wheels){
   const side=wheel.pivot.position.x>0
   const data=meshes[wheel.front?(side?2:3):(side?4:5)]

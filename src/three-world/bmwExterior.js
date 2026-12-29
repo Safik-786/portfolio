@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import data from './assets/bmwConvertibleMeshData.js'
 import {sweepTrim} from './vehicleSurfaces.js'
+import {makeBMWConvertibleRoof} from './bmwConvertibleRoof.js'
 
 function typed(data,Type){return new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)}
 function buildGeometry(d){
@@ -117,5 +118,6 @@ export function finishBMW(car){
  car.halfLength=Math.max(car.halfLength,2.57)
  car.halfWidth=Math.max(car.halfWidth,1.28)
  car.licensedExterior=exterior
+ car.convertibleRoof=makeBMWConvertibleRoof(car,car.coachwork.contactMesh)
  return car
 }

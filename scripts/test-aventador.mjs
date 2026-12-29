@@ -17,7 +17,7 @@ test('licensed Aventador fits same wheel and driver rig; actual visible skin rec
  assert.equal(car.coachwork.contactMesh,mesh)
  assert.equal(car.coachwork.mesh.visible,false)
  assert.equal(car.canopy.mesh.visible,false)
- assert.ok(mesh.geometry.index.count/3>=6100)
+ assert.equal(mesh.geometry.index.count/3+car.convertibleRoof.panels.reduce((sum,p)=>sum+p.skin.geometry.index.count/3,0)+car.scissorDoors.reduce((sum,d)=>sum+d.skin.geometry.index.count/3,0),6590,'complete source body triangles preserved across fixed and movable pieces')
  const bounds=mesh.geometry.boundingBox
  assert.ok(bounds.max.y<1.45&&bounds.max.y>1.2,'true angular roof')
  assert.ok(bounds.max.x*car.body.scale.x<car.halfWidth&&Math.max(-bounds.min.z,bounds.max.z)*car.body.scale.z<car.halfLength,'body inside physical collision envelope')
@@ -52,7 +52,7 @@ test('licensed Aventador fits same wheel and driver rig; actual visible skin rec
     if(local.y<.98)continue
     maxHeadY=Math.max(maxHeadY,local.y)
     const start=car.body.localToWorld(new THREE.Vector3(local.x,2,local.z));ray.set(start,down)
-    const hit=ray.intersectObject(mesh,false).find(h=>car.body.worldToLocal(h.point.clone()).y>.96)
+    const hit=ray.intersectObjects([mesh,...car.convertibleRoof.meshes],false).find(h=>car.body.worldToLocal(h.point.clone()).y>.96)
     if(!hit)continue
     checked++;roofClearance=Math.min(roofClearance,car.body.worldToLocal(hit.point.clone()).y-local.y)
    }

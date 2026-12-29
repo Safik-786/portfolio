@@ -3,6 +3,7 @@
 // are preserved; see scripts/bake-audi.py and ASSET_CREDITS.md.
 import * as THREE from 'three'
 import data from './assets/audiMeshData.js'
+import {addAudiConvertibleRoof} from './audiRoof.js'
 
 const decode=(s,Type)=>new Type(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
 function geometry(d){
@@ -99,6 +100,7 @@ export function finishAudi(car,exteriorChildren){
  car.halfWidth=Math.max(car.halfWidth,1.17*body.scale.x)
  car.halfLength=Math.max(car.halfLength,2.49*body.scale.z)
  car.exterior=exterior
+ addAudiConvertibleRoof(car,m)
  car.licensedExterior=exterior.paint
  return car
 }
