@@ -1,3 +1,4 @@
+import {createRecordedIntercityAudio} from './recordedIntercityAudio.js'
 import {createMetroAnnouncements,metroAnnouncementUrl} from './metroAnnouncements.js'
 // Original procedural game sound effects, with continuous state-based pitch and
 // volume. No downloaded audio or music. Each layer is generated once per visit.
@@ -59,7 +60,7 @@ export function createWorldAudio(){
  let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null,lastRailPhase=null,lastRailStop=null;const chimes=new Set(),announcementCache=new Map()
  // Use the existing unlocked AudioContext and master volume, so mobile
  // playback and the global sound toggle behave just like the other SFX.
- const announcements=createMetroAnnouncements({play:playStationAnnouncement})
+ const announcements=createMetroAnnouncements({play:playStationAnnouncement}),recordedRail=createRecordedIntercityAudio()
  async function playStationAnnouncement(stationId,signal){
   if(signal.aborted||!ctx||!parts||ctx.state!=='running')return
   const context=ctx,master=parts.master,url=metroAnnouncementUrl(stationId)
@@ -99,7 +100,7 @@ export function createWorldAudio(){
    ctx.resume().catch(()=>{})
   }catch{ctx?.close().catch(()=>{});ctx=null;parts=null}
  }
- function quiet(){if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction'])gain(parts[key].volume,0)}
+ function quiet(){recordedRail.stop();if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction'])gain(parts[key].volume,0)}
  function cancelChimes(){for(const voice of chimes){try{voice.stop()}catch{/* already ended */}}chimes.clear()}
  function start(kind){active=kind;unlock();quiet()}
  function stop(){active=null;lastMetroStop=null;quiet()}
@@ -129,9 +130,9 @@ export function createWorldAudio(){
   if(active!=='intercity'){start('intercity');lastRailPhase=null;lastRailStop=train.stationStops}
   const prev=lastRailPhase,arrived=lastRailStop!==null&&train.stationStops>lastRailStop;lastRailPhase=train.phase;lastRailStop=train.stationStops
   if(!parts||muted||paused)return
-  const s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,s.traction);gain(parts.metroDoor.volume,s.door)
+  recordedRail.attach(ctx,parts.master);const actual=recordedRail.update(train),s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,actual.wheels||actual.rolling?0:s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,actual.electric?0:s.traction);gain(parts.metroDoor.volume,s.door)
   if(arrived)bell([[0,820,.14],[.18,620,.10]])
-  if(prev==='closing'&&train.phase==='moving')railwayHorn(train.type)
+  if(prev==='closing'&&train.phase==='moving'&&!recordedRail.playHorn())railwayHorn(train.type)
  }
  function railwayHorn(type){if(!parts||muted||paused||ctx.state!=='running')return;const t=ctx.currentTime;for(const hz of type==='blue'?[275,345,415]:[330,415,495]){const osc=ctx.createOscillator(),env=ctx.createGain();osc.type='triangle';osc.frequency.value=hz;env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(.045,t+.10);env.gain.exponentialRampToValueAtTime(.0001,t+.9);osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+.92)}}
  function arrival(){bell([[0,1320,.22],[.17,990,.17]])}
@@ -148,6 +149,6 @@ export function createWorldAudio(){
  function pause(){paused=true;quiet();cancelChimes();announcements.pause();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
  function resume(){paused=false;announcements.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
  function setMuted(value){muted=!!value;announcements.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
- function dispose(){disposed=true;cancelChimes();announcements.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
+ function dispose(){disposed=true;cancelChimes();recordedRail.dispose();announcements.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
  return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateIntercity,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
 }
