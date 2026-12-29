@@ -10,7 +10,7 @@ export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
 // inspired by Odisha's Kalinga traditions; Pearl Mosque by Mughal courtyard
 // mosques. They are not replicas of real-world places of worship.
 const palette={infocityRose:0xbb6c5c,infocityEdge:0xd69a82,templeRoof:0x514a41,templeRib:0x716557,templeCornice:0x96836c,templeStone:0x8b7b68,templeShadow:0x3e3831,templeAsh:0xa69279,templeMortar:0x61594e,templeBlockA:0x80715f,templeBlockB:0x968572,templeBlockC:0x746857,templeCourt:0xbdb2a0,mosqueInlay:0x668071,mosquePetal:0xbb9e82,mosqueBlue:0x7d99ad,sand:0xc7a580,cut:0xb08a60,stone:0x92734f,cream:0xf6efe1,marble:0xf5f3eb,ivory:0xd9d9ce,bronze:0xa18050,black:0x283036,glass:0x315a70,blue:0x6c9daa,green:0x3c7155,grass:0x739768,water:0x5897a8,roof:0x466d71,copper:0x7a5943,red:0x8f302e,amber:0xffd19b,white:0xffffff}
-export const TEMPLE_MAIN_HEIGHT=56*.3048
+export const TEMPLE_MAIN_HEIGHT=66*.3048
 export const TEMPLE_PLATFORM_HEIGHT=.95
 const definitions=DISTRICT_DEFINITIONS
 const coord=(s,k)=>Number(s[k])
@@ -264,7 +264,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   if(i%4===0)box(g,'templeRib',0,y-dy*.38,shrine.z,w+.17,.065,d+.17)
  }
  // The amalaka crown, tapering kalasha finial and uppermost mast are
- // dimensioned to an exact 56 feet (17.0688 m) above the platform.
+ // dimensioned to an exact 66 feet (20.1168 m) above the platform.
  lathe(g,[[0,0],[1.28,0],[1.43,.17],[1.33,.37],[1.0,.52],[.45,.61],[0,.61]],'templeCornice',0,bodyTop,shrine.z,32)
  for(let i=0;i<24;i++){const a=i*Math.PI/12;box(g,'templeRib',Math.cos(a)*1.41,bodyTop+.24,shrine.z+Math.sin(a)*1.41,.10,.25,.10)}
  lathe(g,[[0,0],[.37,0],[.43,.11],[.26,.25],[.10,.34],[0,.34]],'templeRoof',0,bodyTop+.61,shrine.z,24)

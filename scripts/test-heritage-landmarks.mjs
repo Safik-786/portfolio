@@ -6,7 +6,7 @@ const station=id=>METRO_STATIONS.filter(s=>s.id===id)
 const root=new THREE.Group(),temple=makeDistrictGeometry(root,station('heritage')),site=temple.districts[0]
 let peak=-Infinity;for(const o of temple.districtRoot.children)if(o.isInstancedMesh)peak=Math.max(peak,o.boundingBox.max.y)
 const plinth=site.y+TEMPLE_PLATFORM_HEIGHT,actual=peak-plinth
-assert(Math.abs(actual-56*.3048)<1e-5);assert.equal(TEMPLE_MAIN_HEIGHT,56*.3048)
+assert(Math.abs(actual-66*.3048)<1e-5);assert.equal(TEMPLE_MAIN_HEIGHT,66*.3048)
 const halls=temple.districtFootprints.filter(f=>Math.abs(f.x-site.x)<.01&&Math.abs(f.z-site.z)<17&&f.h>site.y+6).sort((a,b)=>a.z-b.z)
 assert.equal(halls.length,4);assert(halls[0].h>halls[1].h&&halls[1].h>halls[2].h&&halls[2].h>halls[3].h)
 for(let i=1;i<halls.length;i++)assert(halls[i-1].z+halls[i-1].d/2>=halls[i].z-halls[i].d/2,'axial buildings touch')
