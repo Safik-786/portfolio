@@ -428,7 +428,9 @@ function makeStation(parent,station,index,heightAt){
  }
  // A station building with luxury upholstered seating and visible ticket
  // infrastructure, leaving the central route wide enough for players.
+ const waitingSeats=[]
  for(const z of [-23,-12,14.5,27]){
+  for(const dz of [-.84,0,.84]){const p=stationPoint(station,out-1.08,z+dz),a=stationPoint(station,out-2.10,z+dz),c=stationPoint(station,out-3.1,z+dz+1.1);waitingSeats.push({id:station.id+'-waiting-'+z+'-'+dz,label:'Metro waiting seat',x:p.x,z:p.z,heading:station.heading-station.side*Math.PI/2,approach:[a.x,a.z],camera:[c.x,c.z],work:false,level:.08,floorY:station.y})}
   box(g,material.jade,out-1.08,.45,z,.73,.18,2.60,'Station lounge bench',true)
   box(g,material.leather,out-.72,.82,z,.20,.62,2.65,'Premium upholstered backrest',true)
   for(const side of [-1,1])box(g,material.bronze,out-1.08,.21,z+side*.92,.14,.42,.11,'Station bench leg')
@@ -604,7 +606,7 @@ function makeStation(parent,station,index,heightAt){
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
  for(const d of [...doors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
  function setScreen(amount){for(const d of doors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(amount,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,stopMarker,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
+ return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_CENTER,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,setLift,setScreen,setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))
