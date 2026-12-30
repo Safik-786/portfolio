@@ -185,7 +185,7 @@ export default function PortfolioWorld() {
       <header className={(mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5")+(ready&&mobile&&portrait&&landscapeLocked?" z-[110]":"")}>
 
         <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
-          <button type="button" className="grid size-10 place-items-center rounded-lg border border-white/40 bg-[#202833]/90 text-white shadow-md backdrop-blur-sm hover:bg-[#354252] focus-visible:outline-2 focus-visible:outline-[#70b9ff]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
+          <button type="button" className="grid size-10 place-items-center rounded-lg border border-slate-300 bg-white/95 text-slate-800 shadow-md backdrop-blur-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#70b9ff]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
           {settingsOpen&&<nav id="game-settings-menu" aria-label="Game settings menu" className="absolute right-0 top-full mt-1.5 flex w-[132px] flex-col gap-0.5 rounded-xl border border-white/30 bg-[#202833]/95 p-1.5 shadow-xl backdrop-blur-sm">
             <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.regional||beach.vehicleBusy||journey.moving} menuRow={topMenuRow}/>
             <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
@@ -245,14 +245,14 @@ export default function PortfolioWorld() {
         {copyStatus&&<p className="mt-2 text-xs" role="status">{copyStatus}</p>}
       </section>}
 
-      {help&&<aside role="dialog" aria-label="Game controls and settings" className={card+' absolute left-1/2 top-1/2 z-[60] max-h-[86dvh] w-[min(94vw,760px)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 sm:p-5'}>
+      {help&&<aside role="dialog" aria-label="Game controls and settings" className={'rounded-xl border border-white/20 bg-[#202833]/95 shadow-xl backdrop-blur-sm absolute left-1/2 top-1/2 z-[60] max-h-[86dvh] w-[min(94vw,760px)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 sm:p-5'}>
         <button className="float-right rounded p-1 hover:bg-white/15" aria-label="Close controls" onClick={()=>setHelp(false)}><X size={18}/></button>
         <h2 className="font-serif text-xl">Controls &amp; settings</h2>
         <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.motorcycle?'W / ↑ accelerate · S / ↓ brake; hold at rest to walk the bike backward · A/D steer · Space brake. Hold the arrow buttons on mobile. Tap Exit to stop and dismount.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Tap Exit to stop and get out.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Boost or Auto Run. Desktop: WASD / arrows to move, Shift to sprint, B for boost, T for auto-run.'}</p>
         <KeyboardHelp/>
         {!vehicleActive&&!beach.outside&&!topFloor&&<p className="mt-2 text-xs text-[#e9c78b]">{journey.instruction}</p>}
         <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/> Reduced motion</label>
-        <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
+        <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-slate-700 p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
         <a href="/3d-asset-credits.txt" target="_blank" rel="noreferrer" className="mt-3 block text-xs text-[#e9c78b] underline">3D asset credits</a>
         {topFloor&&<><button className={button+' mt-3'} onClick={startTour}>Start guided tour</button><button className={button+' ml-2 mt-3'} onClick={stopTour}>Stop tour</button></>}
       </aside>}

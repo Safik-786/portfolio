@@ -9,7 +9,7 @@ import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import CityMap from './CityMap.jsx'
 import DrivingMinimap from './DrivingMinimap.jsx'
 import {puriToOdisha} from './odishaMapCoordinates.js'
-import {prewarmDrivingMap,followDrivingMapGuide} from './drivingMapData.js'
+import {prewarmDrivingMap,followDrivingMapGuide,drivingTurnCue} from './drivingMapData.js'
 import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {METRO_ROUTE_SAMPLES} from './metroLayout.js'
@@ -56,7 +56,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
  if(driving){
   const worldPosition=regionalPosition??puriToOdisha({x,z,heading})
   const destinationPoint=destination?.regionalId?regionalMapPoint(destination.regionalId):destination
-  return <><DrivingMinimap position={worldPosition} paths={drivingPaths} destination={destination} target={destinationPoint?puriToOdisha(destinationPoint):null} remaining={destination&&(route||regionalGuide)?(route?.length??0)+(regionalGuide?.length??0):null} place={currentPlace} mobile={mobile} reducedMotion={reducedMotion} onExpand={()=>setExpanded(true)}/><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} onDestination={setDestination}/></>
+  return <><DrivingMinimap position={worldPosition} paths={drivingPaths} destination={destination} target={destinationPoint?puriToOdisha(destinationPoint):null} mobile={mobile} reducedMotion={reducedMotion} onExpand={()=>setExpanded(true)}/><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} turnCue={expanded&&destination?drivingTurnCue(drivingPaths,worldPosition):null} onDestination={setDestination}/></>
  }
 
 

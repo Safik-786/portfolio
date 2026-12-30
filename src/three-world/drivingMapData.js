@@ -133,7 +133,7 @@ function inside(p,m=9){return p.x>m&&p.x<DRIVING_MAP_W-m&&p.y>m&&p.y<DRIVING_MAP
 export function drivingLabels(window,center,width,bearing,car,{goal=null,selectedId=null}={}){
  const labels=[],used=new Set(),reserved=[
   {x:car.x,y:car.y,w:29,h:29},{x:16,y:17,w:29,h:35}, // fixed car and compass
-  {x:224,y:139,w:32,h:82},{x:30,y:171,w:64,h:17} // zoom controls and scale
+  {x:216,y:22,w:47,h:45},{x:216,y:158,w:47,h:43},{x:21,y:158,w:41,h:43} // expand, recenter and credit disclosure controls
  ],ranked=[]
  if(goal)reserved.push({x:goal.x,y:goal.y,w:20,h:20})
  const reserve=(q,w,h)=>{

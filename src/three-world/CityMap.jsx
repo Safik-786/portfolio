@@ -1,7 +1,7 @@
 import {planOpenRoadGuide,openRoadTarget} from './regional/openRoadNavigation.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
 import {useEffect,useState,useRef,useMemo} from 'react'
-import {X,MapPin,TrainFront,Navigation,Search,Route,Plus,Minus,Maximize2,List,LocateFixed} from 'lucide-react'
+import {X,MapPin,TrainFront,Navigation,Search,Route,Plus,Minus,Maximize2,List,LocateFixed,CornerUpLeft,CornerUpRight,ArrowUp} from 'lucide-react'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {METRO_STATIONS,METRO_ROUTE_SAMPLES} from './metroLayout.js'
 import {REGIONAL_CITY_CHOICES,searchMapDestinations} from './regional/mapDestinations.js'
@@ -23,7 +23,7 @@ function DestinationButton({item,kind,selected,onSelect}){
   <span className="min-w-0 flex-1">{item.id==='fuel'?'Coastal Energy':item.name}</span>{active&&<Route size={13} className="shrink-0 text-blue-600"/>}
  </button>
 }
-export default function CityMap({open,onClose,location={},stationId,destination,route,regionalGuide:providedGuide,onDestination,currentPlace,regionalPosition=null}){
+export default function CityMap({open,onClose,location={},stationId,destination,route,regionalGuide:providedGuide,turnCue=null,onDestination,currentPlace,regionalPosition=null}){
  const [query,setQuery]=useState(''),[searchOpen,setSearchOpen]=useState(false),[placesOpen,setPlacesOpen]=useState(false),[following,setFollowing]=useState(false),[viewport,setViewport]=useState(null)
  const mapScroll=useRef(null)
  const regionalGuide=useMemo(()=>providedGuide!==undefined?providedGuide:destination?.regionalId?planOpenRoadGuide(regionalPosition??openRoadTarget('puri-gateway'),destination.regionalId):null,[providedGuide,destination,regionalPosition])
@@ -60,7 +60,7 @@ export default function CityMap({open,onClose,location={},stationId,destination,
      <button type="button" aria-label="Close city map" title="Close map" className={toolbarButton} onClick={onClose}><X size={18}/></button>
     </div>
    </header>
-   {destination&&<div className="flex shrink-0 items-center gap-2 border-b border-blue-100 bg-blue-50 px-3 py-1.5 text-xs text-slate-800"><Route size={17} className="shrink-0 text-blue-600"/><div className="min-w-0 flex-1"><p className="truncate font-semibold">{destination.name}</p></div><small className="shrink-0 font-semibold text-blue-700" title={route?destination.subtitle:undefined}>{route||regionalGuide?(((route?.length??0)+(regionalGuide?.length??0))/1000).toFixed(2)+' km':'No route'}</small><button type="button" className="rounded p-1 text-slate-600 hover:bg-blue-100" aria-label="Clear driving route" onClick={()=>{onDestination?.(null);setViewport(null)}}><X size={15}/></button></div>}
+   {destination&&<div className="flex shrink-0 items-center gap-2 border-b border-blue-100 bg-blue-50 px-3 py-1.5 text-xs text-slate-800"><Route size={17} className="shrink-0 text-blue-600"/><div className="min-w-0 flex-1"><p className="truncate font-semibold">{destination.name}</p>{turnCue&&<p className="flex items-center gap-1 text-[10px] text-blue-700">{turnCue.kind==='left'?<CornerUpLeft size={13}/>:turnCue.kind==='right'?<CornerUpRight size={13}/>:<ArrowUp size={13}/>}<span>{turnCue.text}{Number.isFinite(turnCue.distance)?' · '+Math.round(turnCue.distance)+' m':''}</span></p>}</div><small className="shrink-0 font-semibold text-blue-700" title={route?destination.subtitle:undefined}>{route||regionalGuide?(((route?.length??0)+(regionalGuide?.length??0))/1000).toFixed(2)+' km':'No route'}</small><button type="button" className="rounded p-1 text-slate-600 hover:bg-blue-100" aria-label="Clear driving route" onClick={()=>{onDestination?.(null);setViewport(null)}}><X size={15}/></button></div>}
    <div className="relative h-[min(66dvh,540px)] min-h-[175px] shrink overflow-hidden bg-[#f0f2ef]">
     <svg ref={mapSvg} style={{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={e=>zoomBy(e.deltaY>0?1.18:.85)} onDoubleClick={()=>zoomBy(.55)} data-testid="odisha-connected-map" className="block h-full w-full bg-[#f0f2ef]" viewBox={viewBox} aria-label="Connected Puri and Bhubaneswar city map">
      <rect x={bounds[0]} y={bounds[1]} width={bounds[2]-bounds[0]} height={bounds[3]-bounds[1]} fill="#f0f2ef"/><rect x={bounds[0]} y="75" width={bounds[2]-bounds[0]} height={Math.max(0,bounds[3]-75)} fill="#c3dfea"/><rect x={bounds[0]} y="55" width={bounds[2]-bounds[0]} height="20" fill="#e9ddbd"/>

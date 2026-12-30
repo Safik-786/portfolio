@@ -19,7 +19,7 @@
   justify-content: center;
   gap: 5px;
   padding: 3px 8px 1px 4px;
-  background: linear-gradient(145deg, rgba(9, 20, 17, .83), rgba(9, 20, 17, .71));
+  background: linear-gradient(145deg, rgba(24, 31, 42, .88), rgba(24, 31, 42, .76));
   border: 1px solid rgba(255,255,255,.18);
   border-radius: 15px;
   box-shadow: 0 5px 18px #0004;
@@ -70,7 +70,7 @@
  align-items: center;
  justify-content: center;
  color: #f5f6f1;
- background: #172d27df;
+ background: #202833e6;
  border: 1px solid #dbe6d944;
  border-radius: 10px;
  width: 39px;
@@ -80,11 +80,11 @@
  box-shadow: 0 3px 10px #0003;
  touch-action: manipulation;
 }
-.vehicle-hud-button:hover, .vehicle-hud-button[aria-pressed=true] { background: #36534a; }
+.vehicle-hud-button:hover, .vehicle-hud-button[aria-pressed=true] { background: #354252; }
 .vehicle-hud-button:disabled { opacity: .38; cursor: default; }
 .vehicle-hud-button:focus-visible { outline: 2px solid #f8e7c9; outline-offset: 2px; }
-.vehicle-hud-button-primary { color: #142820; background: #e9c78b; border-color: #f4dfad; }
-.vehicle-hud-button-primary:hover, .vehicle-hud-button-primary[aria-pressed=true] { background: #f5dcaa; color: #142820; }
+.vehicle-hud-button-primary { color: #202833; background: #e9c78b; border-color: #f4dfad; }
+.vehicle-hud-button-primary:hover, .vehicle-hud-button-primary[aria-pressed=true] { background: #f5dcaa; color: #202833; }
 .vehicle-flight-meters { border-left: 1px solid #fff3; padding-left: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .vehicle-instrument-chip { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; }
 .vehicle-instrument-chip small { font-size: 9px; opacity: .8; }
