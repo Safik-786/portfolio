@@ -11,6 +11,7 @@ const near=(a,b,r=.04)=>Math.hypot(a.x-b.x,a.z-b.z)<r
 assert(near(D.at(0),OLD_TOWN_DESTINATION.park));assert(near(D.returnAt(D.returnLength),OLD_TOWN_DESTINATION.park))
 assert.equal(BARAMUNDA_BAYS.length,50);assert(BARAMUNDA_BAYS.every(p=>!terminalWalkable(p.x,p.z)))
 const scene=new THREE.Group(),site=makeBaramundaScene(scene);site.root.updateMatrixWorld(true)
+let canopy=null,terminal=null;site.root.traverse(o=>{if(o.name==='Broad curved translucent silver-white forecourt canopy')canopy=o;if(o.name==='Baramunda Babasaheb Bhimrao Ambedkar ISBT')terminal=o});assert(canopy&&terminal);assert.equal(terminal.userData.officialSiteAcres,15.5);assert(terminal.userData.mapPrecinctSquareMeters>60000);assert(canopy.geometry.attributes.position.count>400);const coverage=new THREE.Box3().setFromObject(canopy),size=coverage.getSize(new THREE.Vector3());assert(Math.max(size.x,size.z)>59,'wide sculptural canopy');assert(coverage.min.y>6.9,'high forecourt canopy clearance');
 const road=[];site.root.traverse(o=>{if(o.isMesh&&o.name==='Mapped Old Town road surface')road.push(o)})
 const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0)
 for(const [at,len] of [[D.at,D.length],[D.returnAt,D.returnLength]])for(let d=0;d<len;d+=113){const p=at(d);ray.set(new THREE.Vector3(p.x-T.center.x,2,p.z-T.center.z),down);ray.far=4;assert(ray.intersectObjects(road).length,'public rendered road '+d)}

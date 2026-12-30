@@ -37,16 +37,17 @@ export function terminalWalkable(x,z,r=.28){
  return pathDistance(x,z,BARAMUNDA_PUBLIC_PATH)<4.2-r||Math.hypot(x-T.publicApproach.x,z-T.publicApproach.z)<9
 }
 export function buildBaramundaTerminal(parent,base){
- const root=new THREE.Group();root.name='Baramunda Babasaheb Bhimrao Ambedkar ISBT';root.position.set(origin.x-base.x,0,origin.z-base.z);parent.add(root)
+ const root=new THREE.Group();root.name='Baramunda Babasaheb Bhimrao Ambedkar ISBT';root.userData={officialSiteAcres:15.5,officialAreaSource:'https://www.bda.gov.in/project-details/9',mapPrecinctSquareMeters:Math.abs(T.precinct.slice(1).reduce((sum,b,i)=>sum+T.precinct[i].x*b.z-b.x*T.precinct[i].z,0))/2,visualModel:'Reconstructed from user photo references, not surveyed building plans'};root.position.set(origin.x-base.x,0,origin.z-base.z);parent.add(root)
  const mat=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.8,...opts}),tile=mat(0xe1dacd,{roughness:.35}),road=mat(0x565a5b),white=mat(0xe8e6df),grey=mat(0x9fa4a6,{metalness:.2}),glass=mat(0x72949e,{metalness:.25,roughness:.29}),steel=mat(0xa0afb5,{metalness:.55}),dark=mat(0x203e37),green=mat(0x819565),gold=mat(0xe0bf83),wood=mat(0xa27e59),light=new THREE.MeshBasicMaterial({color:0xffefd5})
- const cube=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,16),batches=new Map(),textures=[],materials=[tile,road,white,grey,glass,steel,dark,green,gold,wood,light],loader=new GLTFLoader()
+ const navy=mat(0x18354e),silver=mat(0xbcc3c5,{metalness:.45,roughness:.35}),truss=mat(0x42494f,{metalness:.45}),canopy=mat(0xe8efeb,{roughness:.4,transparent:true,opacity:.72,side:THREE.DoubleSide}),asphaltDark=mat(0x303638)
+ const cube=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,16),batches=new Map(),textures=[],materials=[tile,road,white,grey,glass,steel,dark,green,gold,wood,light,navy,silver,truss,canopy,asphaltDark],loader=new GLTFLoader()
  let released=false,asset=null
  const pos=q=>new THREE.Vector2(q.x-origin.x,-(q.z-origin.z))
  function surface(ring,y,mat,name){const g=new THREE.ShapeGeometry(new THREE.Shape(ring.map(pos))),o=new THREE.Mesh(g,mat);o.rotation.x=-Math.PI/2;o.position.y=y;o.name=name;root.add(o);return o}
  function box(mat,x,y,z,w,h,d,heading=0){const g=cube.clone();g.scale(w,h,d);g.rotateY(heading);g.translate(x-origin.x,y,z-origin.z);const gs=batches.get(mat)||[];gs.push(g);batches.set(mat,gs)}
  function pole(mat,x,y,z,r,h){const g=round.clone();g.scale(r,h,r);g.translate(x-origin.x,y,z-origin.z);const gs=batches.get(mat)||[];gs.push(g);batches.set(mat,gs)}
  function segment(mat,a,b,y,w,h){const dx=b.x-a.x,dz=b.z-a.z;box(mat,(a.x+b.x)/2,y,(a.z+b.z)/2,Math.hypot(dx,dz)+.04,h,w,Math.atan2(-dz,dx))}
- function sign(text,x,y,z,w,h,heading=0){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=120;const ctx=c.getContext('2d');ctx.fillStyle='#143f35';ctx.fillRect(0,0,1024,120);ctx.fillStyle='#f8e7c9';ctx.font='600 44px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,60,995);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(x-origin.x,y,z-origin.z);o.rotation.y=heading;o.name=text;root.add(o)}
+ function sign(text,x,y,z,w,h,heading=0,background='#143f35',foreground='#f8e7c9'){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=120;const ctx=c.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,1024,120);ctx.fillStyle=foreground;ctx.font='600 44px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,60,995);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(x-origin.x,y,z-origin.z);o.rotation.y=heading;o.name=text;root.add(o)}
  surface(precinct,-.015,road,'Mapped terminal grounds')
  surface(p,.08,tile,'Actual building footprint walkable terminal lobby')
  const h=13.8;surface(p,h,white,'Terminal roof')
@@ -54,12 +55,50 @@ export function buildBaramundaTerminal(parent,base){
   const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),heading=Math.atan2(-dz,dx)
   const wall=(u,v,mat,y,hh)=>{const c=(u+v)/2;if(v>u)box(mat,a.x+dx*c,y,a.z+dz*c,l*(v-u),hh,.28,heading)}
   if(i===nearest.i){wall(0,t-4.6/l,glass,2.35,4.7);wall(t+4.6/l,1,glass,2.35,4.7)}else wall(0,1,glass,2.35,4.7)
-  wall(0,1,white,8.7,8.0);wall(0,1,grey,13.65,.75)
+  wall(0,1,i===nearest.i?navy:white,8.7,8.0);wall(0,1,silver,13.65,.75)
+  if(i===nearest.i)for(let k=0;k<Math.floor(l/3.3);k++){const u=(k+.5)*3.3/l;if(Math.abs(u-t)*l<9)continue;for(let row=0;row<2;row++)box((row+k)%3===0?navy:(row+k)%3===1?white:glass,a.x+dx*u-inward.x*.21,5.5+row*2,a.z+dz*u-inward.z*.21,3.15,1.85,.08,heading)}
   for(let d=2;d<l-1;d+=3.5){const u=d/l;if(i===nearest.i&&Math.abs(u-t)*l<4.6)continue;box(steel,a.x+dx*u,2.35,a.z+dz*u,.14,4.7,.40,heading);box(grey,a.x+dx*u,9.1,a.z+dz*u,.52,7.4,.55,heading)}
  }
  const head=Math.atan2(-f.z,f.x)
  for(const s of [-1,1])pole(steel,door.x+f.x*s*4.8-inward.x*3.4,2.6,door.z+f.z*s*4.8-inward.z*3.4,.38,5.2)
- box(grey,door.x-inward.x*2.1,5.15,door.z-inward.z*2.1,12.5,.45,6,head)
+ // Curved silver canopy and oversized sculptural portal, reconstructed from
+ // the supplied terminal references. Continuous steel members support the
+ // translucent roof without blocking the mapped foyer/road alignment.
+ const frame=(u,v,y)=>new THREE.Vector3(door.x+f.x*u-inward.x*v,y,door.z+f.z*u-inward.z*v)
+ function bar3(material,a,b,w,h=w){const dir=b.clone().sub(a),n=dir.length();if(n<.001)return;const g=cube.clone(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dir.normalize());g.scale(w,h,n+.025);g.applyQuaternion(q);g.translate((a.x+b.x)/2-origin.x,(a.y+b.y)/2,(a.z+b.z)/2-origin.z);const gs=batches.get(material)||[];gs.push(g);batches.set(material,gs)}
+ const arch=[]
+ const arc=(cx,cy,r,a,b)=>{for(let i=0;i<=12;i++){const t=a+(b-a)*i/12;arch.push(frame(cx+Math.cos(t)*r,1.2,cy+Math.sin(t)*r))}}
+ arch.push(frame(-29,1.2,.2),frame(-29,1.2,10.8));arc(-23.5,10.8,5.5,Math.PI,Math.PI/2);arch.push(frame(23.5,1.2,16.3));arc(23.5,10.8,5.5,Math.PI/2,0);arch.push(frame(29,1.2,.2))
+ for(let i=1;i<arch.length;i++)bar3(silver,arch[i-1],arch[i],1.85,1.85)
+ const roofVertices=[],roofIndices=[],N=52,R=8
+ for(let j=0;j<=R;j++)for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,r=j/R,u=Math.cos(a)*30*r,v=9+Math.sin(a)*10*r,y=7.4+2.20*(1-r*r),q=frame(u,v,y);roofVertices.push(q.x-origin.x,q.y,q.z-origin.z);if(j<R&&i<N){const k=j*(N+1)+i;roofIndices.push(k,k+N+1,k+1,k+1,k+N+1,k+N+2)}}
+ const roofGeo=new THREE.BufferGeometry();roofGeo.setAttribute('position',new THREE.Float32BufferAttribute(roofVertices,3));roofGeo.setIndex(roofIndices);roofGeo.computeVertexNormals();const roof=new THREE.Mesh(roofGeo,canopy);roof.name='Broad curved translucent silver-white forecourt canopy';root.add(roof)
+ for(let i=0;i<N;i++){const a=i/N*Math.PI*2,b=(i+1)/N*Math.PI*2,A=frame(Math.cos(a)*30,9+Math.sin(a)*10,7.4),B=frame(Math.cos(b)*30,9+Math.sin(b)*10,7.4);bar3(silver,A,B,.64,.67)}
+ for(let u=-26;u<=26;u+=4.0){
+  const span=10*Math.sqrt(Math.max(0,1-(u/30)**2));let last=null
+  for(let v=9-span;v<=9+span+.01;v+=2){const y=7.30+2.2*Math.max(0,1-(u/30)**2-((v-9)/10)**2),q=frame(u,v,y);if(last)bar3(truss,last,q,.13,.15);last=q}
+ }
+ for(let u=-24;u<=24;u+=6)for(let v=2;v<=14;v+=6){const r=(u/30)**2+((v-9)/10)**2;if(r>.85)continue;const a=frame(u,v,7.16+2.2*(1-r)),bu=u+6,bv=v+6,n=(bu/30)**2+((bv-9)/10)**2;if(n<.95)bar3(truss,a,frame(bu,bv,7.16+2.2*(1-n)),.12)}
+ for(const u of [-24,24])for(const v of [6,14]){const a=frame(u,v,0),b=frame(u,v,7.9);bar3(truss,a,b,.76,.76)}
+ const fascia=frame(0,1.6,13.25);box(navy,fascia.x,fascia.y,fascia.z,52,2.32,.60,head)
+ const icon=frame(-19,2.0,13.25);box(gold,icon.x,icon.y,icon.z,5.5,1.35,.09,head);for(const side of [-1,1]){const w=frame(-19+side*1.75,2.07,12.65);pole(truss,w.x,w.y,w.z,.25,.38)}
+ const signP=frame(3,2.0,13.34);sign('ବାବା ସାହେବ ଭୀମରାଓ ଆମ୍ବେଦକର ବସ୍ ଟର୍ମିନାଲ୍',signP.x,signP.y,signP.z,37,1.56,Math.atan2(-inward.x,-inward.z),'#18354e','#f9faf7')
+ // Paved pedestrian forecourt and black/white curb rails beside the entry.
+ for(let v=1;v<=17;v+=2.4)for(let u=-17;u<=17;u+=2.4){const q=frame(u,v,.035);if(pointInRing(q.x,q.z,precinct))box((Math.round(u/2.4)+Math.round(v/2.4))%2===0?tile:white,q.x,q.y,q.z,2.35,.07,2.35,head)}
+ for(const side of [-1,1])for(let i=0;i<11;i++){const q=frame(side*6.8,1+i*1.55,.14);box(i%2?white:asphaltDark,q.x,q.y,q.z,1.25,.24,.30,head)}
+ // Mark actual mapped bus circulation lanes and keep boarding aprons broad.
+ for(let i=1;i<T.busOnlyRoad.length;i++)segment(white,T.busOnlyRoad[i-1],T.busOnlyRoad[i],.021,.12,.025)
+ // Long open-sided, white lattice bus court canopy over contiguous bay rows.
+ const rows=new Map();for(const b of bays){const k=b.z.toFixed(3);if(!rows.has(k))rows.set(k,[]);rows.get(k).push(b)}
+ for(const row of rows.values()){row.sort((a,b)=>a.x-b.x);let run=[]
+  function cover(){if(run.length<4){run=[];return}const x0=run[0].x-2.55,x1=run.at(-1).x+2.55,z=run[0].z
+   for(const side of [-1,1]){const zz=z+side*7.7;bar3(white,new THREE.Vector3(x0,7.55,zz),new THREE.Vector3(x1,7.55,zz),.22,.37);bar3(white,new THREE.Vector3(x0,8.35,zz),new THREE.Vector3(x1,8.35,zz),.18,.25)}
+   for(let x=x0;x<x1+.1;x+=5.4){bar3(white,new THREE.Vector3(x,7.55,z-7.7),new THREE.Vector3(x,8.55,z),.16,.22);bar3(white,new THREE.Vector3(x,8.55,z),new THREE.Vector3(x,7.55,z+7.7),.16,.22);if(x+5.4<=x1+.1)for(const side of [-1,1])bar3(white,new THREE.Vector3(x,7.55,z+side*7.7),new THREE.Vector3(x+5.4,8.35,z+side*7.7),.12)
+    if(Math.round((x-x0)/5.4)%4===0)for(const side of [-1,1])pole(steel,x,3.78,z+side*7.8,.15,7.56)
+   }box(canopy,(x0+x1)/2,8.57,z,x1-x0,.13,15.9);run=[]
+  }
+  for(const b of row){if(run.length&&b.x-run.at(-1).x>5.8)cover();run.push(b)}cover()
+ }
  sign('BABA SAHEB BHIMRAO AMBEDKAR BUS TERMINAL',door.x-inward.x*1.0,6.3,door.z-inward.z*1.0,29,1.2,Math.atan2(-inward.x,-inward.z))
  for(let i=1;i<BARAMUNDA_PUBLIC_PATH.length;i++)segment(tile,BARAMUNDA_PUBLIC_PATH[i-1],BARAMUNDA_PUBLIC_PATH[i],.015,8.1,.11)
  // Numbered marked bays and intercity bus fleet placed off the public
