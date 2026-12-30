@@ -14,6 +14,12 @@ const pilot=jet.camera.getWorldPosition(new THREE.Vector3()),ray=new THREE.Rayca
 ray.set(pilot,forward);assert.equal(ray.intersectObjects([jet.parts.body,jet.parts.glass],false)[0]?.object?.name,jet.parts.glass.name)
 for(const yaw of [-1.12,-.9,.9,1.12]){ray.set(pilot,new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)).applyQuaternion(jet.body.getWorldQuaternion(new THREE.Quaternion())));assert.equal(ray.intersectObjects([jet.parts.body,jet.parts.glass],false)[0]?.object?.name,jet.parts.glass.name,`side window aperture at yaw ${yaw} is transparent, not a fake overlay`)}
 let visible=0;for(let i=0;i<4;i++){const v=new THREE.Vector3().fromBufferAttribute(screen.geometry.attributes.position,i*4).add(new THREE.Vector3().fromBufferAttribute(screen.geometry.attributes.position,i*4+2)).multiplyScalar(.5);screen.localToWorld(v);const d=v.clone().sub(pilot),len=d.length();ray.set(pilot,d.normalize());const hits=ray.intersectObject(jet.cockpit.root,true);if(hits[0]?.object===screen&&Math.abs(hits[0].distance-len)<.015)visible++}assert(visible>=2,'the actual seated pilot can see at least two instrument centers')
+// Broad twin panes cover the original strip positions, near the narrow
+// central seal and at the lowered sill. A thin physical center post remains.
+for(const y of [2.38,2.55,2.7,2.85,3.0,3.10])for(const x of [-.50,-.35,-.20,-.08,-.035,.035,.08,.20,.35,.50]){
+ const origin=jet.body.localToWorld(new THREE.Vector3(x,y,8.50));ray.set(origin,forward);const hit=ray.intersectObjects([jet.parts.body,jet.parts.glass],false)[0];assert.equal(hit?.object?.name,jet.parts.glass.name,`uninterrupted broad windshield ${x},${y}`)
+}
+for(const y of [2.38,2.55,2.85,3.1]){ray.set(jet.body.localToWorld(new THREE.Vector3(0,y,8.50)),forward);assert.equal(ray.intersectObjects([jet.parts.body,jet.parts.glass],false)[0]?.object?.name,jet.parts.body.name,'narrow actual mullion stays solid')}
 const start=jet.cockpit.throttlePivot.rotation.x;for(let i=0;i<180;i++)stepJet(f,1,0,0,1/60);update(1)
 assert(jetInstrumentValues(f).speed>0);assert(jet.cockpit.throttlePivot.rotation.x>start+.3,'physical throttle lever tracks simulated power')
 for(let i=0;i<360;i++)stepJet(f,1,0,1,1/60);update(2);assert(!f.landed&&jetInstrumentValues(f).altitude>25)
