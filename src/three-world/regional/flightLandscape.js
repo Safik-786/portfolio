@@ -9,6 +9,7 @@ import {DHAULI_RIVER} from './dhauliRoute.js'
 import {OLD_TOWN_BINDU_SAGAR} from './oldTownRoute.js'
 import {NAND_LAKE} from './nandankananRoute.js'
 import {BBI_AIRPORT_POINTS,BBI_AIRPORT_RETURN_POINTS} from './bbiAirportRoute.js'
+import frontageSnapshot from './data/flight-frontages.json' with {type:'json'}
 
 // Opaque aerial terrain for the compressed fictional game world. The actual
 // road/rail vectors below are supplied by the existing ODbL map datasets;
@@ -22,7 +23,7 @@ const pondWater=[65,115,126],seaWater=[55,113,143],shade=[56,78,45],bank=[151,14
 const urbanCenter={x:-2450,z:-13200}
 const districtPoints=[...BBI_AIRPORT_POINTS,...BBI_AIRPORT_RETURN_POINTS],district={minX:Math.min(...districtPoints.map(p=>p.x))-165,maxX:Math.max(...districtPoints.map(p=>p.x))+165,minZ:Math.min(...districtPoints.map(p=>p.z))-165,maxZ:Math.max(...districtPoints.map(p=>p.z))+165}
 const inDetailedDistrict=(x,z)=>x>district.minX&&x<district.maxX&&z>district.minZ&&z<district.maxZ
-const regionalIndex=new Map();let indexed=false
+const regionalIndex=new Map(),frontageIndex=new Map();let indexed=false
 const mappedLakes=[{outer:OLD_TOWN_BINDU_SAGAR.outer,holes:OLD_TOWN_BINDU_SAGAR.innerIslands},{outer:NAND_LAKE,holes:[]}].map(p=>({...p,minX:Math.min(...p.outer.map(v=>v.x)),maxX:Math.max(...p.outer.map(v=>v.x)),minZ:Math.min(...p.outer.map(v=>v.z)),maxZ:Math.max(...p.outer.map(v=>v.z))}))
 function inside(x,z,ring){let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)yes=!yes}return yes}
 const inLake=(x,z)=>mappedLakes.some(p=>x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ&&inside(x,z,p.outer)&&!p.holes.some(h=>inside(x,z,h)))
@@ -30,11 +31,17 @@ function insertLine(a,b,half,kind){
  if(Math.hypot(a.x-b.x,a.z-b.z)<.1)return
  const line={a,b,half,kind};for(let i=Math.floor((Math.min(a.x,b.x)-half-24)/T);i<=Math.floor((Math.max(a.x,b.x)+half+24)/T);i++)for(let j=Math.floor((Math.min(a.z,b.z)-half-24)/T);j<=Math.floor((Math.max(a.z,b.z)+half+24)/T);j++){const k=key(i,j);if(!regionalIndex.has(k))regionalIndex.set(k,[]);regionalIndex.get(k).push(line)}
 }
+// Smooth display-only corners of the existing mapped Daya centreline. A
+// small quadratic fillet stays inside the existing interpreted river width;
+// no new river course or additional surveyed coordinates are implied.
+function smoothRiver(points){const res=[points[0]];for(let i=1;i<points.length-1;i++){const a=points[i-1],p=points[i],b=points[i+1],l=Math.hypot(a.x-p.x,a.z-p.z),r=Math.hypot(b.x-p.x,b.z-p.z),d=Math.min(24,l*.20,r*.20);if(d<.5){res.push(p);continue}const u={x:p.x+(a.x-p.x)*d/l,z:p.z+(a.z-p.z)*d/l},v={x:p.x+(b.x-p.x)*d/r,z:p.z+(b.z-p.z)*d/r};res.push(u);for(let k=1;k<=5;k++){const t=k/5,f=1-t;res.push({x:f*f*u.x+2*f*t*p.x+t*t*v.x,z:f*f*u.z+2*f*t*p.z+t*t*v.z})}}res.push(points.at(-1));return res}
+const riverDisplay=smoothRiver(DHAULI_RIVER)
 function index(){if(indexed)return;indexed=true
  for(const [points,half,kind] of [[highwayMapSegment(0,HIGHWAY_LENGTH),11.3,'highway'],[REGIONAL_RAIL_CENTERLINE,5.1,'rail']])for(let i=1;i<points.length;i++)insertLine(points[i-1],points[i],half,kind)
  for(const s of bbsMappedRoadSegments())insertLine(s.a,s.b,s.half,'city')
  // Same interpreted ~47m half-width used by the existing Dhauli scene.
- for(let i=1;i<DHAULI_RIVER.length;i++)insertLine(DHAULI_RIVER[i-1],DHAULI_RIVER[i],47+11*Math.sin(i*.9),'water')
+ for(let i=1;i<riverDisplay.length;i++)insertLine(riverDisplay[i-1],riverDisplay[i],47,'water')
+ for(const row of frontageSnapshot.buildings){const k=key(Math.floor(row[0]/T),Math.floor(row[1]/T));if(!frontageIndex.has(k))frontageIndex.set(k,[]);frontageIndex.get(k).push(row)}
 }
 const lineDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 function inAirfield(x,z){const p={x:x-PURI_MAP_OFFSET.x,z:z-PURI_MAP_OFFSET.z};if(AIRPORT_CAMPUS.some(b=>p.x>b.minX-8&&p.x<b.maxX+8&&p.z>b.minZ-8&&p.z<b.maxZ+8))return true
@@ -68,6 +75,11 @@ function terrainColor(x,z,shore=coast(x)-z){
 }
 function textureFor(i,j,lines,N){const data=new Uint8Array(N*N*4),x0=i*T,z0=j*T,step=T/(N-2),shores=Array.from({length:N},(_,x)=>coast(x0+(x-.5)*step)),lakes=mappedLakes.filter(p=>p.minX<x0+T&&p.maxX>x0&&p.minZ<z0+T&&p.maxZ>z0)
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){const wx=x0+(x-.5)*step,wz=z0+(z-.5)*step,rgb=lakes.some(p=>inside(wx,wz,p.outer)&&!p.holes.some(h=>inside(wx,wz,h)))?pondWater:terrainColor(wx,wz,shores[x]-wz),k=(z*N+x)*4;data[k]=clamp(rgb[0],0,255);data[k+1]=clamp(rgb[1],0,255);data[k+2]=clamp(rgb[2],0,255);data[k+3]=255}
+ // Ground the exact previously authored frontage blocks in continuous
+ // developed plots. Preserve planting gaps and roads instead of painting
+ // an invented urban carpet over the whole mapped city.
+ for(let ix=i-1;ix<=i+1;ix++)for(let iz=j-1;iz<=j+1;iz++)for(const row of frontageIndex.get(key(ix,iz))??[]){const [wx,wz,w,d,,a]=row,rad=Math.hypot(w,d)*.5+7,loX=clamp(Math.floor((wx-rad-x0)/step+1),0,N-1),hiX=clamp(Math.ceil((wx+rad-x0)/step+1),0,N-1),loZ=clamp(Math.floor((wz-rad-z0)/step+1),0,N-1),hiZ=clamp(Math.ceil((wz+rad-z0)/step+1),0,N-1);if(wx+rad<x0||wx-rad>x0+T||wz+rad<z0||wz-rad>z0+T)continue
+  const cos=Math.cos(a),sin=Math.sin(a);for(let z=loZ;z<=hiZ;z++)for(let x=loX;x<=hiX;x++){const dx=x0+(x-.5)*step-wx,dz=z0+(z-.5)*step-wz,u=Math.abs(dx*cos-dz*sin)-w*.5,v=Math.abs(dx*sin+dz*cos)-d*.5,mix=clamp((6-Math.max(u,v))/8,0,.78);if(!mix)continue;const k=(z*N+x)*4;for(let c=0;c<3;c++)data[k+c]=Math.round(data[k+c]*(1-mix)+[153,149,137][c]*mix)}}
  // Rasterize existing vector roads into the underlay; the true streamed 3D
  // surfaces sit above it. This provides continued alignment beyond their
  // short vehicle-view streaming radius without overlapping coplanar meshes.
@@ -105,17 +117,28 @@ export function makeFlightTerrain(parent){
  const tiles=new Map(),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),quaternion=new THREE.Quaternion(),scale=new THREE.Vector3(),color=new THREE.Color(),axis=new THREE.Vector3(0,1,0)
  const set=(mesh,i,r)=>{quaternion.setFromAxisAngle(axis,r.angle??0);matrix.compose(position.set(r.x,r.y,r.z),quaternion,scale.set(r.w,r.h,r.d));mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(r.color))}
  const batch=(geometry,material,rows,name,parent)=>{if(!rows.length)return;const m=new THREE.InstancedMesh(geometry,material,rows.length);m.name=name;rows.forEach((r,i)=>set(m,i,r));m.computeBoundingSphere();parent.add(m)}
- function detail(i,j,lines,parent){const x0=i*T,z0=j*T,buildings=[],roofs=[],trees=[]
+ function detail(i,j,lines,parent){const x0=i*T,z0=j*T,buildings=[],roofs=[],flatRoofs=[],trees=[],existing=frontageIndex.get(key(i,j))??[]
   const addBuilding=(x,z,a,k,w,d,h)=>{const wx=x+x0,wz=z+z0;if(inAirfield(wx,wz)||waterAt(wx,wz)||inLake(wx,wz)||coast(wx)-wz<25||inDetailedDistrict(wx,wz)||lines.some(l=>lineDistance(wx,wz,l.a,l.b)<l.half+Math.max(w,d)*.6+3)||buildings.some(b=>Math.hypot(b.x-x,b.z-z)<(b.w+w)*.52+3))return
    buildings.push({x,y:FLIGHT_LAND_Y+h/2,z,w,h,d,angle:a,color:[0xd9cfb5,0xe1dccc,0xc9b9a1,0xb9b7a8][Math.floor(k*4)]});roofs.push({x,y:FLIGHT_LAND_Y+h+.65,z,w:w*1.04,h:1.3,d:d*1.04,angle:a,color:[0x956b50,0xa99e87,0x788084,0xc2baa7][Math.floor(k*4)]})}
+  // Exact existing ground-game building positions, heights, orientations and
+  // wall colors. The aerial LOD shares authored street-frontage layout; it
+  // does not invent actual building footprints, and never duplicates the
+  // detailed airport/Old Town public scene within its reserved extent.
+  for(const [wx,wz,w,d,h,a,tint,kind,roofColor,flags] of existing){if(inAirfield(wx,wz)||inLake(wx,wz)||inDetailedDistrict(wx,wz))continue;const x=wx-x0,z=wz-z0,top=h+.20,bh=top-FLIGHT_LAND_Y
+   buildings.push({x,y:FLIGHT_LAND_Y+bh*.5,z,w,h:bh,d,angle:a,color:tint});flatRoofs.push({x,y:top+.12,z,w:w+.4,h:.24,d:d+.4,angle:a,color:roofColor})
+   // Match the existing ground model's roof bulkhead/terrace silhouettes
+   // using the same positions and original generation flags. Low-poly only.
+   const part=(u,v,y,pw,ph,pd,col)=>flatRoofs.push({x:x+Math.cos(a)*u+Math.sin(a)*v,y:top+y,z:z-Math.sin(a)*u+Math.cos(a)*v,w:pw,h:ph,d:pd,angle:a,color:col})
+   if(kind===0&&(flags&1)){part(-w*.24,-d*.25,.63,w*.33,.75,d*.32,roofColor);if(flags&2){part(0,-d*.08,.68,w*.71,.93,d*.62,tint);part(0,-d*.08,1.18,w*.75,.16,d*.65,roofColor)}}else if(kind>=2){part(w*.23,-d*.21,.56,w*.24,.9,d*.25,tint);part(w*.23,-d*.21,1.07,w*.26,.14,d*.27,roofColor)}
+  }
   // More connected building groups beside the mapped streets, not random
   // tower blocks over paddies. This massing is original game scenery.
-  let used=0;for(const l of lines){if(l.kind==='rail'||l.kind==='water'||used>85)continue;const d=Math.hypot(l.b.x-l.a.x,l.b.z-l.a.z);if(d<9)continue;const nx=-(l.b.z-l.a.z)/d,nz=(l.b.x-l.a.x)/d,a=Math.atan2(l.b.x-l.a.x,l.b.z-l.a.z),wx=(l.a.x+l.b.x)*.5,wz=(l.a.z+l.b.z)*.5,u=Math.max(urbanity(wx,wz),clamp(lines.length/210,0,.75));if(u<.10&&hash(Math.floor(wx),Math.floor(wz),7)>.35)continue
+  let used=0;for(const l of lines){if(l.kind==='rail'||l.kind==='water'||l.kind==='city'||used>45)continue;const d=Math.hypot(l.b.x-l.a.x,l.b.z-l.a.z);if(d<9)continue;const nx=-(l.b.z-l.a.z)/d,nz=(l.b.x-l.a.x)/d,a=Math.atan2(l.b.x-l.a.x,l.b.z-l.a.z),wx=(l.a.x+l.b.x)*.5,wz=(l.a.z+l.b.z)*.5,u=Math.max(urbanity(wx,wz),clamp(lines.length/210,0,.75));if(u<.10&&hash(Math.floor(wx),Math.floor(wz),7)>.35)continue
    for(const side of [-1,1]){const k=hash(Math.floor(wx),Math.floor(wz),side+9),x=wx+nx*side*(l.half+12)-x0,z=wz+nz*side*(l.half+12)-z0;if(x>13&&x<T-13&&z>13&&z<T-13){addBuilding(x,z,a,k,7+6*k,8+5*k,3+u*7+k*3);used++}}}
   // Small hamlets around naturally recurring clusters, never on runway, water or rail.
-  for(let k=0;k<5;k++){if(hash(i,j,k+70)>.56)continue;const bx=35+hash(i,j,k+80)*410,bz=35+hash(i,j,k+90)*410;for(let l=0;l<3;l++){const t=hash(i,j,k*3+l+110),x=bx+l*11,z=bz+((l%2)*12);if(x<T-12&&z<T-12)addBuilding(x,z,.14,t,7+2*t,9+2*t,3+2*t)}}
+  for(let k=0;k<5;k++){if(existing.length>3||hash(i,j,k+70)>.56)continue;const bx=35+hash(i,j,k+80)*410,bz=35+hash(i,j,k+90)*410;for(let l=0;l<3;l++){const t=hash(i,j,k*3+l+110),x=bx+l*11,z=bz+((l%2)*12);if(x<T-12&&z<T-12)addBuilding(x,z,.14,t,7+2*t,9+2*t,3+2*t)}}
   for(let k=0;k<85;k++){const x=hash(i,j,k+200)*T,z=hash(i,j,k+300)*T,wx=x+x0,wz=z+z0,h=hash(i,j,k+400),grove=Math.sin(wx*.018+wz*.012)*Math.cos(wz*.028),urban=urbanity(wx,wz);if((grove+h*.5<.24&&h<.85)||inAirfield(wx,wz)||waterAt(wx,wz)||inLake(wx,wz)||coast(wx)-wz<23||inDetailedDistrict(wx,wz)||lines.some(l=>lineDistance(wx,wz,l.a,l.b)<l.half+5)||buildings.some(b=>Math.hypot(b.x-x,b.z-z)<Math.max(b.w,b.d)*.8))continue;const r=2+2.7*h;trees.push({x,y:FLIGHT_LAND_Y+r*.91,z,w:r,h:r*1.25,d:r*.93,angle:h*Math.PI,color:[0x405d34,0x55743e,0x637e43,0x6c8b50][Math.floor(h*4)]})}
-  batch(cube,white,buildings,'Grounded village and city building massing',parent);batch(roof,roofMat,roofs,'Varied pitched roofs',parent);batch(crown,canopy,trees,'Low-poly orchard and grove canopy',parent)
+  batch(cube,white,buildings,'Grounded existing game frontage and rural building massing',parent);batch(roof,roofMat,roofs,'Varied pitched roofs',parent);batch(cube,roofMat,flatRoofs,'Existing ground-city roofs and simple rooftop forms',parent);batch(crown,canopy,trees,'Low-poly orchard and grove canopy',parent)
  }
  function tile(i,j){const o=new THREE.Group(),x0=i*T,z0=j*T,lines=regionalIndex.get(key(i,j))??[],tex=textureFor(i,j,lines,24),mat=new THREE.MeshStandardMaterial({map:tex,roughness:1,transparent:false,depthWrite:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2}),surface=new THREE.Mesh(plane,mat);surface.position.y=FLIGHT_LAND_Y;surface.name='Continuous opaque aerial land/water surface';o.add(surface);group.add(o);return {o,x:x0,z:z0,i,j,lines,tex,mat,vectors:null,detail:null,refined:false}}
  const destroyDetail=t=>{if(!t.detail)return;t.detail.traverse(o=>{if(o.isInstancedMesh)o.dispose()});t.detail.removeFromParent();t.detail=null}
