@@ -846,7 +846,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
            if(doorLocked||!canMoveWithArticulation(car)){clearInput();car.speed=0;car.steer=0;engineAudio.update(car,0,dt)}
            else{const stopping=!!exitCarRequest;const power=stopping?0:throttle||-stick.y;stepCar(car,power,stopping?0:steer||stick.x,dt,[...tower.drive.vehicles,...localFleetObstacles()],stopping||keys.has(' '));engineAudio.update(car,power,dt)}
            if(!exitCarRequest&&atPuriHighwayGate(car.x,car.z,car.heading)&&car.speed>.2&&enterRegion()){frame=requestAnimationFrame(loop);return}
-           tower.drive.update()
+           tower.drive.update(undefined,dt)
           }
           vehicle.rig.updateMatrixWorld(true);vehicle.riderAnchor.getWorldPosition(player)
           yaw=vehicle.heading+Math.PI;vehicle.body.getWorldQuaternion(avatar.root.quaternion);velocity.set(0,0)

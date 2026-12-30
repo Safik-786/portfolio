@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {newCar,carApproach,carContains} from '../roadLayout.js'
 import {driveProfile} from '../drivetrain.js'
+import {updateMotorcyclePose} from '../motorcycleGeometry.js'
 import {worldGroundHeight} from '../coastalLandscape.js'
 import {odishaToPuri} from '../odishaMapCoordinates.js'
 import {dhauliTerrainHeight} from './dhauliRoute.js'
@@ -35,7 +36,21 @@ function mirrorArticulation(template,key,map,ownedGeometry){
 }
 export function cloneFleetVehicle(template,home){
  const rig=template.rig.clone(true),map=cloneMap(template.rig,rig),get=o=>map.get(o),ownedMaterials=new Set(),ownedGeometry=new Set()
- const vehicle=Object.assign(newCar(home),{index:template.index,label:template.label,kind:template.kind,bikeStyle:template.bikeStyle,halfWidth:template.halfWidth,halfLength:template.halfLength,roadFootprint:template.roadFootprint,wheelRadius:template.wheelRadius,rpm:driveProfile(template.index).idle,rig,body:get(template.body),steering:get(template.steering),riderAnchor:get(template.riderAnchor),pelvisAnchor:get(template.pelvisAnchor),standFoot:template.standFoot?.clone(),grips:template.grips.map(get),feet:template.feet.map(get),wheels:template.wheels.map(w=>({pivot:get(w.pivot),spin:get(w.spin),front:w.front})),lamps:template.lamps.map(get),flames:template.flames.map(get),fleetId:home.id,occupied:false})
+ const vehicle=Object.assign(newCar(home),{index:template.index,label:template.label,kind:template.kind,bikeStyle:template.bikeStyle,halfWidth:template.halfWidth,halfLength:template.halfLength,roadFootprint:template.roadFootprint,wheelRadius:template.wheelRadius,rpm:driveProfile(template.index).idle,rig,body:get(template.body),steering:get(template.steering),riderAnchor:get(template.riderAnchor),pelvisAnchor:get(template.pelvisAnchor),standFoot:template.standFoot?.clone(),grips:template.grips.map(get),feet:template.feet.map(get),wheels:template.wheels.map(w=>({pivot:get(w.pivot),spin:get(w.spin),front:w.front,restPosition:w.restPosition?.clone()})),lamps:template.lamps.map(get),flames:template.flames.map(get),fleetId:home.id,occupied:false})
+ if(template.kind==='motorcycle'&&template.motionFx){
+  const source=template.motionFx,blurMaterial=source.blurMaterial.clone(),shadow=get(source.shadow)
+  ownedMaterials.add(blurMaterial)
+  // Fleet copies share immutable geometry and texture, but never the active
+  // bike's suspension state, wheel blur levels or shadow instance matrices.
+  shadow.instanceMatrix=source.shadow.instanceMatrix.clone()
+  const blur=source.blur.map(get);for(const m of blur){m.material=blurMaterial;m.visible=false}
+  blurMaterial.opacity=0
+  vehicle.motionFx={shadow,blur,blurMaterial,dummy:new THREE.Object3D(),front:0,rear:0,frontV:0,rearV:0,lastSpeed:0,shadowSized:false,targets:vehicle.wheels.map(()=>new THREE.Vector3())}
+  vehicle.lowerFork=get(template.lowerFork)
+  vehicle.suspensionLinks=template.suspensionLinks.map(link=>({root:get(link.root),baseAxis:link.baseAxis.clone(),restLength:link.restLength,scratch:new THREE.Vector3()}))
+  vehicle.customBodyKit=template.customBodyKit?{root:get(template.customBodyKit.root),panels:template.customBodyKit.panels,drawCalls:template.customBodyKit.drawCalls}:undefined
+  updateMotorcyclePose(vehicle,home.y??0,home.y??0,home.y??0,0)
+ }
  for(const lamp of vehicle.lamps){lamp.material=lamp.material.clone();ownedMaterials.add(lamp.material)}
  for(const flame of vehicle.flames)flame.visible=false
  for(const o of map.values())if(o.name==='Persistent scraped coachwork')o.visible=false
@@ -97,6 +112,7 @@ export function createRegionalFleet(templates){
   for(const key of articulationKeys){const p=record[key+'Progress']??0;v[key]?.setProgress(p);if(v[key])v[key+'Motion']={progress:p,target:p}}
   for(const w of v.wheels){w.spin.rotation.x=(record.wheelSpin??0)*.36/v.wheelRadius;w.pivot.rotation.y=0}
   v.steering.rotation.set(0,0,0);v.body.rotation.set(0,0,0);for(const f of v.flames)f.visible=false
+  if(v.kind==='motorcycle'&&v.motionFx)updateMotorcyclePose(v,record.y,record.y,record.y,0)
   active.set(record.id,v);root.add(v.rig);return v
  }
  function place(record,v){if(!v||v===checkedOut)return;v.rig.position.set(record.x-origin.x,record.y,record.z-origin.z);v.rig.rotation.set(0,record.heading,0);v.rig.visible=true}
@@ -128,7 +144,7 @@ export function createRegionalFleet(templates){
   Object.assign(r,{x:worldPose.x,z:worldPose.z,y:worldPose.y??r.y,roadY:worldPose.roadY??r.roadY,heading:worldPose.heading,speed:0,occupied:false})
   for(const k of fields)if(k!=='speed')r[k]=vehicle[k]
   for(const k of articulationKeys)if(vehicle[k])r[k+'Progress']=vehicle[k+'Motion']?.progress??vehicle[k].progress??0
-  vehicle.occupied=false;vehicle.rig.removeFromParent();checkedOut=null;active.set(r.id,vehicle);root.add(vehicle.rig);place(r,vehicle);return true
+  vehicle.occupied=false;if(vehicle.kind==='motorcycle'&&vehicle.motionFx){vehicle.speed=0;updateMotorcyclePose(vehicle,r.y,r.y,r.y,0)}vehicle.rig.removeFromParent();checkedOut=null;active.set(r.id,vehicle);root.add(vehicle.rig);place(r,vehicle);return true
  }
  function storeOriginal(v,worldPose){const id='previous-car:'+v.index+':'+ ++importSerial;const home={x:worldPose.x,z:worldPose.z,heading:worldPose.heading,y:worldPose.y??.08,index:v.index,id};const r={...home,home,hubId:null,kind:v.kind,label:v.label,halfWidth:v.halfWidth,halfLength:v.halfLength,roadY:worldPose.roadY??0,speed:0,occupied:false};for(const k of articulationKeys)if(v[k])r[k+'Progress']=v[k+'Motion']?.progress??v[k].progress??0;records.set(id,r);return r}
  function colliders(point,exclude=null){return [...records.values()].filter(o=>!o.occupied&&o.id!==exclude&&distance(o,point)<20)}

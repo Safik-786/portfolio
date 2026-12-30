@@ -5,6 +5,7 @@ import data from './assets/motorcycleMeshes.js'
 import {newCar} from './roadLayout.js'
 import {driveProfile} from './drivetrain.js'
 import {makeMotorcycleBodyKit} from './motorcycleBodyKit.js'
+import {makeMotorcycleMotionFx,updateMotorcycleEffects,updateSuspension,fitShockToDelta} from './motorcycleMotionFx.js'
 
 const RADIUS=.333, WHEELBASE=1.465
 const rgb=(color,metalness=.12,roughness=.42,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra})
@@ -78,7 +79,7 @@ function wheels(parent,frontGroup,frontLoc,classic){
   const pivot=new THREE.Group(),spin=new THREE.Group();(front?frontGroup:parent).add(pivot);pivot.position.set(0,RADIUS-(front?frontLoc[0]:0),(front?WHEELBASE/2-frontLoc[1]:-WHEELBASE/2));pivot.add(spin);pivot.name=front?'Front axle steering fork':'Rear axle swing arm';spin.name='Rolling wheel'
   for(const [key,d] of Object.entries(data[front?'front':'rear']))spin.add(meshData(d,key==='tire'?tireMat:key==='disc'?disc:alloyMat,'Licensed source '+key))
   if(classic)for(const side of [-1,1]){const ring=add(spin,new THREE.TorusGeometry(.251,.006,6,48),copper,[side*.063,0,0],'Copper rim stripe');ring.rotation.y=Math.PI/2}
-  results.push({pivot,spin,front})
+  results.push({pivot,spin,front,restPosition:pivot.position.clone()})
  }return results
 }
 function attachMechanical(parent,key,mat,transform){
@@ -133,17 +134,25 @@ function buildBike(group,home,index,style){
  const body=new THREE.Group();body.name='Leaning motorcycle chassis';rig.add(body)
  const frontLoc=[sport?.98:1.00,.29],steering=new THREE.Group();steering.name='Functional front forks and handlebars';steering.position.set(0,...frontLoc);body.add(steering)
  const wheel=wheels(body,steering,frontLoc,classic)
+ const lowerFork=new THREE.Group();lowerFork.name='Sliding lower fork sleeves and front mudguard';steering.add(lowerFork)
+ const suspensionLinks=[]
+ const addLink=(start,end,material,radius,name,spring=false)=>{
+  const root=new THREE.Group(),axis=new THREE.Vector3(...end).sub(new THREE.Vector3(...start)),length=axis.length();root.name=name;root.position.set(...start);root.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.clone().normalize());body.add(root)
+  rod(root,material,[0,0,0],[0,length,0],radius,name)
+  if(spring)for(let k=0;k<9;k++){const ring=add(root,new THREE.TorusGeometry(.040,.008,5,14),classic?black:copper,[0,length*k/8,0],'Rear shock spring');ring.rotation.x=Math.PI/2}
+  suspensionLinks.push({root,baseAxis:axis,restLength:length,scratch:new THREE.Vector3()})
+ }
+
  // Frame and radiator follow the physical axle/steering geometry.
  const frameMat=classic?black:naked?rgb(0x253230,.6,.6):aluminum
  for(const side of [-1,1]){
   const x=side*.137
   rod(body,frameMat,[x,.92,.27],[x,.52,-.22],.031,'Load-bearing main frame');rod(body,frameMat,[x,.52,-.22],[x,.78,-.48],.029,'Rear subframe');rod(body,frameMat,[x,.78,-.48],[x,.91,.27],.023,'Upper frame')
-  rod(body,aluminum,[x,.47,-.29],[side*.093,RADIUS,-WHEELBASE/2],.051,'Rear swingarm')
-  rod(body,black,[x,.72,-.49],[side*.10,.36,-.70],.029,'Rear suspension')
-  for(let k=0;k<9;k++){const t=k/8;const p=[x+(side*.10-x)*t,.72+(.36-.72)*t,-.49+(-.70+.49)*t];const ring=add(body,new THREE.TorusGeometry(.040,.008,5,14),classic?black:copper,p,'Rear shock spring');ring.rotation.x=Math.PI/2-.57}
+  addLink([x,.47,-.29],[side*.093,RADIUS,-WHEELBASE/2],aluminum,.051,'Articulated rear swingarm')
+  addLink([x,.72,-.49],[side*.10,.36,-.70],black,.029,'Compressing rear shock',true)
   // Real control surfaces follow pivot from the top triple clamp to the axle.
   const top=[side*.115,0,0],bottom=[side*.106,RADIUS-frontLoc[0],WHEELBASE/2-frontLoc[1]]
-  rod(steering,aluminum,top,bottom,.028,'Telescopic fork stanchion');rod(steering,sport?copper:classic?black:aluminum,[side*.114,-.18,.115],bottom,.043,'Lower fork assembly')
+  rod(steering,aluminum,top,bottom,.028,'Telescopic fork stanchion');rod(lowerFork,sport?copper:classic?black:aluminum,[side*.114,-.18,.115],bottom,.043,'Lower fork assembly')
   rod(steering,black,[side*.11,-.08,.055],[side*.20,sport?.010:.13,sport?-.025:-.07],.023,'Handlebar riser')
   rod(steering,aluminum,[side*.20,sport?.010:.13,sport?-.025:-.07],[side*(sport?.32:.365),sport?-.012:.14,sport?-.12:-.15],.019,'Clip-on / handlebar')
   const gripX=side*(sport?.32:.365),gripY=sport?-.012:.14,gripZ=sport?-.12:-.15
@@ -166,7 +175,7 @@ function buildBike(group,home,index,style){
  const tail=loft(body,[[-1.02,saddleY+(sport?.16:.04),.035,.023,.7],[-.88,saddleY+(sport?.13:.03),.12,.052,.7],[-.65,saddleY+.035,.19,.06,.78],[-.47,saddleY-.065,.145,.048,.73]],classic?seatMat:color,'Raised tail body and cowl')
  if(classic)loft(body,[[-.96,.87,.02,.027,.75],[-.87,.87,.145,.052,.76],[-.65,.88,.17,.055,.76],[-.56,.88,.02,.02,.7]],seatMat,'Separate classic pillion seat')
  else loft(body,[[-.92,saddleY+.15,.04,.018,.7],[-.80,saddleY+.13,.115,.022,.7],[-.62,saddleY+.085,.13,.029,.7],[-.55,saddleY+.065,.02,.02,.7]],seatMat,'Sport pillion pad')
- const frontFender=fender(steering,classic?color:sport?color:dark,WHEELBASE/2-frontLoc[1],.363,.126,'Front wheel sculpted fender',false,classic?stripe:null);frontFender.position.y=-frontLoc[0]
+ const frontFender=fender(lowerFork,classic?color:sport?color:dark,WHEELBASE/2-frontLoc[1],.363,.126,'Front wheel sculpted fender',false,classic?stripe:null);frontFender.position.y=-frontLoc[0]
  fender(body,classic?color:dark,-WHEELBASE/2,.37,classic?.14:.12,'Rear wheel sculpted fender',true,classic?stripe:null)
  if(classic){
   engineBlock(body,false,true)
@@ -219,12 +228,12 @@ function buildBike(group,home,index,style){
  const customBodyKit=makeMotorcycleBodyKit(body,{style,color,stripe,accent,dark})
  const riderAnchor=new THREE.Object3D();riderAnchor.name='Motorcycle rider ground frame';body.add(riderAnchor)
  const pelvisAnchor=new THREE.Object3D();pelvisAnchor.name='Physical rider saddle anchor';pelvisAnchor.position.set(0,saddleY+.12,-.37);body.add(pelvisAnchor)
- const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,rpm:driveProfile(index).idle,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.54,customBodyKit,coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
- batchStatic(body,[...lamps,...car.coachwork.contactMeshes,car.coachwork.contactMesh]);batchStatic(steering);for(const w of wheel)batchStatic(w.spin)
+ const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,rpm:driveProfile(index).idle,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.54,customBodyKit,lowerFork,suspensionLinks,motionFx:makeMotorcycleMotionFx(rig,wheel),coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
+ batchStatic(body,[...lamps,...car.coachwork.contactMeshes,car.coachwork.contactMesh]);batchStatic(steering);batchStatic(lowerFork);for(const link of suspensionLinks)batchStatic(link.root);for(const w of wheel)batchStatic(w.spin)
  return car
 }
 export function makeMotorcycles(parent,homes){return homes.map((h,i)=>buildBike(parent,h,5+i,['sport','classic','naked'][i]))}
-export function updateMotorcyclePose(car,groundY,frontGround,backGround){
+export function updateMotorcyclePose(car,groundY,frontGround,backGround,dt=1/60){
  car.rig.position.set(car.x,groundY,car.z);car.rig.rotation.y=car.heading
  // A moving motorcycle leans into the turn and returns upright at low speed;
  // the steering geometry and both actual wheels share the chassis rotation.
@@ -232,7 +241,23 @@ export function updateMotorcyclePose(car,groundY,frontGround,backGround){
  car.body.rotation.x=-Math.atan2(frontGround-backGround,WHEELBASE)
  car.body.rotation.z=car.steer*Math.min(.50,v*.029)*(1-(car.reverseBlend??0))
  car.steering.rotation.y=-car.steer*(.36/(1+v*.10))
- for(const w of car.wheels)w.spin.rotation.x=car.wheelSpin*.36/car.wheelRadius
+ car.body.position.y=0
+ for(const w of car.wheels){w.pivot.position.copy(w.restPosition);w.spin.rotation.x=car.wheelSpin*.36/car.wheelRadius}
+ if(car.motionFx){
+  const fx=car.motionFx
+  updateSuspension(car,dt)
+  if(Math.abs(fx.front)+Math.abs(fx.rear)>.00001){
+   for(const [i,w] of car.wheels.entries()){w.pivot.updateWorldMatrix(true,false);fx.targets[i].setFromMatrixPosition(w.pivot.matrixWorld)}
+   car.body.position.y=-(fx.front+fx.rear)/2
+   car.body.rotation.x+=Math.atan2(fx.front-fx.rear,WHEELBASE)
+   for(const [i,w] of car.wheels.entries()){w.pivot.parent.updateWorldMatrix(true,false);w.pivot.position.copy(w.pivot.parent.worldToLocal(fx.targets[i]))}
+  }
+  const front=car.wheels.find(w=>w.front),rear=car.wheels.find(w=>!w.front)
+  car.lowerFork.position.copy(front.pivot.position).sub(front.restPosition)
+  fx.targets[0].copy(rear.pivot.position).sub(rear.restPosition)
+  for(const link of car.suspensionLinks)fitShockToDelta(link,fx.targets[0])
+  updateMotorcycleEffects(car,groundY,frontGround,backGround,WHEELBASE)
+ }
  // At a stop a rider supports the bike on one foot. During movement the
  // target blends back to its real footpeg, preserving continuous IK.
  const parked=1-THREE.MathUtils.smoothstep(v,.04,1.9)

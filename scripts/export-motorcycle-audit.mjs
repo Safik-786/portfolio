@@ -32,7 +32,7 @@ function auditMaterial(material){
 }
 const root=new THREE.Group(),bikes=makeMotorcycles(root,[0,1,2].map(()=>({x:0,z:0,heading:0})))
 for(const b of bikes){
- updateMotorcyclePose(b,0,0,0);root.updateMatrixWorld(true)
+ updateMotorcyclePose(b,0,0,0,0);if(process.env.AUDIT_BRAKING==='1'){b.speed=20;updateMotorcyclePose(b,0,0,0,0);for(let i=0;i<45;i++){b.speed-=.11;b.braking=true;updateMotorcyclePose(b,0,0,0,1/60)}}root.updateMatrixWorld(true)
  const scene=new THREE.Scene(),matrix=new THREE.Matrix4()
  b.rig.traverse(o=>{
   if(!o.isMesh||!o.visible)return

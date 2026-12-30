@@ -114,7 +114,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   if(vehicle.kind==='motorcycle'){
    const y=p.y??.045,grade=p.grade??0,dy=Math.tan(grade)*.7325
    vehicle.rig.rotation.set(0,p.heading,0,'YXZ')
-   updateMotorcyclePose(vehicle,y,y+dy,y-dy);vehicle.rig.updateMatrixWorld(true);return
+   updateMotorcyclePose(vehicle,y,y+dy,y-dy,dt);vehicle.rig.updateMatrixWorld(true);return
   }
   vehicle.rig.position.set(vehicle.x,p.y??.045,vehicle.z);vehicle.rig.rotation.set(-(p.grade??0)*(freeDrive?1:driver.returning?-1:1),p.heading,0,'YXZ')
   vehicle.body.rotation.set(0,0,vehicle.steer*Math.min(.025,Math.abs(vehicle.speed)*.0015))

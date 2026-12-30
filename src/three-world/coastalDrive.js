@@ -424,14 +424,14 @@ export function makeCoastalDrive(root){
  const guardrails=makeGuardrails(group,roadHeight)
  const contactFx=makeCarContactFx(group,vehicles,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
  const lastPose=new WeakMap()
- function update(time){
+ function update(time,dt=1/60){
   for(const car of vehicles){
    let last=lastPose.get(car);if(!last){last={};lastPose.set(car,last)}
    // Most parked cars are completely unchanged. Preserve every moving or
    // braking pose, but avoid recomputing the same terrain/lamps/wheels.
    if(last.x===car.x&&last.z===car.z&&last.heading===car.heading&&last.steer===car.steer&&last.speed===car.speed&&last.wheelSpin===car.wheelSpin&&last.flame===car.flame&&last.burstId===car.burstId&&last.braking===car.braking&&last.occupied===car.occupied&&last.reverseBlend===car.reverseBlend&&last.reversePhase===car.reversePhase&&car.rig.position.x===car.x&&car.rig.position.z===car.z&&car.rig.rotation.y===car.heading)continue
    Object.assign(last,{x:car.x,z:car.z,heading:car.heading,steer:car.steer,speed:car.speed,wheelSpin:car.wheelSpin,flame:car.flame,burstId:car.burstId,braking:car.braking,occupied:car.occupied,reverseBlend:car.reverseBlend,reversePhase:car.reversePhase});
-   if(car.kind==='motorcycle'){const front=roadHeight(car.x+Math.sin(car.heading)*.7325,car.z+Math.cos(car.heading)*.7325),back=roadHeight(car.x-Math.sin(car.heading)*.7325,car.z-Math.cos(car.heading)*.7325);updateMotorcyclePose(car,roadHeight(car.x,car.z),front,back);continue}
+   if(car.kind==='motorcycle'){const front=roadHeight(car.x+Math.sin(car.heading)*.7325,car.z+Math.cos(car.heading)*.7325),back=roadHeight(car.x-Math.sin(car.heading)*.7325,car.z-Math.cos(car.heading)*.7325);updateMotorcyclePose(car,roadHeight(car.x,car.z),front,back,dt);continue}
    car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
    const front=roadHeight(car.x+Math.sin(car.heading)*1.35,car.z+Math.cos(car.heading)*1.35),back=roadHeight(car.x-Math.sin(car.heading)*1.35,car.z-Math.cos(car.heading)*1.35)
    car.body.rotation.x=-Math.atan2(front-back,2.7);car.body.rotation.z=car.steer*Math.min(.028,Math.abs(car.speed)*.002)
