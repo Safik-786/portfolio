@@ -11,7 +11,7 @@ const rgb=(color,metalness=.12,roughness=.42,extra={})=>new THREE.MeshStandardMa
 const rubber=rgb(0x14171b,0,.95),black=rgb(0x17191d,.45,.60),aluminum=rgb(0x94999d,.86,.27),seatMat=rgb(0x17191d,.02,.84),disc=rgb(0x64696b,.78,.34)
 const tireMat=rgb(0x101113,0,.91),alloyMat=rgb(0x24292e,.75,.28),copper=rgb(0xa46530,.75,.38)
 const paint=(name,color,roughness=.29)=>new THREE.MeshPhysicalMaterial({name,color,metalness:.46,roughness,clearcoat:.75,clearcoatRoughness:.18,side:THREE.DoubleSide})
-const glass=new THREE.MeshPhysicalMaterial({name:'Tinted racing screen',color:0x374a60,transparent:true,opacity:.63,roughness:.18,metalness:.13,depthWrite:false,side:THREE.DoubleSide})
+const glass=new THREE.MeshPhysicalMaterial({name:'Smoked racing screen',color:0x131d2a,transparent:true,opacity:.82,roughness:.17,metalness:.06,depthWrite:false,side:THREE.DoubleSide})
 const headlight=rgb(0xe8f8ff,.1,.25,{emissive:0xacdcec,emissiveIntensity:.55})
 const rearLight=()=>rgb(0xc51321,.12,.19,{emissive:0x450008,emissiveIntensity:.30})
 const amber=rgb(0xc86b0c,.28,.22,{emissive:0x351400})
@@ -39,6 +39,23 @@ function patch(parent,points,mat,name){
  const p=points.flat(),indices=[];for(let i=1;i<points.length-1;i++)indices.push(0,i,i+1)
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(indices);g.computeVertexNormals()
  const mesh=new THREE.Mesh(g,mat);mesh.name=name;parent.add(mesh);return mesh
+}
+// A connected double-wall curved windscreen with a sealed edge; the
+// old shallow loft looked like a separate rectangular blue plate.
+function racingScreen(parent,mat){
+ const rows=18,cols=18,positions=[],indices=[],uv=[]
+ for(let layer=0;layer<2;layer++)for(let i=0;i<=rows;i++){
+  const t=i/rows,w=.165*(1-t)+.095*t+.026*Math.sin(Math.PI*t)
+  const y=1.004+.20*t+.015*Math.sin(Math.PI*t),z=.82-.42*t
+  for(let j=0;j<=cols;j++){const v=j/cols*2-1,bow=1-v*v;positions.push(w*v,y+.018*bow-layer*.004,z+.034*bow-layer*.002);uv.push(j/cols,t)}
+ }
+ const count=(rows+1)*(cols+1),at=(i,j,l=0)=>l*count+i*(cols+1)+j
+ for(let l=0;l<2;l++)for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=at(i,j,l),b=at(i+1,j,l),c=at(i,j+1,l),d=at(i+1,j+1,l);indices.push(...(l?[a,c,b,b,c,d]:[a,b,c,b,d,c]))}
+ const edge=(a,b)=>indices.push(a,b,a+count,b,b+count,a+count)
+ for(let i=0;i<rows;i++){edge(at(i,0),at(i+1,0));edge(at(i,cols),at(i+1,cols))}
+ for(let j=0;j<cols;j++){edge(at(0,j),at(0,j+1));edge(at(rows,j),at(rows,j+1))}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals()
+ return add(parent,g,mat,[0,0,0],'Curved fitted smoked racing windshield')
 }
 function fender(parent,mat,cz,r,w,name,back=false, stripe=null){
  const n=36,k=16,p=[],ix=[],group=[]
@@ -188,9 +205,9 @@ function buildBike(group,home,index,style){
    const y=sport?.887:.903, z=sport?.94:.56
    fasciaPatch([[side*.025,y-.030,z],[side*.142,y-.019,z-.035],[side*.151,y+.027,z-.10],[side*.08,y+.042,z-.005]],dark,'Recessed black LED headlamp aperture',.014)
    fasciaPatch([[side*.043,y-.015,z],[side*.126,y-.003,z-.025],[side*.137,y+.012,z-.07],[side*.067,y+.017,z]],headlight,'Angular split LED headlamp',.019)
-   if(sport){patch(body,[[side*.16,.87,.52],[side*.19,.82,.67],[side*.275,.70,.34],[side*.283,.79,.28]],dark,'Deep side intake');patch(body,[[side*.22,.91,.53],[side*.34,.85,.50],[side*.35,.824,.34],[side*.255,.86,.32]],dark,'Racing aero wing')}
+   // Model-specific fitted carbon side surrounds replace the old flat intersecting intake triangles.
   }
-  if(sport){fasciaPatch([[-.050,.853,.99],[.050,.853,.99],[.025,.828,.96],[-.025,.828,.96]],dark,'Central ram air vent',.021);loft(body,[[.37,1.19,.09,.012,.9],[.47,1.15,.145,.02,.88],[.67,1.08,.19,.024,.8],[.81,1.01,.19,.014,.8]],glass,'Sloping smoked racing windshield')}
+  if(sport){fasciaPatch([[-.050,.853,.99],[.050,.853,.99],[.025,.828,.96],[-.025,.828,.96]],dark,'Central ram air vent',.021);racingScreen(body,glass)}
   box(body,black,[0,1.035,.27],[.22,.055,.13],'Digital dash housing');badge(body,'0   1',0,1.068,.24,.18,.052,Math.PI,'#e7f3ff','#101827')
   if(naked)nose.name='Fixed Kawasaki angular front fascia'
  }
