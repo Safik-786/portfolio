@@ -22,3 +22,19 @@ export function roofBridgeBarrier(x,z,r=.25){
  if(near(b.x0,-28.9,b.z0-.045,b.z0+.045)||near(-34.35,b.x1,b.z1-.045,b.z1+.045))return true
  return false
 }
+// A paid passenger at island level may walk under the elevated ramp and
+// bridge only where its structural slab has sufficient head clearance.
+// No at-grade access is added across either rail: the controller also
+// requires the existing island walking-floor predicate.
+export function roofBridgeGroundClearance(x,z,r=.25){
+ let overlap=false;const margin=r+.10 // beam/guard thickness plus swept radius
+ for(const q of ROOF_BRIDGE_PARTS){
+  if(x<q.x0-margin||x>q.x1+margin||z<q.z0-margin||z>q.z1+margin)continue
+  overlap=true
+  const yAt=v=>q.y0+(q.y1-q.y0)*(Math.max(q.z0,Math.min(q.z1,v))-q.z0)/(q.z1-q.z0)
+  // The rendered slab extends .30 m below its ramp top. Require 2.05 m
+  // clear after that slab, including the player's footprint radius.
+  if(Math.min(yAt(z-margin),yAt(z+margin))<2.35)return false
+ }
+ return overlap
+}

@@ -193,7 +193,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       }
       const straightRoute=end=>clearWalk(getPosition(),end)?[end]:[]
       // Small collision-aware A* for the reception and coastal footpaths.
-      const groundRoute=(end,step=1.2)=>transport?.railwayVisit?transport.railwayGroundRoute(end,step):findGroundRoute(getPosition(),end,walkable,step)
+      const groundRoute=(end,step=1.2)=>transport?.railwayVisit?transport.railwayGroundRoute(end,step):transport?.zone==='platform'?transport.metroPlatformGroundRoute(end,step):findGroundRoute(getPosition(),end,walkable,step)
       // Authenticated pilot guidance has mandatory physical corridor
       // waypoints. Compose the same collision solver per leg instead of
       // letting auto-walk cut across the public promenade or scanner lane.

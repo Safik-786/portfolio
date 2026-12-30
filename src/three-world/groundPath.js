@@ -1,6 +1,6 @@
 import {PathHeap} from './pathHeap.js'
-export function findGroundRoute(start,end,walkable,step=1.2){
-        const clearWalk=(a,end)=>{const n=Math.max(1,Math.ceil(Math.hypot(end[0]-a[0],end[1]-a[1])/.20));for(let i=1;i<=n;i++){const t=i/n;if(!walkable(a[0]+(end[0]-a[0])*t,a[1]+(end[1]-a[1])*t))return false}return true};if(clearWalk(start,end))return [end]
+export function findGroundRoute(start,end,walkable,step=1.2,probe=.20){
+        const clearWalk=(a,end)=>{const n=Math.max(1,Math.ceil(Math.hypot(end[0]-a[0],end[1]-a[1])/Math.max(.04,Math.min(.20,probe))));for(let i=1;i<=n;i++){const t=i/n;if(!walkable(a[0]+(end[0]-a[0])*t,a[1]+(end[1]-a[1])*t))return false}return true};if(clearWalk(start,end))return [end]
         const grid=p=>p.map(n=>Math.round(n/step)),key=(x,z)=>x+','+z
         const near=p=>{const [x,z]=grid(p);for(let r=0;r<=4;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const q=[(x+dx)*step,(z+dz)*step];if(walkable(...q)&&clearWalk(p,q))return [x+dx,z+dz]}return null}
         const a=near(start),b=near(end);if(!a||!b)return []
