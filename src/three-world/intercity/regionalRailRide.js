@@ -7,17 +7,18 @@ import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
 import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,INTERCITY_PLATFORM_EDGE,trainAisleCenter,trainCarAt,recoverTrainPosition,trainWalkable} from './intercityTrainLayout.js'
 import {intercityYardHeight,intercityYardWalkable,INTERCITY_PLATFORM_HEIGHT} from './intercityStationLayout.js'
+import {SAKHI_STATION_FRAME,SAKHI_PLATFORM_HEIGHT,sakhiStationWorld,sakhiStationLocal,sakhiStationSurface,sakhiStationGuide,sakhiVisitorInsideTemple} from '../regional/sakhigopalStationLayout.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=null}={}){
+export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=null,from='PURI',to='BBS'}={}){
  const root=new THREE.Group();root.name='Explore Odisha intercity rail journey';scene.add(root)
  const preserve=new Set([root,...keepVisible]),hidden=[]
  for(const o of scene.children)if(!preserve.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
  const streamer=createRegionalRailStreamer(root),arrivalYard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),puriYard=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true})
  root.add(puriYard.root,arrivalYard.root)
  const roadPreview=createCorridorSidePreview(root,'road');let lastRoadPreview=-Infinity,lastPreviewOrigin=null
- let interiorMode=false
- let journey=createIntercityJourney(type),train=makeIntercityTrain(type),returnTrain=null,foot=null,exitRequested=false,origin={x:0,z:0},released=false
+ let interiorMode=false,visitorGuide=null,sakhiBoarding=null
+ let journey=createIntercityJourney(type,from,to),train=makeIntercityTrain(type),returnTrain=null,foot=null,exitRequested=false,origin={x:0,z:0},released=false
  if(local)journey.state.local=recoverTrainPosition(type,local,{doors:false,side:-1})
  root.add(train.root);const opposing=makeIntercityTrain(type==='blue'?'vande':'blue');root.add(opposing.root)
  function terminalPose(code){const distance=code==='PURI'?0:REGIONAL_RAIL_LENGTH,p=extendedRailPose(distance,1),rotation=p.heading-Math.PI/2;return {p,rotation,x:p.x+p.nx*57,z:p.z+p.nz*57}}
@@ -41,11 +42,21 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   train.root.updateWorldMatrix(true,false)
  }
  function getPosition(){
+  if(foot?.code==='SIL'){const p=sakhiStationWorld(foot.x,foot.z);return {x:p.x-origin.x,y:foot.y,z:p.z-origin.z,heading:foot.heading??SAKHI_STATION_FRAME.heading,controlHeading:SAKHI_STATION_FRAME.heading}}
   if(foot){const y=intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0,controlHeading:terminalPose(foot.code).rotation}}
   const p=journey.position();return {...p,x:p.x-origin.x,z:p.z-origin.z}
  }
  function leaveTrain(){
-  if(!journey.state.finished||!journey.canExit())return false
+  if(!journey.canExit()||!journey.state.finished&&journey.state.station?.code!=='SIL')return false
+  if(journey.state.station?.code==='SIL'){
+   const p=journey.position(),h=p.controlHeading??p.heading,out=sakhiStationLocal(p.x-Math.cos(h)*.95,p.z+Math.sin(h)*.95)
+   const sign=journey.state.trip.direction>0?1:-1
+   // Same real, aligned door is retained for boarding the held train.
+   sakhiBoarding={x:sign*8.7,z:clamp(out.z,-64,64),y:SAKHI_PLATFORM_HEIGHT,doorZ:journey.state.local.z}
+   const safe=sakhiStationSurface(out.x,out.z,SAKHI_PLATFORM_HEIGHT,.24)!==null?out:sakhiBoarding
+   foot={code:'SIL',x:safe.x,z:safe.z,y:SAKHI_PLATFORM_HEIGHT,heading:h};exitRequested=false;visitorGuide=null
+   render();return true
+  }
   const code=journey.state.station.code,terminal=code==='BBS'?arrivalYard:puriYard,p=journey.position(),out=new THREE.Vector3(p.x-origin.x,p.y,p.z-origin.z)
   // Step from the actual train doorway onto the adjacent island.
   out.x-=Math.cos(p.controlHeading??p.heading)*.95;out.z+=Math.sin(p.controlHeading??p.heading)*.95
@@ -72,16 +83,33 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
    journey.update(dt)
    if(exitRequested)moveExit(dt)
    else if(!journey.state.furniture){const n=Math.max(1,Math.hypot(forward,side));journey.move((Math.sin(orbit)*forward+Math.cos(orbit)*side)*(running?4.8:2.7)*dt/n,(Math.cos(orbit)*forward-Math.sin(orbit)*side)*(running?4.8:2.7)*dt/n)}
+  }else if(foot.code==='SIL'){
+   const pace=running?4.8:2.7
+   const n=Math.max(1,Math.hypot(forward,side));let dx=(Math.sin(orbit)*forward+Math.cos(orbit)*side)*pace*dt/n,dz=(Math.cos(orbit)*forward-Math.sin(orbit)*side)*pace*dt/n
+   if(Math.abs(forward)+Math.abs(side)>.04)visitorGuide=null
+   else if(visitorGuide){
+    // Move over the physical corridor in continuous substeps, unlike a
+    // teleport. Auto itinerary is deliberately quick for a 1km walk.
+    let target=visitorGuide.path[0]
+    while(target&&Math.hypot(target.x-foot.x,target.z-foot.z)<.16){visitorGuide.path.shift();target=visitorGuide.path[0]}
+    if(!target)visitorGuide=null
+    else {const d=Math.hypot(target.x-foot.x,target.z-foot.z),step=Math.min(d,18*dt);dx=(target.x-foot.x)*step/d;dz=(target.z-foot.z)*step/d}
+   }
+   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.07)),before={x:foot.x,z:foot.z}
+   function move(x,z){const y=sakhiStationSurface(x,z,foot.y,.24);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;return true}
+   for(let i=0;i<steps;i++)if(!move(foot.x+dx/steps,foot.z+dz/steps)){if(!move(foot.x+dx/steps,foot.z))move(foot.x,foot.z+dz/steps)}
+   if(Math.hypot(foot.x-before.x,foot.z-before.z)>.001)foot.heading=SAKHI_STATION_FRAME.heading+Math.atan2(foot.x-before.x,foot.z-before.z)
   }else{
    const p=terminalPose(foot.code),heading=p.rotation+orbit,wx=(Math.sin(heading)*forward+Math.cos(heading)*side)*2.3*dt,wz=(Math.cos(heading)*forward-Math.sin(heading)*side)*2.3*dt
    const c=Math.cos(p.rotation),s=Math.sin(p.rotation),dx=wx*c-wz*s,dz=wx*s+wz*c
    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05));for(let i=0;i<n;i++){let x=foot.x+dx/n,z=foot.z+dz/n;if(intercityYardWalkable(x,z)){foot.x=x;foot.z=z}else if(intercityYardWalkable(x,foot.z))foot.x=x;else if(intercityYardWalkable(foot.x,z))foot.z=z}
    if(Math.hypot(dx,dz)>.001)foot.heading=Math.atan2(wx,wz)
   }
-  render();return getPosition()
+  // The train and floating origin stay fixed during the village visit.
+  if(foot?.code!=='SIL')render();return getPosition()
  }
- function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+45+INTERCITY_PLATFORM_EDGE+.35)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
- function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-.85,z:door};foot=null;exitRequested=false;render();return true}
+ function nearReturn(){if(foot?.code==='SIL')return !!sakhiBoarding&&Math.abs(foot.y-SAKHI_PLATFORM_HEIGHT)<.15&&Math.hypot(foot.x-sakhiBoarding.x,foot.z-sakhiBoarding.z)<2.25;if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+45+INTERCITY_PLATFORM_EDGE+.35)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
+ function boardReturn(){if(!nearReturn())return false;if(foot.code==='SIL'){journey.state.local={x:-.85,z:sakhiBoarding.doorZ};foot=null;visitorGuide=null;sakhiBoarding=null;journey.resumeFromStation();render();return true}train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-.85,z:door};foot=null;exitRequested=false;render();return true}
  function passengerCamera(orbit,pitch){
   if(foot)return null
   const s=journey.state,l=s.local,sleep=s.furniture?.kind==='sleep'
@@ -99,7 +127,9 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   if(d<.20&&!s.furniture){const h=p.heading+orbit;target.copy(pos).add(new THREE.Vector3(Math.sin(h)*3,-pitch,Math.cos(h)*3))}
   return {position:pos,target,hideAvatar:d<.55&&!s.furniture}
  }
- function status(){const s=journey.state,f=journey.nearFurniture();return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCoach:f?f.car+1:null,intercitySeatNumber:s.furniture?.number??null,intercityFurnitureOptions:foot?[]:journey.nearbyFurniture().map(o=>({id:o.id,kind:o.kind,number:o.number,label:o.label})),intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:s.finished&&!foot,intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityMap:{...extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction)}}}
+ function guideVisitor(target){if(foot?.code!=='SIL'||!sakhiBoarding)return false;const path=sakhiStationGuide(foot,target,sakhiBoarding);if(!path)return false;visitorGuide={target,path};return true}
+ function canRequestExit(){const s=journey.state;return !foot&&(s.finished||s.station?.code==='SIL'&&s.phase==='dwell'&&s.doors>=.999)}
+ function status(){const s=journey.state,f=journey.nearFurniture(),silFoot=foot?.code==='SIL',map=extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction);if(silFoot)Object.assign(map,sakhiStationWorld(foot.x,foot.z));return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCoach:f?f.car+1:null,intercitySeatNumber:s.furniture?.number??null,intercityFurnitureOptions:foot?[]:journey.nearbyFurniture().map(o=>({id:o.id,kind:o.kind,number:o.number,label:o.label})),intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:canRequestExit(),intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityVisitAvailable:silFoot,intercityVisitTarget:visitorGuide?.target??null,intercityVisitLabel:visitorGuide?{temple:'Walking to Sakhigopal Temple',highway:'Walking to NH316',station:'Returning to the same train'}[visitorGuide.target]:null,intercityVisitorInsideTemple:silFoot&&sakhiVisitorInsideTemple(foot.x,foot.z),intercityMap:map}}
  render()
- return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:(id)=>journey.choose('seat',id),sleep:(id)=>journey.choose(type==='blue'?'sleep':'recline',id),requestExit(){if(!journey.state.finished||foot)return false;exitRequested=true;return true},boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:(id)=>journey.choose('seat',id),sleep:(id)=>journey.choose(type==='blue'?'sleep':'recline',id),requestExit(){if(!canRequestExit())return false;if(journey.state.station?.code==='SIL'&&!journey.held&&!journey.holdAtStation())return false;exitRequested=true;return true},visitTemple:()=>guideVisitor('temple'),visitHighway:()=>guideVisitor('highway'),returnToStation:()=>guideVisitor('station'),boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

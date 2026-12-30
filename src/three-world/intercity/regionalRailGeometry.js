@@ -1,6 +1,7 @@
 import {makeBallastTexture} from './ballastTexture.js'
 import * as THREE from 'three'
 import {REGIONAL_RAIL_TILE_COUNT,REGIONAL_RAIL_LENGTH,regionalRailwayTileRange,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles,regionalRailwayAt,REGIONAL_RAIL_STATIONS} from '../regional/regionalRailwayRoute.js'
+import {makeSakhigopalVisitScene} from '../regional/sakhigopalStationGeometry.js'
 import {extendedRailPose} from './intercityJourney.js'
 const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
 const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445}
@@ -10,7 +11,7 @@ export function makeRailwayTile(index,materials=makeMaterials()){
  const {start,end}=regionalRailwayTileRange(index),origin=regionalRailwayAt(start),root=new THREE.Group();root.name='Three track intercity corridor tile '+index;root.userData={index,origin:{x:origin.x,z:origin.z}}
  // terminal extension of straight rolling-stock length and scenery.
  const a=index===0?-120:start,b=index===REGIONAL_RAIL_TILE_COUNT-1?end+120:end
- const box=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),leaf=new THREE.IcosahedronGeometry(1,0),batches=new Map(),dummy=new THREE.Object3D()
+ const box=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),leaf=new THREE.IcosahedronGeometry(1,0),batches=new Map()
  function append(name,geo,pos,scale,quaternion=new THREE.Quaternion()){
   const k=name+geo.uuid;if(!batches.has(k))batches.set(k,{name,geo,list:[]})
   batches.get(k).list.push(new THREE.Matrix4().compose(pos,quaternion,scale))
@@ -44,7 +45,7 @@ export function makeRailwayTile(index,materials=makeMaterials()){
  }
  // Small real-named intermediate station platforms recognizable from the
  // running train; terminal architecture is handled separately.
- for(const station of REGIONAL_RAIL_STATIONS.filter(s=>s.passenger&&s.code!=='PURI'&&s.code!=='BBS'&&s.distance>=start&&s.distance<end)){
+ for(const station of REGIONAL_RAIL_STATIONS.filter(s=>s.passenger&&s.code!=='PURI'&&s.code!=='BBS'&&s.code!=='SIL'&&s.distance>=start&&s.distance<end)){
   for(const tr of [0,2]){
    const d=station.distance,p=extendedRailPose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),side=tr===0?1:-1
    append('tie',box,point(d,tr,side*3.05,.46,origin),new THREE.Vector3(2.2,.92,108),q)
@@ -54,6 +55,8 @@ export function makeRailwayTile(index,materials=makeMaterials()){
   }
  }
  for(const {name,geo,list} of batches.values()){const m=new THREE.InstancedMesh(geo,materials[name],list.length);m.name=name;list.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
+ const sil=REGIONAL_RAIL_STATIONS.find(s=>s.code==='SIL')
+ if(sil.distance>=start&&sil.distance<end){const site=makeSakhigopalVisitScene(root);site.setOrigin(origin);root.userData.sakhigopalSite=site}
  return root
 }
 export function createRegionalRailStreamer(scene){
@@ -62,7 +65,7 @@ export function createRegionalRailStreamer(scene){
  return {group,get origin(){return origin},get activeTiles(){return [...tiles.keys()]},update(distance,direction=1){
   origin=regionalRailwayFloatingOrigin(distance)
   const wanted=desiredRegionalRailwayTiles(distance,{ahead:5,behind:2,direction})
-  for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});tiles.delete(i)}
+  for(const [i,t] of tiles)if(!wanted.includes(i)){t.removeFromParent();t.userData.sakhigopalSite?.release();t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});tiles.delete(i)}
   // Build the current and nearest tile first, then prefetch only one
   // additional tile per frame. This bounds main-thread geometry spikes
   // when the express crosses a 512m streaming boundary on mobile.
@@ -70,5 +73,5 @@ export function createRegionalRailStreamer(scene){
   for(const i of missing.slice(0,limit)){const t=makeRailwayTile(i,mats);group.add(t);tiles.set(i,t)}
   for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z)}
   return origin
- },release(){group.removeFromParent();for(const t of tiles.values())t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}});for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
+ },release(){group.removeFromParent();for(const t of tiles.values()){t.userData.sakhigopalSite?.release();t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}})};for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
 }

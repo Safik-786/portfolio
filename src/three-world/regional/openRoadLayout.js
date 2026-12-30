@@ -1,3 +1,4 @@
+import {SAKHI_STATION_SPURS,SAKHI_STATION_ROAD_HALF} from './sakhigopalStationLayout.js'
 import {medianOpenings} from './medianLayout.js'
 // A single freely drivable road network in the same metric coordinate
 // system as the original Puri city. The geographic models and existing
@@ -34,6 +35,9 @@ for(const d of REGIONAL_DESTINATIONS){
  }
  for(const s of d.stops??[d])if(s.park)parks.push({id:d.id,stopId:s.id,...s.park,stop:s})
 }
+// Sakhigopal railway approach roads are genuine driveable branches of
+// the Temple Road network; they share its location and floating origin.
+for(const spur of SAKHI_STATION_SPURS){let d=spur.join;for(let i=spur.points.length-1;i>0;i--){const a=spur.points[i],b=spur.points[i-1],len=Math.hypot(b.x-a.x,b.z-a.z);add(a,b,SAKHI_STATION_ROAD_HALF,'sakhigopal',d,d+len);d+=len}}
 // Service streets stay at ground level; the main carriageways climb above
 // them. They rejoin at ground-level tapers on both sides of each flyover.
 for(const f of FLYOVER_JUNCTIONS){

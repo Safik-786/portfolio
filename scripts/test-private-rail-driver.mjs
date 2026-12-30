@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import {createPrivateRailDrive,PRIVATE_MAX_SPEED,PRIVATE_RUN_SCALE,PRIVATE_RAIL_TRACK} from '../src/three-world/intercity/privateRailDrive.js'
+import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayRoute.js'
+const train=createPrivateRailDrive(),s=train.state
+assert.equal(s.distance,0)
+assert.equal(s.trackIndex,0)
+assert.equal(s.trackIndex,PRIVATE_RAIL_TRACK)
+assert(train.canReturnToCity())
+assert(!train.turnAround())
+train.update(.1);assert.equal(s.distance,0)
+for(let i=0;i<100;i++)train.update(.1,{throttle:1})
+assert(s.physicalSpeed>8&&s.physicalSpeed<9)
+assert.equal(s.speed,s.physicalSpeed*PRIVATE_RUN_SCALE)
+assert(!train.canReturnToCity())
+assert(!train.turnAround())
+const powerSpeed=s.physicalSpeed
+train.update(.1,{throttle:1,brake:1})
+assert(s.physicalSpeed<powerSpeed&&s.throttle===0)
+for(let i=0;i<100;i++)train.update(.1,{brake:1})
+assert.equal(s.speed,0)
+const held=s.distance;for(let i=0;i<100;i++)train.update(.1)
+assert.equal(s.distance,held)
+assert(!train.turnAround())
+for(let i=0;i<8000&&s.phase!=='arrived';i++){train.update(.1,{throttle:1});assert(s.distance>=0&&s.distance<=REGIONAL_RAIL_LENGTH);assert(s.physicalSpeed<=PRIVATE_MAX_SPEED)}
+assert.equal(s.distance,REGIONAL_RAIL_LENGTH)
+assert.equal(s.speed,0)
+assert.equal(s.phase,'arrived')
+assert.equal(s.station,'BBS')
+assert(!train.canReturnToCity())
+assert(train.turnAround());assert.equal(s.direction,-1)
+assert(!train.turnAround())
+for(let i=0;i<8000&&s.phase!=='arrived';i++)train.update(.1,{throttle:1})
+assert.equal(s.distance,0);assert.equal(s.physicalSpeed,0);assert.equal(s.station,'PURI');assert(train.canReturnToCity())
+assert.equal(s.stationStops,2)
+console.log('PASS private manual power, service braking, coasting, end stop/reverse, Puri return and exclusive track')

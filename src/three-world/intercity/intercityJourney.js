@@ -1,4 +1,4 @@
-import {REGIONAL_RAIL_LENGTH,regionalRailwayTrip,regionalRailwayAt} from '../regional/regionalRailwayRoute.js'
+import {REGIONAL_RAIL_LENGTH,REGIONAL_RAIL_STATIONS,regionalRailwayTrip,regionalRailwayAt} from '../regional/regionalRailwayRoute.js'
 import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR,recoverTrainPosition} from './intercityTrainLayout.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function extendedRailPose(distance,track,direction=1){
@@ -10,6 +10,16 @@ export function extendedRailPose(distance,track,direction=1){
   const ex=e.x+e.tx*direction*along,ez=e.z+e.tz*direction*along;p.x=ex*(1-blend)+p.x*blend;p.z=ez*(1-blend)+p.z*blend
   if(edge<=75){p.heading=e.heading;p.tx=e.tx;p.tz=e.tz;p.nx=e.nx;p.nz=e.nz}
  }
+ // Sakhigopal's larger station has a straight throat and two full-size
+ // passenger platforms. Keep curvature outside the train's complete length.
+ const sil=REGIONAL_RAIL_STATIONS.find(s=>s.code==='SIL').distance,silDelta=d-sil,silEdge=Math.abs(silDelta)
+ if(silEdge<185){
+  const e=regionalRailwayAt(sil,1,direction),t=clamp((silEdge-75)/110,0,1),blend=t*t*(3-2*t)
+  const x=e.x+e.tx*direction*silDelta+e.nx*(track-1)*12,z=e.z+e.tz*direction*silDelta+e.nz*(track-1)*12
+  const turn=Math.atan2(Math.sin(p.heading-e.heading),Math.cos(p.heading-e.heading))
+  p.x=x*(1-blend)+p.x*blend;p.z=z*(1-blend)+p.z*blend;p.heading=e.heading+turn*blend
+  p.tx=Math.sin(p.heading);p.tz=Math.cos(p.heading);p.nx=-p.tz*direction;p.nz=p.tx*direction
+ }
  // Fan out from the 6m open corridor to 12m platform centres at termini.
  const f=clamp(1-(Math.min(d,REGIONAL_RAIL_LENGTH-d)-75)/145,0,1),extra=(track-1)*6*f*f*(3-2*f)
  return {...p,distance,x:p.x+p.nx*extra+(distance-d)*p.tx*direction,z:p.z+p.nz*extra+(distance-d)*p.tz*direction}
@@ -20,12 +30,14 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  // Game travel intentionally compresses distance-time while rail geometry
  // uses the shortened shared virtual map. Physical traction audio uses speed/scale.
  const scale=type==='vande'?10:9,peak=spec.speed*scale,accel=type==='vande'?90:65,brake=type==='vande'?105:70
- let stopIndex=0,elapsed=0
+ let stopIndex=0,elapsed=0,held=false
  const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',walkHeading:0,local:{x:-.85,z:INTERCITY_DOORS[0]},furniture:null,finished:false,departureRequested:false}
  const seats=trainFurniture(type),byCar=INTERCITY_CAR_OFFSETS.map((_,i)=>seats.filter(s=>s.car===i)),nearCar=()=>byCar[trainCarAt(state.local.z)]
  function start(){if(state.phase==='boarding'){state.departureRequested=true;state.dwell=Math.min(state.dwell,1.2);return true}return false}
+ function holdAtStation(){if(state.station?.code!=='SIL'||state.phase!=='dwell'||state.speed!==0||state.doors<.999)return false;held=true;return true}
+ function resumeFromStation(){if(!held)return false;held=false;state.dwell=Math.max(state.dwell,2.5);return true}
  function update(dt){
-  dt=clamp(dt,0,.15);elapsed+=dt
+  dt=clamp(dt,0,.15);if(held)return state;elapsed+=dt
   if(state.phase==='boarding'){
    state.dwell=Math.max(0,state.dwell-dt);if(state.dwell===0)state.phase='closing'
   }else if(state.phase==='closing'){
@@ -93,5 +105,5 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  function position(){const p=localWorld(state.local.x,state.local.z);return {x:p.x,z:p.z,y:INTERCITY_FLOOR+(state.furniture?.level??0),heading:p.heading+(state.furniture?.heading??state.walkHeading),controlHeading:p.heading}
  }
  const canExit=()=>state.station!==null&&state.speed===0&&state.doors>=.999&&!state.furniture&&trainDoorAt(state.local.z,.24)&&state.local.x<-1.30
- return {state,update,start,move,nearFurniture,nearbyFurniture,choose,position,localWorld,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
+ return {state,update,start,holdAtStation,resumeFromStation,get held(){return held},move,nearFurniture,nearbyFurniture,choose,position,localWorld,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
 }

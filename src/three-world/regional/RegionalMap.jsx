@@ -1,3 +1,4 @@
+import {SAKHI_STATION_STOP,SAKHI_STATION_SPURS} from './sakhigopalStationLayout.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from '../highwayJunctionLayout.js'
 import {useState,useMemo} from 'react'
 import {MapPin,Navigation,X,ArrowRight} from 'lucide-react'
@@ -30,6 +31,7 @@ export default function RegionalMap({beach,commands,selectedDestination,onDestin
   <polyline points={route} fill="none" stroke="#eee2c4" strokeWidth={big?480:local?17:50} strokeLinejoin="round"/>
 
   {REGIONAL_DESTINATIONS.filter(d=>!d.mapHidden||d.id===destination?.id).map(d=><g key={d.id}><polyline points={staticLines.get(d.id).road} fill="none" stroke="#e9b867" strokeWidth={big?330:local?18:45} strokeLinejoin="round"/>{d.returnPoints&&<polyline points={staticLines.get(d.id).returnRoad} fill="none" stroke="#c6b19a" strokeWidth={big?220:local?12:35} strokeDasharray={big?'400 300':'20 18'} />}<circle cx={d.center.x} cy={d.center.z} r={big?430:local?16:65} fill={d.id===selected?'#55c7ff':'#e9c78b'} stroke="#15392e" strokeWidth={big?110:5}><title>{d.name}</title></circle>{d.stops?.flatMap(s=>s.landmarks??[]).map(s=><circle key={s.name} cx={s.center.x} cy={s.center.z} r={big?190:local?9:30} fill="#e9c78b"><title>{s.name}</title></circle>)}{d.stops?.map(s=><circle key={s.id} cx={s.center.x} cy={s.center.z} r={big?220:local?12:40} fill={s.id===selected?'#55c7ff':'#e9c78b'} stroke="#15392e" strokeWidth={big?60:3}><title>{s.name}</title></circle>)}{local&&d.id===destination.id&&<circle cx={(d.stops?.find(s=>s.id===beach.regionalStopId)?.park??d.park).x} cy={(d.stops?.find(s=>s.id===beach.regionalStopId)?.park??d.park).z} r="10" fill="#caddff"><title>Visitor parking</title></circle>}</g>)}
+  {SAKHI_STATION_SPURS.map(p=><polyline key={p.id} points={p.points.map(v=>v.x+','+v.z).join(' ')} fill="none" stroke="#e9b867" strokeWidth={local?12:30} strokeLinejoin="round"/>)}<circle cx={SAKHI_STATION_STOP.x} cy={SAKHI_STATION_STOP.z} r={local?12:40} fill="#9ecba7"><title>Sakhigopal railway station</title></circle>
   {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} data-testid="regional-guidance-segment" d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth={big?390:local?12:42} strokeLinejoin="round" strokeLinecap="round"/>)}
   {marker&&<circle data-testid="regional-selected-location" cx={marker.x} cy={marker.z} r={big?520:local?20:80} fill="#55c7ff" stroke="#fff" strokeWidth={big?100:local?4:13}><title>{chosen.name}</title></circle>}
   </g>

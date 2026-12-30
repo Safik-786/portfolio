@@ -1,13 +1,14 @@
 import {makeBallastTexture} from './ballastTexture.js'
+import {RAIL_GATE_Z,RAIL_GATE_LANES,RAIL_GATE_HALF} from './intercityFareAccess.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import * as THREE from 'three'
-import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE} from './intercityStationLayout.js'
+import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
 const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4}
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:.8,metalness:name.toLowerCase().includes('steel')?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
-export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false}={}){
+export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
- const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[]
+ const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[]
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0){
   const key=geo.uuid+n;if(!batches.has(key))batches.set(key,{geo,n,mat:mat(n),items:[]})
@@ -58,11 +59,48 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    for(const xx of [-.93,.93])box('steel',x+3+xx,p.height+.22,p.z+.38,.11,.44,.56)
   }
   for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI)}
-  if(p.number<=2)sign((p.number===1?'12321 • PURI–BBS EXPRESS':'12323 • VANDE BHARAT'),-8,p.height+2.9,p.z+.06,5.4,.62)
+  if(p.number<=3)sign(p.number===1?'12321 • PURI–BBS EXPRESS':p.number===2?'12323 • VANDE BHARAT':'PRIVATE BLUE SLEEPER · DRIVE',-8,p.height+2.9,p.z+.06,5.4,.62)
  }
  // Continuous rear concourse connection to first platform. Raised stone
  // slope from terminal floor, not a wall or rail crossing.
  beam('stone',[0,.24-.055,-32],[0,.92-.055,INTERCITY_CONCOURSE_PLATFORM_EDGE],109,.11);box('stone',0,.105,-31.9,109,.21,.2)
+ // Three real ticket scanner lanes across the paid-area boundary.
+ // The fence connects to both perimeter edges; glass leaves slide into
+ // the grounded steel housings. The collision model uses this same row.
+ if(gated){
+  const y=intercityYardHeight(0,RAIL_GATE_Z)??.55
+  let edge=-60
+  for(const lane of RAIL_GATE_LANES){
+   const left=lane-RAIL_GATE_HALF,right=lane+RAIL_GATE_HALF
+   if(left>edge){box('steel',(edge+left)/2,y+.63,RAIL_GATE_Z,left-edge,.065,.11);box('steel',(edge+left)/2,y+1.29,RAIL_GATE_Z,left-edge,.085,.11);for(let x=edge+.4;x<left;x+=1.5)box('steel',x,y+.67,RAIL_GATE_Z,.09,1.34,.11)}
+   for(const side of [-1,1]){
+    const x=lane+side*(RAIL_GATE_HALF+.18)
+    box('steel',x,y+.66,RAIL_GATE_Z,.34,1.32,.72)
+    box('signal',x,y+1.36,RAIL_GATE_Z+.12,.34,.11,.56)
+    box('roofTrim',x,y+.09,RAIL_GATE_Z,.44,.18,.82)
+    const matl=new THREE.MeshStandardMaterial({color:0xe24539,emissive:0x67120b,roughness:.35})
+    const led=new THREE.Mesh(boxGeo,matl);led.position.set(x,y+1.43,RAIL_GATE_Z+.12);led.scale.set(.22,.055,.20);root.add(led);gateLights.push(matl)
+    const leaf=new THREE.Group();leaf.name='Sliding ticket barrier · lane '+lane;leaf.position.set(lane+side*(RAIL_GATE_HALF/2),y+.72,RAIL_GATE_Z);root.add(leaf)
+    const panel=new THREE.Mesh(boxGeo,mat('roofTrim'));panel.scale.set(RAIL_GATE_HALF-.035,.95,.07);leaf.add(panel)
+    const top=new THREE.Mesh(boxGeo,mat('steel'));top.position.y=.48;top.scale.set(RAIL_GATE_HALF-.025,.065,.10);leaf.add(top)
+    fareGates.push({lane,side,leaf,led})
+   }
+   sign('SCAN TICKET',lane,y+2.34,RAIL_GATE_Z+.05,2.56,.42)
+   for(const side of [-1,1])box('steel',lane+side*1.62,y+1.76,RAIL_GATE_Z,.09,1.24,.10)
+   edge=right
+  }
+  for(const h of [.63,1.29])box('steel',(edge+60)/2,y+h,RAIL_GATE_Z,60-edge,.08,.11)
+  for(let x=edge+.4;x<60;x+=1.5)box('steel',x,y+.67,RAIL_GATE_Z,.09,1.34,.11)
+  sign('VALID TRAIN OR PLATFORM TICKET REQUIRED',0,y+3.28,RAIL_GATE_Z+.06,12,.67)
+ }
+ function setFareGate(lane=null,amount=0){
+  for(const f of fareGates){
+   const opening=f.lane===lane?Math.max(0,Math.min(1,amount)):0
+   f.leaf.position.x=f.lane+f.side*(RAIL_GATE_HALF/2+opening*(RAIL_GATE_HALF+.035))
+   f.led.material.color.setHex(opening>=.999?0x20db83:opening>.001?0xe8a943:0xe24539)
+   f.led.material.emissive.setHex(opening>=.999?0x0a773c:opening>.001?0x825b1e:0x67120b)
+  }
+ }
  // Three-track overhead electric catenary gantries. Rails, masts and wire
  // appear in the actual 3D scene, with room for trains in both directions.
  for(let x=-58;x<=58;x+=29){
@@ -101,7 +139,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  }
  sign('FOOTBRIDGE · PLATFORMS 1–4',b.x,b.height+1.8,b.front-.25,5.7,.66)
  for(const {geo,mat,items,n} of batches.values()){const m=new THREE.InstancedMesh(geo,mat,items.length);m.name=n==='steel'?'Steel rail / grounded structure':n;items.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
- const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1]]){const model=makeIntercityTrain(type);model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(1,-1);root.add(model.root);trains.push({type,track,model})}}
+ const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1],['private',2]]){const model=makeIntercityTrain(type==='private'?'blue':type,{driverCab:type==='private'});if(type==='private')model.root.name='Private Blue Sleeper · Platform 3';model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(type==='private'?0:1,-1);root.add(model.root);trains.push({type,track,model})}}
  root.position.y=height
- return {root,trains,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,release(){for(const t of trains)t.model.release();root.removeFromParent();for(const m of mats.values())m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,release(){for(const t of trains)t.model.release();root.removeFromParent();for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }

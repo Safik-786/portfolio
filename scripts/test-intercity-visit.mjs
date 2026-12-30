@@ -8,7 +8,7 @@ const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.
 let ui={},ride=null,now=0
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'railway door or station target walkable '+end);player.x=end[0];player.z=end[1];return true}})
 assert(t.teleportTo('landmark:central'));assert(ui.intercityStation)
-t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},50);assert(ui.intercityNearTrain);t.intercityBoard();t.afterWalk();assert(ride,'physically walked through Vande Bharat door')
+t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();assert(ui.intercityNearGate&&!ui.intercityGatePaid);assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}assert(ui.intercityGatePaid);t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},75);assert(ui.intercityNearTrain);t.intercityBoard();t.afterWalk();assert(ride,'physically walked through Vande Bharat door')
 ride.start();const before=ride.getPosition()
 for(let i=0;i<50;i++)ride.update(.1,{forward:1,side:1,orbit:.2})
 assert(ride.journey.state.distance>50);assert(Number.isFinite(ride.getPosition().x))

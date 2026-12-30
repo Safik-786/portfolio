@@ -7,7 +7,7 @@ globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
 let ui={},ride=null
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'station and doorway reachable');player.x=end[0];player.z=end[1];return true}})
-assert(t.teleportTo('landmark:central'));t.goIntercityTickets();t.buyIntercityTicket('blue');t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},50);assert(ui.intercityNearTrain)
+assert(t.teleportTo('landmark:central'));t.goIntercityTickets();t.buyIntercityTicket('blue');t.goIntercityPlatform();assert(ui.intercityNearGate&&!ui.intercityGatePaid);assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}assert(ui.intercityGatePaid);t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},75);assert(ui.intercityNearTrain)
 t.intercityBoard();t.afterWalk();assert(ride&&ride.status().intercityType==='blue')
 const j=ride.journey,item=trainFurniture('blue').find(s=>s.car===2&&s.number===48&&s.kind==='sleep')
 for(let i=0;i<100&&Math.abs(j.state.local.x-trainAisleCenter('blue',j.state.local.z))>.035;i++)j.move(Math.sign(trainAisleCenter('blue',j.state.local.z)-j.state.local.x)*.03,0)

@@ -686,7 +686,31 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const x of [-10.8,-3.6,3.6,10.8]){box(g,'railDark',x,p+3.75,front+.7,.18,1.1,1.3);box(g,'amber',x,p+3.34,front+1.26,.40,.62,.38);box(g,'railDark',x,p+3.74,front+1.26,.48,.12,.48)}
  // A well-lit concourse inside, with ticket desks set against the rear
  // and unobstructed approach aisle from the main doors.
- box(g,'railStone',0,p-.03,zc,w,.06,d);for(let x=-28;x<29;x+=2)box(g,'railDark',x,p+.001,zc,.013,.002,d-.15);for(let z=back+1;z<front;z+=2)box(g,'railDark',0,p+.001,z,w-.15,.002,.013);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);for(const side of [-1,1]){garden(g,side*53,24,8,20);bench(g,side*20,22);bench(g,side*20,28)}
+ box(g,'railStone',0,p-.03,zc,w,.06,d);for(let x=-28;x<29;x+=2)box(g,'railDark',x,p+.001,zc,.013,.002,d-.15);for(let z=back+1;z<front;z+=2)box(g,'railDark',0,p+.001,z,w-.15,.002,.013);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);// Two independent, walkable railway annexes flank the public forecourt.
+ // Doorways are real openings and all walls have matching obstruction bounds.
+ for(const side of [-1,1]){
+  const ax=side*47,az=13,aw=22,ad=17,ah=7.6,af=az+ad/2,ab=az-ad/2
+  box(g,'railStone',ax,.09,az,aw,.18,ad);surface(g,ax,az,aw,ad,.18)
+  for(const dx of [-aw/2,aw/2]){box(g,'railBrickSmall',ax+dx,ah/2+.18,az,.55,ah,ad);block(g,ax+dx,az,.55,ad,ah)}
+  box(g,'railBrickSmall',ax,ah/2+.18,ab,aw,ah,.56);block(g,ax,ab,aw,.56,ah)
+  for(const dx of [-6.9,6.9]){box(g,'railBrickSmall',ax+dx,2.05+.18,af,8.25,4.10,.55);block(g,ax+dx,af,8.25,.55,4.10);box(g,'railStone',ax+dx,.42,af+.30,8.25,.56,.17)}
+  box(g,'railBrickSmall',ax,5.97+.18,af,aw,3.34,.55)
+  box(g,'railSlate',ax,ah+.35,az,aw+.7,.28,ad+.7);box(g,'railStone',ax,ah+.12,af+.32,aw+.45,.25,.29)
+  box(g,'railSlate',ax,4.60,af+1.85,7.7,.22,3.45)
+  for(const dx of [-3.65,3.65]){pillar(g,'railDark',ax+dx,2.38,af+3.05,.14,4.58);block(g,ax+dx,af+3.05,.38,.38,4.8)}
+  sign(g,side<0?'RAILWAY WAITING HALL':'RAILWAY CAFÉ & PARCEL OFFICE',ax,5.23,af+.52,19,1.03)
+  // A continuous gently beveled threshold, not a step into the annex.
+  box(g,'railStone',ax,.09,af+.66,5.6,.18,1.3);surface(g,ax,af+.66,5.6,1.3,.18)
+  for(const dx of [-6,6]){
+   box(g,'railGlass',ax+dx,2.68,af+.29,4.05,2.10,.08)
+   box(g,'railStone',ax+dx,3.83,af+.41,4.28,.16,.18)
+  }
+  if(side<0){for(const dz of [-4,0,4]){bench(g,ax-6,az+dz);bench(g,ax+6,az+dz);block(g,ax-6,az+dz,2,.8);block(g,ax+6,az+dz,2,.8)}}
+  else{box(g,'wood',ax,1.1,ab+1.5,15.2,1.7,1.45);block(g,ax,ab+1.5,15.2,1.45,1.95);for(const dx of [-7,7])for(const dz of [-1,3]){box(g,'railStone',ax+dx,.72,az+dz,1.4,.10,1.4);pillar(g,'railDark',ax+dx,.34,az+dz,.12,.68);block(g,ax+dx,az+dz,1.4,1.4)}}
+  for(const dx of [-6,0,6])box(g,'amber',ax+dx,ah-.03,az,2.2,.12,1.1)
+  districtFootprints.push({...rect(g,ax,az,aw,ad),h:g.position.y+ah+.48})
+  garden(g,side*53,32,8,10);bench(g,side*20,22);bench(g,side*20,28)
+ }
  // Reusable four-platform intercity yard, behind the heritage terminal.
  let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-(yardDepth+.12)/2,INTERCITY_YARD.center,120,Math.max(.03,yardDepth-.12),50)
  const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})

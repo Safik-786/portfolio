@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {createTransportController} from '../src/three-world/transportController.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()}
-const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState(){},walkTo(){return true}})
+const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState(){},walkTo(end){assert(t.walkable(...end),'route endpoint walkable');player.x=end[0];player.z=end[1];return true}})
 assert(t.teleportTo('landmark:central'))
 const walk=(x,z)=>t.walkable(x,z,.25)
 const world=(x,z)=>[-360-x,-796.5-z]
@@ -17,5 +17,7 @@ function accessible(start,end,sp=1.2){
 }
 const start=[player.x,player.z],ticket=world(15,-25.9)
 assert(accessible(start,ticket),'street to ticket counter')
-for(const [i,z] of [-42.5,-54.5,-66.5,-77].entries())assert(accessible(ticket,world(-8.2,z)),'ticket counter → usable platform '+(i+1))
+for(const z of [-42.5,-54.5,-66.5,-77])assert(!walk(...world(-8.2,z)),'no unpaid access to any platform')
+t.goIntercityTickets();t.buyIntercityTicket('platform');t.goIntercityGate();assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}
+const paidStart=[player.x,player.z];for(const [i,z] of [-42.5,-54.5,-66.5,-77].entries())assert(accessible(paidStart,world(-8.2,z)),'verified platform ticket → usable platform '+(i+1))
 t.release();console.log('Real station walkable route from street entrance to ticket desk and every platform PASS')

@@ -3,9 +3,9 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {TRAIN_TYPES,INTERCITY_BODY_HALF,INTERCITY_FLOOR,INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_CAR_HALF,INTERCITY_CAR_LENGTH,INTERCITY_BAY_CENTERS,sleeperBerths,trainFurniture} from './intercityTrainLayout.js'
 const cube=new THREE.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,3,.11),furnitureRound=new RoundedBoxGeometry(1,1,1,2,.11),detailRound=new RoundedBoxGeometry(1,1,1,1,.11),wheel=new THREE.CylinderGeometry(1,1,1,16)
 const metallic=(color,metalness=.45,roughness=.36)=>new THREE.MeshStandardMaterial({color,metalness,roughness})
-export function makeIntercityTrain(type='blue'){
+export function makeIntercityTrain(type='blue',{driverCab=false}={}){
  const spec=TRAIN_TYPES[type];if(!spec)throw new Error('unknown train')
- const classic=type==='blue',root=new THREE.Group();root.name=spec.name
+ const classic=type==='blue',privateCab=classic&&driverCab,root=new THREE.Group();root.name=spec.name
  const m={body:metallic(spec.color,.32,.28),accent:metallic(spec.accent,.38,.31),roof:metallic(classic?0xa4aaa7:0xf1f1ef,.46,.28),black:metallic(0x22292d,.6,.36),steel:metallic(0xb8c5c9,.75,.27),floor:metallic(0x5c605e,.08,.82),wall:metallic(classic?0xe5e1d3:0xf0eee7,.08,.53),seat:metallic(classic?0x356087:0xd8c8b1,.08,.65),bunk:metallic(0x2e5278,.04,.74),lamp:new THREE.MeshBasicMaterial({color:0xfff0ce}),glass:new THREE.MeshPhysicalMaterial({color:0x7997a7,transparent:true,opacity:.24,roughness:.16,side:THREE.DoubleSide,depthWrite:false})}
  const allDoors=[],cars=[],furniture=trainFurniture(type),berths=classic?sleeperBerths():[],H=INTERCITY_CAR_HALF,W=INTERCITY_BODY_HALF*2
  const box=(g,mat,x,y,z,w,h,d,round=false,name='')=>{const geo=round?(Math.max(w,h,d)>5?rounded:/upholstered seat|seat back|mattress|pillow|headrest/i.test(name)?furnitureRound:detailRound):cube;const o=new THREE.Mesh(geo,m[mat]);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;g.add(o);return o}
@@ -94,16 +94,50 @@ export function makeIntercityTrain(type='blue'){
   const body=new THREE.Group();body.name=spec.name+' · '+(classic?'S':'C')+(i+1);body.position.z=INTERCITY_CAR_OFFSETS[i];root.add(body);cars.push(body)
   if(classic&&i===4){
    body.name='Blue electric locomotive'
-   box(body,'body',0,2.08,0,W-.02,2.87,INTERCITY_CAR_LENGTH-.2,true,'Electric locomotive body')
-   box(body,'accent',0,2.03,0,W+.04,.32,INTERCITY_CAR_LENGTH-.15,true,'Ivory locomotive waist stripe')
+   if(!privateCab)box(body,'body',0,2.08,0,W-.02,2.87,INTERCITY_CAR_LENGTH-.2,true,'Electric locomotive body')
+   else{
+    // Only the dedicated driving copy opens the foremost cab envelope; the
+    // standard passenger locomotive and all four numbered coaches are intact.
+    box(body,'body',0,2.08,-2.02,W-.02,2.87,17.75,true,'Electric locomotive engine housing')
+    box(body,'floor',0,INTERCITY_FLOOR-.075,8.91,W-.11,.15,4.06,false,'Private cab floor')
+    box(body,'wall',0,2.22,6.96,W-.12,2.56,.12,false,'Cab engine bulkhead')
+    box(body,'body',0,1.34,H-.08,W-.02,.84,.12,false,'Cab forward sill')
+    box(body,'body',0,3.38,H-.08,W-.02,.38,.12,false,'Cab forward header')
+    for(const side of [-1,1]){
+     const x=side*(INTERCITY_BODY_HALF-.04)
+     box(body,'body',x,1.34,8.94,.12,.84,4.08,false,'Cab side sill')
+     box(body,'body',x,3.38,8.94,.12,.38,4.08,false,'Cab side header')
+     for(const z of [7.04,8.7,H-.08])box(body,'body',x,2.55,z,.14,1.58,.18,false,'Cab structural window pillar')
+     for(const z of [7.9,9.76])box(body,'glass',x,2.55,z,.055,1.38,1.51,false,'Cab side window')
+     box(body,'body',side*1.49,2.52,H-.07,.77,1.51,.14,false,'Windscreen outer frame')
+    }
+    box(body,'glass',0,2.52,H-.065,.0+2.24,1.48,.045,false,'Clear forward windscreen')
+    box(body,'black',0,2.52,H-.04,.045,1.50,.075,false,'Windscreen centre post')
+    box(body,'black',0,1.72,10.0,2.95,.21,.8,true,'Locomotive control desk')
+    box(body,'steel',0,1.86,10.15,1.11,.13,.39,true,'Driver instrument panel')
+    for(const x of [-.43,-.13,.17,.43])box(body,'lamp',x,1.95,10.15,.11,.035,.15,true,'Cab instrument indicator')
+    for(const x of [-.92,.92]){
+     box(body,'black',x,1.12,8.45,.48,.39,.56,true,'Cab swivel pedestal')
+     box(body,'seat',x,1.38,8.45,.66,.15,.65,true,'Driver seat cushion')
+     box(body,'seat',x,1.73,8.14,.66,.73,.22,true,'Driver seat back')
+    }
+    box(body,'steel',-.83,1.97,9.78,.055,.28,.055,true,'Private throttle lever')
+    box(body,'accent',-.83,2.12,9.78,.17,.10,.07,true,'Private throttle handle')
+    box(body,'steel',-.48,1.98,9.82,.055,.29,.055,true,'Private brake lever')
+   }
+   if(!privateCab)box(body,'accent',0,2.03,0,W+.04,.32,INTERCITY_CAR_LENGTH-.15,true,'Ivory locomotive waist stripe')
+   else{
+    box(body,'accent',0,2.03,-2.02,W+.04,.32,17.75,true,'Ivory locomotive waist stripe')
+    for(const side of [-1,1])box(body,'accent',side*INTERCITY_BODY_HALF,2.03,8.92,.04,.12,4.02,false,'Cab ivory waist stripe')
+   }
    box(body,'roof',0,3.62,0,W,.28,INTERCITY_CAR_LENGTH-.28,true,'Rounded locomotive roof')
    box(body,'black',0,.65,0,3.1,.41,INTERCITY_CAR_LENGTH-.6,true,'Locomotive steel frame')
    for(const side of [-1,1]){
     for(let z=-5.7;z<5.8;z+=.58)box(body,'black',side*(INTERCITY_BODY_HALF+.005),2.71,z,.06,.83,.39,true,'Locomotive ventilation grille')
-    for(const z of [-7.5,7.5])box(body,'glass',side*(INTERCITY_BODY_HALF+.02),2.67,z,.07,1.0,1.3,true,'Driver side window')
+    for(const z of privateCab?[-7.5]:[-7.5,7.5])box(body,'glass',side*(INTERCITY_BODY_HALF+.02),2.67,z,.07,1.0,1.3,true,'Driver side window')
     for(const zz of [-7.3,7.3])for(const k of [-1,0,1]){const o=new THREE.Mesh(wheel,m.steel);o.rotation.z=Math.PI/2;o.scale.set(.42,.18,.42);o.position.set(side*.838,.42,zz+k*.72);body.add(o)}
    }
-   for(const end of [-1,1]){box(body,'black',0,2.85,end*(H-.06),2.35,1.06,.10,true,'Locomotive panoramic cab glazing');for(const x of [-.92,.92])box(body,'lamp',x,1.43,end*H,.33,.27,.08,true,'Locomotive headlamp')}
+   for(const end of [-1,1]){if(!privateCab||end<0)box(body,'black',0,2.85,end*(H-.06),2.35,1.06,.10,true,'Locomotive panoramic cab glazing');for(const x of [-.92,.92])box(body,'lamp',x,1.43,end*H,.33,.27,.08,true,'Locomotive headlamp')}
    raiseShell(body);pantograph(body,0);batch(body);continue
   }
   box(body,'floor',0,INTERCITY_FLOOR-.075,0,W-.12,.15,INTERCITY_CAR_LENGTH-.08,false,'Solid accessible floor')
@@ -168,5 +202,5 @@ export function makeIntercityTrain(type='blue'){
  updateGangways()
  function setDoors(amount,side=1){for(const d of allDoors)d.panel.position.z=d.base+(d.side===side?d.dir*.98*amount:0)}
  setDoors(0)
- return {root,cars,furniture,gangways,updateGangways,doors:allDoors,setDoors,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose()}}
+ return {root,cars,driverCab:privateCab?{car:4,x:-.52,y:2.71,z:8.83}:null,furniture,gangways,updateGangways,doors:allDoors,setDoors,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose()}}
 }

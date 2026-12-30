@@ -91,7 +91,8 @@ export const REGIONAL_RAIL_REFERENCE_STATIONS=Object.freeze(data.stations)
 function stationNearRoad(d){const p=highwayAt(d);return regionalRailwayNearest(p.x,p.z).distance}
 export const REGIONAL_RAIL_STATIONS=Object.freeze([
  {code:'PURI',name:'Grand Central Railway · Puri',distance:0},
- {code:'SIL',name:'Sakhigopal',distance:stationNearRoad(SAKHIGOPAL_EXIT)},
+ // The station throat is deliberately north of the Temple Road crossing.
+ {code:'SIL',name:'Sakhigopal',distance:stationNearRoad(SAKHIGOPAL_EXIT)+110},
  {code:'PIPILI',name:'Pipili',distance:stationNearRoad(PIPILI_EXIT)},
  {code:'DHAULI',name:'Dhauli',distance:stationNearRoad(DHAULI_EXIT)},
  {code:'BBS',name:'Bhubaneswar Railway Station',distance:REGIONAL_RAIL_LENGTH}
