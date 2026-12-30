@@ -1,5 +1,5 @@
 import { createElement, memo } from 'react'
-import { Anchor, CarFront, CircleParking, Compass, Gauge, GitFork, LogOut, Mountain, PlaneLanding, RotateCcw, ScanEye, Waves } from 'lucide-react'
+import { Anchor, Bike, CarFront, CircleParking, Compass, Gauge, GitFork, LogOut, Mountain, PlaneLanding, RotateCcw, ScanEye, Waves } from 'lucide-react'
 import './vehicleHud.css'
 
 const point=(angle,radius)=>[54+radius*Math.sin(angle*Math.PI/180),50-radius*Math.cos(angle*Math.PI/180)]
@@ -22,8 +22,8 @@ const Speedometer=memo(function Speedometer({speed,maxSpeed,vehicleIcon:Icon}){
   <div className="vehicle-speed-reading"><span data-testid="vehicle-speed-value">{kph}</span><small>km/h</small></div>
  </div>
 })
-function GearMeter({gear,rpm}){
- const value=String(gear??'P'),rev=clamp((Number(rpm||800)-600)/7900,0,1)
+function GearMeter({gear,rpm,redline=8500}){
+ const value=String(gear??'P'),rev=clamp((Number(rpm||800)-600)/(redline-600),0,1)
  const segments=Math.max(1,Math.ceil(rev*9))
  return <div className="vehicle-gear" data-testid="vehicle-gear-meter" aria-label={`Gear ${value}, ${Math.round(Number(rpm)||800)} revolutions per minute`}>
   <GitFork className="vehicle-gear-icon" size={15} strokeWidth={1.9} aria-hidden="true"/>
@@ -38,20 +38,21 @@ export function HudIconButton({Icon,label,onClick,disabled=false,primary=false,p
 }
 export default function VehicleHud({beach,commands}){
  const helicopter=beach.helicopter,driving=beach.driving&&!helicopter
- const label=helicopter?'Flight instruments':driving?'Driving instruments':'Jet ski instruments'
+ const motorcycle=beach.motorcycle,redline=beach.bikeStyle==='sport'?14000:beach.bikeStyle==='classic'?6100:11000
+ const label=helicopter?'Flight instruments':motorcycle?'Motorcycle instruments':driving?'Driving instruments':'Jet ski instruments'
  const articulationLocked=!!beach.vehicleBusy||!!beach.roofMoving||!!beach.exitCarPending
  const roofLabel=beach.roofMoving?(beach.roofOpen?'Opening convertible roof':'Closing convertible roof'):beach.roofOpen?'Close convertible roof':'Open convertible roof'
  return <section className={`vehicle-hud ${helicopter?'vehicle-hud-flight':''}`} aria-label={label} data-testid="vehicle-hud">
   <div className="vehicle-instrument-cluster">
-   <Speedometer speed={helicopter?beach.flightSpeed:beach.speed} maxSpeed={driving?180:helicopter?160:90} vehicleIcon={helicopter?Compass:driving?CarFront:Waves}/>
-   {driving&&<GearMeter gear={beach.gear} rpm={beach.rpm}/>}
+   <Speedometer speed={helicopter?beach.flightSpeed:beach.speed} maxSpeed={motorcycle?beach.bikeStyle==='classic'?110:230:driving?180:helicopter?160:90} vehicleIcon={helicopter?Compass:motorcycle?Bike:driving?CarFront:Waves}/>
+   {driving&&<GearMeter gear={beach.gear} rpm={beach.rpm} redline={motorcycle?redline:8500}/>}
    {helicopter&&<div className="vehicle-flight-meters">
      <InstrumentChip Icon={Mountain} value={beach.flightHeight??0} unit="m" label={`Altitude ${beach.flightHeight??0} metres`}/>
      <div className="vehicle-flight-status" title={beach.flightParking?`Autopilot: ${beach.flightStage??'returning'}`:beach.flightLanded?'Landed':'Manual flight'} aria-label={beach.flightParking?'Autopilot active':beach.flightLanded?'Landed':'Manual flight'}>{beach.flightParking?<RotateCcw size={15}/>:beach.flightLanded?<PlaneLanding size={15}/>:<Gauge size={15}/>}</div>
    </div>}
   </div>
   <div className="vehicle-hud-actions" aria-label="Vehicle actions">
-   {helicopter?<><HudIconButton Icon={ScanEye} label={beach.pilotView?'Switch to chase view':'Switch to cockpit view'} onClick={()=>commands.current?.switchPilotView()} pressed={!!beach.pilotView}/><HudIconButton Icon={PlaneLanding} primary pressed={!!beach.flightParking} label={beach.flightParking?'Cancel autopilot':'Return and land on helipad'} onClick={()=>commands.current?.parkHeli()}/><HudIconButton Icon={LogOut} label="Exit helicopter" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}/></>:driving?<>{beach.roofAvailable&&<HudIconButton Icon={CarFront} label={roofLabel} pressed={!!beach.roofOpen} disabled={articulationLocked} onClick={()=>commands.current?.toggleConvertibleRoof()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 15.5V12l3-1.5 3.3-4.3h5.6l3.1 4.3 3 1.5v3.5M3 15.5h18M7 17h.01M17 17h.01M7 11h10"/>{beach.roofOpen?<path d="M10 3.5l2 2 2-2"/>:<path d="M10 4.7l2-2 2 2"/>}</svg></HudIconButton>}{!beach.regionalFreeDrive&&<HudIconButton Icon={CircleParking} primary label={beach.regional?"Return to Puri gateway":"Park car"} disabled={articulationLocked} onClick={()=>beach.regional?commands.current?.leaveRegion():commands.current?.returnCar()}/>}<HudIconButton Icon={LogOut} label={beach.exitCarPending?"Stopping to exit car":"Exit car"} disabled={beach.regional&&!beach.regionalFreeDrive&&!beach.regionalCanExit||articulationLocked} onClick={()=>commands.current?.exitCar()}/></>:<HudIconButton Icon={Anchor} primary label="Return to dock" onClick={()=>commands.current?.dockSki()}/>}
+   {helicopter?<><HudIconButton Icon={ScanEye} label={beach.pilotView?'Switch to chase view':'Switch to cockpit view'} onClick={()=>commands.current?.switchPilotView()} pressed={!!beach.pilotView}/><HudIconButton Icon={PlaneLanding} primary pressed={!!beach.flightParking} label={beach.flightParking?'Cancel autopilot':'Return and land on helipad'} onClick={()=>commands.current?.parkHeli()}/><HudIconButton Icon={LogOut} label="Exit helicopter" disabled={!beach.flightLanded} onClick={()=>commands.current?.dismountHeli()}/></>:driving?<>{beach.roofAvailable&&<HudIconButton Icon={CarFront} label={roofLabel} pressed={!!beach.roofOpen} disabled={articulationLocked} onClick={()=>commands.current?.toggleConvertibleRoof()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 15.5V12l3-1.5 3.3-4.3h5.6l3.1 4.3 3 1.5v3.5M3 15.5h18M7 17h.01M17 17h.01M7 11h10"/>{beach.roofOpen?<path d="M10 3.5l2 2 2-2"/>:<path d="M10 4.7l2-2 2 2"/>}</svg></HudIconButton>}{!beach.regionalFreeDrive&&<HudIconButton Icon={CircleParking} primary label={beach.regional?"Return to Puri gateway":motorcycle?"Park motorcycle":"Park car"} disabled={articulationLocked} onClick={()=>beach.regional?commands.current?.leaveRegion():commands.current?.returnCar()}/>}<HudIconButton Icon={LogOut} label={beach.exitCarPending?"Stopping to exit vehicle":motorcycle?"Dismount motorcycle":"Exit car"} disabled={beach.regional&&!beach.regionalFreeDrive&&!beach.regionalCanExit||articulationLocked} onClick={()=>commands.current?.exitCar()}/></>:<HudIconButton Icon={Anchor} primary label="Return to dock" onClick={()=>commands.current?.dockSki()}/>}
   </div>
  </section>
 }

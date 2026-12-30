@@ -6,6 +6,9 @@ const models=[
  {cyl:8,idle:655,max:6100,weight:1.1,rasp:.37,cut:1000,turbo:.21,bass:1.02},
  {cyl:10,idle:850,max:8200,weight:.92,rasp:.45,cut:2050,turbo:0,bass:.57},
  {cyl:12,idle:630,max:5650,weight:.62,rasp:.16,cut:940,turbo:.06,bass:.95},
+ {cyl:4,idle:1300,max:14000,weight:.8,rasp:.70,cut:3100,turbo:0,bass:.44},
+ {cyl:1,idle:1050,max:6100,weight:1.1,rasp:.24,cut:760,turbo:0,bass:1.1},
+ {cyl:4,idle:1100,max:11000,weight:.9,rasp:.54,cut:2100,turbo:0,bass:.72},
 ]
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export function engineState(index,speed,throttle,selectedGear=1,simulatedRpm=null){
@@ -23,6 +26,13 @@ const samples=[
 ]
 // Five separately rendered, vehicle-character shift shots. Each is made
 // from a different CC0 engine recording and a custom exhaust accent.
+const bikeSampleSets=[
+ [new URL('./assets/engine/bike-ss1000-idle.wav',import.meta.url).href,new URL('./assets/engine/bike-ss1000-rev.wav',import.meta.url).href],
+ [new URL('./assets/engine/bike-classic350-idle.wav',import.meta.url).href,new URL('./assets/engine/bike-classic350-rev.wav',import.meta.url).href],
+ [new URL('./assets/engine/bike-z900-idle.wav',import.meta.url).href,new URL('./assets/engine/bike-z900-rev.wav',import.meta.url).href]
+]
+const bikeBaseRpm=[[1500,6600],[1200,3600],[1500,5400]]
+export function motorcycleMix(index,rpm,load){const b=bikeBaseRpm[index-5];if(!b)return null;const t=clamp((rpm-b[0])/(b[1]-b[0]),0,1),gain=.48+.52*load;return [{rate:clamp(rpm/b[0],.4,4),gain:Math.cos(t*Math.PI/2)*gain},{rate:clamp(rpm/b[1],.4,4),gain:Math.sin(t*Math.PI/2)*gain}]}
 const shiftSamples=[
  new URL('./assets/engine/shift-bmw.wav',import.meta.url).href,
  new URL('./assets/engine/shift-lambo.wav',import.meta.url).href,
@@ -63,12 +73,13 @@ export function createEngineAudio(){
    const noise=ctx.createBufferSource();noise.buffer=buffer;noise.loop=true
    const band=ctx.createBiquadFilter();band.type='bandpass';band.frequency.value=430;band.Q.value=.65
    const road=ctx.createGain();road.gain.value=0;noise.connect(band);band.connect(road);road.connect(master);noise.start()
-   parts={master,engine,bass,bite,low,noise,band,road,buffer,loops:[],shiftSounds:[]}
+   parts={master,engine,bass,bite,low,noise,band,road,buffer,loops:[],bikeLoops:[],shiftSounds:[]}
    Promise.all(samples.map(url=>fetch(url).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer()}).then(b=>audioContext.decodeAudioData(b)))).then(buffers=>{
     if(disposed||ctx!==audioContext||!parts)return
     parts.loops=buffers.map(b=>{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=b;source.loop=true;gain.gain.value=0;source.connect(gain);gain.connect(engine);source.start();return {source,gain}})
     ready=true
    }).catch(()=>{})
+   bikeSampleSets.forEach((urls,j)=>Promise.all(urls.map(url=>fetch(url).then(r=>{if(!r.ok)throw Error('Motorcycle audio unavailable');return r.arrayBuffer()}).then(b=>audioContext.decodeAudioData(b)))).then(buffers=>{if(disposed||ctx!==audioContext||!parts)return;parts.bikeLoops[j]=buffers.map(b=>{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=b;source.loop=true;gain.gain.value=0;source.connect(gain);gain.connect(engine);source.start();return {source,gain}})}).catch(()=>{}))
    shiftSamples.forEach((url,index)=>fetch(url).then(r=>{if(!r.ok)throw Error("Shift asset unavailable");return r.arrayBuffer()}).then(b=>audioContext.decodeAudioData(b)).then(b=>{if(!disposed&&ctx===audioContext&&parts)parts.shiftSounds[index]=b}).catch(()=>{}))
    ctx.resume().catch(()=>{})
   }catch{ctx=null;parts=null}
@@ -103,9 +114,10 @@ export function createEngineAudio(){
   const {m,gear,rpm,load,speed}=engineState(car.index,car.speed,throttle,car.lastGear,car.rpm)
   if(lastGear!==gear){shift=.32;lastGear=gear}
   if((car.burstId??0)!==lastBurst){lastBurst=car.burstId??0;pop(car.index)}
-  shift=Math.max(0,shift-dt);const mix=sampleMix(car.index,rpm,load,shift)
-  if(ready)for(let i=0;i<parts.loops.length;i++){const loop=parts.loops[i];ramp(loop.source.playbackRate,mix[i].rate,.07);ramp(loop.gain.gain,mix[i].gain*(.50+.60*load)*(1-shift*1.25),.07)}
-  ramp(parts.low.frequency,Math.max(950,m.cut*(1.2+1.04*load)+rpm*.24),.1);ramp(parts.bite.gain,1.8+4.3*load*(rpm/m.max),.13);ramp(parts.bass.gain,car.index===2?8:car.index===4?7:3.5,.15)
+  shift=Math.max(0,shift-dt);const bike=car.kind==='motorcycle',bikeMix=bike?motorcycleMix(car.index,rpm,load):null,mix=bike?null:sampleMix(car.index,rpm,load,shift)
+  if(ready)for(let i=0;i<parts.loops.length;i++){const loop=parts.loops[i];if(mix)ramp(loop.source.playbackRate,mix[i].rate,.07);ramp(loop.gain.gain,mix?mix[i].gain*(.50+.60*load)*(1-shift*1.25):0,.07)}
+  for(let j=0;j<parts.bikeLoops.length;j++)for(const [i,loop] of (parts.bikeLoops[j]??[]).entries()){const activeBike=bike&&j===car.index-5&&bikeMix;if(activeBike)ramp(loop.source.playbackRate,bikeMix[i].rate,.055);ramp(loop.gain.gain,activeBike?bikeMix[i].gain*(1-shift*.7):0,.065)}
+  ramp(parts.low.frequency,Math.max(950,m.cut*(1.2+1.04*load)+rpm*.24),.1);ramp(parts.bite.gain,1.8+4.3*load*(rpm/m.max),.13);ramp(parts.bass.gain,car.index===6?7.5:car.index===5?1.9:car.index===7?4.5:car.index===2?8:car.index===4?7:3.5,.15)
   ramp(parts.band.frequency,260+speed*29+load*250,.10);ramp(parts.road.gain,.02+speed*.003+Math.abs(car.steer)*speed*.001+(car.braking&&speed>8?.07:0),.08)
   ramp(parts.master.gain,.61+.19*load,.11)
  }

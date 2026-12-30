@@ -13,9 +13,10 @@ import {finishGWagon} from './gwagonExterior.js'
 import {finishAventador} from './aventadorModel.js'
 import {finishAudi} from './audiExterior.js'
 import {finishPhantom} from './phantomExterior.js'
+import {makeMotorcycles,updateMotorcyclePose} from './motorcycleGeometry.js'
 import {finishBMW} from './bmwExterior.js'
 import {worldGroundHeight} from './coastalLandscape.js'
-import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CAR_HOMES,CITY_STREETS,STREET_HALF,SIDEWALK,ROAD_JUNCTIONS,JUNCTION_CORNERS,JUNCTION_RADIUS,cornerPoint,roadPoint,newCar} from './roadLayout.js'
+import {ROAD_LENGTH,ROAD_HALF,BEACH_ROAD_Z,CROSS_X,PARK,CAR_HOMES,MOTORCYCLE_HOMES,CITY_STREETS,STREET_HALF,SIDEWALK,ROAD_JUNCTIONS,JUNCTION_CORNERS,JUNCTION_RADIUS,cornerPoint,roadPoint,newCar} from './roadLayout.js'
 export const roadHeight=(x,z)=>worldGroundHeight(x,z)+.085
 export function makeCoastalDrive(root){
  const group=new THREE.Group();group.name='Coastal driving boulevard';root.add(group)
@@ -176,6 +177,7 @@ export function makeCoastalDrive(root){
 
  for(let i=0;i<Math.floor((ROAD_HALF+SIDEWALK)*2/.76);i++){const z=BEACH_ROAD_Z-ROAD_HALF-SIDEWALK+.14+i*.76;patch('Pedestrian crossing',ivory,CROSS_X-1.17,CROSS_X+1.17,z,z+.36,.035,.45)}
  for(const car of CAR_HOMES){for(const s of [-1,1])patch('Parking bay line',ivory,car.x+s*2.55-.04,car.x+s*2.55+.04,45,52.2,.037,.7);patch('Parking bay line',ivory,car.x-2.55,car.x+2.55,44.92,45.02,.037,.7)}
+ for(const h of MOTORCYCLE_HOMES){for(const s of [-1,1])patch('Motorcycle parking strip',ivory,h.x+s*.70-.025,h.x+s*.70+.025,42.2,44.9,.037,.7);patch('Motorcycle bay end line',ivory,h.x-.70,h.x+.70,42.20,42.26,.037,.7)}
  // Low, original sculpted supercars with functional suspension, steering
  // wheels, rolling tires, brake lights, transparent cabin and cockpit.
  const tireMat=mat(0x181c20,{roughness:.91}),rubber=mat(0x30343a),carbon=mat(0x222a2d,{roughness:.42,metalness:.25}),rimMat=mat(0xbcc3c8,{metalness:.8,roughness:.24}),headlight=new THREE.MeshBasicMaterial({color:0xe4f3ff}),rearOff=mat(0x6f0c13,{roughness:.5})
@@ -416,16 +418,19 @@ export function makeCoastalDrive(root){
   if(phantom)return finishPhantom(car,exteriorChildren)
   return car
  })
+ const motorcycles=makeMotorcycles(group,MOTORCYCLE_HOMES),vehicles=[...cars,...motorcycles]
  const guardrails=makeGuardrails(group,roadHeight)
- const contactFx=makeCarContactFx(group,cars,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
+ const contactFx=makeCarContactFx(group,vehicles,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
  const lastPose=new WeakMap()
  function update(time){
-  for(const car of cars){
+  for(const car of vehicles){
    let last=lastPose.get(car);if(!last){last={};lastPose.set(car,last)}
    // Most parked cars are completely unchanged. Preserve every moving or
    // braking pose, but avoid recomputing the same terrain/lamps/wheels.
-   if(last.x===car.x&&last.z===car.z&&last.heading===car.heading&&last.steer===car.steer&&last.speed===car.speed&&last.wheelSpin===car.wheelSpin&&last.flame===car.flame&&last.burstId===car.burstId&&last.braking===car.braking&&car.rig.position.x===car.x&&car.rig.position.z===car.z&&car.rig.rotation.y===car.heading)continue
-   Object.assign(last,{x:car.x,z:car.z,heading:car.heading,steer:car.steer,speed:car.speed,wheelSpin:car.wheelSpin,flame:car.flame,burstId:car.burstId,braking:car.braking});car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
+   if(last.x===car.x&&last.z===car.z&&last.heading===car.heading&&last.steer===car.steer&&last.speed===car.speed&&last.wheelSpin===car.wheelSpin&&last.flame===car.flame&&last.burstId===car.burstId&&last.braking===car.braking&&last.occupied===car.occupied&&car.rig.position.x===car.x&&car.rig.position.z===car.z&&car.rig.rotation.y===car.heading)continue
+   Object.assign(last,{x:car.x,z:car.z,heading:car.heading,steer:car.steer,speed:car.speed,wheelSpin:car.wheelSpin,flame:car.flame,burstId:car.burstId,braking:car.braking,occupied:car.occupied});
+   if(car.kind==='motorcycle'){const front=roadHeight(car.x+Math.sin(car.heading)*.7325,car.z+Math.cos(car.heading)*.7325),back=roadHeight(car.x-Math.sin(car.heading)*.7325,car.z-Math.cos(car.heading)*.7325);updateMotorcyclePose(car,roadHeight(car.x,car.z),front,back);continue}
+   car.rig.position.set(car.x,roadHeight(car.x,car.z),car.z);car.rig.rotation.y=car.heading;car.steering.rotation.z=-car.steer*.43
    const front=roadHeight(car.x+Math.sin(car.heading)*1.35,car.z+Math.cos(car.heading)*1.35),back=roadHeight(car.x-Math.sin(car.heading)*1.35,car.z-Math.cos(car.heading)*1.35)
    car.body.rotation.x=-Math.atan2(front-back,2.7);car.body.rotation.z=car.steer*Math.min(.028,Math.abs(car.speed)*.002)
    for(const w of car.wheels){w.spin.rotation.x=car.wheelSpin*.36/car.wheelRadius;if(w.front)w.pivot.rotation.y=-car.steer*.26}
@@ -445,11 +450,11 @@ export function makeCoastalDrive(root){
  // so a moving camera never flickers at the edge of the visibility range.
  function updateVisibility(camera,active=null,quality='auto'){
   const far=quality==='low'?110:170,near=far-15
-  for(const car of cars){
+  for(const car of vehicles){
    const dx=car.x-camera.x,dz=car.z-camera.z,dy=car.rig.position.y-camera.y
    const distance=dx*dx+dy*dy+dz*dz
    car.rig.visible=car===active||distance<(car.rig.visible?far*far:near*near)
   }
  }
- return {group,cars,update,guardrails,updateVisibility}
+ return {group,cars,motorcycles,vehicles,update,guardrails,updateVisibility}
 }

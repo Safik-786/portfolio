@@ -91,6 +91,7 @@ export function roadPoint(distance,lateral=0){
  const a=t/ROAD_RADIUS;return {x:-ROAD_STRAIGHT-Math.cos(a)*r,z:BEACH_ROAD_Z-ROAD_RADIUS+Math.sin(a)*r,heading:2*Math.PI+a}
 }
 export const CAR_HOMES=[22.2,28.0,33.8,39.6,45.4].map(x=>({x,z:48.5,heading:0}))
+export const MOTORCYCLE_HOMES=[25.1,30.9,36.7].map(x=>({x,z:43.6,heading:0}))
 export function newCar(home){return {...home,home:{...home},speed:0,steer:0,wheelSpin:0,braking:false,flame:0,burstId:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:780,contact:null,lastImpact:null,impactId:0,damageEpoch:0}}
 export function resetCar(car){Object.assign(car,car.home,{speed:0,steer:0,wheelSpin:0,braking:false,flame:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:driveProfile(car.index).idle,contact:null,lastImpact:null,damageEpoch:(car.damageEpoch??0)+1})}
 export function carApproach(car,side=1){
@@ -237,9 +238,9 @@ export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  if(!dt)return
  if(!recoverContact(car,cars)){car.speed=0;car.braking=true;return}
  car.flame=Math.max(0,(car.flame??0)-dt)
- const profile=driveProfile(car.index),target=handbrake?0:throttle>=0?throttle*profile.maxSpeed:throttle*6
+ const profile=driveProfile(car.index),bike=car.kind==='motorcycle',target=handbrake?0:throttle>=0?throttle*profile.maxSpeed:bike?0:throttle*6
  const accelerating=profile.accel*(1-.29*Math.min(1,Math.abs(car.speed)/profile.maxSpeed))*(car.shiftHold>0?.28:1)
- const rate=handbrake?16:throttle<0&&car.speed>0?10.5:throttle===0?1.9:target<car.speed?3.2:accelerating
+ const rate=handbrake?16:throttle<0&&car.speed>0?(bike?8.5:10.5):throttle===0?1.9:target<car.speed?3.2:accelerating
  car.speed+=clamp(target-car.speed,-rate*dt,rate*dt)
  car.braking=handbrake||throttle<0&&car.speed>=0
  car.steer+=(steer-car.steer)*Math.min(1,dt*2.8)
@@ -248,7 +249,7 @@ export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  const steps=Math.max(1,Math.ceil(Math.abs(car.speed)*dt/SWEEP_STEP)),h=dt/steps
  for(let i=0;i<steps;i++){
   const beforeX=car.x,beforeZ=car.z,abs=Math.abs(car.speed)
-  let turn=clamp(-car.speed/2.6*Math.tan(car.steer*.26/(1+abs*.050)),-.56,.56)
+  let turn=bike?clamp(-car.speed/1.465*Math.tan(car.steer*.34/(1+abs*.071)),-.88,.88):clamp(-car.speed/2.6*Math.tan(car.steer*.26/(1+abs*.050)),-.56,.56)
   // Parking-speed steering remains usable when a bumper is touching the
   // outside edge. The small yaw is still collision-checked, never teleported.
   if(abs<.35&&Math.abs(throttle)>.05&&(car.contact?.active||(car.contact?.quiet??1)<.30||strongest))turn=-Math.sign(throttle)*car.steer*.45

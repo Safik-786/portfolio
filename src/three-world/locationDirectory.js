@@ -6,6 +6,7 @@ export const TELEPORT_LOCATIONS=[
  {id:'roof',name:'Rooftop · Metro & Helipad',group:'Tower'},
  {id:'beach',name:'Puri Golden Beach',group:'Coast'},
  {id:'garage',name:'Supercar Garage',group:'Coast'},
+ {id:'motorcycles',name:'Motorcycle Parking',group:'Coast'},
  {id:'pier',name:'Jet Ski Pier',group:'Coast'},
  {id:'fuel',name:'Coastal Energy Gas Station',group:'City landmarks'},
  ...DISTRICT_DEFINITIONS.filter(d=>d.id!=='coastal').map(d=>({id:'landmark:'+d.id,name:d.title,group:'City landmarks'})),

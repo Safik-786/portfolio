@@ -64,7 +64,7 @@ function skiRider(model,root,pose,targets,footPlant){
  // put the rider ~half a metre behind even the maximum arm reach.
  if(hip){hip.position.copy(hip.parent.worldToLocal(targets.pelvis.clone()));hip.updateMatrixWorld(true)}
  if(spine&&neck){
-  const lean=new THREE.Vector3(-.075*(targets.steer||0),.86,.51+.07*Math.abs(targets.steer||0)).normalize().applyQuaternion(heading)
+  const style=targets.bikeStyle,lean=new THREE.Vector3(-.075*(targets.steer||0),style==='classic'?.95:style==='naked'?.93:style==='sport'?.73:.86,style==='classic'?.31:style==='naked'?.37:style==='sport'?.69:.51+.07*Math.abs(targets.steer||0)).normalize().applyQuaternion(heading)
   pointBone(spine,neck,spine.getWorldPosition(v()).add(lean))
  }
  if(neck&&head)pointBone(neck,head,neck.getWorldPosition(v()).add(new THREE.Vector3(0,.98,.18).applyQuaternion(heading)))
@@ -104,7 +104,7 @@ function skiRider(model,root,pose,targets,footPlant){
   const thigh=bone(prefix+'UpLeg'),shin=bone(prefix+'Leg'),foot=bone(prefix+'Foot'),toe=bone(prefix+'ToeBase'),plant=footPlant?.[i]
   if(thigh&&shin&&foot){
    const ankle=targets.feet[i].clone().add(new THREE.Vector3(0,plant?.height??.09,0).applyQuaternion(heading))
-   const pole=new THREE.Vector3(sign*.48,.18,1).applyQuaternion(heading)
+   const pole=new THREE.Vector3(sign*(targets.bike?.91:.48),.18,1).applyQuaternion(heading)
    twoBone(thigh,shin,foot,ankle,pole)
    if(plant){setWorldQuaternion(foot,heading.clone().multiply(plant.orientation));if(toe&&plant.toe)toe.quaternion.copy(plant.toe)}
   }
@@ -115,7 +115,7 @@ function skiRider(model,root,pose,targets,footPlant){
 export function applyRiderPose(model,root,pose,targets,footPlant=null){
  restoreRidePose(pose);root.updateMatrixWorld(true)
  const humanoid=pose.has('LeftArm')
- if(humanoid&&targets.jetSki&&targets.pelvis&&targets.gripFrames){skiRider(model,root,pose,targets,footPlant);return}
+ if(humanoid&&(targets.jetSki||targets.bike)&&targets.pelvis&&targets.gripFrames){skiRider(model,root,pose,targets,footPlant);return}
  const aliases={Abdomen:'Spine1',UpperArmL:'LeftArm',LowerArmL:'LeftForeArm',PalmL:'LeftHand',MiddleHandL:'LeftHandMiddle1',UpperArmR:'RightArm',LowerArmR:'RightForeArm',PalmR:'RightHand',MiddleHandR:'RightHandMiddle1',UpperLegL:'LeftUpLeg',LowerLegL:'LeftLeg',FootL:'LeftFoot',UpperLegR:'RightUpLeg',LowerLegR:'RightLeg',FootR:'RightFoot'}
  const bone=name=>pose.get(name)?.o??pose.get(aliases[name])?.o
  const heading=root.getWorldQuaternion(q()),worldAxis=X.clone().applyQuaternion(heading)

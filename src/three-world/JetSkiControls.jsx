@@ -2,7 +2,7 @@ import { createElement, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ChevronsLeft, ChevronsRight, ChevronsUp, ChevronsDown } from 'lucide-react'
 
 export default function JetSkiControls({commands,vehicle='jetski'}){
- const car=vehicle==='car'||vehicle==='regionalCar'
+ const motorcycle=vehicle==='motorcycle',car=vehicle==='car'||vehicle==='regionalCar'||motorcycle
  const held=useRef(new Map()),[active,setActive]=useState({})
  const stop=(id,key)=>{
   if(held.current.get(id)!==key)return
@@ -24,12 +24,12 @@ export default function JetSkiControls({commands,vehicle='jetski'}){
   onBlur={()=>{commands.current?.key(key,false);setActive(s=>({...s,[key]:false}))}}>
   {createElement(Icon,{className:car?"size-[58%]":"size-[46%]",strokeWidth:car?3:2.5})}
  </button>
- return <div aria-label={car?'Supercar controls':'Jet ski controls'} className="pointer-events-none absolute inset-0 z-20">
+ return <div aria-label={motorcycle?'Motorcycle controls':car?'Supercar controls':'Jet ski controls'} className="pointer-events-none absolute inset-0 z-20">
   <div className="pointer-events-auto absolute bottom-[max(clamp(1.25rem,5.5dvh,2rem),env(safe-area-inset-bottom))] left-[max(1.2rem,env(safe-area-inset-left))] flex items-center gap-[clamp(12px,3vw,30px)]">
    {control('a','Steer left',car?ChevronsLeft:ChevronLeft)}{control('d','Steer right',car?ChevronsRight:ChevronRight)}
   </div>
   <div className="pointer-events-auto absolute bottom-[max(clamp(1.25rem,5.5dvh,2rem),env(safe-area-inset-bottom))] right-[max(1.2rem,env(safe-area-inset-right))] flex items-center gap-[clamp(12px,3vw,30px)]">
-   {control('s','Brake / reverse',car?ChevronsDown:ChevronDown)}{control('w',car?'Accelerate':'Throttle',car?ChevronsUp:ChevronUp)}
+   {control('s',motorcycle?'Brake':'Brake / reverse',car?ChevronsDown:ChevronDown)}{control('w',car?'Accelerate':'Throttle',car?ChevronsUp:ChevronUp)}
   </div>
  </div>
 }
