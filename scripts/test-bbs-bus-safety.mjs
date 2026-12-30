@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading,bbsBusVehiclePose,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
+import {createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt,BBS_BUS_FLOOR,BBS_BUS_UPPER} from '../src/three-world/regional/bbsCityTransit.js'
+import {openRoadClearance} from '../src/three-world/regional/openRoadLayout.js'
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+for(const s of BBS_BUS_STOPS)for(const b of s.bays){
+ assert(openRoadClearance(b.shelter.x,b.shelter.z,0)<0,'shelter outside road '+s.id)
+ assert(openRoadClearance(b.waiting.x,b.waiting.z,0)<0,'waiting point outside road '+s.id)
+ assert(bbsTransitWalkable(b.waiting.x,b.waiting.z),'physical pedestrian pavement')
+ assert(Math.abs(dist(b.center,b.centerline)-6.95)<.01)
+}
+const route=bbsBusRoute('bhubaneswar-station','nandankanan'),bay=bbsBusBayForHeading(route.from,route.at(0).heading),pickup=bay.waiting
+assert(dist(bbsBusVehiclePose(route,0),bay.center)<.001)
+for(const stop of route.stops){const p=bbsBusVehiclePose(route,stop.distance),b=bbsBusBayForHeading(stop.id,route.at(stop.distance).heading);assert(dist(p,b.center)<.001)}
+for(const l of makeBbsBusTimetable()){assert.equal(l.period%60,0);for(const p of l.trips)assert(bbsServiceBusAt(l,p.t1+1).doors)}
+const scene=new THREE.Group(),t=createBbsCityTransit(scene)
+const o={x:pickup.x,z:pickup.z};assert(t.buy('bus','nandankanan',pickup));assert(t.scan(pickup));t.update(0,o,pickup)
+assert(t.blocksFoot(bay.center.x,bay.center.z,.25),'reserved bus physical shell blocks outside player')
+assert(!t.blocksFoot(pickup.x,pickup.z,.25),'curb waiting area clear')
+const coach=scene.getObjectByName('Odisha heritage electric double-decker');assert(coach?.visible)
+const meshes=[];coach.traverse(m=>{if(m.isInstancedMesh)meshes.push(m)})
+assert(meshes.length>=15&&meshes.length<45,'bounded batched coach materials and geometry')
+assert(meshes.some(m=>m.name.includes('Solid lower deck'))&&meshes.some(m=>m.name.includes('Solid upper deck'))&&meshes.some(m=>m.name.includes('Solid stair tread')))
+assert.equal(coach.children.filter(m=>m.name==='Sliding glazed passenger entry door').length,2)
+assert.equal(coach.children.filter(m=>m.name==='Rolling wheel').length,4)
+assert(t.board(pickup));assert(dist(t.pose,pickup)<.01)
+const step=(dz=0,dx=0)=>{const h=t.pose?.heading??0;return t.update(.15,o,pickup,{x:Math.sin(h)*dz+Math.cos(h)*dx,z:Math.cos(h)*dz-Math.sin(h)*dx})}
+for(let i=0;i<24;i++)step()
+assert.equal(t.status(pickup).phase,'moving')
+// Walk to the rear lower deck, then step onto actual staircase.
+for(let i=0;i<21;i++)step(-1)
+for(let i=0;i<3;i++)step(0,1)
+for(let i=0;i<9;i++)step(-1)
+for(let i=0;i<3;i++)step(0,-1)
+for(let i=0;i<3;i++)step(1)
+assert.equal(t.status(pickup).deck,'stairs')
+let reached=false
+for(let i=0;i<15000;i++){step();if(t.status(pickup).phase==='stop'){reached=true;break}}
+assert(reached,'intermediate mapped stop reached')
+for(let i=0;i<60;i++)step()
+assert.equal(t.status(pickup).phase,'stop');assert.equal(t.status(pickup).speed,0);assert(t.status(pickup).hold,'dwell held on staircase')
+for(let i=0;i<24&&t.status(pickup).deck==='stairs';i++)step(1)
+assert.equal(t.status(pickup).deck,1)
+for(let i=0;i<12;i++)step()
+assert.equal(t.status(pickup).phase,'moving','door closure and departure after safe staircase clearance')
+t.release()
+console.log('PASS: 15 curbside public stops, periodic bus lines, reserved coach collision, actual articulated geometry, no boarding teleport, safe staircase dwell and departure')

@@ -139,7 +139,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   if(!atPlatform&&!shuttle.ride)return null
   return {...shuttle.status(atPlatform?b.metroStation:null,visitor.x,visitor.z),canBuy:atPlatform&&!!b.metroPurchaseZone?.(visitor.x,visitor.z),canScan:atPlatform&&!!b.metroScanZone?.(visitor.x,visitor.z)}
  }
- function metroCamera(yaw,pitch){const p=transit?.riding?transit.camera(yaw,pitch):shuttle?.camera(yaw,pitch);return p?{position:[p.position.x-streamer.origin.x,p.position.y,p.position.z-streamer.origin.z],target:[p.target.x-streamer.origin.x,p.target.y,p.target.z-streamer.origin.z]}:null}
+ function metroCamera(yaw,pitch){const p=transit?.camera(yaw,pitch)??shuttle?.camera(yaw,pitch);return p?{position:[p.position.x-streamer.origin.x,p.position.y,p.position.z-streamer.origin.z],target:[p.target.x-streamer.origin.x,p.target.y,p.target.z-streamer.origin.z]}:null}
  function metroTicket(){const b=currentStop();if(!onFoot||!shuttle||visitor.level!==b?.metroLevel||liftTrip||!b.metroPurchaseZone?.(visitor.x,visitor.z))return false;shuttle.buyTicket();return true}
  function metroScan(){const b=currentStop();if(!onFoot||!shuttle||visitor.level!==b?.metroLevel||liftTrip||!b.metroScanZone?.(visitor.x,visitor.z)||!shuttle.scanTicket())return false;site?.updateMetro?.(shuttle.snapshot(),true);return true}
  function metroBoard(){const b=currentStop();if(!onFoot||!shuttle||visitor.level!==b?.metroLevel||liftTrip)return false;return shuttle.board(b.metroStation,visitor.x,visitor.z)}
@@ -167,7 +167,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   }
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
   const carPose=mapCar(),parked={...freeCar,...carPose,halfWidth:vehicle.halfWidth,halfLength:vehicle.halfLength}
-  const allowed=(x,z)=>(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
+  const allowed=(x,z)=>(level!==0||!transit?.blocksFoot(x,z,.28))&&(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){
    const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n
    if(allowed(x,z)){visitor.x=x;visitor.z=z}

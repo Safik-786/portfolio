@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {BBS_METRO_STATIONS as stations,BBS_BUS_STOPS,bbsMetroPoint,bbsBusRoute,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
+import {BBS_METRO_STATIONS as stations,BBS_BUS_STOPS,bbsMetroPoint,bbsBusRoute,bbsBusBayForHeading,bbsBusVehiclePose,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
 import {BBS_BUS_SEATS,BBS_BUS_FLOOR,BBS_BUS_UPPER,moveBbsBusPassenger,busCabinHeight,createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt} from '../src/three-world/regional/bbsCityTransit.js'
 const rail=stations.find(s=>s.id==='bhubaneswar-station'),baramunda=stations.find(s=>s.id==='baramunda'),zoo=stations.find(s=>s.id==='nandankanan')
 assert.equal(stations.length,15);assert.equal(BBS_BUS_STOPS.length,15)
@@ -18,8 +18,13 @@ const from=rail.anchor;assert(!t.board(from));assert(t.buy('metro',zoo.id,from))
 let pose=null,last=null;let count=0,stop=false
 for(let i=0;i<10000;i++){pose=t.update(.15,{x:from.x,z:from.z},from,{x:0,z:0});if(last)assert(Math.hypot(pose.x-last.x,pose.z-last.z)<32,'continuous moving train');last=pose;const s=t.status(from);stop||=s.phase==='stop';count++;if(s.canExit)break}
 assert(stop&&t.status(from).canExit,count);assert(t.exit());for(let i=0;i<24;i++)t.update(.15,{x:zoo.center.x,z:zoo.center.z},zoo.center);const arrival=t.takeArrival();assert.equal(arrival.stationId,zoo.id);assert(Math.hypot(arrival.x-zoo.center.x,arrival.z-zoo.center.z)<.1);assert(!t.riding)
-assert(t.buy('bus',baramunda.id,from));assert(t.scan(from));assert(t.board(from));for(let i=0;i<25;i++)t.update(.15,{x:from.x,z:from.z},from)
+const route=bbsBusRoute(rail.id,baramunda.id),bay=bbsBusBayForHeading(rail.id,route.at(0).heading),pickup=bay.waiting
+assert(t.buy('bus',baramunda.id,from));assert(t.scan(from));assert(!t.board(from),'road center cannot board')
+assert(t.status(pickup).departureSeconds<=60)
+for(let i=0;i<405&&!t.status(pickup).canBoard;i++)t.update(.15,{x:from.x,z:from.z},pickup)
+assert(t.status(pickup).canBoard);assert(t.board(pickup));assert(Math.hypot(t.pose.x-pickup.x,t.pose.z-pickup.z)<.01,'no teleport at boarding')
+for(let i=0;i<25;i++)t.update(.15,{x:from.x,z:from.z},pickup)
 assert(t.status(from).seat);assert(t.seat());assert(t.status(from).seated);assert(t.seat());assert(!t.status(from).seated)
 for(let i=0;i<15000;i++){pose=t.update(.15,{x:from.x,z:from.z},from);if(t.status(from).canExit)break}
-assert(t.status(from).canExit);assert(t.exit());for(let i=0;i<12;i++)t.update(.15,{x:baramunda.center.x,z:baramunda.center.z},baramunda.center);assert.equal(t.takeArrival().stationId,baramunda.id);t.release();assert.equal(root.children.length,0)
+assert(t.status(from).canExit);assert(t.exit());for(let i=0;i<25;i++)t.update(.15,{x:baramunda.center.x,z:baramunda.center.z},baramunda.center);assert.equal(t.takeArrival().stationId,baramunda.id);t.release();assert.equal(root.children.length,0)
 console.log('PASS: 15 city stops, bidirectional bus graph, continuous train movement, dwell, ticket scan, lift-assisted arrival, both bus decks, 24 seat approaches and real bus travel to Baramunda')

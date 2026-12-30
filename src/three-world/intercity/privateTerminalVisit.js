@@ -12,7 +12,7 @@ export function privateTerminalSurface(x,z,y,r=RADIUS){
  if(p&&Math.abs(y-p.height)<.245&&Math.abs(x-BRIDGE.x)<=BRIDGE.halfWidth+r+.02&&Math.abs(z-p.z)>BRIDGE.stairHalf+r)return p.height
  return intercityYardSurface(x,z,y,r)
 }
-export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,code='BBS',worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
+export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,externalBlocked=null,code='BBS',worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
  const access=createRailAccess();access.ticket={type:'private',destination:code};access.paid=true
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT}
  const foot={code,...boarding,heading};let guide=[]
@@ -22,7 +22,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   // half-plane behind its gate. The connected road curves around the rail
   // reservation and must remain accessible after the exit scan.
   if(access.paid||Math.abs(x)<=INTERCITY_YARD.halfLength+RADIUS&&z>=INTERCITY_YARD.back-RADIUS&&z<=INTERCITY_YARD.front+RADIUS)return null
-  const p=worldPoint(x,z),next=accessSurface(p.x,p.z,RADIUS)??externalSurface?.(p.x,p.z,RADIUS)??null
+  const p=worldPoint(x,z);if(externalBlocked?.(p.x,p.z,RADIUS))return null;const next=accessSurface(p.x,p.z,RADIUS)??externalSurface?.(p.x,p.z,RADIUS)??null
   return next!==null&&Math.abs(next-y)<=.245?next:null
  }
  const move=(x,z)=>{const y=support(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(access,x,z);return true}

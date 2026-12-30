@@ -1,6 +1,7 @@
 // The new city transit system is fictional gameplay infrastructure; all
 // station catchments and the bus itineraries use the existing Odisha
 // metric coordinate system and the already mapped city-road graph.
+import curbBays from './data/bbs-bus-curb-bays.json' with {type:'json'}
 import {mappedRouteElevation} from './bbsRoadCorridors.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {BBS_STATION_ACCESS_POINTS,bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
@@ -55,7 +56,35 @@ for(const d of city){path(d.points);path(d.returnPoints)}path(BBS_STATION_ACCESS
 export const BBS_CITY_ROAD_EDGES=Object.freeze(graph.flatMap(a=>[...a.links.keys()].filter(id=>id>a.id).map(id=>({a:{x:a.x,z:a.z},b:{x:graph[id].x,z:graph[id].z}}))))
 const nearestNode=p=>graph.reduce((best,n)=>!best||dist(p,n)<dist(p,best)?n:best,null)
 const stationBusNodes=BBS_METRO_STATIONS.map(s=>nearestNode(s.id==='bhubaneswar-station'?s.anchor:s.busAnchor))
-export const BBS_BUS_STOPS=BBS_METRO_STATIONS.map((s,i)=>({...s,point:{x:stationBusNodes[i].x,z:stationBusNodes[i].z}}))
+// Curb bays are tied to the actual local road tangent, not the metro
+// alignment. Both traffic directions receive a separate pull-off and shelter.
+const left=(p,h,d)=>({x:p.x-Math.cos(h)*d,z:p.z+Math.sin(h)*d})
+const forward=(p,h,d)=>({x:p.x+Math.sin(h)*d,z:p.z+Math.cos(h)*d})
+export const BBS_BUS_BAY_OFFSET=6.95,BBS_BUS_SHELTER_OFFSET=11.2
+export const BBS_BUS_STOPS=BBS_METRO_STATIONS.map((s,i)=>{
+ const n=stationBusNodes[i],roadPoint={x:n.x,z:n.z},neighbors=[...n.links.keys()].map(id=>graph[id]).sort((a,b)=>dist(n,b)-dist(n,a)),a=neighbors[0]??n
+ const fallbackHeading=Math.atan2(a.x-n.x,a.z-n.z)
+ // Authored bay placements were selected by sampling connected local graph
+ // edges and rejecting shelter/boarding areas that intersect public roads.
+ // Precomputed once rather than expensive searches at mobile startup.
+ const defs=curbBays[s.id]??[{centerline:roadPoint,heading:fallbackHeading}]
+ const bays=defs.map(({centerline,heading})=>{
+  const center=left(centerline,heading,BBS_BUS_BAY_OFFSET),shelter=left(centerline,heading,BBS_BUS_SHELTER_OFFSET),door=forward(center,heading,5.57),waiting=left(door,heading,3.85)
+  return {heading,center,shelter,waiting,door,centerline}
+ })
+ return {...s,roadPoint,bays,point:bays[0].waiting}
+})
+export function bbsBusBayForHeading(id,heading){const s=BBS_BUS_STOPS.find(s=>s.id===id);return s?.bays.reduce((a,b)=>Math.cos(b.heading-heading)>Math.cos(a.heading-heading)?b:a)}
+export function bbsBusVehiclePose(route,d){
+ const p=route.at(d),stops=[{id:route.from,distance:0},...route.stops],near=stops.reduce((a,b)=>!a||Math.abs(d-b.distance)<Math.abs(d-a.distance)?b:a,null),delta=Math.abs(d-near.distance)
+ const lane=left(p,p.heading,2.15)
+ if(delta>=48)return {...p,...lane}
+ const at=route.at(near.distance),bay=bbsBusBayForHeading(near.id,at.heading)
+ if(!bay)return {...p,...lane}
+ const u=clamp(1-delta/48,0,1),f=u*u*(3-2*u),dh=Math.atan2(Math.sin(bay.heading-p.heading),Math.cos(bay.heading-p.heading))
+ const v=d-near.distance,along=forward(bay.center,bay.heading,v)
+ return {...p,x:lane.x+(along.x-lane.x)*f,z:lane.z+(along.z-lane.z)*f,heading:p.heading+dh*f}
+}
 const graphPaths=new Map()
 export function bbsBusRoute(from,to){
  const key=from+':'+to;if(graphPaths.has(key))return graphPaths.get(key)
@@ -70,8 +99,8 @@ export function bbsBusRoute(from,to){
  // Keep motion on the mapped road centerline, easing the vehicle heading
  // over a short wheelbase-length window instead of snapping at each vertex.
  const sample=v=>{v=clamp(v,0,lengths.at(-1));let lo=0,hi=lengths.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(lengths[m]<=v)lo=m;else hi=m}const a=pts[lo],b=pts[hi],t=clamp((v-lengths[lo])/(lengths[hi]-lengths[lo]||1),0,1);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}}
- const route={points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));const p=sample(v),a=sample(v-5),b=sample(v+5);const heading=Math.atan2(b.x-a.x,b.z-a.z),rise=mappedRouteElevation({...p,heading});return {...p,y:.13+rise.y,rise:rise.y,grade:rise.grade,heading}}}
+ const route={from,to,points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));const p=sample(v),a=sample(v-5),b=sample(v+5);const heading=Math.atan2(b.x-a.x,b.z-a.z),rise=mappedRouteElevation({...p,heading});return {...p,y:.13+rise.y,rise:rise.y,grade:rise.grade,heading}}}
  graphPaths.set(key,route);return route
 }
-export function nearestBbsBus(p,range=Infinity){let best=null;for(const s of BBS_BUS_STOPS){const d=dist(p,s.point);if(d<=range&&(!best||d<best.distance))best={station:s,distance:d}}return best}
-export function bbsTransitWalkable(x,z,r=.25){const p={x,z};return BBS_METRO_STATIONS.some(s=>{const dx=s.center.x-s.anchor.x,dz=s.center.z-s.anchor.z,l=dx*dx+dz*dz,t=clamp(((x-s.anchor.x)*dx+(z-s.anchor.z)*dz)/(l||1),0,1);return Math.hypot(x-s.anchor.x-dx*t,z-s.anchor.z-dz*t)<3-r||dist(p,s.center)<6-r})||BBS_BUS_STOPS.some(s=>dist(p,s.point)<4-r)}
+export function nearestBbsBus(p,range=Infinity){let best=null;for(const s of BBS_BUS_STOPS){const d=Math.min(dist(p,s.roadPoint),...s.bays.map(b=>dist(p,b.waiting)));if(d<=range&&(!best||d<best.distance))best={station:s,distance:d}}return best}
+export function bbsTransitWalkable(x,z,r=.25){const p={x,z};return BBS_METRO_STATIONS.some(s=>{const dx=s.center.x-s.anchor.x,dz=s.center.z-s.anchor.z,l=dx*dx+dz*dz,t=clamp(((x-s.anchor.x)*dx+(z-s.anchor.z)*dz)/(l||1),0,1);return Math.hypot(x-s.anchor.x-dx*t,z-s.anchor.z-dz*t)<3-r||dist(p,s.center)<6-r})||BBS_BUS_STOPS.some(s=>s.bays.some(b=>{const dx=x-b.center.x,dz=z-b.center.z,c=Math.cos(b.heading),si=Math.sin(b.heading),lateral=dx*c-dz*si,along=dx*si+dz*c;return lateral>=-7+r&&lateral<=3-r&&Math.abs(along)<13-r}))}
