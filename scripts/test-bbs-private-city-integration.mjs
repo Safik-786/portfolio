@@ -24,5 +24,13 @@ assert(ride.cityTransitBuy('metro',hub.id));assert(ride.cityTransitScan());asser
 for(let n=0;n<3000&&!ride.cityTransitStatus()?.canExit;n++)ride.update(.15)
 assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
 assert.equal(ride.cityTransitStatus()?.metro,hub.id)
+// Transfer into the bus using the same real hub stop; do not substitute a new scene.
+const busStop=BBS_BUS_STOPS.find(s=>s.id==='baramunda')
+assert.equal(ride.cityTransitStatus()?.bus,hub.id)
+assert(ride.cityTransitBuy('bus',busStop.id));assert(ride.cityTransitScan());assert(ride.cityTransitBoard())
+for(let n=0;n<3000&&!ride.cityTransitStatus()?.canExit;n++)ride.update(.15)
+assert(ride.cityTransitStatus()?.canExit,'boardable double-decker reaches Baramunda')
+assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
+const atBus=ride.status().intercityMap;assert(Math.hypot(atBus.x-busStop.point.x,atBus.z-busStop.point.z)<.1)
 ride.release();assert.equal(scene.children.length,0)
 console.log('PASS private rail arrival to connected city metro, fare controls, live coordinates, physical destination, return service and cleanup')

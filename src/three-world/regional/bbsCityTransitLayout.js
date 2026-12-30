@@ -66,7 +66,10 @@ export function bbsBusRoute(from,to){
  const ids=[];for(let n=goal.id;n>=0;n=prev[n]){ids.push(n);if(n===start.id)break}ids.reverse();const pts=ids.map(n=>({x:graph[n].x,z:graph[n].z}))
  const lengths=[0];for(let k=1;k<pts.length;k++)lengths.push(lengths.at(-1)+dist(pts[k],pts[k-1]))
  const stops=BBS_BUS_STOPS.flatMap((s,i)=>{const k=ids.indexOf(stationBusNodes[i].id);return k>=0&&k!==0? [{id:s.id,name:s.name,distance:lengths[k]}]:[]}).sort((a,b)=>a.distance-b.distance)
- const route={points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));let lo=0,hi=lengths.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(lengths[m]<=v)lo=m;else hi=m}const a=pts[lo],b=pts[hi],t=clamp((v-lengths[lo])/(lengths[hi]-lengths[lo]||1),0,1);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:.13,heading:Math.atan2(b.x-a.x,b.z-a.z)}}}
+ // Keep motion on the mapped road centerline, easing the vehicle heading
+ // over a short wheelbase-length window instead of snapping at each vertex.
+ const sample=v=>{v=clamp(v,0,lengths.at(-1));let lo=0,hi=lengths.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(lengths[m]<=v)lo=m;else hi=m}const a=pts[lo],b=pts[hi],t=clamp((v-lengths[lo])/(lengths[hi]-lengths[lo]||1),0,1);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}}
+ const route={points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));const p=sample(v),a=sample(v-5),b=sample(v+5);return {...p,y:.13,heading:Math.atan2(b.x-a.x,b.z-a.z)}}}
  graphPaths.set(key,route);return route
 }
 export function nearestBbsBus(p,range=Infinity){let best=null;for(const s of BBS_BUS_STOPS){const d=dist(p,s.point);if(d<=range&&(!best||d<best.distance))best={station:s,distance:d}}return best}
