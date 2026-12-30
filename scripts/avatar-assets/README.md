@@ -28,3 +28,18 @@ Verify avatar, crown, locomotion, vehicle seating and both religious wardrobe va
 
 ## Natural portrait refinement
 Subsequent refinements use the original pre-portrait face (`a1838b2`), not an accumulated cheek sculpt. `natural-portrait.py` corrects all eight related facial surfaces using the original topology, blends into the unchanged neck and keeps the current hair, glasses, materials, skeleton, motion clips, clothes and morph deltas. It replaces only existing uncompressed face position/normal buffers, preserving the mobile asset budget. Verify the actual geometry using a close-up render as well as all avatar regressions.
+
+## Original-face styling and animation pass
+
+The original deployed avatar at `a18eae1618baa113782a64aa26778c623604f097` is the only input. Preserve the original face, cheek and jaw proportions, face materials, glasses, existing hair silhouette, rig, morphs and all four animation clips. The earlier more strongly sculpted face was rejected and must not be shipped. The conservative pass adds tapered fine hair strands to the existing hair surface, makes small cloth/body refinements below the neck, and provides a reversible timed blink overlay in the player. Keep the GLB under 4 MiB and regression-test actual gait and rider IK. No change to global lighting or boost speed.
+
+```sh
+node scripts/avatar-assets/decode-meshopt.mjs original.glb decoded.glb
+python scripts/avatar-assets/anime-realism-portrait.py original.glb decoded.glb revised.glb
+node scripts/avatar-assets/decode-meshopt.mjs revised.glb revised-decoded.glb
+python scripts/avatar-assets/verify-preserved-face.py decoded.glb revised-decoded.glb
+node scripts/avatar-assets/pose-preview.mjs revised.glb revised-decoded.glb posed.glb
+blender -b --python scripts/avatar-assets/render-portrait-preview.py -- posed.glb portrait.png front
+```
+
+The pose preview exports the exact skinned Idle clip frame for offline rendering, not a live game screenshot. The movement audit samples actual `makePlayer` gait at fixed 30/60 simulation Hz and reports shoe-contact slide proxies; it is not a device FPS benchmark. Use `node scripts/avatar-assets/audit-movement.mjs`.

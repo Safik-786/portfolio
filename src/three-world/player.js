@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import {captureRidePose,restoreRidePose,applyRiderPose,footGroundCorrection,collectSoleContacts,captureSkiFootPlant} from './riderPose.js'
 import {makeNaturalGait} from './naturalGait.js'
 import {makeRelaxedHands} from './relaxedHands.js'
+import {makeNaturalFace} from './naturalFace.js'
 import {createTempleAttire} from './templeAttire.js'
 
 // Re-style the original rigged CC0 mesh without changing its skeleton or clips.
@@ -138,13 +139,14 @@ export function makePlayer() {
     const bare=part(leg,skin,0,-.755,.064,.13,.112,.24);bare.visible=false
     limbs.push({arm,leg,side,footwear:[sneaker,sole,trim],bare})
   }
-  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,lastState='Idle',strideScale=1,groundOffset=0,templeAttire=false,templeVariant=null,religiousAttire=null
+  let released=false,mixer=null,active=null,phase=0,model=null,ridePose=null,restPose=null,realistic=false,soleContacts=[],skiFootPlant=null,naturalGait=null,handRelaxer=null,naturalFace=null,lastState='Idle',strideScale=1,groundOffset=0,templeAttire=false,templeVariant=null,religiousAttire=null
   const actions={}
   const releaseModel=obj=>{
     obj.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}})
   }
   // Vehicle IK is a temporary override, never a source pose for locomotion.
   const resetLocomotion=(state='Idle')=>{
+    naturalFace?.restore()
     handRelaxer?.restore()
     naturalGait?.reset(state)
     ridePose=null;phase=0;lastState=state;groundOffset=0
@@ -191,6 +193,7 @@ export function makePlayer() {
     restPose=captureRidePose(model)
     naturalGait=detail?makeNaturalGait(model,root):null
     handRelaxer=detail?makeRelaxedHands(model,root):null
+    naturalFace=detail?makeNaturalFace(model):null
     soleContacts=detail?collectSoleContacts(model,root):[]
     mixer=new THREE.AnimationMixer(model)
     // Blend the sprint capture with its phase-aligned walking counterpart.
@@ -233,12 +236,14 @@ export function makePlayer() {
   return {root,resetLocomotion,placeStationSeat(seat){const p=stationSeatRoot(seat,model&&model.visible?(realistic?'realistic':'legacy'):'fallback');root.position.set(p.x,p.y,p.z);root.rotation.set(0,p.heading,0)},setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.45?'Boost':speed>(realistic?(['Run','Boost'].includes(lastState)?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state
+    naturalFace?.restore()
     if(mixer&&!(templeAttire&&!templeVariant)){
       if(rideTargets&&actions.Sitting){
         if(!ridePose){
           resetLocomotion('Sitting');mixer.update(.4);model.updateMatrixWorld(true);ridePose=captureRidePose(model)
         }
         applyRiderPose(model,root,ridePose,rideTargets,skiFootPlant)
+        naturalFace?.apply(dt,reduce)
         return
       }
       if(ridePose)resetLocomotion(state)
@@ -248,6 +253,7 @@ export function makePlayer() {
       if(next&&next!==active){const previous=active;const moving=state==='Walk'||state==='Run'||state==='Boost';const movingBefore=previous===actions.Walk||previous===actions.Run||previous===actions.Boost;const stride=realistic&&moving&&movingBefore?previous.time/previous.getClip().duration:0;previous?.fadeOut(.22);next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.22).play();if(stride)next.time=(stride%1)*next.getClip().duration;active=next}
       if(active){const nominal=realistic?(state==='Boost'?3.713:state==='Run'?3.1:1.515)*strideScale:((state==='Run'||state==='Boost')?3.6:3);const target=state==='Idle'||state==='Sitting'?1:THREE.MathUtils.clamp(speed/nominal,.12,state==='Boost'?1.75:1.25);active.timeScale=THREE.MathUtils.lerp(active.timeScale,target,1-Math.exp(-Math.max(dt,0)*18))}
       mixer.update(reduce&&state==='Idle'?0:dt)
+      naturalFace?.apply(dt,reduce)
       naturalGait?.apply(state==='Boost'?'Run':state,dt)
       handRelaxer?.apply(state==='Boost'?'Run':state,speed,dt)
       if(surface&&!seated){
