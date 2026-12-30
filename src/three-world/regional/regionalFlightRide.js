@@ -38,7 +38,9 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  function localPose(p){return {...p,x:p.x-origin.x,z:p.z-origin.z}}
  function render(){
   const observer=cityTransit?.pose??foot??flight
-  origin={x:Math.round(observer.x/512)*512,z:Math.round(observer.z/512)*512}
+  const nextOrigin={x:Math.round(observer.x/512)*512,z:Math.round(observer.z/512)*512},rebased=nextOrigin.x!==origin.x||nextOrigin.z!==origin.z
+  origin=nextOrigin
+  if(rebased&&cityTransit)cityTransit.update(0,origin,observer)
   airport.root.position.set(PURI_MAP_OFFSET.x-origin.x,0,PURI_MAP_OFFSET.z-origin.z);airport.root.visible=dist(observer,{x:PURI_MAP_OFFSET.x-850,z:PURI_MAP_OFFSET.z-740})<2400
   airfield.setOrigin(origin);airfield.root.visible=dist(observer,bbiHome)<2800
   terrain.update(observer,origin)
@@ -60,18 +62,24 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
    charter.update({...pos,phase:regionalFlightCanExit(flight)?'arrived':'flying'})
    charter.root.rotation.set(flight.pitch,flight.heading,flight.bank,'YXZ')
   }else{
-   Object.assign(privateJet.flight,pos);privateJet.update()
+   Object.assign(privateJet.flight,pos);privateJet.update();privateJet.boarding?.update(!foot&&!boardingTransition,regionalFlightCanExit(flight))
   }
   aircraftRoot.updateWorldMatrix(true,true)
  }
  const aircraftRoot=charter?.root??privateJet.rig
  function doorApproach(){
-  if(!charter){const [x,z]=jetApproach(flight);return {x,z,y:BBI_GAME_AIRFIELD.ground,heading:flight.heading}}
+  if(!charter){const [x,z]=privateJet.boarding?.bottom?.(flight)??jetApproach(flight);return {x,z,y:BBI_GAME_AIRFIELD.ground,heading:flight.heading}}
   const c=Math.cos(flight.heading),s=Math.sin(flight.heading)
   return {x:flight.x-4.6*c+4.8*s,z:flight.z+4.6*s+4.8*c,y:BBI_GAME_AIRFIELD.ground,heading:flight.heading}
  }
  function flightGround(x,z,r=.25,previous=null){
-  const approach=doorApproach(),onStand=Math.abs(x-bbiHome.x)<20-r&&Math.abs(z-bbiHome.z)<13-r
+  const approach=doorApproach(),stairs=privateJet.boarding
+  if(!charter&&stairs){
+   if(stairs.stairGuard?.(flight,x,z,r,true))return null
+   const y=stairs.stairSurface?.(flight,x,z,r,true)
+   if(y!==null&&y!==undefined)return y
+  }
+  const onStand=Math.abs(x-bbiHome.x)<20-r&&Math.abs(z-bbiHome.z)<13-r
   if(onStand&&!(charter?Math.abs(x-flight.x)<1.8+r&&Math.abs(z-flight.z)<2.2+r:jetContains(flight,x,z,r)))return BBI_GAME_AIRFIELD.ground
   const onPath=bbiFlightWalkSurface(x,z,r)
   if(onPath!==null)return onPath
@@ -91,15 +99,15 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
    return true
   }
   if(code!=='BBS')return false
-  if(charter){
-   const points=charterSteps(false);boardingTransition={points,elapsed:0,kind:'exit',pose:points[0]};return true
+  if(charter||privateJet.boarding){
+   const points=charter?charterSteps(false):privateSteps(false);boardingTransition={points,elapsed:0,kind:'exit',pose:points[0]};return true
   }
-  foot={...doorApproach(),code:'BBS'};ticket=false;scanned=false;guide=[];startBbiVisit();render();return true
+  foot={...doorApproach(),code:'BBS',controlHeading:flight.heading};ticket=false;scanned=false;guide=[];startBbiVisit();render();return true
  }
  function getPosition(){
   if(boardingTransition)return {...localPose(boardingTransition.pose),controlHeading:boardingTransition.pose.heading}
   if(cityTransit?.pose)return {...localPose(cityTransit.pose),controlHeading:cityTransit.pose.heading}
-  if(foot)return {...localPose(foot),controlHeading:foot.heading}
+  if(foot)return {...localPose(foot),controlHeading:foot.controlHeading??foot.heading}
   if(charter){const v=point(charter.anchor);return {x:v.x,y:v.y,z:v.z,heading:flight.heading,controlHeading:flight.heading}}
   const v=point(privateJet.anchor);return {x:v.x,y:v.y,z:v.z,heading:flight.heading,controlHeading:flight.heading}
  }
@@ -112,7 +120,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   if(!foot||cityTransit?.riding||flight.mode==='passenger'&&!scanned)return false
   if(Math.min(...path.map(p=>dist(foot,p)))>48)return false
   const list=[...path].reverse(),start=list.reduce((best,p,i)=>dist(foot,p)<dist(foot,list[best])?i:best,0)
-  guide=[...list.slice(start),doorApproach()];return true
+  guide=[...list.slice(start),doorApproach()];if(!charter&&privateJet.boarding){const [x,z]=privateJet.boarding.threshold(flight);guide.push({x,z})}return true
  }
  function buyTicket(){
   if(!foot||flight.mode!=='passenger'||dist(foot,access)>12||ticket)return false
@@ -127,13 +135,24 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   const points=[[.78,1.35,-.24],[0,1.35,-.24],[0,1.35,4.8],[-1.36,1.35,4.8],[-4.6,0,4.8]].map(map)
   return reverse?[...points].reverse():points
  }
+ function privateSteps(reverse){
+  const b=privateJet.boarding,e=b.entry,c=Math.cos(flight.heading),s=Math.sin(flight.heading),map=([x,y,z])=>({x:flight.x+c*x+s*z,z:flight.z-s*x+c*z,y:flight.y+y,heading:flight.heading})
+  const a=privateJet.anchor.position,points=[[a.x,a.y,a.z],[-.36,e.floor,e.z],[e.thresholdX,e.floor,e.z],[e.landingX,e.floor,e.z],[e.startX,0,e.z],[e.startX-.2,0,e.z]].map(map)
+  return reverse?points.slice(0,3).reverse():points
+ }
+ function returnNearPlane(){
+  if(!foot)return false
+  const b=!charter&&privateJet.boarding
+  if(b){const [x,z]=b.threshold(flight);return dist(foot,{x,z})<.55&&foot.y>flight.y+b.entry.floor-.23}
+  return dist(foot,doorApproach())<3.5
+ }
  function finishBoardReturn(){
   if(!startRegionalReturn(flight))return false
   cityTransit?.release();cityTransit=null;foot=null;guide=[];fleet?.hide();arrival=null;render();return true
  }
  function boardReturn(){
-  if(!foot||boardingTransition||cityTransit?.riding||dist(foot,doorApproach())>3.5||flight.mode==='passenger'&&!scanned)return false
-  if(charter){const points=[{...foot},...charterSteps(true)];boardingTransition={points,elapsed:0,kind:'board',pose:points[0]};guide=[];return true}
+  if(!foot||boardingTransition||cityTransit?.riding||!returnNearPlane()||flight.mode==='passenger'&&!scanned)return false
+  if(charter||privateJet.boarding){const points=[{...foot},...(charter?charterSteps(true):privateSteps(true))];boardingTransition={points,elapsed:0,kind:'board',pose:points[0]};guide=[];return true}
   return finishBoardReturn()
  }
  function stepBoarding(dt){
@@ -147,11 +166,11 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   }
   if(t.points.length>1)return
   const kind=t.kind;boardingTransition=null
-  if(kind==='exit'){foot={...doorApproach(),code:'BBS'};ticket=false;scanned=false;guide=[];startBbiVisit()}
+  if(kind==='exit'){foot={...doorApproach(),code:'BBS',controlHeading:flight.heading};ticket=false;scanned=false;guide=[];startBbiVisit()}
   else finishBoardReturn()
  }
  function walk(dt,input){
-  const manual=Math.abs(input.forward??0)+Math.abs(input.side??0)>.04,heading=(input.controlHeading??foot.heading)+(input.orbit??0)
+  const manual=Math.abs(input.forward??0)+Math.abs(input.side??0)>.04,heading=(input.controlHeading??foot.controlHeading??foot.heading)+(input.orbit??0)
   let dx=0,dz=0
   if(manual){guide=[];const n=Math.max(1,Math.hypot(input.forward??0,input.side??0)),pace=input.running?5:2.8;dx=(Math.sin(heading)*(input.forward??0)+Math.cos(heading)*(input.side??0))*pace*dt/n;dz=(Math.cos(heading)*(input.forward??0)-Math.sin(heading)*(input.side??0))*pace*dt/n}
   else if(guide.length){while(guide.length&&dist(foot,guide[0])<.18)guide.shift();if(guide.length){const p=guide[0],d=dist(foot,p),step=Math.min(d,8*dt);dx=(p.x-foot.x)*step/d;dz=(p.z-foot.z)*step/d}}
@@ -167,13 +186,13 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   else if(foot){
    if(!cityTransit?.riding)walk(dt,input)
    if(cityTransit){const p=cityTransit.pose??foot,h=p.heading+(input.orbit??0),n=Math.max(1,Math.hypot(input.forward??0,input.side??0)),x=(Math.sin(h)*(input.forward??0)+Math.cos(h)*(input.side??0))/n,z=(Math.cos(h)*(input.forward??0)-Math.sin(h)*(input.side??0))/n
-    cityTransit.update(dt,origin,p,{x,z});const a=cityTransit.takeArrival();if(a){foot.x=a.x;foot.z=a.z;foot.y=a.y;foot.heading=a.heading}}
+    cityTransit.update(dt,origin,p,{x,z});const a=cityTransit.takeArrival();if(a){foot.x=a.x;foot.z=a.z;foot.y=a.y;foot.heading=a.heading;foot.controlHeading=a.heading}}
    fleet?.sync(root,cityTransit?.pose??foot,origin)
   }else stepRegionalFlight(flight,dt,input)
   render();return getPosition()
  }
  function cameraView(orbit=0,pitch=0,exterior=false){
-  const p=getPosition(),h=p.heading+orbit
+  const p=getPosition(),h=(foot?(p.controlHeading??p.heading):p.heading)+orbit
   if(foot||boardingTransition){
    const city=cityTransit?.camera(h,pitch)
    if(city&&cityTransit?.riding)return {position:new THREE.Vector3(city.position.x-origin.x,city.position.y,city.position.z-origin.z),target:new THREE.Vector3(city.target.x-origin.x,city.target.y,city.target.z-origin.z)}
@@ -190,12 +209,12 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  function status(){
   const st=regionalFlightStatus(flight),world=cityTransit?.pose??foot??flight,city=foot?cityTransit?.status(world)??null:null
   return {zone:foot?'regionalAirFoot':'regionalFlight',regionalFlight:true,airRole:flight.mode,airFoot:!!foot||!!boardingTransition,airBoarding:boardingTransition?.kind??null,airAirport:foot?'BBS':st.airport,airFrom:st.from,airTo:st.to,airAutopilot:st.autopilot,
-   airStage:st.stage,airSpeed:st.speedKmh,airAltitude:st.altitude,airDistance:st.distance,airTotal:st.total,airRemaining:st.remaining,airNotice:st.notice,airCanExit:!foot&&!boardingTransition&&st.canExit,airCanReturn:!!foot&&!boardingTransition&&!cityTransit?.riding&&dist(foot,doorApproach())<3.5&&(flight.mode!=='passenger'||scanned),
-   airNearTicket:!!foot&&dist(foot,access)<12,airTicket:ticket,airScanned:scanned,airGuiding:guide.length>0,airNearPlane:!!foot&&dist(foot,doorApproach())<5,cityTransit:city,location:{x:world.x,z:world.z,heading:world.heading},airMap:{x:world.x,z:world.z,heading:world.heading}}
+   airStage:st.stage,airSpeed:st.speedKmh,airAltitude:st.altitude,airDistance:st.distance,airTotal:st.total,airRemaining:st.remaining,airNotice:st.notice,airCanExit:!foot&&!boardingTransition&&st.canExit,airCanReturn:!!foot&&!boardingTransition&&!cityTransit?.riding&&returnNearPlane()&&(flight.mode!=='passenger'||scanned),
+   airNearTicket:!!foot&&dist(foot,access)<12,airTicket:ticket,airScanned:scanned,airGuiding:guide.length>0,airNearPlane:!!foot&&dist(foot,doorApproach())<5,airFleetOffer:foot&&!cityTransit?.riding?fleet?.nearby(foot)?.label??null:null,cityTransit:city,location:{x:world.x,z:world.z,heading:world.heading},airMap:{x:world.x,z:world.z,heading:world.heading}}
  }
  render()
  return {root,flight,privateJet,aircraftRoot,update,getPosition,cameraView,status,get foot(){return foot},get arrival(){return arrival},get seated(){return !boardingTransition&&(!foot||!!cityTransit?.status(cityTransit.pose??foot)?.seated)},
-  sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),requestExit,boardReturn,guideToTerminal,guideToPlane,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
+  sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),fleetOffer:()=>foot&&!cityTransit?.riding?fleet?.nearby(foot)??null:null,stopGuide:()=>{guide=[]},cityTransitStatus:()=>foot?cityTransit?.status(cityTransit.pose??foot)??null:null,requestExit,boardReturn,guideToTerminal,guideToPlane,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
   cityTransitBuy:(mode,to)=>foot&&cityTransit?.buy(mode,to,foot),cityTransitScan:()=>foot&&cityTransit?.scan(foot),cityTransitBoard:()=>foot&&cityTransit?.board(foot),cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),rideTargets:()=>flight.mode==='private'&&!foot?{grips:privateJet.grips,feet:privateJet.feet}:null,
   release(){if(released)return;released=true;fleet?.hide();cityTransit?.release();bbiScene?.release();roads?.release();rail?.release();terrain.release();airfield.release();airport.release?.();releaseGeometry(airport.root);releaseGeometry(privateJet.rig);if(charter)releaseGeometry(charter.root);root.removeFromParent();for(const [o,v] of hidden)o.visible=v}
  }

@@ -1,3 +1,4 @@
+import RegionalFlightHud from './regional/RegionalFlightHud.jsx'
 import BbsCityTransitHud from './regional/BbsCityTransitHud.jsx'
 import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
 import OdishaOverview from './OdishaOverview.jsx'
@@ -18,6 +19,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
  if(!transport?.zone||hidden)return null
  const t=transport,route=t.stations??[],ticketMatches=searchMetroDestinations(route,t.stationId,ticketQuery)
  const liftAction=t.nearLift?t.liftCanEnter?<button className={primary} onClick={()=>commands.current?.metroEnterLift()}><DoorOpen size={16}/>Enter lift</button>:t.liftCalling?<div role="status" className={button+' tabular-nums text-[#e9c78b]'}><ArrowUpDown size={15}/>Lift arriving · {t.liftEta}s</div>:<button className={primary} onClick={()=>commands.current?.metroCallLift()}><ArrowUpDown size={16}/>Call lift</button>:null
+ if(t.regionalFlight)return <RegionalFlightHud state={t} commands={commands} mobile={mobile}/>
  if(t.zone==='intercityDriver')return <PrivateRailDriverHud transport={t} commands={commands} mobile={mobile}/>
  if(t.zone==='intercity'){
   const map=t.intercityMap??{x:0,z:0},cityTransit=t.cityTransit
@@ -58,7 +60,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   return <>
    <div className={panel+' absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-xs tabular-nums'}><Plane size={17} className="text-[#e9c78b]"/><span>{Math.round(t.speed??0)} <small>km/h</small></span><span>{Math.round(t.altitude??0)} <small>m</small></span><span className="border-l border-white/20 pl-2 uppercase">{t.stage??'Taxi'}</span></div>
    {mobile&&<><div className="absolute bottom-12 left-6 z-30 flex gap-3"><Hold Icon={ChevronLeft} k="a" label="Bank left" commands={commands}/><Hold Icon={ChevronRight} k="d" label="Bank right" commands={commands}/></div><div className="absolute bottom-12 right-6 z-30 flex gap-3"><Hold Icon={ChevronDown} k="s" label="Reduce throttle / brake" commands={commands}/><Hold Icon={ChevronUp} k="w" label="Accelerate" commands={commands}/></div><div className="absolute bottom-32 right-6 z-30 flex gap-3"><Hold Icon={ArrowDown} k="f" label="Descend" commands={commands}/><Hold Icon={ArrowUp} k="r" label="Climb" commands={commands}/></div></>}
-   <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 gap-2"><button className={button} onClick={()=>commands.current?.parkJet()} title="Return to the runway"><SquareParking size={17}/>{t.parking?'Cancel return':'Return'}</button><button className={button} aria-label="Toggle cockpit view" onClick={()=>commands.current?.transportCamera()}><Camera size={17}/></button><button disabled={!t.canExit} className={primary} onClick={()=>commands.current?.exitJet()}><LogOut size={16}/>Exit</button></div>
+   <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 gap-2"><button className={button} onClick={()=>commands.current?.parkJet()} title="Return to the runway"><SquareParking size={17}/>{t.parking?'Cancel return':'Return'}</button><button className={primary} onClick={()=>commands.current?.regionalFlightStart('private')}><Plane size={16}/>Fly to BBS</button><button className={button} aria-label="Toggle cockpit view" onClick={()=>commands.current?.transportCamera()}><Camera size={17}/></button><button disabled={!t.canExit} className={primary} onClick={()=>commands.current?.exitJet()}><LogOut size={16}/>Exit</button></div>
    </>}
  if(t.zone==='train')return <>
   
@@ -82,6 +84,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
 
   {t.stationId==='heritage'&&<button className={primary} onClick={()=>commands.current?.goTemple()}><Navigation size={16}/>Jagannath Temple</button>}
   {t.zone==='airport'&&t.charter&&<button className={primary} onClick={()=>commands.current?.airportPassengerAction()}><Plane size={16}/>{t.charter.phase==='claim'?'Baggage claim':!t.charter.ticket?(t.charter.nearTicket?'Buy scenic ticket':'Check-in'):!t.charter.scanned?(t.charter.nearGate?'Scan ticket':'Gate A'):t.charter.nearBoard?'Board passenger flight':'Boarding stairs'}</button>}
+  {t.zone==='airport'&&t.charter?.nearBoard&&t.charter.ticket&&t.charter.scanned&&t.charter.phase==='waiting'&&<button className={primary} onClick={()=>commands.current?.regionalFlightStart('passenger')}><Plane size={16}/>Board BBS flight</button>}
   {t.zone==='airport'&&t.shuttle?.available&&t.shuttle.phase==='waiting'&&<button className={button} onClick={()=>commands.current?.airportShuttleAction()}>{t.shuttle.nearPickup?'Board shuttle':'Airport shuttle'}</button>}
   {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Enter cockpit</button>}
   {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>{!t.pilot?.card?(t.pilot?.nearId?'Buy pilot ID':'Pilot ID counter'):!t.pilot?.verified?(t.pilot?.nearGate?'Scan pilot ID':'Pilot gate'):'Private jet stairs'}</button>}

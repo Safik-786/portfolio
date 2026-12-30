@@ -9,6 +9,7 @@ const angle=a=>Math.atan2(Math.sin(a),Math.cos(a)),approach=(v,to,delta)=>v+clam
 const smooth=t=>t*t*(3-2*t)
 export const REGIONAL_FLIGHT_MAX_SPEED=105
 export const REGIONAL_FLIGHT_CEILING=460
+export const PURI_REGIONAL_CHARTER_HOME=Object.freeze(puriToOdisha({x:-873,z:-590,heading:PI}))
 const home=puriToOdisha(AIRPORT_HOME),north=puriToOdisha({x:RUNWAY.x,z:RUNWAY.minZ}),south=puriToOdisha({x:RUNWAY.x,z:RUNWAY.maxZ})
 // The BBI terminal and public road coordinates are existing game map data.
 // The adjacent north/south runway and apron are invented game infrastructure.
@@ -44,7 +45,7 @@ export function regionalSafeHeight(x,z){
  }
  return 138
 }
-export const regionalFlightCanExit=s=>{const a=regionalTaxiAt(s.x,s.z,.4);return !!a&&!s.autopilot&&s.landed&&s.speed<.4&&Math.abs(s.verticalSpeed)<.05&&distance(s,a.home)<8}
+export const regionalFlightCanExit=s=>{const a=regionalTaxiAt(s.x,s.z,.4);return !!a&&!s.autopilot&&s.landed&&s.speed<.4&&Math.abs(s.verticalSpeed)<.05&&distance(s,a.id==='PURI'&&s.mode==='passenger'?PURI_REGIONAL_CHARTER_HOME:a.home)<8}
 export const regionalFlightAirfield=s=>regionalTaxiAt(s.x,s.z,.5)?.id??null
 const pt=(x,z,y)=>({x,z,y})
 const headingOf=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
@@ -96,15 +97,20 @@ function approachBbi(path){
  path.curve(pt(x+43,-12540,g),{x,z:-12520},{x:x+16,z:-12540},{stage:'taxi-in',limit:8,landed:true})
  path.straight(pt(b.home.x,b.home.z,g),{stage:'taxi-in',limit:13,landed:true})
 }
-function approachPuri(path){
+function approachPuri(path,passenger=false){
  const a=PURI_GAME_AIRFIELD,x=a.runwayX,g=a.ground,end=a.maxZ
  path.straight(pt(x,a.minZ-580,108),{stage:'cruise',limit:94})
  path.straight(pt(x,a.minZ-180,38),{stage:'descent',limit:45,altitude:'linear'})
  path.straight(pt(x,a.minZ+65,g),{stage:'approach',limit:31,altitude:'flare'})
- path.straight(pt(x,Math.min(end-65,a.home.z),g),{stage:'rollout',limit:28,landed:true})
- if(distance(path.samples.at(-1),a.home)>1)path.straight(pt(a.home.x,a.home.z,g),{stage:'taxi-in',limit:9,landed:true})
+ const stop=passenger?PURI_REGIONAL_CHARTER_HOME.z-20:Math.min(end-65,a.home.z)
+ path.straight(pt(x,stop,g),{stage:'rollout',limit:28,landed:true})
+ if(passenger){
+  const h=PURI_REGIONAL_CHARTER_HOME
+  path.curve(pt(h.x,h.z+24,g),{x,z:h.z+38},{x:h.x,z:h.z+42},{stage:'taxi-in',limit:6,landed:true})
+  path.straight(pt(h.x,h.z,g),{stage:'taxi-in',limit:7,landed:true})
+ }else if(distance(path.samples.at(-1),a.home)>1)path.straight(pt(a.home.x,a.home.z,g),{stage:'taxi-in',limit:9,landed:true})
 }
-export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborne=false}={}){
+export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborne=false,mode='private'}={}){
  if(from===to||!REGIONAL_AIRFIELDS[from]||!REGIONAL_AIRFIELDS[to])throw Error('Unknown game flight route')
  const a=REGIONAL_AIRFIELDS[from],b=REGIONAL_AIRFIELDS[to]
  const p0=start?{x:start.x,y:start.y,z:start.z}:{...a.home,y:a.ground}
@@ -143,7 +149,7 @@ export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborn
  const end=pt(gate.x,gate.z-direction*1100,210)
  const d=Math.max(100,distance(last,end)),len=Math.min(1750,d*.33)
  p.curve(end,{x:last.x+Math.sin(href)*len,z:last.z+Math.cos(href)*len},{x:end.x,z:end.z-direction*len},{stage:'cruise',limit:REGIONAL_FLIGHT_MAX_SPEED})
- if(to==='BBS')approachBbi(p);else approachPuri(p)
+ if(to==='BBS')approachBbi(p);else approachPuri(p,mode==='passenger')
  return finishRoute(p.samples)
 }
 export function createRegionalFlightState({mode='private',from='PURI',localFlight=null,autopilot=true}={}){
@@ -167,7 +173,7 @@ export function engageRegionalAutopilot(s,to=s.to){
   }
   s.from=at
  }
- s.to=to;s.route=makeRegionalFlightRoute(s.from,to,{start:s,heading:s.heading,airborne:!s.landed})
+ s.to=to;s.route=makeRegionalFlightRoute(s.from,to,{start:s,heading:s.heading,airborne:!s.landed,mode:s.mode})
  s.distance=0;s.total=s.route.length;s.autopilot=true;s.stage=s.landed?'takeoff':'cruise';s.notice='Autopilot engaged · '+REGIONAL_AIRFIELDS[to].name;return true
 }
 export function cancelRegionalAutopilot(s){
