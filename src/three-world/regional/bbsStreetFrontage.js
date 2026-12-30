@@ -44,11 +44,11 @@ const overlaps=(a,b,pad=0)=>{
 export const frontageOverlaps=overlaps
 
 const faces={
- house:[0xe1d1ba,0xd2c9ae,0xc9d8d1,0xdad4c6,0xe9dcc4,0xc6b4a4],
- shop:[0xded4bf,0xe4d8c5,0xc3cbbf,0xd4bca7,0xf0e3d2,0xc8c9b6],
- hotel:[0xc8c3b4,0xe7d7bd,0xbfc9c3,0xd8cbb5,0xd5d5cc,0xc7bca7],
- office:[0xc7d4d9,0xb5c6ca,0xc9c4ba,0xd7dce0,0xb9c4bf,0xd2c9b8],
- commercial:[0xd7c6b0,0xd2d0c4,0xc9d4d6,0xd3c4ac,0xbcbcb8,0xe0d8c9],
+ house:[0xcaa27e,0xd2b178,0x91aa98,0xb99687,0xd3c8a3,0xa88062],
+ shop:[0xcaa26b,0xb58463,0xaab7a0,0xb77e69,0xd7c6a2,0x999d9c],
+ hotel:[0x9a8a75,0xc9ae81,0x859a96,0xb09b83,0x999f9f,0xa97356],
+ office:[0x84969e,0x778e94,0xa8a099,0x9babb4,0x88998b,0x9f917b],
+ commercial:[0xa67d56,0xa4a49a,0x8aabb5,0xb99477,0x90928c,0xcdb895],
 }
 function initialize(){
  if(rawTiles)return
@@ -91,7 +91,7 @@ function initialize(){
     const type=major?v<.23?'office':v<.40?'hotel':v<.78?'commercial':v<.92?'shop':'house':residential?v<.75?'house':v<.93?'shop':'commercial':v<.30?'house':v<.65?'shop':v<.91?'commercial':v<.97?'hotel':'office'
     const w=type==='house'?9+rand(seed,1)*4:type==='shop'?11+rand(seed,1)*5:type==='commercial'?15+rand(seed,1)*6:17+rand(seed,1)*7
     const d=type==='house'?10+rand(seed,2)*4:type==='shop'?11+rand(seed,2)*5:14+rand(seed,2)*7
-    const floors=type==='house'?2+(rand(seed,3)>.70?1:0):type==='shop'?2+Math.floor(rand(seed,3)*3):type==='commercial'?3+Math.floor(rand(seed,3)*3):type==='hotel'?4+Math.floor(rand(seed,3)*4):5+Math.floor(rand(seed,3)*4)
+    const floors=type==='house'?1+Math.floor(rand(seed,3)*3):type==='shop'?2+Math.floor(rand(seed,3)*3):type==='commercial'?3+Math.floor(rand(seed,3)*3):type==='hotel'?4+Math.floor(rand(seed,3)*4):5+Math.floor(rand(seed,3)*4)
     const setback=7.4+rand(seed,7)*2.2,off=s.half+BBS_PAVEMENT_HALF+setback+d/2
     const x=px+dz*side*off,z=pz-dx*side*off
     // Local front +Z faces directly toward the generating road.
@@ -179,7 +179,7 @@ export function createBbsStreetFrontage(parent){
    tmp.position.set(p.x-i*FRONTAGE_TILE,y,p.z-j*FRONTAGE_TILE);tmp.rotation.set(0,b.heading,0);tmp.scale.set(w,h,d);tmp.updateMatrix();batch.items.push({matrix:tmp.matrix.clone(),tint})
   }
   for(const b of buildings){
-   const {w,d,h,floors,type}=b,front=d/2,fh=h/floors,base=.20,seed=b.seed,wall=b.color,trim=type==='office'?0xaebbc0:0xe6dfd3,glass=type==='office'?0x587c8c:0x496069,roof=type==='house'&&rand(seed,11)>.55?0x996e56:0x737d7b
+   const {w,d,h,floors,type}=b,front=d/2,fh=h/floors,base=.20,seed=b.seed,wall=b.color,trim=type==='office'?0x879ba1:[0x756b57,0xd5c4a4,0x9b7256,0x566c69][Math.floor(rand(seed,12)*4)],glass=type==='office'?0x213e4d:type==='hotel'?0x304e54:0x345159,roof=type==='house'&&rand(seed,11)>.40?0x9a4e35:0x55605d
    const add=(kind,x,y,z,a,c,e,tint,detail=false)=>push(kind,b,x,y,z,a,c,e,tint,detail)
    // Continuous plinth starts just below actual streamed ground (-.14m).
    add('plinth',0,.07,0,w+.38,.46,d+.38,0x9a9990)
@@ -192,19 +192,20 @@ export function createBbsStreetFrontage(parent){
    // Long glass bands give distant façades a clear, articulated rhythm.
    for(let f=1;f<floors;f++){
     const y=base+f*fh+fh*.52
-    add('glass',0,y,front+.025,w*.82,fh*.52,.045,glass)
+    if(type==='house'||type==='hotel'){for(const s of [-1,1])add('glass',s*w*.235,y,front+.025,w*.33,fh*.53,.045,glass)}else add('glass',0,y,front+.025,w*.82,fh*.52,.045,glass)
     add('glass',0,y,-front-.025,w*.69,fh*.45,.042,glass)
     for(const s of [-1,1])add('glass',s*(w/2+.028),y,0,.045,fh*.43,d*.70,glass)
-    add('trim',0,y-fh*.30,front+.07,w+.10,.11,.12,trim)
+    add('trim',0,y-fh*.30,front+.07,w+.10,.18,.17,trim)
    }
    if(type==='house'){
     add('door',0,base+1.16,front+.035,1.30,2.22,.068,0x564d43)
     for(const s of [-1,1])add('glass',s*w*.27,base+1.47,front+.035,w*.22,1.36,.065,glass)
     add('canopy',0,base+2.48,front+.55,2.6,.17,1.18,roof)
    }else{
-    add('glass',0,base+1.48,front+.045,w*.88,2.50,.07,0x355565)
+    add('glass',0,base+1.48,front+.045,w*.88,2.50,.07,0x294654)
+    if(type==='shop'&&rand(seed,14)>.55){const x=rand(seed,15)>.5?-w*.29:w*.29;add('door',x,base+1.45,front+.093,w*.31,2.43,.08,0x756e62);for(let q=0;q<5;q++)add('trim',x,base+.42+q*.43,front+.145,w*.31,.045,.035,0x454b4c,true)}
     add('door',0,base+1.26,front+.086,1.8,2.38,.055,0x718e99)
-    add('canopy',0,base+2.96,front+.62,w*.92,.18,1.25,type==='hotel'?0xbda87c:0x425e56)
+    add('canopy',0,base+2.96,front+.62,w*.92,.24,1.25,type==='hotel'?0x976d40:[0x405d56,0x915036,0x414c57,0x736645][Math.floor(rand(seed,13)*4)])
     add('sign',0,base+3.24,front+.105,w*.77,.57,.12,0x294d44)
    }
    // The foundation extends to the entrance and never intersects the
@@ -214,6 +215,7 @@ export function createBbsStreetFrontage(parent){
    for(let f=1;f<floors;f++){
     const y=base+f*fh+fh*.52
     for(let col=0;col<=rowCount;col++){
+     if((type==='house'||type==='hotel')&&col===Math.floor(rowCount/2))continue
      const x=-w*.41+col*colW
      add('trim',x,y,front+.075,.12,fh*.57,.085,trim,true)
     }
@@ -240,7 +242,8 @@ export function createBbsStreetFrontage(parent){
     if(type==='hotel')for(const s of [-1,1])add('trim',s*w*.40,base+1.49,front+.96,.32,2.98,.32,0xb6a491,true)
    }else if(rand(seed,10)>.30){
     // Small raised concrete frame above terrace, not floating decorative roofs.
-    add('roof',-w*.24,base+h+.63,-d*.25,w*.33,.75,d*.32,roof,true)
+    add('roof',-w*.24,base+h+.63,-d*.25,w*.33,.75,d*.32,roof)
+    if(rand(seed,16)>.45){add('wall',0,base+h+.68,-d*.08,w*.71,.93,d*.62,wall);add('roof',0,base+h+1.18,-d*.08,w*.75,.16,d*.65,roof)}
     add('trim',-w*.24,base+h+1.04,-d*.25,w*.36,.12,d*.35,trim,true)
    }
    // Utility bulkhead on flat commercial roof, with an attached door face.

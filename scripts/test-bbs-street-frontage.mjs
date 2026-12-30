@@ -17,7 +17,7 @@ for(const station of BBS_METRO_STATIONS){
  for(const b of buildings){
   all.set(b.id,b);allTypes.add(b.type)
   const sides=roadSides.get(b.roadId)??new Set();sides.add(b.side);roadSides.set(b.roadId,sides)
-  assert.equal(b.floors,Math.floor(b.floors));assert.ok(b.h>5.8)
+  assert.equal(b.floors,Math.floor(b.floors));assert.ok(b.h>2.9)
   const d=Math.hypot(b.road.x-b.x,b.road.z-b.z),dot=(b.road.x-b.x)*b.s+(b.road.z-b.z)*b.c;assert.ok(dot/d>.999,'facade faces actual roadside')
   for(const o of buildings)if(o.id>b.id)assert(!frontageOverlaps(b,o),'no overlapping building including cantilevered canopy/balcony')
   if(checked%11===0){assert(frontageFootprintClear(b),'full footprint stays outside road and protected public land');for(const p of [...frontageFootprint(b),b]){assert(openFootClearance(p.x,p.z,null)<-3.29);assert(!fleetReserved(p.x,p.z,2));assert(!frontageProtectedPoint(p.x,p.z))}}
