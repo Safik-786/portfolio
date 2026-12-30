@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {createBbsStreetFrontage} from './bbsStreetFrontage.js'
 import {BBS_CITY_ROAD_EDGES} from './bbsCityTransitLayout.js'
 import {createHighwayStreamer} from './regionalHighwayGeometry.js'
 import {nearestHighway} from './regionalRoute.js'
@@ -51,6 +52,7 @@ export function bbsCityRoadGround(x,z,r=.25,previousY=null){
 }
 export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
  indexTiles();const root=new THREE.Group();root.name='Streamed connected public city roads and terrain';parent.add(root)
+ const frontage=createBbsStreetFrontage(root)
  const highwayRoot=new THREE.Group();highwayRoot.name='Shared NH316 highway and grade-separated junctions';root.add(highwayRoot)
  const highway=includeHighway?createHighwayStreamer(highwayRoot,{behind:1,ahead:1,signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}):null
  const box=new THREE.BoxGeometry(),disk=new THREE.CylinderGeometry(1,1,1,16),plane=new THREE.PlaneGeometry(TILE,TILE)
@@ -193,6 +195,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
  let lastHighway=null,lastObserver=null,lastNear=null,lastTile=null,lastOrigin=null,lastDetailCell=null
  function update(origin,observer){
   if(!observer)return
+  frontage.update(origin,observer)
   const x=Math.floor(observer.x/TILE),z=Math.floor(observer.z/TILE),tile=key(x,z),changed=lastTile!==tile
   if(changed){const wanted=new Set()
    for(let i=x-2;i<=x+2;i++)for(let j=z-2;j<=z+2;j++){const k=key(i,j);wanted.add(k);if(!active.has(k))active.set(k,make(i,j))}
@@ -208,5 +211,5 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
    highwayRoot.position.set(lastHighway.origin.x-origin.x,0,lastHighway.origin.z-origin.z)
   }
  }
- return {root,update,get activeTiles(){return active.size},release(){highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
+ return {root,update,get activeTiles(){return active.size},get frontageStats(){return frontage.stats},release(){frontage.release();highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createVegetation} from '../vegetation.js'
 import {fleetReserved} from './fleetHubLayout.js'
-import {mappedBridgeAt} from './bbsRoadCorridors.js'
+import {mappedBridgeAt,nearBbsMappedRoads} from './bbsRoadCorridors.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const m=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...opts})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -41,12 +41,13 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
   for(let d=15;d<length-10;d+=14)ribbon(-.045,.045,.05,line,d,d+4,3)
  }
  // Small street frontage buildings, outside the mapped visitor precincts
- // and carriageway. They are generic urban infill, not surveyed facades.
+ // and carriageway. The streamed city frontage replaces only the generic
+ // props inside mapped city coverage; retain rural/outer district props.
  const buildings=[]
  for(let d=30;d<length-25;d+=37){
   for(let s of [-1,1]){
    const p=at(d,s*16.5),w=7.4+4.6*Math.abs(Math.sin(d*.2)),dep=6.4+1.1*Math.sin(d*.23),h=6+7*Math.abs(Math.cos(d*.046+s)),angle=p.heading??0
-   if(stops.some(q=>distance(p,q.center)<45)||fleetReserved(p.x,p.z,9)||pointBlocked(p.x,p.z,9)||nearRoad(p.x,p.z)<9||buildings.some(q=>distance(p,q)<17))continue
+   if(nearBbsMappedRoads(p.x,p.z,0)||stops.some(q=>distance(p,q.center)<45)||fleetReserved(p.x,p.z,9)||pointBlocked(p.x,p.z,9)||nearRoad(p.x,p.z)<9||buildings.some(q=>distance(p,q)<17))continue
    buildings.push(p)
    const a=[wall,wall2,wall3][Math.floor(Math.abs(Math.sin(d*.37+s))*3)%3]
    box(a,p.x,h/2,p.z,w,h,dep,'Generic Old Town streetside building',angle)

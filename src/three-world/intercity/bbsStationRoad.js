@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {nearBbsMappedRoads} from '../regional/bbsRoadCorridors.js'
 import {OLD_TOWN_BBS,OLD_TOWN_RETURN_POINTS} from '../regional/oldTownRoute.js'
 import {REGIONAL_RAIL_LENGTH,regionalRailwayAt,regionalRailwayNearest} from '../regional/regionalRailwayRoute.js'
 
@@ -99,7 +100,7 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  // Batched low-rise neighbourhood along the first mapped urban section.
  // Setbacks leave both pavements open and keep buildings outside the rail
  // reservation and terminal footprint; no per-frame building work.
- const houses=[],roofs=[],windows=[]
+ const houses=[],roofs=[],windows=[],plinths=[],doors=[],trim=[],awnings=[]
  let distance=0,last=-50
  for(let i=1;i<OLD_TOWN_RETURN_POINTS.length&&distance<1050;i++){
   const a=OLD_TOWN_RETURN_POINTS[i-1],b=OLD_TOWN_RETURN_POINTS[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)
@@ -110,14 +111,20 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
    const x=a.x+dx*at/len,z=a.z+dz*at/len
    for(const side of [-1,1]){
     const bx=x-dz/len*side*17,bz=z+dx/len*side*17
-    if(fleetReserved?.(bx,bz,8)||Math.hypot(bx-terminal.x,bz-terminal.z)<115||regionalRailwayNearest(bx,bz).error<27||bbsStationRoadContains(bx,bz,-7))continue
+    if(nearBbsMappedRoads(bx,bz,0)||fleetReserved?.(bx,bz,8)||Math.hypot(bx-terminal.x,bz-terminal.z)<115||regionalRailwayNearest(bx,bz).error<27||bbsStationRoadContains(bx,bz,-7))continue
     const yaw=Math.atan2(dx,dz),w=8+(i%4),depth=7+(i%3),h=5.5+(i%4)*2.6
     houses.push({x:bx,z:bz,y:h/2+.12,w,h,d:depth,yaw,color:[0xf0ded0,0xd9cdbb,0xd8e1d8,0xe6d3b3][i%4]})
     roofs.push({x:bx,z:bz,y:h+.27,w:w+.36,h:.26,d:depth+.36,yaw})
+    plinths.push({x:bx,z:bz,y:.08,w:w+.32,h:.32,d:depth+.32,yaw})
     const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    // Original doors, porch awnings and window frames attached to the visible road-facing facade.
+    const toward=(bx-x)*sin+(bz-z)*cos<0?1:-1
+    doors.push({x:bx+sin*toward*(depth/2+.049),z:bz+cos*toward*(depth/2+.049),y:1.18,w:1.20,h:2.12,d:.09,yaw})
+    awnings.push({x:bx+sin*toward*(depth/2+.38),z:bz+cos*toward*(depth/2+.38),y:2.42,w:2.4,h:.15,d:.75,yaw})
     for(let level=1.8;level<h-.65;level+=2.6)for(const col of [-2.7,0,2.7]){
      windows.push({x:bx+col*cos+sin*(depth/2+.018),z:bz-col*sin+cos*(depth/2+.018),y:level,w:1.25,h:1.35,d:.09,yaw})
      windows.push({x:bx+col*cos-sin*(depth/2+.018),z:bz-col*sin-cos*(depth/2+.018),y:level,w:1.25,h:1.35,d:.09,yaw})
+     for(const s of [-1,1])trim.push({x:bx+col*cos+sin*s*(depth/2+.08),z:bz-col*sin+cos*s*(depth/2+.08),y:level-.74,w:1.42,h:.12,d:.15,yaw})
     }
    }
   }
@@ -132,5 +139,9 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  batch('Bhubaneswar roadside houses and buildings',houses,0xffffff)
  batch('finished building roof slabs',roofs,0x596360)
  batch('glazed neighbourhood windows',windows,0x72909d)
+ batch('Grounded neighbourhood masonry plinths',plinths,0xb5aaa0)
+ batch('Street-facing house doors',doors,0x75604a)
+ batch('Finished entrance porch awnings',awnings,0x6d786c)
+ batch('Window sill trim',trim,0xe3d7c1)
  return {root,setOrigin(o,visible=true){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible},release(){root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
 }
