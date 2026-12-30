@@ -119,8 +119,22 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
   const parts={a:[0,.035,.043,.009],b:[.022,.017,.009,.035],c:[.022,-.017,.009,.035],d:[0,-.035,.043,.009],e:[-.022,-.017,.009,.035],f:[-.022,.017,.009,.035],g:[0,0,.043,.009]}
   for(let i=0;i<digits.length;i++)for(const part of segs[Number(digits[i])]){
    const [u,v,ww,hh]=parts[part],offset=(i-(digits.length-1)/2)*.061+u
-   box(g,'lamp',x+(face==='x'?.024:face==='-x'?-.024:offset),y+v,z+(face==='x'?offset:face==='-x'?-offset:.024),face!=='z'?.012:ww,hh,face!=='z'?ww:.012,false,'Berth number '+n)
+   box(g,'lamp',x+(face==='x'?.024:face==='-x'?-.024:offset),y+v,z+(face==='x'||face==='-x'?offset:.024),face!=='z'?.012:ww,hh,face!=='z'?ww:.012,false,'Berth number '+n)
   }
+ }
+ // Fixed lower berth supports are inside the existing furniture footprint.
+ // Both the floor shoe and the frame intersect the visible steel post.
+ function lowerBerthSupports(body,car){
+  const supports=new THREE.Group();supports.name='Grounded lower berth supports';body.add(supports)
+  for(const f of berths.filter(v=>v.car===car&&v.tier===0)){
+   const z=f.z-INTERCITY_CAR_OFFSETS[car]
+   const points=f.side==='main'?[[f.x-.64,z],[f.x+.64,z]]:[[f.x,z-.68],[f.x,z+.68]]
+   for(const [x,zz] of points){
+    box(supports,'black',x,INTERCITY_FLOOR+.019,zz,.23,.044,.26,false,'Seated berth floor shoe')
+    box(supports,'steel',x,INTERCITY_FLOOR+.195,zz,.125,.34,.18,false,'Solid lower berth pedestal')
+   }
+  }
+  batch(supports)
  }
  function seats(g,car){
   if(classic){
@@ -287,7 +301,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
     // The articulated bridge is positioned between actual coach poses below.
    }
   }
-  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);if(!classic)overheadLuggageRacks(body);carriageSigns(body,i);batch(body);batchPassengerDoors(body)
+  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);if(classic)lowerBerthSupports(body,i);else overheadLuggageRacks(body);carriageSigns(body,i);batch(body);batchPassengerDoors(body)
  }
  // Each door-to-door vestibule has one moving connector, rather than
  // two overlapping independently rotating plates. Its floor stays flush

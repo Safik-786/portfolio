@@ -4,7 +4,7 @@ import {makeIntercityTrain} from '../src/three-world/intercity/intercityTrainGeo
 import {INTERCITY_BODY_HALF,INTERCITY_FLOOR,INTERCITY_DOORS,INTERCITY_CAR_OFFSETS,trainFurniture,trainWalkable} from '../src/three-world/intercity/intercityTrainLayout.js'
 const t=makeIntercityTrain('vande'),blue=makeIntercityTrain('blue')
 function stats(m){let draws=0,triangles=0;m.root.traverse(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)}});return {draws,triangles}}
-assert.deepEqual(stats(blue),{draws:167,triangles:318960})
+assert.deepEqual(stats(blue),{draws:175,triangles:322416})
 assert(!blue.root.getObjectByName('Executive overhead luggage racks'))
 assert.deepEqual(t.furniture,trainFurniture('vande'))
 assert.deepEqual(stats(t),{draws:193,triangles:374456})
@@ -52,4 +52,4 @@ for(const [i,c] of t.cars.entries()){
  }
 }
 t.release();blue.release()
-console.log({anchors,shelfProbes,clearance,rackDraws:20,addedTriangles:6000},'PASS: all five coaches, original furniture and uninterrupted aisle, both wall and ceiling attachments, blue train unchanged')
+console.log({anchors,shelfProbes,clearance,rackDraws:20,addedTriangles:6000},'PASS: all five coaches, original furniture and uninterrupted aisle, both wall and ceiling attachments, blue train keeps its independent berth-support budget')
