@@ -39,9 +39,9 @@ function appliqueTexture(palette,variant){
 export function makePipiliScene(parent){
  const root=new THREE.Group();root.name='Pipili old town Chandua craft market';parent.add(root)
  const market=new THREE.Group();market.name='Pipili Chandua roadside shops';root.add(market)
- const m={field:mat(0x93a56a),soil:mat(0xaf9e83),road:mat(0x565a5b),walk:mat(0xc1baa9),line:mat(0xf0e8d3),cream:mat(0xe2d1af),brick:mat(0xac6852),wood:mat(0x775033),iron:mat(0x3b4345,{metalness:.35}),dark:mat(0x56453a),gold:mat(0xcb9a45,{metalness:.4}),roof:mat(0x847c72),glass:mat(0xc3d7ce,{roughness:.25}),shade:mat(0x5f685e)}
+ const m={field:mat(0x93a56a),soil:mat(0xaf9e83),road:mat(0x565a5b),walk:mat(0xc1baa9),line:mat(0xf0e8d3),cream:mat(0xe2d1af),brick:mat(0xac6852),wood:mat(0x775033),iron:mat(0x3b4345,{metalness:.35}),dark:mat(0x56453a),gold:mat(0xcb9a45,{metalness:.4}),roof:mat(0x847c72),glass:mat(0xc3d7ce,{roughness:.25}),shade:mat(0x5f685e),signFrame:mat(0x514c42),signFace:mat(0x254940)}
  const walls=[0xe7d7b7,0xcba98d,0xc2c9b2,0xe3c0a6,0xb5c5bd,0xe0d0af].map(c=>mat(c)),textures=palettes.map((p,i)=>appliqueTexture(p,i)),cloth=palettes.map((p,i)=>mat(textures[i]?0xffffff:p[0],{map:textures[i],side:THREE.DoubleSide,roughness:.97})),solid=palettes.map(p=>mat(p[1]))
- const cube=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,14),cone=new THREE.ConeGeometry(1,.58,20,1,true),lamp=new THREE.CylinderGeometry(.66,.86,1,16,1,true),torus=new THREE.TorusGeometry(1,.055,6,20),sphere=new THREE.SphereGeometry(1,10,6),fabric=new THREE.PlaneGeometry(1,1,12,10)
+ const cube=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,14),cone=new THREE.ConeGeometry(1,.58,20,1,true),lamp=new THREE.CylinderGeometry(.66,.86,1,16,1,true),torus=new THREE.TorusGeometry(1,.055,6,20),sphere=new THREE.SphereGeometry(1,10,6),fabric=new THREE.PlaneGeometry(1,1,12,10),signPanel=new THREE.PlaneGeometry(1,1)
  const arr=fabric.attributes.position;for(let i=0;i<arr.count;i++){const x=arr.getX(i),y=arr.getY(i);arr.setZ(i,.045*Math.sin(x*19+y*4)*(.55-y))}fabric.computeVertexNormals()
  const veg=typeof window!=='undefined'?createVegetation():{add(){},release(){}},extraTex=[],cache=new Map();let released=false
  const mesh=(g,geo,material,x,y,z,w,h,d,name)=>{const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;g.add(o);return o}
@@ -64,10 +64,19 @@ export function makePipiliScene(parent){
  for(let d=start+28;d<end-12;d+=74){const p=pipiliAt(d),g=new THREE.Group();g.name='Market pedestrian crossing';g.position.set(p.x-C.x,0,p.z-C.z);g.rotation.y=p.heading;root.add(g);for(let i=-4;i<=4;i++)box(g,m.line,i*.73,.063,0,.36,.012,2.5,'Zebra crossing block')}
  const signs=new Map()
  function sign(parent,label,x,y,z,w,h){
-  if(typeof document==='undefined')return
+  // Rigid framed fascia projects past the roof lip. The old sign reused
+  // rippled cloth geometry at the roof plane, hiding parts of its lettering.
   let material=signs.get(label)
-  if(!material){const c=document.createElement('canvas');c.width=512;c.height=120;const ctx=c.getContext('2d');if(!ctx)return;ctx.fillStyle='#254940';ctx.fillRect(0,0,512,120);ctx.fillStyle='#f3e6c8';ctx.font='bold 32px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,60,492);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;extraTex.push(tex);material=new THREE.MeshBasicMaterial({map:tex});signs.set(label,material)}
-  mesh(parent,fabric,material,x,y,z,w,h,1,'Small artisan shop sign')
+  if(!material&&typeof document!=='undefined'){
+   const c=document.createElement('canvas');c.width=512;c.height=120;const ctx=c.getContext('2d')
+   if(ctx){ctx.fillStyle='#254940';ctx.fillRect(0,0,512,120)
+    ctx.strokeStyle='#dbca9d';ctx.lineWidth=2;ctx.strokeRect(7,7,498,106)
+    ctx.fillStyle='#f3e6c8';ctx.font='bold 32px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,60,478)
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;extraTex.push(tex)
+    material=new THREE.MeshStandardMaterial({map:tex,roughness:.8});signs.set(label,material)}
+  }
+  box(parent,m.signFrame,x,y,z,w+.055,h+.055,.14,'Rigid artisan sign mount')
+  mesh(parent,signPanel,material??m.signFace,x,y,z+.071,w,h,1,'Planar artisan shop sign')
  }
  function hanging(g,index,x,y,z,w,h,rot=0){const a=mesh(g,fabric,cloth[index%cloth.length],x,y,z,w,h,1,'Hand-appliqué cloth wall hanging');a.rotation.y=rot;return a}
  function umbrella(g,index,x,y,z,size){
@@ -94,7 +103,7 @@ export function makePipiliScene(parent){
   for(const x of [-2.86,2.86]){box(g,m.wood,x,1.38,2.94,.20,2.76,.24,'Front structural shutter jamb');box(g,m.wood,x,.17,2.94,.34,.34,.34,'Front column footing')}
   box(g,m.wood,0,2.83,2.98,6.0,.27,.23,'Open shop lintel')
   box(g,cloth[i%cloth.length],0,2.96,3.13,5.7,.10,1.05,'Fabric shop sunshade')
-  sign(g,labels[i%labels.length],0,h-.03,3.20,3.2,.38)
+  sign(g,labels[i%labels.length],0,h+.03,3.265,3.2,.38)
   // Open front and central aisle; goods at sides and counters behind it.
   box(g,m.wood,0,.56,-1.62,5.34,1.12,.80,'Handicraft counter')
   box(g,m.cream,0,1.13,-1.62,5.43,.09,.86,'Polished counter top')
@@ -123,7 +132,7 @@ export function makePipiliScene(parent){
  // Keep CPU overhead low: repeated shop pieces become instance batches
  // shared across the street, preserving actual open-front geometry.
  root.updateMatrixWorld(true);const groups=new Map(),inv=market.matrixWorld.clone().invert()
- market.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||![cube,cyl,cone,lamp,torus,sphere,fabric].includes(o.geometry))return;const key=o.geometry.id+':'+o.material.id,a=groups.get(key)||[];a.push(o);groups.set(key,a)})
+ market.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||![cube,cyl,cone,lamp,torus,sphere,fabric,signPanel].includes(o.geometry))return;const key=o.geometry.id+':'+o.material.id,a=groups.get(key)||[];a.push(o);groups.set(key,a)})
  for(const a of groups.values()){if(a.length<3)continue;const inst=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);inst.name='Batched '+a[0].name;a.forEach((o,i)=>{inst.setMatrixAt(i,inv.clone().multiply(o.matrixWorld));o.removeFromParent()});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();market.add(inst)}
  return {root,market,setOrigin(origin){root.position.set(C.x-origin.x,0,C.z-origin.z)},release(){released=true;veg.release();root.removeFromParent();const ge=new Set(),ma=new Set(),tx=new Set([...textures.filter(Boolean),...extraTex]);root.traverse(o=>{if(o.geometry)ge.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){ma.add(m);for(const v of Object.values(m))if(v?.isTexture)tx.add(v)}});ge.forEach(g=>g.dispose());ma.forEach(m=>m.dispose());tx.forEach(t=>t.dispose())}}
 }
