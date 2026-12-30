@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {pilotStairBottom,pilotThreshold,pilotWorld,PILOT_ENTRY} from '../src/three-world/privateJetBoarding.js'
 import {createTransportController} from '../src/three-world/transportController.js'
 import {makeAirport} from '../src/three-world/airportGeometry.js'
 import {AIRPORT_Y,taxiSurface,AIRPORT_HOME} from '../src/three-world/airportLayout.js'
@@ -59,4 +60,11 @@ assert(!ui.pilot.card&&!ui.pilot.verified)
 assert(!c.walkable(-824.4,-514,.25),'closed pilot gate physically blocks center')
 to(PILOT_ID);c.goAirportJet();assert(ui.pilot.card&&!ui.pilot.verified)
 to(PILOT_GATE);c.goAirportJet();assert(ui.pilot.verified&&c.walkable(-824.4,-514,.25))
+const h={...AIRPORT_HOME,y:AIRPORT_Y},bottom=pilotStairBottom(h),entry=PILOT_ENTRY
+to(bottom);c.mountJet();assert.equal(c.zone,'airport','cannot mount from ground')
+for(let x=entry.startX-.1;x<=entry.thresholdX+.001;x+=.05){const p=pilotWorld(h,x,entry.z);assert(c.walkableAirportMovement(...p,.25),'walkable private stair '+x);player.set(p[0],c.onFootHeight(...p),p[1]);c.afterWalk()}
+assert(player.y>AIRPORT_Y+1.3);c.mountJet();assert.equal(c.zone,'jet','pilot enters from physical threshold')
+c.exitJet();assert.equal(c.zone,'airport','disembark onto physical landing')
+for(let x=entry.thresholdX;x>=entry.startX-.02;x-=.05){const p=pilotWorld(h,x,entry.z);assert(c.walkableAirportMovement(...p,.25));player.set(p[0],c.onFootHeight(...p),p[1]);c.afterWalk()}
+assert(player.y<AIRPORT_Y+.1)
 c.release();console.log('Puri physical check-in, gate, walkable aircraft stairs, open door, continuous charter flight, cabin exit and baggage claim PASS')

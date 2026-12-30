@@ -83,8 +83,8 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   {t.stationId==='heritage'&&<button className={primary} onClick={()=>commands.current?.goTemple()}><Navigation size={16}/>Jagannath Temple</button>}
   {t.zone==='airport'&&t.charter&&<button className={primary} onClick={()=>commands.current?.airportPassengerAction()}><Plane size={16}/>{t.charter.phase==='claim'?'Baggage claim':!t.charter.ticket?(t.charter.nearTicket?'Buy scenic ticket':'Check-in'):!t.charter.scanned?(t.charter.nearGate?'Scan ticket':'Gate A'):t.charter.nearBoard?'Board passenger flight':'Boarding stairs'}</button>}
   {t.zone==='airport'&&t.shuttle?.available&&t.shuttle.phase==='waiting'&&<button className={button} onClick={()=>commands.current?.airportShuttleAction()}>{t.shuttle.nearPickup?'Board shuttle':'Airport shuttle'}</button>}
-  {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Board jet</button>}
-  {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>{!t.pilot?.card?(t.pilot?.nearId?'Buy pilot ID':'Pilot ID counter'):!t.pilot?.verified?(t.pilot?.nearGate?'Scan pilot ID':'Pilot gate'):'Private jet'}</button>}
+  {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Enter cockpit</button>}
+  {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>{!t.pilot?.card?(t.pilot?.nearId?'Buy pilot ID':'Pilot ID counter'):!t.pilot?.verified?(t.pilot?.nearGate?'Scan pilot ID':'Pilot gate'):'Private jet stairs'}</button>}
   {!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={16}/>Go to lift</button>}
   {liftAction}
   </>}
