@@ -12,12 +12,12 @@ import {DASIA_PARK,DASIA_CENTER,DASIA_LENGTH,dasiaAt,dasiaInside} from './dasiaR
 import {PIPILI_PARK,PIPILI_CENTER,PIPILI_LENGTH,pipiliAt,pipiliInside} from './pipiliRoute.js'
 import {DHAULI_PARK,DHAULI_CENTER,DHAULI_LENGTH,dhauliAt,dhauliInside,DHAULI_PARK_HEIGHT} from './dhauliRoute.js'
 import {bbsTerminalWorld,BBS_ACCESS_Y} from '../intercity/bbsStationRoad.js'
-const HALF_X=16.3,HALF_Z=7.4,DRIVE_HALF=3.75
+const HALF_X=17.2,HALF_Z=7.4,DRIVE_HALF=3.75
 const rect=(x,z,w,d)=>Math.min(w-Math.abs(x),d-Math.abs(z))
 const segment=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 const point=(h,x,z)=>({x:h.x+Math.cos(h.heading)*x+Math.sin(h.heading)*z,z:h.z-Math.sin(h.heading)*x+Math.cos(h.heading)*z})
 const local=(h,x,z)=>({x:(x-h.x)*Math.cos(h.heading)-(z-h.z)*Math.sin(h.heading),z:(x-h.x)*Math.sin(h.heading)+(z-h.z)*Math.cos(h.heading)})
-const stallX=[-13,-8.4,-3.8,.8,5.4,8.8,11.1,13.4]
+const stallX=[-13,-8.4,-3.8,.8,5.4,8.8,11.9,15.0]
 function finalize(h){
  const entry=point(h,0,HALF_Z-.4);h.apronEntry=entry
  h.homes=stallX.map((x,index)=>({...point(h,x,-3.2),heading:h.heading,y:h.surfaceY,index,id:h.id+':'+index,hubId:h.id}))

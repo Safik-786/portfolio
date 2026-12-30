@@ -89,6 +89,7 @@ const walkAllowed=(x,z)=>openFootClearance(x,z,hub.roadLevel)>.29&&!fleet.contai
 const route=findGroundRoute([oldPark.x,oldPark.z],bikeApproach,walkAllowed,.55)
 assert.ok(route.length,'connected walk from exited Audi to parked Classic 350')
 for(const p of route){for(let n=0;n<150&&Math.hypot(region.mapPosition().x-p[0],region.mapPosition().z-p[1])>.24;n++){const q=region.mapPosition(),dx=p[0]-q.x,dz=p[1]-q.z,d=Math.hypot(dx,dz);region.walk({x:dx/d,z:dz/d},Math.min(.1,d/3.1))}}
+for(let n=0;n<50;n++){const q=region.mapPosition(),dx=bikeApproach[0]-q.x,dz=bikeApproach[1]-q.z,d=Math.hypot(dx,dz);if(d<.08)break;region.walk({x:dx/d,z:dz/d},Math.min(.1,d/3.1))}
 assert.equal(region.nearbyFleet?.id,bikeRecord.id,'walked to second real vehicle')
 const bike=region.boardFleet();assert.ok(bike&&bike.kind==='motorcycle');assert.equal(region.vehicle,bike);assert.equal(fleet.checkedOut,bike);assert.ok(!fleet.records.get(offer.id).occupied);assert.ok(Math.hypot(fleet.records.get(offer.id).x-offer.home.x,fleet.records.get(offer.id).z-offer.home.z)>10,'rental stays at physical parked location after switching')
 region.release();assert.equal(fleet.checkedOut,null)
