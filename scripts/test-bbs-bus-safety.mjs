@@ -5,6 +5,7 @@ import {createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt,BBS_BUS_FLOOR,B
 import {ESPLANADE_WALK} from '../src/three-world/regional/rasulgarhVisit.js'
 import {SQUARE_METRO_WALK} from '../src/three-world/regional/rasulgarhMetro.js'
 import {BBI_PUBLIC_LOBBIES} from '../src/three-world/regional/bbiAirportVisit.js'
+import {fleetReserved} from '../src/three-world/regional/fleetHubLayout.js'
 import {openRoadClearance} from '../src/three-world/regional/openRoadLayout.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 for(const s of BBS_BUS_STOPS)for(const b of s.bays){
@@ -12,6 +13,14 @@ for(const s of BBS_BUS_STOPS)for(const b of s.bays){
  assert(openRoadClearance(b.waiting.x,b.waiting.z,0)<0,'waiting point outside road '+s.id)
  assert(bbsTransitWalkable(b.waiting.x,b.waiting.z),'physical pedestrian pavement')
  assert(Math.abs(dist(b.center,b.centerline)-6.95)<.01)
+ // The parked bus shell, shelter furniture and continuous curb must not
+ // obstruct the separate visitor rental-parking driveway or apron.
+ for(const [x0,x1,z0,z1] of [[-1.9,1.9,-7.4,7.4],[-6.1,-3.7,-5.2,5.2],[-2.25,-2.05,-12,12]])
+  for(let z=z0;z<=z1;z+=.7)for(let x=x0;x<=x1;x+=.4){
+   const q={x:b.center.x+Math.cos(b.heading)*x+Math.sin(b.heading)*z,z:b.center.z-Math.sin(b.heading)*x+Math.cos(b.heading)*z}
+   assert(!fleetReserved(q.x,q.z,.2),'bus geometry clear of rental driveway '+s.id)
+  }
+
 }
 const route=bbsBusRoute('bhubaneswar-station','nandankanan'),bay=bbsBusBayForHeading(route.from,route.at(0).heading),pickup=bay.waiting
 assert(dist(bbsBusVehiclePose(route,0),bay.center)<.001)
