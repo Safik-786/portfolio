@@ -242,7 +242,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
     driver.atParking=!!park&&park.distance<7&&Math.abs(freeCar.speed)<.15
    }else driver.freePose={...driver.freePose,x:freeCar.x,z:freeCar.z,heading:freeCar.heading}
    driver.speed=freeCar.speed;driver.arrived=driver.distance>=HIGHWAY_LENGTH-1
-   for(const k of ['steer','braking','wheelSpin','rpm','lastGear','shiftLock','shiftHold','flame','contact','lastImpact','impactId','damageEpoch'])vehicle[k]=freeCar[k]
+   for(const k of ['steer','braking','wheelSpin','reverseBlend','reverseHold','reversePhase','rpm','lastGear','shiftLock','shiftHold','flame','contact','lastImpact','impactId','damageEpoch'])vehicle[k]=freeCar[k]
    updatePose(onFoot?0:dt);if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket);return driver
   }
   const old=regionalDriverPose(driver);stepRegionalDriver(driver,input,dt,profile)

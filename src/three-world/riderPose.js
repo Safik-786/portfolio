@@ -63,12 +63,14 @@ function skiRider(model,root,pose,targets,footPlant){
  // a large rearward hip translation; applying it above the saddle previously
  // put the rider ~half a metre behind even the maximum arm reach.
  if(hip){hip.position.copy(hip.parent.worldToLocal(targets.pelvis.clone()));hip.updateMatrixWorld(true)}
- if(hip&&targets.bikeStyle==='sport'){const tilt=.11+.18*THREE.MathUtils.smoothstep(targets.bikeSpeed??0,0,15);rotateWorld(hip,q().setFromAxisAngle(X.clone().applyQuaternion(heading),tilt))}
+ const reverse=targets.bikeReverse??0
+ if(hip&&targets.bikeStyle==='sport'){const tilt=(.11+.18*THREE.MathUtils.smoothstep(targets.bikeSpeed??0,0,15))*(1-reverse*.6);rotateWorld(hip,q().setFromAxisAngle(X.clone().applyQuaternion(heading),tilt))}
  if(spine&&neck){
   const style=targets.bikeStyle,lean=new THREE.Vector3(-.075*(targets.steer||0),style==='classic'?.95:style==='naked'?.93:style==='sport'?.58:.86,style==='classic'?.31:style==='naked'?.37:style==='sport'?.82:.51+.07*Math.abs(targets.steer||0)).normalize().applyQuaternion(heading)
   pointBone(spine,neck,spine.getWorldPosition(v()).add(lean))
+  if(reverse)rotateWorld(spine,q().setFromAxisAngle(Y.clone().applyQuaternion(heading),reverse*.16))
  }
- if(neck&&head)pointBone(neck,head,neck.getWorldPosition(v()).add(new THREE.Vector3(0,.98,.18).applyQuaternion(heading)))
+ if(neck&&head){pointBone(neck,head,neck.getWorldPosition(v()).add(new THREE.Vector3(0,.98,.18).applyQuaternion(heading)));if(reverse)rotateWorld(head,q().setFromAxisAngle(Y.clone().applyQuaternion(heading),reverse*.98))}
  for(const [i,prefix] of ['Left','Right'].entries()){
   const sign=i===0?1:-1,grip=targets.grips[i],gripFrame=targets.gripFrames[i]
   const upper=bone(prefix+'Arm'),lower=bone(prefix+'ForeArm'),palm=bone(prefix+'Hand'),middle=bone(prefix+'HandMiddle1')

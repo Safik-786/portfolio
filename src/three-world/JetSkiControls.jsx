@@ -29,7 +29,7 @@ export default function JetSkiControls({commands,vehicle='jetski'}){
    {control('a','Steer left',car?ChevronsLeft:ChevronLeft)}{control('d','Steer right',car?ChevronsRight:ChevronRight)}
   </div>
   <div className="pointer-events-auto absolute bottom-[max(clamp(1.25rem,5.5dvh,2rem),env(safe-area-inset-bottom))] right-[max(1.2rem,env(safe-area-inset-right))] flex items-center gap-[clamp(12px,3vw,30px)]">
-   {control('s',motorcycle?'Brake':'Brake / reverse',car?ChevronsDown:ChevronDown)}{control('w',car?'Accelerate':'Throttle',car?ChevronsUp:ChevronUp)}
+   {control('s',motorcycle?'Brake / walk backward':'Brake / reverse',car?ChevronsDown:ChevronDown)}{control('w',car?'Accelerate':'Throttle',car?ChevronsUp:ChevronUp)}
   </div>
  </div>
 }

@@ -44,7 +44,7 @@ export function advanceTransmission(car,throttle,dt){
   }
  }
  car.lastGear=gear
- const target=engineRpm(p,car.speed,gear,load)
+ const target=car.kind==='motorcycle'&&car.speed<0?p.idle:engineRpm(p,car.speed,gear,load)
  const blend=1-Math.exp(-dt*(gear===previous?7.5:13))
  car.rpm=(car.rpm??p.idle)+(target-(car.rpm??p.idle))*blend
  return car

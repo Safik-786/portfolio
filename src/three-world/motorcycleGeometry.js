@@ -211,12 +211,24 @@ export function updateMotorcyclePose(car,groundY,frontGround,backGround){
  // the steering geometry and both actual wheels share the chassis rotation.
  const v=Math.abs(car.speed)
  car.body.rotation.x=-Math.atan2(frontGround-backGround,WHEELBASE)
- car.body.rotation.z=car.steer*Math.min(.50,v*.029)
+ car.body.rotation.z=car.steer*Math.min(.50,v*.029)*(1-(car.reverseBlend??0))
  car.steering.rotation.y=-car.steer*(.36/(1+v*.10))
  for(const w of car.wheels)w.spin.rotation.x=car.wheelSpin*.36/car.wheelRadius
  // At a stop a rider supports the bike on one foot. During movement the
  // target blends back to its real footpeg, preserving continuous IK.
  const parked=1-THREE.MathUtils.smoothstep(v,.04,1.9)
- const f=car.feet[0];f.position.copy(car.standFoot);f.position.lerp(new THREE.Vector3(.32,.025,-.35),parked*(car.occupied?1:0))
+ const reverse=car.occupied?(car.reverseBlend??0):0
+ for(let i=0;i<2;i++){
+  const f=car.feet[i],side=i===0?1:-1
+  f.position.copy(car.standFoot);f.position.x*=side
+  if(i===0)f.position.lerp(new THREE.Vector3(.32,.025,-.35),parked*(car.occupied?1:0))
+  if(reverse){
+   // A stance foot moves forward relative to the bike at the same rate
+   // as it rolls backward. The opposite foot lifts and returns rearward.
+   const phase=((car.reversePhase??0)+i*.5)%1,stance=phase<.60,u=stance?phase/.60:(phase-.60)/.40
+   const z=-.37+(stance?(-.204+.408*u):(.204-.408*u)),lift=stance?0:Math.sin(u*Math.PI)*.085
+   f.position.lerp(new THREE.Vector3(side*.34,.018+lift,z),reverse)
+  }
+ }
  for(const lamp of car.lamps){lamp.material.emissive.setHex(car.braking?0xff2134:0x450008);lamp.material.emissiveIntensity=car.braking?1.8:.3}
 }

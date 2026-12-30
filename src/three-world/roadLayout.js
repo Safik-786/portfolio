@@ -93,8 +93,8 @@ export function roadPoint(distance,lateral=0){
 }
 export const CAR_HOMES=[22.2,28.0,33.8,39.6,45.4].map(x=>({x,z:48.5,heading:0}))
 export const MOTORCYCLE_HOMES=[25.1,30.9,36.7].map(x=>({x,z:43.6,heading:0}))
-export function newCar(home){return {...home,home:{...home},speed:0,steer:0,wheelSpin:0,braking:false,flame:0,burstId:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:780,contact:null,lastImpact:null,impactId:0,damageEpoch:0}}
-export function resetCar(car){Object.assign(car,car.home,{speed:0,steer:0,wheelSpin:0,braking:false,flame:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:driveProfile(car.index).idle,contact:null,lastImpact:null,damageEpoch:(car.damageEpoch??0)+1})}
+export function newCar(home){return {...home,home:{...home},speed:0,steer:0,wheelSpin:0,reverseHold:0,reverseBlend:0,reversePhase:0,braking:false,flame:0,burstId:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:780,contact:null,lastImpact:null,impactId:0,damageEpoch:0}}
+export function resetCar(car){Object.assign(car,car.home,{speed:0,steer:0,wheelSpin:0,reverseHold:0,reverseBlend:0,reversePhase:0,braking:false,flame:0,lastGear:1,shiftLock:0,shiftHold:0,rpm:driveProfile(car.index).idle,contact:null,lastImpact:null,damageEpoch:(car.damageEpoch??0)+1})}
 export function carApproach(car,side=1){
  const x=car.x+Math.cos(car.heading)*side*((car.halfWidth??1.01)+.62),z=car.z-Math.sin(car.heading)*side*1.65
  return [x,z]
@@ -237,12 +237,22 @@ function contactFrame(car,hit,dt){
 export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
  dt=clamp(dt,0,.05);throttle=clamp(throttle,-1,1);steer=clamp(steer,-1,1)
  if(!dt)return
- if(!recoverContact(car,cars)){car.speed=0;car.braking=true;return}
+ if(!recoverContact(car,cars)){car.speed=0;car.braking=true;car.reverseHold=0;car.reverseBlend=Math.max(0,(car.reverseBlend??0)-dt*4);return}
  car.flame=Math.max(0,(car.flame??0)-dt)
- const profile=driveProfile(car.index),bike=car.kind==='motorcycle',target=handbrake?0:throttle>=0?throttle*profile.maxSpeed:bike?0:throttle*6
+ const profile=driveProfile(car.index),bike=car.kind==='motorcycle'
+ let target=handbrake?0:throttle>=0?throttle*profile.maxSpeed:throttle*6
+ if(bike){
+  // S/down first brakes. Only a continuous hold at rest begins a
+  // low-speed, foot-powered parking maneuver (not an engine reverse gear).
+  if(handbrake||throttle>=-.05||car.speed>.07)car.reverseHold=0
+  else car.reverseHold=Math.min(.30,(car.reverseHold??0)+dt)
+  if(throttle<0)target=car.reverseHold>=.30&&!handbrake?throttle*.83:0
+  if(car.speed<-.07&&throttle>=0)target=0
+ }
  const accelerating=profile.accel*(1-.29*Math.min(1,Math.abs(car.speed)/profile.maxSpeed))*(car.shiftHold>0?.28:1)
- const rate=handbrake?16:throttle<0&&car.speed>0?(bike?8.5:10.5):throttle===0?1.9:target<car.speed?3.2:accelerating
+ const rate=handbrake?16:bike&&car.speed<0&&target===0?3.3:throttle<0&&car.speed>0?(bike?8.5:10.5):bike&&target<0?1.6:throttle===0?1.9:target<car.speed?3.2:accelerating
  car.speed+=clamp(target-car.speed,-rate*dt,rate*dt)
+ if(bike&&target===0&&Math.abs(car.speed)<.07)car.speed=0
  car.braking=handbrake||throttle<0&&car.speed>=0
  car.steer+=(steer-car.steer)*Math.min(1,dt*2.8)
  if(Math.abs(car.speed)<.07&&throttle===0)car.speed=0
@@ -322,6 +332,11 @@ export function stepCar(car,throttle,steer,dt,cars=[],handbrake=false){
   distance+=dot(car.x-beforeX,car.z-beforeZ,Math.sin(car.heading),Math.cos(car.heading))
  }
  car.wheelSpin+=distance/.36
+ if(bike){
+  const backing=car.speed<-.06||(target<0&&!handbrake)
+  car.reverseBlend=clamp((car.reverseBlend??0)+(backing?1:-1)*dt*4,0,1)
+  if(distance<0&&backing)car.reversePhase=((car.reversePhase??0)-distance/.68)%1
+ }
  contactFrame(car,strongest,dt)
  advanceTransmission(car,throttle,dt)
 }

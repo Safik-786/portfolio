@@ -46,7 +46,40 @@ try{
    assert.ok(wp(foot).distanceTo(wp(bike.feet[i]))<.19,'foot sits over actual footpeg')
   }
   for(let i=0;i<180;i++)stepCar(bike,-1,0,1/60,drive.vehicles)
-  assert.ok(Math.abs(bike.speed)<.01,'bike brake does not create a reverse gear')
+  assert.ok(bike.speed<=0&&bike.speed>=-.831,'held brake backs slowly only after stopping')
+  // Use a clear straight road and exercise the actual player / geometry.
+  Object.assign(bike,{x:0,z:60,heading:Math.PI/2,speed:0,steer:0,reverseHold:0,reverseBlend:0,reversePhase:0,wheelSpin:0})
+  for(let i=0;i<12;i++)stepCar(bike,-1,0,1/60,drive.vehicles)
+  assert.equal(bike.speed,0,'no instant reverse while stopped')
+  const z0=bike.z,x0=bike.x,footHeights=[[],[]]
+  for(let i=0;i<135;i++){
+   stepCar(bike,-1,0,1/60,drive.vehicles);drive.update()
+   if(i>55){for(let j=0;j<2;j++)footHeights[j].push(bike.feet[j].position.y)}
+  }
+  assert.ok(bike.x<x0-1&&Math.abs(bike.z-z0)<.01,'walk bike backward on road');assert(bike.speed<-.5&&bike.speed>=-.831)
+  assert.ok(bike.wheels.every(w=>w.spin.rotation.x<-.1),'wheels rotate backward')
+  for(const heights of footHeights){assert(Math.min(...heights)<.025&&Math.max(...heights)>.075,'alternating ground plant and lifted recovery')}
+  const reverseTarget=sampleRideTargets(bike.grips,bike.feet,undefined,{bike})
+  p.root.position.copy(wp(bike.riderAnchor));bike.body.getWorldQuaternion(p.root.quaternion)
+  for(let i=0;i<20;i++)p.update(1/60,0,false,true,reverseTarget)
+  p.root.updateMatrixWorld(true)
+  for(const [i,side] of ['Left','Right'].entries()){
+   assert(wp(p.root.getObjectByName(side+'Hand')).distanceTo(wp(bike.grips[i]))<.18,'hands remain on grips when backing')
+   assert(wp(p.root.getObjectByName(side+'Foot')).distanceTo(wp(bike.feet[i]))<.23,'feet follow reverse ground targets')
+  }
+  const head=p.root.getObjectByName('Head').getWorldQuaternion(new THREE.Quaternion()),beforeHeading=bike.heading
+  stepCar(bike,-1,.8,.05,drive.vehicles)
+  for(let i=0;i<20;i++)stepCar(bike,-1,.8,.05,drive.vehicles)
+  assert(bike.heading>beforeHeading+.03,'reverse steering turns in opposite direction')
+  for(let i=0;i<45;i++)stepCar(bike,0,0,1/60,drive.vehicles)
+  assert.equal(bike.speed,0,'release stops')
+  assert.equal(bike.reverseBlend,0,'reverse pose resets')
+  drive.update();const forwardTarget=sampleRideTargets(bike.grips,bike.feet,undefined,{bike})
+  p.root.position.copy(wp(bike.riderAnchor));bike.body.getWorldQuaternion(p.root.quaternion)
+  for(let i=0;i<20;i++)p.update(1/60,0,false,true,forwardTarget)
+  assert(head.angleTo(p.root.getObjectByName('Head').getWorldQuaternion(new THREE.Quaternion()))>.25,'reverse head glance distinct from idle')
+  for(let i=0;i<12;i++)stepCar(bike,1,0,1/60,drive.vehicles)
+  assert(bike.speed>0,'forward resumes only after reverse stops')
   assert.ok(driveProfile(bike.index).redline>5000)
   bike.occupied=false;resetCar(bike);assert.deepEqual(bike.home,original)
   console.log('PASS',bike.label,'parking, mount, wheels / steering / lean, saddle / grips / pegs, brake, reset')
@@ -65,7 +98,15 @@ const region=createRegionalDrive(scene,bike,{freeDrive:true})
 const begin=region.mapPosition();for(let i=0;i<90;i++)region.update({throttle:1},.05)
 const end=region.mapPosition();assert(Math.hypot(begin.x-end.x,begin.z-end.z)>10,'bike rides onto NH316')
 assert(bike.wheels.every(w=>Math.abs(w.spin.rotation.x)>.1),'regional wheels spin')
-for(let i=0;i<80;i++)region.update({brake:1},.05)
-assert(Math.abs(bike.speed)<.15,'regional braking stops without reverse');assert(region.enterFoot(),'can safely dismount on regional road')
+for(let i=0;i<100;i++)region.update({handbrake:true},.05)
+assert(Math.abs(bike.speed)<.15,'regional handbrake safely stops')
+const stopped=region.mapPosition(),spin=bike.wheelSpin
+for(let i=0;i<65;i++)region.update({brake:1},.05)
+assert(bike.speed<-.3&&bike.speed>=-.831,'regional free drive uses same controlled reverse')
+assert(Math.hypot(region.mapPosition().x-stopped.x,region.mapPosition().z-stopped.z)>1,'regional actual map position reverses')
+assert(bike.wheelSpin<spin,'regional wheels rotate backward')
+assert(bike.reverseBlend>.95,'regional receives reverse rider pose')
+for(let i=0;i<30;i++)region.update({handbrake:true},.05)
+assert(Math.abs(bike.speed)<.15,'regional handbrake stops reverse');assert(region.enterFoot(),'can safely dismount on regional road')
 region.release()
 console.log('PASS motorcycle regional highway entry, moving wheels, braking and dismount')
