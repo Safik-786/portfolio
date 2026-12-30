@@ -31,19 +31,24 @@ function DriverPedal({commands,input,label,active}){
 export default function PrivateRailDriverHud({transport:t,commands,mobile}){
  const [expanded,setExpanded]=useState(false),[follow,setFollow]=useState(false)
  useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false);commands.current?.privateRailPower?.(0)},[commands])
- const remaining=Math.max(0,(t.intercityTotal??0)-(t.intercityDistance??0))
+ const remaining=Math.max(0,(t.intercityDisplayTotal??t.intercityTotal??0)-(t.intercityDisplayDistance??t.intercityDistance??0))
  const arrived=t.intercityPhase==='arrived'
  const cameraLabel=t.intercityExterior?'Cockpit view':'Exterior view'
  const exitLabel=t.privateRailExitStation==='BBS'?'Exit at Bhubaneswar':t.privateRailExitStation==='NAND'?'Exit at Nandankanan':'Exit at Puri'
- const mapLabel=t.intercityStation==='BBS'?'Bhubaneswar':t.intercityStation==='NAND'?'Nandankanan':t.intercityStation==='PURI'?'Puri':t.intercityNext?'Next · '+t.intercityNext:'Railway'
+ const mapLabel=t.intercityStation==='BBS'?'Bhubaneswar':t.intercityStation==='NAND'?'Nandankanan':t.intercityStation==='PURI'?'Puri':t.intercityPhase==='stationStop'?t.intercityStation==='SIL'?'Sakhigopal':t.intercityStation==='PIPILI'?'Pipili':'Dhauli':t.intercityNext?'Next · '+t.intercityNext:'Railway'
  return <>
   <div className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(expanded?'w-[min(86vw,370px)]':'w-[clamp(94px,20vw,150px)]')}>
-   {expanded?<><div className="flex justify-between gap-2 px-1 pb-1"><button type="button" onClick={()=>setFollow(v=>!v)} aria-label="Follow train on map" aria-pressed={follow} className="rounded border border-white/20 p-1 text-white"><LocateFixed size={16}/></button><button type="button" aria-label="Close railway map" onClick={()=>setExpanded(false)} className="rounded border border-white/20 p-1 text-white"><X size={16}/></button></div><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" follow={follow} compact={false} className="max-h-[56vh] w-full"/></>:<button type="button" aria-label="Expand railway map" className="block w-full" onClick={()=>{setFollow(false);setExpanded(true)}}><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" compact className="h-[clamp(72px,18vh,118px)] w-full"/></button>}
-   <div className="truncate px-1 py-0.5 text-center text-[10px] font-medium text-[#f8e7c9]" aria-label="Current railway location">{mapLabel}</div>
+   {expanded?<><div className="flex justify-between gap-2 px-1 pb-1"><button type="button" onClick={()=>setFollow(v=>!v)} aria-label="Follow train on map" aria-pressed={follow} className="rounded border border-white/20 p-1 text-white"><LocateFixed size={16}/></button><button type="button" aria-label="Close railway map" onClick={()=>setExpanded(false)} className="rounded border border-white/20 p-1 text-white"><X size={16}/></button></div><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver nextRailCode={t.intercityNextCode} follow={follow} compact={false} className="max-h-[56vh] w-full"/></>:<button type="button" aria-label="Expand railway map" className="block w-full" onClick={()=>{setFollow(true);setExpanded(true)}}><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver nextRailCode={t.intercityNextCode} compact className="h-[clamp(72px,18vh,118px)] w-full"/></button>}
+   <div className="truncate px-1 py-0.5 text-center text-xs font-semibold text-[#f8e7c9]" aria-label="Current railway location">{mapLabel}</div>
+   {Number.isFinite(t.intercityNextDisplayDistance)&&!t.intercityStation&&<div className="pb-0.5 text-center text-[10px] font-semibold tabular-nums text-white/85" aria-label="Distance to next station">{(t.intercityNextDisplayDistance/1000).toFixed(1)} km</div>}
   </div>
-  <div className={panel+' pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-semibold tabular-nums'} aria-label="Distance remaining">
+  <div className={panel+' pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-semibold tabular-nums'} aria-label="Distance remaining" title={t.intercityDistanceKind==='route-equivalent'?'Real-route equivalent distance; gameplay geometry is compressed':t.intercityDistanceKind==='game-distance'?'Virtual route distance':undefined}>
    {(remaining/1000).toFixed(1)} km left
   </div>
+  {t.privateRailStationPrompt&&<div className="rail-station-prompt absolute left-1/2 top-12 z-30 w-[min(58vw,232px)] -translate-x-1/2 rounded-xl p-2 text-white" data-testid="private-rail-station-prompt" role="group" aria-label={t.privateRailStationPrompt.name}>
+   <div className="truncate px-1 pb-2 text-center text-sm font-semibold">{t.privateRailStationPrompt.name}</div>
+   <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>commands.current?.privateRailChooseStation?.(t.privateRailStationPrompt.code,'stop')} className="rail-station-stop min-h-10 rounded-lg px-2 font-semibold">Stop</button><button type="button" onClick={()=>commands.current?.privateRailChooseStation?.(t.privateRailStationPrompt.code,'skip')} className="rail-station-skip min-h-10 rounded-lg px-2 font-semibold">Skip</button></div>
+  </div>}
   <button type="button" className="rail-horn-button absolute bottom-3 left-3 z-30" aria-label="Sound train horn" onClick={()=>commands.current?.privateRailHorn?.()}><TrainHornIcon/></button>
   <div className="absolute bottom-3 right-3 z-30 flex max-w-[64vw] flex-wrap justify-end gap-2">
    <button type="button" className={button} aria-label={cameraLabel} onClick={()=>commands.current?.intercityCamera()}><Camera size={20} aria-hidden="true"/></button>

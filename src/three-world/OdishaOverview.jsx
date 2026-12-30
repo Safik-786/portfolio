@@ -1,3 +1,4 @@
+import {railDisplayRemaining} from './intercity/railDistanceDisplay.js'
 import {BBS_NAND_RAIL_CENTERLINE,BBS_NAND_RAIL_STATIONS} from './regional/nandankananRailRoute.js'
 import {BBS_METRO_STATIONS,BBS_METRO_POINTS,BBS_BUS_STOPS,bbsBusRoute} from './regional/bbsCityTransitLayout.js'
 import {BBS_STATION_CONNECTOR_POINTS} from './intercity/bbsStationRoad.js'
@@ -23,6 +24,8 @@ const cityRoad=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>puriToOdisha
 const poly=points=>points.map(p=>p.x+','+p.z).join(' ')
 const railPoints=REGIONAL_RAIL_CENTERLINE.map(railToOdisha),railStations=REGIONAL_RAIL_PASSENGER_STATIONS.map(railToOdisha)
 const northRail=BBS_NAND_RAIL_CENTERLINE.map(railToOdisha),northStations=BBS_NAND_RAIL_STATIONS.slice(1).map(railToOdisha)
+const railMapStations=[...railStations,...northStations]
+const shortRailName=s=>s.code==='PURI'?'Puri':s.code==='BBS'?'Bhubaneswar':s.code==='NAND'?'Nandankanan':s.name
 const all=[...roadPoints,...cityRoad,...railPoints,...northRail,...REGIONAL_DESTINATIONS.flatMap(d=>[...d.points,...(d.returnPoints??[])])]
 const minX=Math.min(...all.map(p=>p.x))-600,maxX=Math.max(...all.map(p=>p.x))+600,minZ=Math.min(...all.map(p=>p.z))-1000,maxZ=Math.max(...all.map(p=>p.z))+600
 const cityBusRoutes=BBS_BUS_STOPS.filter(s=>s.id!=='bhubaneswar-station').map(s=>bbsBusRoute('bhubaneswar-station',s.id)).filter(Boolean)
@@ -70,13 +73,50 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   </g>
   <text visibility={compact?"hidden":"visible"} x={highwayAt(800).x+150} y={highwayAt(800).z} fill="#f8e7c9" fontSize="280" stroke="#314f46" strokeWidth="31" paintOrder="stroke">NH316 · {(cityGateway.exit/1000).toFixed(1)} km to Bhubaneswar</text>
 </>})
-export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false,follow=false, className='h-[49dvh] w-full'}){
+
+// Driver-focused chart: the railway dominates while other transport paths
+// are quiet context rather than competing labels and station markers.
+const DriverRailNetwork=memo(function DriverRailNetwork(){return <>
+ <rect x={minX-10000} y={minZ-10000} width={maxX-minX+20000} height={maxZ-minZ+20000} fill="#272e33"/>
+ <polyline points={poly(roadPoints)} fill="none" stroke="#687177" strokeWidth="42" strokeOpacity=".45" data-testid="odisha-nh316"/>
+ <polyline points={poly(BBS_METRO_POINTS)} fill="none" stroke="#687177" strokeWidth="24" strokeOpacity=".36"/>
+ <polyline points={poly(railPoints)} fill="none" stroke="#b7c9d2" strokeWidth="58" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>
+ <polyline points={poly(northRail)} fill="none" stroke="#b7c9d2" strokeWidth="58" strokeLinejoin="round" data-testid="nandankanan-rail-extension"/>
+ </>})
+function StationPin({station,next,scale,showLabel,side=1,player}){
+ const reference=!!station.referenceOnly,name=shortRailName(station),bbs=REGIONAL_RAIL_PASSENGER_STATIONS.at(-1).distance,distance=Number.isFinite(player?.distance)&&((player.distance<=bbs&&station.distance<=bbs)||(player.distance>=bbs&&station.distance>=bbs))?railDisplayRemaining(player.distance,station.distance):null
+ return <g transform={`translate(${station.x} ${station.z}) scale(${scale})`} data-testid={reference?'rail-reference-marker':'rail-passenger-marker'} data-station-code={station.code} data-next={next?'true':'false'} data-distance-display={distance??undefined}>
+  <title>{name+(reference?' · geographic reference only':station.fictional?' · virtual terminal':' · passenger station')+(next?' · next station':'')+(distance===null?'':` · ${(distance/1000).toFixed(1)} km ${Math.max(player.distance,station.distance)<=bbs?'route equivalent':'virtual distance'} away`)}</title>
+  {reference?<path d="M0 -7 7 0 0 7 -7 0Z" fill="#272e33" stroke="#9ba5ad" strokeWidth="1.5" strokeDasharray="2 1"/>:<>
+   {next&&<circle r="11" fill="none" stroke="#ffd076" strokeWidth="1.8"/>}
+   <rect x="-7.5" y="-8" width="15" height="16" rx="4" fill={next?'#ffd076':'#f2f5f7'} stroke="#222932" strokeWidth="1.25"/>
+   <path d="M-4 -4Q-4 -5 0 -5T4 -4V3Q4 5 0 5T-4 3ZM-3 -1H3M-3 3H3M-3 5 -5 7M3 5 5 7" stroke="#26323c" fill="none" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round"/>
+   </>}
+  {showLabel&&<text x={side*12} y="3.6" textAnchor={side>0?'start':'end'} stroke="#272e33" strokeWidth="3.5" paintOrder="stroke" strokeLinejoin="round" fontSize={reference?9:11} fontWeight={next?750:600} fill={next?'#ffd076':reference?'#aeb8be':'#f3f5f7'}>{name}{reference?' · ref':''}</text>}
+ </g>
+}
+function RailStationLayer({camera,compact,nextCode,player}){
+ const [left,top,width,height]=camera,scale=height/(compact?110:260),inside=s=>s.x>=left-scale*12&&s.x<=left+width+scale*12&&s.z>=top-scale*12&&s.z<=top+height+scale*12
+ // Always render actual passenger pins before the live train. Prioritise
+ // the next stop and visible neighbouring stops; suppress only overlapping
+ // labels (not markers), and distinguish non-boardable references.
+ const visible=railMapStations.filter(inside).sort((a,b)=>Number(b.code===nextCode)-Number(a.code===nextCode)||Number(a.referenceOnly)-Number(b.referenceOnly)||Math.abs(a.z-player.z)-Math.abs(b.z-player.z))
+ const labels=[]
+ return <g>{visible.map(s=>{const side=s.x>left+width*.63?-1:1,near=labels.some(p=>Math.abs(p.z-s.z)<scale*14&&p.side===side&&Math.abs(p.x-s.x)<scale*110),showLabel=!near||s.code===nextCode;if(showLabel)labels.push({...s,side});return <StationPin key={s.code} station={s} next={s.code===nextCode} scale={scale} showLabel={showLabel} side={side} player={player}/>})}</g>
+}
+
+export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false,follow=false,driver=false,nextRailCode=null,className='h-[49dvh] w-full'}){
  const player=city?puriToOdisha(position):mode==='rail'?railToOdisha(position):position
  const target=selected?.regionalId?REGIONAL_MAP_ENTRIES.find(d=>d.id===selected.regionalId)?.center:city&&selected?puriToOdisha(selected):null
  const [viewport,setViewport]=useState(null),drag=useRef(new Map()),svg=useRef(null)
- const initial=extent(fitBounds([player,...(target?[target]:[])]))
+ const next=driver?railMapStations.find(s=>s.code===nextRailCode):null
+ const defaultInitial=extent(fitBounds([player,...(target?[target]:[])]))
+ const initial=driver&&next?[minX,minZ,maxX-minX,maxZ-minZ]:defaultInitial
  const span=mode==='rail'?2400:3600
- const camera=compact||follow?[player.x-span/2,player.z-span/2,span,span].join(' '):(viewport??initial).join(' ')
+ const focusSpan=next?Math.max(span,Math.min(12000,Math.hypot(player.x-next.x,player.z-next.z)*1.45+700)):span
+ const focusX=next?(player.x+next.x)/2:player.x,focusZ=next?(player.z+next.z)/2:player.z
+ const cameraBounds=compact||follow?[focusX-focusSpan/2,focusZ-focusSpan/2,focusSpan,focusSpan]:(viewport??initial)
+ const camera=cameraBounds.join(' ')
  const zoom=(factor,px=.5,py=.5)=>setViewport(v=>{const a=v??initial,w=Math.max(450,Math.min(fullBounds[2]*1.5,a[2]*factor)),h=w*a[3]/a[2];return [a[0]+(a[2]-w)*px,a[1]+(a[3]-h)*py,w,h]})
  const pointerDown=e=>{if(compact||follow)return;e.currentTarget.setPointerCapture?.(e.pointerId);drag.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}
  const pointerMove=e=>{
@@ -88,11 +128,11 @@ export default function OdishaOverview({position,city=false,cityRoute,guide,sele
  }
  const pointerUp=e=>drag.current.delete(e.pointerId)
 
- return <svg ref={svg} viewBox={camera} style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&!follow&&zoom(.55)} onWheel={e=>{if(!compact&&!follow)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#314f46]'} aria-label={mode==='rail'?"Connected railway map":"Connected Puri to Bhubaneswar road map"} data-testid="odisha-connected-map">
-  <StaticOdishaNetwork compact={compact}/>
+ return <svg ref={svg} viewBox={camera} style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&!follow&&zoom(.55)} onWheel={e=>{if(!compact&&!follow)zoom(e.deltaY>0?1.18:.85)}} className={className+(driver?' bg-[#272e33]':' bg-[#314f46]')} aria-label={mode==='rail'?"Connected railway map":"Connected Puri to Bhubaneswar road map"} data-testid="odisha-connected-map">
+  {driver?<><DriverRailNetwork/><RailStationLayer camera={cameraBounds} compact={compact} nextCode={nextRailCode} player={player}/></>:<StaticOdishaNetwork compact={compact}/>}
   {cityRoute&&<polyline points={poly(cityRoute.points.map(puriToOdisha))} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-city-route"/>}
   {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-regional-route"/>)}
   {target&&<circle cx={target.x} cy={target.z} r="120" fill="#55c7ff" stroke="white" strokeWidth="25"/>}
-  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker"><g transform={(compact||follow)?(mode==='rail'?"scale(.92)":"scale(.42)"):undefined}><circle r="160" fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g></g>
+  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker">{driver&&next?<g transform={`scale(${cameraBounds[3]/(compact?110:260)})`} data-testid="live-train-map-icon"><circle r="9" fill="#168cca" stroke="#fff" strokeWidth="1.5"/><rect x="-4" y="-5.5" width="8" height="10.5" rx="2" fill="white"/><path d="M-2.5 -3H2.5M-2.5 1.5H2.5M-3 5 0 7 3 5" fill="none" stroke="#168cca" strokeWidth="1.2" strokeLinecap="round"/></g>:<g transform={(compact||follow)?(mode==='rail'?"scale(.92)":"scale(.42)"):undefined}><circle r="160"  fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g>}</g>
  </svg>
 }

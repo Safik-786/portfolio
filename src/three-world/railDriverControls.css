@@ -36,3 +36,11 @@
 .rail-power-slider { accent-color: #d9dee6; }
 .rail-driver-icon-button:focus-visible, .rail-driver-brake:focus-visible,
 .rail-horn-button:focus-visible, .rail-power-slider:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* Station decisions are dark neutral glass, with only two explicit actions.
+   Contrast and large tap targets remain usable above the moving windshield. */
+.rail-station-prompt { background: rgba(24,27,33,.91); border: 1px solid #d9dee640; box-shadow: 0 4px 18px #0007; backdrop-filter: blur(12px); }
+.rail-station-stop { color: #fff; background: #a53e43; border: 1px solid #ffb1b477; }
+.rail-station-skip { color: #fff; background: #474d57; border: 1px solid #d9dee666; }
+.rail-station-stop:active,.rail-station-skip:active { filter: brightness(1.25); }
+.rail-station-stop:focus-visible,.rail-station-skip:focus-visible { outline: 2px solid white; outline-offset: 2px; }
