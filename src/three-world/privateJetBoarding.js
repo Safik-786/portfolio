@@ -68,5 +68,5 @@ export function attachPrivateJetBoarding(jet){
  let deployedLast=null
  function update(occupied=false,parked=canExitJet(jet.flight)){const deployed=parked&&!occupied;if(deployed!==deployedLast){stairs.visible=deployed;door.rotation.y=deployed?1.42:0;deployedLast=deployed;jet.rig.updateMatrixWorld(true)}}
  update()
- return jet.boarding={root,door,stairs,update}
+ return jet.boarding={root,door,stairs,update,entry:PILOT_ENTRY,stairSurface:pilotStairSurface,stairGuard:pilotStairGuard,bottom:pilotStairBottom,threshold:pilotThreshold}
 }
