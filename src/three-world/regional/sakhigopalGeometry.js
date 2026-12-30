@@ -1,3 +1,4 @@
+import {createSakhigopalCourtyard} from './sakhigopalCourtyard.js'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createVegetation} from '../vegetation.js'
@@ -28,10 +29,9 @@ export function makeSakhigopalScene(parent){
  // fictional amenities fitted outside the mapped religious precinct.
  plane(root,mats.road,(P.minX+P.maxX)/2-C.x,(P.minZ+P.maxZ)/2-C.z,P.maxX-P.minX,P.maxZ-P.minZ,.056,'Visitor parking forecourt')
  for(let z=P.minZ+2;z<P.maxZ-1;z+=3.1){box(root,mats.paint,P.maxX-C.x-3.4,.065,z-C.z,5.5,.015,.095,'Marked visitor parking bay')}
- plane(root,mats.tile,0,0,59,58,.08,'Stone public courtyard')
- plane(root,mats.tile,37.5,0,18,12,.08,'East gate public approach walkway')
- for(let x=-28;x<=28;x+=2)box(root,mats.trim,x,.086,0,.018,.012,56,'Courtyard stone joint')
- for(let z=-28;z<=28;z+=2)box(root,mats.trim,0,.086,z,56,.012,.018,'Courtyard stone joint')
+ root.add(createSakhigopalCourtyard())
+ plane(root,mats.tile,38,0,17,12,.08,'East gate public approach walkway')
+ // Sealed stone joints are in the metric surface rather than overlapping raised strips.
  // Masonry wall and the east-facing Simhadvara opening.
  for(const z of [-29,29]){box(group,mats.wall,0,1.45,z,60,2.9,1.06,'Masonry compound wall');box(group,mats.trim,0,2.95,z,60,.19,1.24,'Wall dressed-stone cap')}
  box(group,mats.wall,-30,1.45,0,1.06,2.9,58,'West masonry boundary');box(group,mats.trim,-30,2.95,0,1.24,.19,58)
@@ -98,5 +98,5 @@ export function makeSakhigopalScene(parent){
  const groups=new Map(),inv=new THREE.Matrix4().copy(group.matrixWorld).invert()
  group.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||![cube,cyl,sphere].includes(o.geometry))return;const key=o.geometry.id+':'+o.material.id;const a=groups.get(key)||[];a.push(o);groups.set(key,a)})
  for(const a of groups.values()){if(a.length<3)continue;const inst=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);inst.name='Batched '+a[0].name;a.forEach((o,i)=>{inst.setMatrixAt(i,inv.clone().multiply(o.matrixWorld));o.removeFromParent()});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();group.add(inst)}
- return {root,group,origin:C,setOrigin(origin){root.position.set(C.x-origin.x,0,C.z-origin.z)},release(){vegetation.release();root.removeFromParent();const ge=new Set(),ma=new Set();root.traverse(o=>{if(o.geometry)ge.add(o.geometry);if(o.material)ma.add(o.material)});ge.forEach(o=>o.dispose());ma.forEach(o=>o.dispose())}}
+ return {root,group,origin:C,setOrigin(origin){root.position.set(C.x-origin.x,0,C.z-origin.z)},release(){vegetation.release();root.removeFromParent();const ge=new Set(),ma=new Set(),tx=new Set();root.traverse(o=>{if(o.geometry)ge.add(o.geometry);if(o.material){ma.add(o.material);for(const v of Object.values(o.material))if(v?.isTexture)tx.add(v)}});ge.forEach(o=>o.dispose());ma.forEach(o=>o.dispose());tx.forEach(o=>o.dispose())}}
 }
