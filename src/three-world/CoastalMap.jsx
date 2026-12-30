@@ -1,13 +1,16 @@
 import ConnectedCityRoads,{connectedRoutePath,regionalMapPoint} from './ConnectedCityRoads.jsx'
 import {planOpenRoadGuide,openRoadTarget} from './regional/openRoadNavigation.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
-import {useState,useMemo,useRef} from 'react'
+import {useState,useMemo,useRef,useEffect} from 'react'
 import {planDrivingRoute,routeSvgPath,followDrivingRoute} from './cityDirections.js'
 import {LOCAL_MAP_WIDTH,LOCAL_MAP_HEIGHT,mapTranslation,mapTargetOffset} from './mapTracking.js'
 import {highwayMapSegment,HIGHWAY_LENGTH} from './regional/regionalRoute.js'
 import {odishaToPuri} from './odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import CityMap from './CityMap.jsx'
+import DrivingMinimap from './DrivingMinimap.jsx'
+import {puriToOdisha} from './odishaMapCoordinates.js'
+import {prewarmDrivingMap,followDrivingMapGuide} from './drivingMapData.js'
 import {districtReserved} from './districtLayout.js'
 import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
@@ -18,8 +21,8 @@ const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join
 const highwayOutline=highwayMapSegment(0,HIGHWAY_LENGTH).map(odishaToPuri).map(p=>p.x+','+p.z).join(' ')
 const railOutline=METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(p=>p.x+','+p.z).join(' ')
 const blocks=Array.from({length:5},(_,row)=>Array.from({length:12},(_,col)=>({x:-590+col*104,z:-610+row*121}))).flat().filter(({x,z})=>!districtReserved(x+30,z+23,38))
-export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null}){
- const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null)
+export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null,drivingMode=undefined}){
+ const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null),regionalCache=useRef(null)
  const destination=selectedDestination===undefined?localDestination:selectedDestination,setDestination=onDestination??setLocalDestination
  const p=regionalPosition?odishaToPuri(regionalPosition):location,x=p.x??0,z=p.z??30,heading=p.heading??0
  const routeX=regionalPosition?PURI_HIGHWAY_GATE.x:Math.round(x/8)*8,routeZ=regionalPosition?PURI_HIGHWAY_GATE.z:Math.round(z/8)*8
@@ -30,10 +33,32 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
   if(cached?.destination.id===destination.id){const remaining=followDrivingRoute(origin,cached);if(remaining)return remaining}
   const next=planDrivingRoute(origin,destination);routeCache.current=next;return next
  },[destination,routeX,routeZ,!!regionalPosition])
- const regionalGuide=useMemo(()=>destination?.regionalId?planOpenRoadGuide(rx==null?openRoadTarget('puri-gateway'):{x:rx,z:rz},destination.regionalId):rx!=null&&destination?planOpenRoadGuide({x:rx,z:rz},'puri-gateway'):null,[destination,rx,rz])
+ const regionalGuide=useMemo(()=>{
+  const target=destination?.regionalId??(rx!=null&&destination?'puri-gateway':null)
+  if(!target){regionalCache.current=null;return null}
+  const origin=rx==null?openRoadTarget('puri-gateway'):{x:rx,z:rz}
+  if(regionalCache.current?.target===target){
+   const follow=followDrivingMapGuide(origin,regionalCache.current.guide)
+   if(follow)return follow
+  }
+  const guide=planOpenRoadGuide(origin,target);regionalCache.current={target,guide};return guide
+ },[destination,rx,rz])
+ // Warm the shared spatial road index during idle time, before the player
+ // enters a car; never fetch tiles or rebuild the global network per frame.
+ useEffect(()=>{if(typeof window==='undefined')return;const work=()=>prewarmDrivingMap();if(window.requestIdleCallback){const id=window.requestIdleCallback(work,{timeout:2500});return ()=>window.cancelIdleCallback?.(id)}const id=window.setTimeout(work,350);return ()=>window.clearTimeout(id)},[])
+ const drivingPaths=useMemo(()=>{const local=route?.points?.length?[route.points.map(puriToOdisha)]:[],regional=regionalGuide?.segments?.map(s=>s.points)??[];return regionalPosition?[...regional,...local]:[...local,...regional]},[route,regionalGuide,!!regionalPosition])
  const width=LOCAL_MAP_WIDTH,height=LOCAL_MAP_HEIGHT,viewBox=`0 0 ${width} ${height}`,indicator=mapTargetOffset(x,z,(destination?.regionalId?regionalMapPoint(destination.regionalId):destination)??(!compact?PURI_HIGHWAY_GATE:null))
  const bounds=[-50000,-50000,50000,50000]
  const followStyle={transform:mapTranslation(x,z),transition:reducedMotion?'none':'transform 110ms linear'}
+ // Driving uses a bounded, heading-up road view from the actual car pose.
+ // Walking/rail/air retain their original maps and destination chooser.
+ const driving=travelMode==='road'&&(drivingMode??(location?.driving&&!location?.regionalFoot))
+ if(driving){
+  const worldPosition=regionalPosition??puriToOdisha({x,z,heading})
+  const destinationPoint=destination?.regionalId?regionalMapPoint(destination.regionalId):destination
+  return <><DrivingMinimap position={worldPosition} paths={drivingPaths} destination={destination} target={destinationPoint?puriToOdisha(destinationPoint):null} remaining={destination&&(route||regionalGuide)?(route?.length??0)+(regionalGuide?.length??0):null} place={currentPlace} mobile={mobile} reducedMotion={reducedMotion} onExpand={()=>setExpanded(true)}/><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} onDestination={setDestination}/></>
+ }
+
 
  return <><div className={`pointer-events-auto absolute left-[max(.65rem,env(safe-area-inset-left))] z-20 overflow-hidden rounded-xl border border-white/25 bg-[#122a24]/90 shadow-xl backdrop-blur-sm ${compact?"top-[max(.65rem,env(safe-area-inset-top))] w-[clamp(88px,17vw,132px)] sm:w-[132px]":mobile?"top-[max(.55rem,env(safe-area-inset-top))] w-[clamp(100px,17vw,148px)]":"top-[max(.65rem,env(safe-area-inset-top))] w-[clamp(126px,19vw,195px)]"}`} data-testid="persistent-city-minimap" aria-label="Saffix Tower city minimap">
   {!compact&&<div className="flex items-center justify-center gap-1 border-b border-white/15 px-1 py-1 text-[10px] font-semibold leading-none text-[#f8e7c9]"><Navigation size={10}/> Saffix Tower</div>}
