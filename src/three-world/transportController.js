@@ -4,6 +4,7 @@ import {templeFrontApproach} from './templeSiteLayout.js'
 import {sampleRideTargets,createRideTargetCache} from './rideTargetCache.js'
 import {createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
+import {INTERCITY_DOORS,INTERCITY_PLATFORM_EDGE} from './intercity/intercityTrainLayout.js'
 import {intercityYardWalkable,intercityYardHeight,intercityWaitingSeats} from './intercity/intercityStationLayout.js'
 import {roofBridgeHeight,roofBridgeBarrier,roofBridgeEntry} from './metroRoofBridge.js'
 import {createPassengerJourney} from './metroPassengerJourney.js'
@@ -70,14 +71,14 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const railLocal=()=>railwayYardLocal(player.x,player.z)
  const atRailway=()=>zone==='street'&&s().id==='railway'
  const nearRailTicket=()=>{if(!atRailway())return false;const p=railLocal();return Math.abs(Math.abs(p.x)-15)<3.2&&Math.abs(p.z+26.3)<2.8}
- const intercityDoor=(type)=>{const trackZ=type==='blue'?-45:-57;return {x:-8.2,z:trackZ+1.9}}
+ const intercityDoor=(type)=>{const trackZ=type==='blue'?-45:-57;return {x:INTERCITY_DOORS[0],z:trackZ+INTERCITY_PLATFORM_EDGE}}
  const nearRailTrain=()=>{if(!atRailway()||!intercityTicket)return false;const p=railLocal(),door=intercityDoor(intercityTicket.type);return Math.hypot(p.x-door.x,p.z-door.z)<2.2}
  function goIntercityTickets(){if(!atRailway())return;const p=railLocal();route(railWorld(p.x<0?-15:15,-25.9),'Railway ticket counter')}
  function buyIntercityTicket(type){if(!atRailway())return;if(!nearRailTicket()){goIntercityTickets();return}if(type!=='blue'&&type!=='vande')return;intercityTicket={type,destination:'BBS'};intercityBoardPending=false;tell('Ticket ready. Follow the platform signs.');publish()}
  function goIntercityPlatform(){if(!atRailway()||!intercityTicket)return;const door=intercityDoor(intercityTicket.type);route(railWorld(door.x,door.z+.6),'Railway boarding platform '+(intercityTicket.type==='blue'?1:2));publish()}
  function intercityBoard(){if(!nearRailTrain()){goIntercityPlatform();return}intercityBoardPending=true;const d=intercityDoor(intercityTicket.type);route(railWorld(d.x,d.z-.65),'Walk through the open railway door')}
  function recognizeIntercityDoor(){if(!atRailway()||!intercityTicket||!intercityBoardPending)return false;const p=railLocal(),d=intercityDoor(intercityTicket.type);if(Math.abs(p.x-d.x)>.68||p.z>d.z-.35)return false
-  const ticket=intercityTicket;intercityTicket=null;intercityBoardPending=false;stop();zone=null;resetFareGate();publish();return onIntercityBoard(ticket.type,{x:-.85,z:-8.2})}
+  const ticket=intercityTicket;intercityTicket=null;intercityBoardPending=false;stop();zone=null;resetFareGate();publish();return onIntercityBoard(ticket.type,{x:-.85,z:INTERCITY_DOORS[0]})}
 
  const gate=()=>metro.stations[station].gate??stationPoint(s(),FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH)
  const passengerTrack=()=>DUAL_TRACKS[passengerIndex]

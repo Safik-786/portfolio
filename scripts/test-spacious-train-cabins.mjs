@@ -4,7 +4,7 @@ import {makeTrain,METRO_TRAIN_FLOOR,metroCoachY,METRO_TRAIN_HALF_WIDTH,METRO_PLA
 import {METRO_COACH_HALF,METRO_RUN_PACE} from '../src/three-world/metroCabinDimensions.js'
 import {PASSENGER_CAR_OFFSETS,PASSENGER_AISLE_HALF,passengerContains,movePassenger} from '../src/three-world/metroPassengerSpace.js'
 import {makeIntercityTrain} from '../src/three-world/intercity/intercityTrainGeometry.js'
-import {INTERCITY_BODY_HALF,INTERCITY_CAR_OFFSETS,INTERCITY_FLOOR,trainWalkable} from '../src/three-world/intercity/intercityTrainLayout.js'
+import {INTERCITY_BODY_HALF,INTERCITY_CAR_OFFSETS,INTERCITY_FLOOR,trainMinZ,trainMaxZ,trainAisleCenter,trainWalkable} from '../src/three-world/intercity/intercityTrainLayout.js'
 import {createIntercityJourney} from '../src/three-world/intercity/intercityJourney.js'
 import {createCabinSceneryCulling} from '../src/three-world/cabinSceneryCulling.js'
 const scene=new THREE.Group(),metro=makeTrain(scene,d=>({x:0,y:0,z:d,heading:0,pitch:0}))
@@ -23,9 +23,9 @@ for(const x of [-.65,0,.65]){let p={x,z:-26};for(let i=0;i<350;i++)p=movePasseng
 for(const type of ['blue','vande']){
  const t=makeIntercityTrain(type);scene.add(t.root);t.root.updateMatrixWorld(true)
  assert(INTERCITY_BODY_HALF>1.65)
- for(const c of t.cars.slice(0,type==='blue'?4:5))for(const z of [-6,0,6])for(const x of [-.50,0,.50])headroom(c,x,INTERCITY_FLOOR,c.position.z+z,2.68)
- const j=createIntercityJourney(type);j.state.local={x:.55,z:-48};j.state.doors=0
- const end=type==='blue'?25:45;for(let i=0;i<750&&j.state.local.z<end;i++)j.move(0,4.8*.035)
+ for(const c of t.cars.slice(0,type==='blue'?4:5))for(const z of [-6,0,6])for(const dx of [-.24,0,.24])headroom(c,trainAisleCenter(type,c.position.z+z)+dx,INTERCITY_FLOOR,c.position.z+z,2.68)
+ const j=createIntercityJourney(type);j.state.local={x:trainAisleCenter(type,trainMinZ+.5),z:trainMinZ+.5};j.state.doors=0
+ const end=trainMaxZ(type)-1;for(let i=0;i<750&&j.state.local.z<end;i++)j.move(0,4.8*.035)
  assert(j.state.local.z>=end&&trainWalkable(type,j.state.local.x,j.state.local.z),'run through open railway aisle across every coach')
  t.release()
 }

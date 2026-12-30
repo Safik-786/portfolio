@@ -1,9 +1,11 @@
 // Fictional Grand Central station: the entrance is preserved at the
 // existing city landmark. A four-platform rail yard fills the rear lot.
 // Local x runs along the tracks; local +z faces the public concourse.
+import {INTERCITY_PLATFORM_EDGE} from './intercityTrainLayout.js'
 export const INTERCITY_PLATFORM_HEIGHT=.92
+export const INTERCITY_CONCOURSE_PLATFORM_EDGE=-39+(12-2*INTERCITY_PLATFORM_EDGE)/2
 export const INTERCITY_YARD={halfLength:60,front:-32,back:-82,center:-57}
-export const INTERCITY_PLATFORMS=Array.from({length:4},(_,i)=>Object.freeze({number:i+1,z:-39-12*i,width:8.4,halfLength:56,height:INTERCITY_PLATFORM_HEIGHT}))
+export const INTERCITY_PLATFORMS=Array.from({length:4},(_,i)=>Object.freeze({number:i+1,z:-39-12*i,width:12-2*INTERCITY_PLATFORM_EDGE,halfLength:56,height:INTERCITY_PLATFORM_HEIGHT}))
 export const INTERCITY_TRACKS=Array.from({length:3},(_,i)=>Object.freeze({number:i+1,z:-45-12*i,gauge:1.676,direction:i===0?'Bhubaneswar':i===2?'Puri':'Express / passing'}))
 export const INTERCITY_BRIDGE={x:46,halfWidth:1.45,front:-34.8,back:-79.2,height:6.25,stairStart:31.5,stairEnd:44.55}
 export const INTERCITY_TICKET_MACHINES=[[-15,-28],[15,-28]]
@@ -21,7 +23,7 @@ export function intercityBridgeHeight(x,z){
 }
 export function intercityYardHeight(x,z){
  const bridge=intercityBridgeHeight(x,z);if(bridge!==null)return bridge
- const p=platformAt(x,z);if(p)return p.height;if(z<=-32&&z>=-34.8&&Math.abs(x)<=54.5)return .24+.68*(-32-z)/2.8;if(z>-32&&z<=-5&&Math.abs(x)<=28)return .24;return null
+ const p=platformAt(x,z);if(p)return p.height;if(z<=-32&&z>=INTERCITY_CONCOURSE_PLATFORM_EDGE&&Math.abs(x)<=54.5)return .24+.68*(-32-z)/(-32-INTERCITY_CONCOURSE_PLATFORM_EDGE);if(z>-32&&z<=-5&&Math.abs(x)<=28)return .24;return null
 }
 export function intercityYardWalkable(x,z,r=.25){
  const b=INTERCITY_BRIDGE
@@ -32,7 +34,7 @@ export function intercityYardWalkable(x,z,r=.25){
  if(intercityBridgeHeight(x,z)!==null&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<=1.32-r))return true
  const p=platformAt(x,z,r)
  if(p){for(let xx=-48;xx<=26;xx+=12){if(Math.hypot(x-xx,z-p.z)<(xx%24===0?.57:.25)+r)return false;if(Math.abs(x-(xx+3))<1.35+r&&Math.abs(z-(p.z+.38))<.39+r)return false}return true}
- return z>=-34.8-r&&z<=-32+r&&Math.abs(x)<=56-r||z>-32-r&&z<=-5-r&&Math.abs(x)<=28-r
+ return z>=INTERCITY_CONCOURSE_PLATFORM_EDGE-r&&z<=-32+r&&Math.abs(x)<=56-r||z>-32-r&&z<=-5-r&&Math.abs(x)<=28-r
 }
 export function intercityPlatformDoor(track,side=1){
  const line=INTERCITY_TRACKS[track-1];if(!line)return null

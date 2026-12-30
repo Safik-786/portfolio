@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
 import {INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,intercityYardWalkable,intercityYardHeight} from '../src/three-world/intercity/intercityStationLayout.js'
 import {makeIntercityTrain} from '../src/three-world/intercity/intercityTrainGeometry.js'
-import {trainWalkable,trainFurniture,TRAIN_TYPES} from '../src/three-world/intercity/intercityTrainLayout.js'
+import {trainWalkable,trainFurniture,trainAisleCenter,trainMinZ,trainMaxZ,TRAIN_TYPES} from '../src/three-world/intercity/intercityTrainLayout.js'
 const yard=makeIntercityRailYard(),root=yard.root;root.updateMatrixWorld(true)
 assert.equal(yard.platforms.length,4);assert.equal(yard.tracks.length,3)
 for(let i=0;i<4;i++){
@@ -25,7 +25,7 @@ for(const t of INTERCITY_TRACKS){
 for(const type of ['blue','vande']){
  const train=makeIntercityTrain(type);train.root.updateMatrixWorld(true)
  assert.equal(train.cars.length,5);assert.equal(train.doors.length,type==='blue'?32:40)
- for(let z=-48.5;z<(type==='blue'?29:48.5);z+=.2)assert(trainWalkable(type,0,z),'continuous carriage aisle')
+ for(let z=trainMinZ+.4;z<trainMaxZ(type)-.4;z+=.2)assert(trainWalkable(type,trainAisleCenter(type,z),z),'continuous carriage aisle')
  const furniture=trainFurniture(type)
  assert(furniture.filter(v=>v.kind==='seat').length>=40)
  for(const f of furniture)assert(trainWalkable(type,f.approach.x,f.approach.z),'real seat/berth approach')

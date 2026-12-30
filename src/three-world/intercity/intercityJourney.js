@@ -1,5 +1,5 @@
 import {REGIONAL_RAIL_LENGTH,regionalRailwayTrip,regionalRailwayAt} from '../regional/regionalRailwayRoute.js'
-import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR,recoverTrainPosition} from './intercityTrainLayout.js'
+import {TRAIN_TYPES,INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,trainCarAt,trainWalkable,trainFurniture,trainDoorAt,INTERCITY_FLOOR,recoverTrainPosition} from './intercityTrainLayout.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function extendedRailPose(distance,track,direction=1){
  const d=clamp(distance,0,REGIONAL_RAIL_LENGTH),p=regionalRailwayAt(d,track,direction)
@@ -21,8 +21,8 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  // uses the shortened shared virtual map. Physical traction audio uses speed/scale.
  const scale=type==='vande'?10:9,peak=spec.speed*scale,accel=type==='vande'?90:65,brake=type==='vande'?105:70
  let stopIndex=0,elapsed=0
- const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',walkHeading:0,local:{x:-.85,z:-8.2},furniture:null,finished:false,departureRequested:false}
- const seats=trainFurniture(type)
+ const state={type,trip,distance:trip.from.distance,speed:0,physicalSpeed:0,doors:1,phase:'boarding',station:trip.from,stationStops:0,arrivalSerial:0,dwell:10,role:'passenger',walkHeading:0,local:{x:-.85,z:INTERCITY_DOORS[0]},furniture:null,finished:false,departureRequested:false}
+ const seats=trainFurniture(type),byCar=INTERCITY_CAR_OFFSETS.map((_,i)=>seats.filter(s=>s.car===i)),nearCar=()=>byCar[trainCarAt(state.local.z)]
  function start(){if(state.phase==='boarding'){state.departureRequested=true;state.dwell=Math.min(state.dwell,1.2);return true}return false}
  function update(dt){
   dt=clamp(dt,0,.15);elapsed+=dt
@@ -60,16 +60,22 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
     // taper instead of freezing until the player discovers the exact axis.
     const next=recoverTrainPosition(type,{x:p.x,z},opts)
     if(Math.abs(next.z-z)<.001&&Math.abs(next.x-p.x)<=Math.abs(dz/n)*2+.035&&trainWalkable(type,next.x,next.z,.24,opts)){p.x=next.x;p.z=next.z}
+    else if(Math.abs(next.z-z)<.001){const toward=p.x+Math.sign(next.x-p.x)*Math.min(Math.abs(next.x-p.x),Math.abs(dz/n)*1.6);if(trainWalkable(type,toward,p.z,.24,opts))p.x=toward}
    }
   }
   if(Math.hypot(state.local.x-before.x,state.local.z-before.z)>1e-5)state.walkHeading=Math.atan2(state.local.x-before.x,state.local.z-before.z)
   return true
  }
- function nearFurniture(){return state.furniture??seats.find(s=>Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)<.65)??null}
- function choose(kind='seat'){
-  if(state.furniture){state.local={...state.furniture.approach};state.furniture=null;return true}
-  const p=seats.filter(s=>s.kind===kind).sort((a,b)=>Math.hypot(a.approach.x-state.local.x,a.approach.z-state.local.z)-Math.hypot(b.approach.x-state.local.x,b.approach.z-state.local.z))[0]
-  if(!p||Math.hypot(p.approach.x-state.local.x,p.approach.z-state.local.z)>=.65)return false
+ function distanceTo(s){return Math.hypot(s.approach.x-state.local.x,s.approach.z-state.local.z)}
+ function nearFurniture(){return state.furniture??nearCar().reduce((best,s)=>distanceTo(s)<.82&&(!best||distanceTo(s)<distanceTo(best))?s:best,null)}
+ function nearbyFurniture(){
+  const f=nearFurniture();if(!f)return []
+  return byCar[f.car].filter(s=>s.bay===f.bay)
+ }
+ function choose(kind='seat',id=null){
+  if(state.furniture){if(id)return false;state.local={...state.furniture.approach};state.furniture=null;return true}
+  const p=id?nearbyFurniture().find(s=>s.id===id&&s.kind===kind):nearCar().reduce((best,s)=>s.kind===kind&&(!best||distanceTo(s)<distanceTo(best))?s:best,null)
+  if(!p||(!id&&distanceTo(p)>=.82))return false
   state.furniture=p;state.local={x:p.x,z:p.z};return true
  }
  function localWorld(x,z){
@@ -87,5 +93,5 @@ export function createIntercityJourney(type,origin='PURI',destination='BBS'){
  function position(){const p=localWorld(state.local.x,state.local.z);return {x:p.x,z:p.z,y:INTERCITY_FLOOR+(state.furniture?.level??0),heading:p.heading+(state.furniture?.heading??state.walkHeading),controlHeading:p.heading}
  }
  const canExit=()=>state.station!==null&&state.speed===0&&state.doors>=.999&&!state.furniture&&trainDoorAt(state.local.z,.24)&&state.local.x<-1.30
- return {state,update,start,move,nearFurniture,choose,position,localWorld,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
+ return {state,update,start,move,nearFurniture,nearbyFurniture,choose,position,localWorld,canExit,get elapsed(){return elapsed},get destination(){return trip.to.name},get next(){return trip.stops[Math.min(stopIndex+1,trip.stops.length-1)]}}
 }

@@ -5,7 +5,7 @@ import {createIntercityJourney,extendedRailPose} from './intercityJourney.js'
 import {createRegionalRailStreamer} from './regionalRailGeometry.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
-import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,trainCarAt,recoverTrainPosition,trainAisleHalf,trainWalkable} from './intercityTrainLayout.js'
+import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,INTERCITY_PLATFORM_EDGE,trainAisleCenter,trainCarAt,recoverTrainPosition,trainWalkable} from './intercityTrainLayout.js'
 import {intercityYardHeight,intercityYardWalkable,INTERCITY_PLATFORM_HEIGHT} from './intercityStationLayout.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -23,10 +23,12 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  function terminalPose(code){const distance=code==='PURI'?0:REGIONAL_RAIL_LENGTH,p=extendedRailPose(distance,1),rotation=p.heading-Math.PI/2;return {p,rotation,x:p.x+p.nx*57,z:p.z+p.nz*57}}
  function yardPose(code,yard){const p=terminalPose(code);yard.root.position.set(p.x-origin.x,0,p.z-origin.z);yard.root.rotation.y=p.rotation;yard.root.visible=Math.abs(journey.state.distance-p.p.distance)<(interiorMode&&!foot?340:720)}
  const poseAt=(track,direction,d)=>extendedRailPose(d,track,direction)
+ const axis=new THREE.Vector3(0,1,0),relative=new THREE.Vector3(),q=new THREE.Quaternion(),inv=new THREE.Quaternion(),carQ=new THREE.Quaternion()
  function positionTrain(model,track,direction,distance){
-  const p=poseAt(track,direction,distance),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading),inv=q.clone().invert()
+  const p=poseAt(track,direction,distance);q.setFromAxisAngle(axis,p.heading);inv.copy(q).invert()
   model.root.position.set(p.x-origin.x,0,p.z-origin.z);model.root.quaternion.copy(q)
-  for(let i=0;i<model.cars.length;i++){const car=model.cars[i],s=poseAt(track,direction,distance+direction*INTERCITY_CAR_OFFSETS[i]);car.position.copy(new THREE.Vector3(s.x-p.x,0,s.z-p.z).applyQuaternion(inv));car.quaternion.copy(inv.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),s.heading)))}
+  for(let i=0;i<model.cars.length;i++){const car=model.cars[i],s=poseAt(track,direction,distance+direction*INTERCITY_CAR_OFFSETS[i]);car.position.copy(relative.set(s.x-p.x,0,s.z-p.z).applyQuaternion(inv));car.quaternion.copy(inv).multiply(carQ.setFromAxisAngle(axis,s.heading))}
+  model.updateGangways()
  }
  function render(){
   origin=streamer.update(journey.state.distance,journey.state.trip.direction)
@@ -58,10 +60,10 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   if(journey.state.furniture)journey.choose()
   const p=journey.state.local,car=trainCarAt(p.z),center=INTERCITY_CAR_OFFSETS[car],door=INTERCITY_DOORS.reduce((a,b)=>Math.abs(a+center-p.z)<Math.abs(b+center-p.z)?a:b)+center
   const ds=2.5*dt
-  if(Math.abs(p.x)>.15&&Math.abs(p.z-door)>.15)journey.move(-Math.sign(p.x)*Math.min(Math.abs(p.x),ds),0)
+  const aisle=trainAisleCenter(type,p.z);if(Math.abs(p.x-aisle)>.15&&Math.abs(p.z-door)>.15)journey.move(Math.sign(aisle-p.x)*Math.min(Math.abs(p.x-aisle),ds),0)
   else if(Math.abs(p.z-door)>.1)journey.move(0,Math.sign(door-p.z)*Math.min(Math.abs(door-p.z),ds))
-  else journey.move(-Math.min(ds,Math.max(0,p.x+1.61)),0)
-  if(journey.canExit()&&p.x<-1.49)leaveTrain()
+  else journey.move(-Math.min(ds,Math.max(0,p.x+1.87)),0)
+  if(journey.canExit()&&p.x<-1.70)leaveTrain()
  }
  function update(dt,{forward=0,side=0,orbit=0,running=false,inside=false}={}){
   if(released)return null
@@ -78,7 +80,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   }
   render();return getPosition()
  }
- function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+47.4)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
+ function nearReturn(){if(!foot||foot.code!=='BBS')return false;return Math.abs(foot.z+45+INTERCITY_PLATFORM_EDGE+.35)<1.3&&INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).some(c=>INTERCITY_DOORS.some(d=>Math.abs(foot.x+(c+d))<1.5))}
  function boardReturn(){if(!nearReturn())return false;train.release();train=returnTrain;returnTrain=null;const door=INTERCITY_CAR_OFFSETS.slice(0,type==='blue'?4:5).flatMap(c=>INTERCITY_DOORS.map(d=>c+d)).reduce((a,b)=>Math.abs(a+foot.x)<Math.abs(b+foot.x)?a:b);journey=createIntercityJourney(type,'BBS','PURI');journey.state.local={x:-.85,z:door};foot=null;exitRequested=false;render();return true}
  function passengerCamera(orbit,pitch){
   if(foot)return null
@@ -90,14 +92,14 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
    const x=l.x+Math.sin(orbit)*n,z=l.z+Math.cos(orbit)*n
    if(!trainWalkable(type,x,z,.085))break;d=n
   }
-  const x=s.furniture?Math.sign(l.x)*.18:l.x+Math.sin(orbit)*d,z=l.z+Math.cos(orbit)*d
+  const x=s.furniture?trainAisleCenter(type,l.z):l.x+Math.sin(orbit)*d,z=l.z+Math.cos(orbit)*d
   const q=journey.localWorld(x,z),p=journey.localWorld(l.x,l.z)
   const pos=new THREE.Vector3(q.x-origin.x,clamp(2.43+pitch*.60,1.65,3.35),q.z-origin.z)
   const target=new THREE.Vector3(p.x-origin.x,sleep?INTERCITY_FLOOR+(s.furniture?.level??0)+.12:s.furniture?1.83:2.05,p.z-origin.z)
   if(d<.20&&!s.furniture){const h=p.heading+orbit;target.copy(pos).add(new THREE.Vector3(Math.sin(h)*3,-pitch,Math.cos(h)*3))}
   return {position:pos,target,hideAvatar:d<.55&&!s.furniture}
  }
- function status(){const s=journey.state,f=journey.nearFurniture();return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:s.finished&&!foot,intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityMap:{...extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction)}}}
+ function status(){const s=journey.state,f=journey.nearFurniture();return {intercity:true,intercityType:type,intercityFoot:!!foot,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,intercitySitting:s.furniture?.kind==='seat'||s.furniture?.kind==='recline',intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCoach:f?f.car+1:null,intercitySeatNumber:s.furniture?.number??null,intercityFurnitureOptions:foot?[]:journey.nearbyFurniture().map(o=>({id:o.id,kind:o.kind,number:o.number,label:o.label})),intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:s.finished&&!foot,intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityMap:{...extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction)}}}
  render()
- return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:()=>journey.choose('seat'),sleep:()=>journey.choose(type==='blue'?'sleep':'recline'),requestExit(){if(!journey.state.finished||foot)return false;exitRequested=true;return true},boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:(id)=>journey.choose('seat',id),sleep:(id)=>journey.choose(type==='blue'?'sleep':'recline',id),requestExit(){if(!journey.state.finished||foot)return false;exitRequested=true;return true},boardReturn,release(){if(released)return;released=true;train.release();opposing.release();returnTrain?.release();arrivalYard.release();puriYard.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

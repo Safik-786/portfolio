@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {createTransportController} from '../src/three-world/transportController.js'
+import {INTERCITY_DOORS,INTERCITY_PLATFORM_EDGE} from '../src/three-world/intercity/intercityTrainLayout.js'
 import {createRegionalRailRide} from '../src/three-world/intercity/regionalRailRide.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
@@ -24,7 +25,7 @@ function walkTo(x,z){
  }
  assert.fail('Bhubaneswar walking path blocked: '+JSON.stringify(ride.foot)+' to '+x+','+z)
 }
-walkTo(ride.foot.x,-65);walkTo(31,-65);walkTo(31,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(31,-49);walkTo(-8.2,-49);walkTo(-8.2,-47.4)
+walkTo(ride.foot.x,-65);walkTo(31,-65);walkTo(31,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(31,-49);walkTo(INTERCITY_DOORS[0],-49);walkTo(INTERCITY_DOORS[0],-45-INTERCITY_PLATFORM_EDGE-.35)
 assert(ride.status().intercityCanReturn,'return train reachable via grade-separated bridge')
 assert(ride.boardReturn());assert.equal(ride.journey.state.trip.direction,-1);ride.start()
 for(let i=0;i<2000&&!ride.journey.state.finished;i++)ride.journey.update(.15)
