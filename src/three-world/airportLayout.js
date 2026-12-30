@@ -17,7 +17,11 @@ export const RUNWAY=Object.freeze({x:-850,minZ:-2530,maxZ:-500,halfWidth:18,y:AI
 export const AIRPORT_HOME={x:-850,z:-535,heading:Math.PI}
 export const AIRPORT_TERMINAL={x:-796,z:-540,w:44,d:28}
 export const AIRPORT_STATION={x:-769,z:-540,spawn:[-760.5,-520]}
-export const AIRPORT_HANGAR={x:-795,z:-600,w:40,d:34}
+// The original 44×28m terminal anchor stays unchanged for all check-in,
+// pilot and baggage interactions. New architecture connects both existing
+// halls and a 44m northern gallery under one continuous weatherproof roof.
+export const AIRPORT_TERMINAL_ENVELOPE=Object.freeze({minX:-818,maxX:-774,minZ:-624,maxZ:-526,centerX:-796,centerZ:-575,width:44,length:98,roofMinX:-824,roofMaxX:-768,roofMinZ:-628,roofMaxZ:-517})
+export const AIRPORT_HANGAR={x:-1265,z:-850,w:40,d:34}
 const within=(x,z,b,margin=0)=>x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin
 const rect=(id,minX,maxX,minZ,maxZ)=>Object.freeze({id,minX,maxX,minZ,maxZ})
 // Existing apron and taxi road preserved exactly. Add a broad west terminal

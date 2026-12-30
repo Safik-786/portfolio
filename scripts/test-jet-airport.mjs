@@ -20,7 +20,7 @@ assert.ok(a.canWalk(...a.stationSpawn),'metro exit reachable')
 assert.ok(a.canWalk(...jetApproach(h))&&!jetContains(h,...jetApproach(h)),'jet boarding marker accessible')
 for(const [x,z] of [[-760.5,-520],[-780,-520],[-796,-520],[-835,-520],[-842,-528],[-842,-541.9],jetApproach(h)])assert.ok(a.canWalk(x,z),`walkable route ${x},${z}`)
 a.root.updateMatrixWorld(true)
-assert.ok(a.root.getObjectByName('Semicircular blue glass departure atrium roof'),'open curved terminal atrium model exists')
+assert.ok(a.root.getObjectByName('Continuous glazed crown skylight'),'real open glazed vaulted terminal roof exists')
 assert.ok(a.root.getObjectByName('Executive airport observation and operations tower'),'tapered glazed operations tower exists')
 for(const name of ['Airport passenger shuttle bus','Airport baggage and service tug','Parked aircraft boarding stair vehicle']){
  const service=a.root.getObjectByName(name);assert.ok(service,name)

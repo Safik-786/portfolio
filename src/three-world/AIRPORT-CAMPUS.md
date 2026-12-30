@@ -88,3 +88,45 @@ are not a live phone performance claim.
   and separate private pilot gate.
 - `node scripts/test-airport-public-route.mjs` and `node scripts/test-bbi-airport-visit.mjs`:
   BBS public route and visitor terminal untouched.
+
+## Phase 2 — modern terminal architectural expansion
+
+The original 44×28m south hall remains the functional interaction anchor;
+its former low domestic-scale roof is replaced, together with the 26m
+concourse roof, by a true contiguous **44×98m (4,312m²)** public single-floor
+terminal building. The new 44m northern visitor gallery is physically open
+and walkable, not an unreachable visual shell. The terminal is an original
+interpretation of a contemporary airport's curved metal canopy and glass
+curtain wall, not a surveyed replica of a real airport.
+
+- Continuous flowing roof from z=-628 to -517, 56m wide (x=-824..-768),
+  supported by 18 physically grounded tapered white steel columns and
+  connected swept transverse arches, continuous longitudinal curved purlins,
+  silver standing seams, sealed deep curved fascia and a real visible
+  central crown skylight. At the interior central spine the ivory vaulted
+  soffit measures 21.68–23.83m above the same existing concourse floor. No old
+  low flat ceiling or internal back wall remains. Roof top peaks at 24.4m;
+  the new tall structure is still well below the raised metro.
+- The long external east/west overhang projects 6m beyond the actual
+  terminal wall, and the south visitor entrance has a 9m overhang; sweeping
+  metal crown and tall blue glazing visibly dominate the elevation.
+- A genuine four-sided curtain wall uses translucent glass and continuous
+  metallic frames, with eight- and twelve-metre through-openings below
+  structural headers. Each non-door wall segment, structural bearing and
+  furnishing has matching collision. Northern gallery includes premium
+  facing lounge seating, planted accents, floor inlays and physically hung
+  high-level lighting. Existing wayfinding signs have mounted supports.
+- All previous check-in, boarding gate, pilot ID, claim, staff, shuttle,
+  charter stand, terminal anchor, metro, campus and runway positions remain.
+  The old adjacent hangar now sits x=-1265,z=-850 on the large west campus,
+  outside the taxi path, to accommodate the new gallery footprint. Actual
+  metro pier footprints were tested clear of the roof and doors. The wing
+  geometry uses 11 continuous indexed surfaces and 12 instanced architecture
+  batches; no per-frame structural work or extra active lights.
+- `node scripts/test-airport-terminal-vault.mjs` checks real roof raycast
+  height at each former seam and northern hall, uninterrupted skylight, real
+  glass wall with physical door openings, grounded arch supports and their
+  collision, actual metro-pier spacing, old counter positions, solid north
+  gallery floor and a real controller walking route from original metro
+  arrival across the entire new hall. Existing jet, charter, and 999-acre
+  campus tests remain required.
