@@ -1,7 +1,7 @@
 import {createBbsCityTransit} from '../regional/bbsCityTransit.js'
 import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import {createPrivateTerminalVisit} from './privateTerminalVisit.js'
-import {makeBbsStationRoad,bbsTerminalWorld,bbsTerminalLocal} from './bbsStationRoad.js'
+import {makeBbsStationRoad,bbsTerminalWorld,bbsTerminalLocal,bbsNorthBridgeGround,bbsNorthBridgeBusRise} from './bbsStationRoad.js'
 import * as THREE from 'three'
 import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
@@ -23,7 +23,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  const streamer=createRegionalRailStreamer(root),northStreamer=createNandRailStreamer(root),roadGroup=new THREE.Group(),road=createCorridorSidePreview(roadGroup,'road'),train=makeIntercityTrain('blue',{driverCab:true})
  const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
  root.add(train.root,puri.root,bbs.root,roadGroup)
- const bbsAccessRoad=makeBbsStationRoad(root)
+ const bbsAccessRoad=makeBbsStationRoad(root,{northExtension:true})
  const drive=createPrivateRailDrive()
  // The Platform 3 alignment is reserved exclusively by this isolated driving
  // session. No public AI is spawned on it; AI visual service uses corridor index 2.
@@ -67,7 +67,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   if(released)return null
   if(visit){
    if(!cityTransit?.riding)visit.update(dt,{forward,side,orbit,pace})
-   if(visit.foot.code==='BBS'&&!cityTransit&&!visit.access.paid&&visit.foot.z>=-5)cityTransit=createBbsCityTransit(root,{districts:true})
+   if(visit.foot.code==='BBS'&&!cityTransit&&!visit.access.paid&&visit.foot.z>=-5)cityTransit=createBbsCityTransit(root,{districts:true,roadGroundOverride:bbsNorthBridgeGround,busRise:bbsNorthBridgeBusRise})
    if(cityTransit){const f=visit.foot,observer=cityTransit.pose??bbsTerminalWorld(f.x,f.z),heading=(cityTransit.pose?.heading??bbs.root.rotation.y)+orbit,n=Math.max(1,Math.hypot(forward,side)),x=(Math.sin(heading)*forward+Math.cos(heading)*side)/n,z=(Math.cos(heading)*forward-Math.sin(heading)*side)/n
     cityTransit.update(dt,origin,observer,{x,z});const arrival=cityTransit.takeArrival()
     if(arrival){const q=bbsTerminalLocal(arrival.x,arrival.z);visit.relocate(q.x,q.z,arrival.y,arrival.heading)}
@@ -99,7 +99,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   render(false);root.updateMatrixWorld(true);const p=getPosition(),isNand=drive.atTerminal==='NAND',frame=isNand?nandTerminal.yard.root:bbs.root,q=frame.worldToLocal(new THREE.Vector3(p.x,p.y,p.z))
   if(isNand&&!nandScene){nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true});nandScene.setOrigin(origin)}
   // Nandankanan's concourse faces west; track index 0 aligns with local track 1.
-  const options=isNand?{code:'NAND',worldPoint:nandRailLocalToWorld,accessSurface:(x,z,r)=>nandRailTerminalSurface(x,z,.24,r)??(nandWalkable(x,z,r)?.08:null)}:{externalSurface:(x,z,r)=>cityTransit?.walkable(x,z,r)?cityTransit.groundHeight(x,z):null}
+  const options=isNand?{code:'NAND',worldPoint:nandRailLocalToWorld,accessSurface:(x,z,r)=>nandRailTerminalSurface(x,z,.24,r)??(nandWalkable(x,z,r)?.08:null)}:{accessSurface:bbsNorthBridgeGround,externalSurface:(x,z,r)=>cityTransit?.walkable(x,z,r)?cityTransit.groundHeight(x,z):null}
   visit=createPrivateTerminalVisit({x:Math.max(-54.8,Math.min(54.8,q.x)),z:isNand?-41.65:-65.65,heading:frame.rotation.y,rotation:frame.rotation.y,...options})
   drive.state.throttle=0;drive.state.braking=false;traffic.root.visible=false;bbsAccessRoad.setOrigin(origin,!isNand);return true
  }

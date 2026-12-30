@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import {bbsNandRailAt,bbsNandRailTileRange,desiredBbsNandRailTiles,BBS_NAND_RAIL_END,NAND_RAIL_FRAME,NAND_RAIL_PARK_APPROACH,nandRailWorldToLocal} from '../regional/nandankananRailRoute.js'
+import {BBS_NAND_RAIL_START,bbsNandRailAt,bbsNandRailTileRange,desiredBbsNandRailTiles,BBS_NAND_RAIL_END,NAND_RAIL_FRAME,NAND_RAIL_PARK_APPROACH,nandRailWorldToLocal} from '../regional/nandankananRailRoute.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
 import {intercityYardSurface} from './intercityStationLayout.js'
 
-const colors={ground:0x9eaa80,ballast:0x998e80,rail:0x919ba0,tie:0xaaa8a0,pole:0x637377,wire:0x677576}
+const colors={ground:0x9eaa80,ballast:0x998e80,rail:0x919ba0,tie:0xaaa8a0,pole:0x637377,wire:0x677576,lawn:0x79905d,field:0xa9ad75,soil:0xb0a183,tree:0x587744,trunk:0x785d48,house:0xe0d1b9,roof:0x747876}
 const materials=()=>Object.fromEntries(Object.entries(colors).map(([k,color])=>[k,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:k==='rail'?.38:.85,metalness:k==='rail'?.55:0})]))
 function strip(root,material,samples){
  const vertices=[],indices=[]
@@ -21,13 +21,29 @@ export function makeNandRailTile(index,shared=null){
   const n=Math.ceil((b-a)/step)
   strip(root,m[mat],Array.from({length:n+1},(_,i)=>[vec(a+(b-a)*i/n,track,left,y),vec(a+(b-a)*i/n,track,right,y)]))
  }
- const batches=new Map(),geo=new THREE.BoxGeometry(),obj=new THREE.Object3D()
+ const batches=new Map(),geo=new THREE.BoxGeometry(),treeGeo=new THREE.IcosahedronGeometry(1,0),obj=new THREE.Object3D()
  const inst=(mat,position,scale,heading)=>{
   obj.position.fromArray(position);obj.scale.fromArray(scale);obj.rotation.set(0,heading,0);obj.updateMatrix()
   if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(obj.matrix.clone())
  }
  const {start,end}=range,sections=[[start,Math.min(end,BBS_NAND_RAIL_END-60)],[Math.max(start,BBS_NAND_RAIL_END+60),end]].filter(([a,b])=>a<b)
  stripRange('ground',1,-20,20,-.12,start,end,12)
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+  const a=20+i*58,b=a+58
+  const mat=['lawn','field','soil','field'][(index+i+(side>0?1:0))%4]
+  stripRange(mat,1,Math.min(side*a,side*b),Math.max(side*a,side*b),-.14,start,end,16)
+ }
+ const rnd=n=>{const x=Math.sin(n*19.953+index*78.263)*14582.478;return x-Math.floor(x)}
+ // Keep the terminal and crossing areas open; inexpensive instancing only.
+ for(let d=Math.ceil(start/40)*40;d<end;d+=40){
+  if(d-start<0||d<BBS_NAND_RAIL_START+450||Math.abs(d-BBS_NAND_RAIL_END)<650)continue
+  const p=bbsNandRailAt(d,1),n=Math.floor(d/40)
+  for(const side of [-1,1]){
+   const off=side*(41+rnd(n+side)*75),h=3+rnd(n*3+side)*5
+   inst('trunk',vec(d,1,off,h*.36),[.28,h*.72,.28],p.heading)
+   inst('tree',vec(d,1,off,h*.82),[h*.34,h*.42,h*.34],p.heading)
+  }
+ }
  for(const [a,b] of sections){
   for(let tr=0;tr<3;tr++){
    stripRange('ballast',tr,-1.79,1.79,.195,a,b)
@@ -41,9 +57,9 @@ export function makeNandRailTile(index,shared=null){
   }
   for(let tr=0;tr<3;tr++)stripRange('wire',tr,-.013,.013,5.6,a,b,6)
  }
- for(const [mat,list] of batches){const mesh=new THREE.InstancedMesh(geo,m[mat],list.length);list.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.computeBoundingSphere();root.add(mesh)}
+ for(const [mat,list] of batches){const mesh=new THREE.InstancedMesh(mat==='tree'?treeGeo:geo,m[mat],list.length);list.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.computeBoundingSphere();root.add(mesh)}
  root.position.set(origin.x,0,origin.z)
- return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&o.geometry!==geo)o.geometry.dispose()});geo.dispose();if(own)Object.values(m).forEach(v=>v.dispose())}}
+ return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&o.geometry!==geo&&o.geometry!==treeGeo)o.geometry.dispose()});geo.dispose();treeGeo.dispose();if(own)Object.values(m).forEach(v=>v.dispose())}}
 }
 // Independent bounded streaming; caller supplies a floating origin shared
 // with the current train and existing regional-world streamer.

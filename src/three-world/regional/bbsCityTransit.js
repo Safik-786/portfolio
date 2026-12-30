@@ -137,7 +137,7 @@ export function makeBbsBusTimetable(){
 export function bbsServiceBusAt(line,time){const t=((time%line.period)+line.period)%line.period,part=line.trips.find(p=>t<p.t2)??line.trips.at(-1),d=part.start+(part.end-part.start)*ease(clamp((t-part.t0)/(part.t1-part.t0),0,1)),q=part.route.at(d)
  return {...q,doors:t>=part.t1,stop:t>=part.t1?part.stop:null}
 }
-function createAmbientBusFleet(root){
+function createAmbientBusFleet(root,busRise=()=>0){
  const lines=makeBbsBusTimetable(),pool=[]
  function update(time,origin,observer,activeBus){
   if(!observer){for(const b of pool)b.root.visible=false;return}
@@ -153,15 +153,15 @@ function createAmbientBusFleet(root){
   for(const p of points){if(selected.length>=3)break;if(!selected.some(q=>dist(p,q)<16))selected.push(p)}
   for(let i=0;i<selected.length;i++){
    if(!pool[i])pool.push(createBus(root))
-   const p=selected[i],b=pool[i];b.root.name='Autonomous Mo Bus service traffic';b.root.visible=true;b.root.position.set(p.x-origin.x,.04,p.z-origin.z);b.root.rotation.y=p.heading;b.setDoors(+p.doors)
+   const p=selected[i],b=pool[i];b.root.name='Autonomous Mo Bus service traffic';b.root.visible=true;b.root.position.set(p.x-origin.x,.04+busRise(p.x,p.z),p.z-origin.z);b.root.rotation.y=p.heading;b.setDoors(+p.doors)
   }
   for(let i=selected.length;i<pool.length;i++)pool[i].root.visible=false
  }
  return {update,release(){pool.forEach(b=>b.release())}}
 }
-export function createBbsCityTransit(parent,{districts=false}={}){
+export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
- const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root),cityRoads=districts?createBbsCityRoadScene(root):null
+ const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busRise),cityRoads=districts?createBbsCityRoadScene(root):null
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null
@@ -183,6 +183,7 @@ export function createBbsCityTransit(parent,{districts=false}={}){
   districtScene?.setOrigin(origin)
  }
  function surface(x,z,r=.25){
+  const override=roadGroundOverride?.(x,z,r);if(override!==null&&override!==undefined)return override
   if(bbsTransitWalkable(x,z,r))return .16
   const loc=districtAt({x,z}),d=regionalDestination(loc?.district),s=d?.stops?.find(s=>s.id===loc.stop)
   if(s?.walkable?.(x,z,r,0))return s.walkHeight?.(x,z,0)??.08
@@ -201,14 +202,14 @@ export function createBbsCityTransit(parent,{districts=false}={}){
  function transform(p,x,z,y,heading=p.heading){return {...p,x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*z,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*z,y,heading}}
  function poseOnMetro(y=null){const r=ride,car=passengerCarAt(r.local.z),off=PASSENGER_CAR_OFFSETS[car],p=bbsMetroPoint(r.distance+off,r.track),seat=metroSeats.find(s=>s.id===r.seat),pose=transform(p,r.local.x,r.local.z-off,y??BBS_METRO_PLATFORM_Y,p.heading+(seat?.heading??0))
   if(seat)return {...stationSeatRoot({...pose,floorY:BBS_METRO_PLATFORM_Y}),seated:true,physicalSeat:pose};return pose}
- function poseOnBus(){const r=ride,p=r.route.at(r.busDistance),s=BBS_BUS_SEATS.find(s=>s.id===r.seat),pose=transform(p,r.local.x,r.local.z,busCabinHeight(r.local),p.heading)
-  if(s)return {...stationSeatRoot({...pose,floorY:s.level}),seated:true,physicalSeat:pose};return pose}
+ function poseOnBus(){const r=ride,p=r.route.at(r.busDistance),s=BBS_BUS_SEATS.find(s=>s.id===r.seat),pose=transform(p,r.local.x,r.local.z,busCabinHeight(r.local)+busRise(p.x,p.z),p.heading)
+  if(s)return {...stationSeatRoot({...pose,floorY:s.level+busRise(p.x,p.z)}),seated:true,physicalSeat:pose};return pose}
  function seatNearby(){if(!ride||!['moving','stop','arrived'].includes(ride.phase))return null;const list=ride.mode==='metro'?metroSeats:BBS_BUS_SEATS.filter(s=>s.deck===ride.local.deck)
   return ride.seat?list.find(s=>s.id===ride.seat):list.reduce((best,s)=>{const d=Math.hypot(s.approach.x-ride.local.x,s.approach.z-ride.local.z);return d<.85&&(!best||d<best.d)?{...s,d}:best},null)}
  function seat(){const s=seatNearby();if(!s)return false;if(ride.seat){ride.local={...s.approach,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=null}else{ride.local={x:s.x,z:s.z,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=s.id}return true}
  function walkCabin(input,dt){if(!ride||ride.seat||!['moving','stop','arrived'].includes(ride.phase))return;const p=ride.mode==='metro'?bbsMetroPoint(ride.distance,ride.track):ride.route.at(ride.busDistance),x=input?.x??0,z=input?.z??0,n=Math.max(1,Math.hypot(x,z)),dx=(Math.cos(p.heading)*x-Math.sin(p.heading)*z)*dt*2.6/n,dz=(Math.sin(p.heading)*x+Math.cos(p.heading)*z)*dt*2.6/n
   if(ride.mode==='metro')ride.local=movePassenger(ride.local,dx,dz,{doorOpen:false});else ride.local=moveBbsBusPassenger(ride.local,dx,dz)}
- function camera(yaw,pitch){if(!ride||!worldPose)return null;const p=ride.mode==='metro'?bbsMetroPoint(ride.distance,ride.track):ride.route.at(ride.busDistance),l=ride.local,angle=yaw-p.heading,x=clamp(l.x+Math.sin(angle)*.65,-.55,.55),z=clamp(l.z+Math.cos(angle)*.65,ride.mode==='metro'?-25:-6.4,ride.mode==='metro'?12:6.4),y=ride.mode==='metro'?BBS_METRO_PLATFORM_Y+1.5:busCabinHeight(l)+1.5,a=transform(p,x,z,y),target={x:worldPose.x,y:worldPose.y+(worldPose.seated?.9:1.3),z:worldPose.z};return {position:{x:a.x,y:a.y+clamp(pitch,-.2,.2),z:a.z},target}}
+ function camera(yaw,pitch){if(!ride||!worldPose)return null;const p=ride.mode==='metro'?bbsMetroPoint(ride.distance,ride.track):ride.route.at(ride.busDistance),l=ride.local,angle=yaw-p.heading,x=clamp(l.x+Math.sin(angle)*.65,-.55,.55),z=clamp(l.z+Math.cos(angle)*.65,ride.mode==='metro'?-25:-6.4,ride.mode==='metro'?12:6.4),y=ride.mode==='metro'?BBS_METRO_PLATFORM_Y+1.5:busCabinHeight(l)+1.5+busRise(p.x,p.z),a=transform(p,x,z,y),target={x:worldPose.x,y:worldPose.y+(worldPose.seated?.9:1.3),z:worldPose.z};return {position:{x:a.x,y:a.y+clamp(pitch,-.2,.2),z:a.z},target}}
 
  function transition(dt){
   const r=ride;r.time+=dt
@@ -236,7 +237,7 @@ export function createBbsCityTransit(parent,{districts=false}={}){
   if(ride){walkCabin(input,dt);transition(dt)}
   const active=worldPose??observer;infra.updateOrigin(origin,active);cityRoads?.update(origin,active);renderDistrict(active)
   if(train){train.root.visible=ride?.mode==='metro';if(train.root.visible)train.update({distance:ride.distance,speed:ride.speed/3.6,doors:ride.doors,doorSide:ride.track===0?1:-1,station:ride.index,phase:ride.phase})}
-  bus.root.visible=ride?.mode==='bus';if(bus.root.visible){const p=ride.route.at(ride.busDistance);bus.root.position.set(p.x-origin.x,.04,p.z-origin.z);bus.root.rotation.y=p.heading;bus.setDoors(ride.doors)}
+  bus.root.visible=ride?.mode==='bus';if(bus.root.visible){const p=ride.route.at(ride.busDistance);bus.root.position.set(p.x-origin.x,.04+busRise(p.x,p.z),p.z-origin.z);bus.root.rotation.y=p.heading;bus.setDoors(ride.doors)}
   fleet.update(elapsed,origin,active,ride?.mode==='bus'?ride.route.at(ride.busDistance):null)
   return worldPose?{...worldPose}:null
  }

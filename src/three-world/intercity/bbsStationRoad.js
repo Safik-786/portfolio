@@ -17,6 +17,28 @@ function soften(points){const out=[points[0]];for(let i=1;i<points.length;i++){c
 export const BBS_STATION_CONNECTOR_POINTS=Object.freeze(soften(soften(authored)))
 export const BBS_STATION_ACCESS_POINTS=Object.freeze([...BBS_STATION_CONNECTOR_POINTS,...OLD_TOWN_RETURN_POINTS.slice(1)])
 export const BBS_ACCESS_Y=.24
+// This connector originally curved past the BBS rail buffer. The optional
+// northward railway passes beneath it, so preserve the road's x/z shape but
+// add a smooth grade-separated crossing in the extension-enabled scene.
+const connectorChain=[0];for(let i=1;i<BBS_STATION_CONNECTOR_POINTS.length;i++)connectorChain.push(connectorChain.at(-1)+Math.hypot(BBS_STATION_CONNECTOR_POINTS[i].x-BBS_STATION_CONNECTOR_POINTS[i-1].x,BBS_STATION_CONNECTOR_POINTS[i].z-BBS_STATION_CONNECTOR_POINTS[i-1].z))
+const crossingIndex=BBS_STATION_CONNECTOR_POINTS.findIndex((p,i)=>i>0&&p.x<terminal.x&&BBS_STATION_CONNECTOR_POINTS[i-1].x>=terminal.x)
+const crossA=BBS_STATION_CONNECTOR_POINTS[crossingIndex-1],crossB=BBS_STATION_CONNECTOR_POINTS[crossingIndex],crossT=(terminal.x-crossA.x)/(crossB.x-crossA.x)
+const crossing=connectorChain[crossingIndex-1]+crossT*(connectorChain[crossingIndex]-connectorChain[crossingIndex-1])
+const bridgeRise=d=>{const t=Math.max(0,Math.min(1,(Math.abs(d-crossing)-22)/94));return 8.1*(1-t*t*(3-2*t))}
+function connectorNearest(x,z){
+ let best={error:Infinity,distance:0}
+ for(let i=1;i<BBS_STATION_CONNECTOR_POINTS.length;i++){
+  const a=BBS_STATION_CONNECTOR_POINTS[i-1],b=BBS_STATION_CONNECTOR_POINTS[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1))),error=Math.hypot(x-a.x-t*dx,z-a.z-t*dz)
+  if(error<best.error)best={error,distance:connectorChain[i-1]+t*(connectorChain[i]-connectorChain[i-1])}
+ }
+ return best
+}
+export function bbsNorthBridgeGround(x,z,r=.24){
+ const p=connectorNearest(x,z)
+ return p.error<5.4-r?BBS_ACCESS_Y+bridgeRise(p.distance):bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null
+}
+export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<5.4?bridgeRise(p.distance):0}
+
 export function bbsStationRoadContains(x,z,r=.24){
  const radius=5.4-r
  if(radius<0)return false
@@ -27,15 +49,17 @@ export function bbsStationRoadContains(x,z,r=.24){
  }
  return false
 }
-export function makeBbsStationRoad(parent){
+export function makeBbsStationRoad(parent,{northExtension=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
  const origin=terminal
+ const path=northExtension?BBS_STATION_ACCESS_POINTS.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))}):BBS_STATION_ACCESS_POINTS
+ const rise=p=>northExtension?bbsNorthBridgeBusRise(p.x,p.z):0
  function strip(name,left,right,y,color){
-  const v=[],idx=[],p=BBS_STATION_ACCESS_POINTS
+  const v=[],idx=[],p=path
   for(let i=0;i<p.length;i++){
    const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1
-   for(const off of [left,right])v.push(p[i].x-origin.x-dz/l*off,y,p[i].z-origin.z+dx/l*off)
-   if(i+1<p.length){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}
+   for(const off of [left,right])v.push(p[i].x-origin.x-dz/l*off,y+(name==='landscaped access road verge'?0:rise(p[i])),p[i].z-origin.z+dx/l*off)
+   if(i+1<p.length&&(name!=='landscaped access road verge'||rise(p[i])<.02&&rise(p[i+1])<.02)){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals()
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.94,side:THREE.DoubleSide}));m.name=name;root.add(m)
@@ -45,6 +69,20 @@ export function makeBbsStationRoad(parent){
  strip('pedestrian pavement left',-5.4,-4,BBS_ACCESS_Y,0xc5bcaa)
  strip('pedestrian pavement right',4,5.4,BBS_ACCESS_Y,0xc5bcaa)
  for(const side of [-1,1])strip('painted road edge',side*3.65-.035,side*3.65+.035,BBS_ACCESS_Y+.008,0xe6e2d1)
+ if(northExtension){
+  const bridgeMat=new THREE.MeshStandardMaterial({color:0x858d89,roughness:.85})
+  const geom=new THREE.BoxGeometry()
+  const bridgePoints=path.filter(p=>rise(p)>.12)
+  const beam=(a,b,off,y,w,h)=>{
+   const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len,p0=new THREE.Vector3(a.x-origin.x+nx*off,rise(a)+y,a.z-origin.z+nz*off),p1=new THREE.Vector3(b.x-origin.x+nx*off,rise(b)+y,b.z-origin.z+nz*off),v=p1.clone().sub(p0)
+   const m=new THREE.Mesh(geom,bridgeMat);m.position.copy(p0).addScaledVector(v,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),v.clone().normalize());m.scale.set(w,h,v.length()+.05);m.name='Grade-separated BBS north connector bridge';root.add(m)
+  }
+  for(let i=1;i<bridgePoints.length;i++){const a=bridgePoints[i-1],b=bridgePoints[i];if(Math.hypot(b.x-a.x,b.z-a.z)>6)continue;beam(a,b,0,-.10,10.8,.55);for(const side of [-1,1])beam(a,b,side*5.32,.72,.14,1.05)}
+  for(const x of [terminal.x-38,terminal.x+38]){
+   const p=bridgePoints.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a)
+   const h=rise(p)-.25;if(h>.8){const pier=new THREE.Mesh(geom,bridgeMat);pier.position.set(p.x-origin.x,h/2,p.z-origin.z);pier.scale.set(2.8,h,3);root.add(pier)}
+  }
+ }
  // Batched low-rise neighbourhood along the first mapped urban section.
  // Setbacks leave both pavements open and keep buildings outside the rail
  // reservation and terminal footprint; no per-frame building work.
@@ -81,5 +119,5 @@ export function makeBbsStationRoad(parent){
  batch('Bhubaneswar roadside houses and buildings',houses,0xffffff)
  batch('finished building roof slabs',roofs,0x596360)
  batch('glazed neighbourhood windows',windows,0x72909d)
- return {root,setOrigin(o,visible=true){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible},release(){root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}}
+ return {root,setOrigin(o,visible=true){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible},release(){root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
 }
