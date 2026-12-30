@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Odisha aerial scenery QA</title><style>body{margin:0;overflow:hidden;background:#a5c4d4}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeFlightTerrain} from '../src/three-world/regional/regionalFlightScenery.js'
+const params=new URLSearchParams(location.search),city=params.has('city'),pos={x:city?-5888:-2250,z:city?-14592:-6400,y:340},origin={x:Math.round(pos.x/512)*512,z:Math.round(pos.z/512)*512}
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xa5c4d4);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.append(renderer.domElement)
+const scene=new THREE.Scene(),terrain=makeFlightTerrain(scene);scene.add(new THREE.HemisphereLight(0xf3f9ff,0x837f73,2.1));const sun=new THREE.DirectionalLight(0xffefcf,2);sun.position.set(500,900,300);scene.add(sun);scene.fog=new THREE.Fog(0xa5c4d4,620,2100)
+for(let i=0;i<26;i++)terrain.update(pos,origin)
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.5,2450);camera.position.set(pos.x-origin.x,pos.y,pos.z-origin.z);camera.lookAt(pos.x-origin.x-60,0,pos.z-origin.z-330);renderer.render(scene,camera);document.title=JSON.stringify({tiles:terrain.activeTiles,render:renderer.info.render});document.documentElement.dataset.ready='true';window.stats=renderer.info.render;window.frame=()=>renderer.domElement.toDataURL('image/png')
+</script>

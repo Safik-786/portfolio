@@ -1,44 +1,6 @@
-import {bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
 import * as THREE from 'three'
-import {BBI_GAME_AIRFIELD,PURI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight,bbiFlightWalkSurface} from './regionalFlight.js'
-import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
-const SIZE=512,hash=(x,z,k=0)=>((Math.sin(x*127.1+z*311.7+k*73.37)*43758.5453123)%1+1)%1
-const color=(x,z)=>hash(x,z)>.70?0xc0b17d:hash(x,z)>.36?0x829c6d:0x94a87c
-// Low-cost continuous countryside tiles beneath a flying camera. Hexagonal
-// fields, hedges, streams and scattered low settlements are authored game
-// terrain, while actual road/rail corridors are supplied by their streamers.
-export function makeFlightTerrain(parent){
- const group=new THREE.Group();group.name='Streamed virtual Odisha aerial terrain';parent.add(group)
- const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.96}),green=mat(0x98a989),water=mat(0x4d8eaa),plots=mat(0xffffff),houses=mat(0xe0d4b9),tree=mat(0x496942)
- const plane=new THREE.BoxGeometry(1,1,1),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3(),c=new THREE.Color(),tiles=new Map()
- const set=(mesh,i,x,y,z,w,h,d,clr)=>{matrix.compose(p.set(x,y,z),q.identity(),s.set(w,h,d));mesh.setMatrixAt(i,matrix);if(clr!==undefined)mesh.setColorAt(i,c.setHex(clr))}
- function tile(ix,iz){
-  const o=new THREE.Group(),x0=ix*SIZE,z0=iz*SIZE
-  const sea=z0>PURI_MAP_OFFSET.z+135
-  const base=new THREE.Mesh(plane,sea?water:green);base.position.set(SIZE/2,-.18,SIZE/2);base.scale.set(SIZE,.18,SIZE);o.add(base)
-  if(!sea){
-   const n=8,field=new THREE.InstancedMesh(plane,plots,n*n);field.name='Aerial geometric fields'
-   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const dx=i*SIZE/n+SIZE/n/2,dz=j*SIZE/n+SIZE/n/2;set(field,j*n+i,dx,-.065,dz,SIZE/n-1.6,.045,SIZE/n-1.6,color(ix*8+i,iz*8+j))}
-   field.computeBoundingSphere();o.add(field)
-   const locations=[]
-   for(let k=0;k<24;k++){
-    const x=hash(ix,iz,k+11)*SIZE,z=hash(ix,iz,k+48)*SIZE,wx=x+x0,wz=z+z0
-    const nearRunway=[PURI_GAME_AIRFIELD,BBI_GAME_AIRFIELD].some(a=>Math.abs(wx-a.runwayX)<340&&wz>a.minZ-250&&wz<a.maxZ+250)
-    const rail=bbsTerminalWorld(0,0),publicSite=Math.hypot(wx-BBI_GAME_AIRFIELD.publicAccess.x,wz-BBI_GAME_AIRFIELD.publicAccess.z)<180||bbiFlightWalkSurface(wx,wz,-15)!==null||Math.hypot(wx-rail.x,wz-rail.z)<140
-    if(!nearRunway&&!publicSite&&hash(ix,iz,k+72)>.40)locations.push({x,z,k})
-   }
-   if(locations.length){const b=new THREE.InstancedMesh(plane,houses,locations.length),t=new THREE.InstancedMesh(plane,tree,locations.length)
-    locations.forEach(({x,z,k},i)=>{const h=3+hash(ix,iz,k)*5;set(b,i,x,h/2-.01,z,5+hash(ix,iz,k+2)*10,h,7+hash(ix,iz,k+3)*10);set(t,i,x+8,2.8,z+8,4,5.6,4)});b.computeBoundingSphere();t.computeBoundingSphere();o.add(b,t)}
-  }
-  group.add(o);return {o,x:x0,z:z0}
- }
- function update(world,origin){
-  const ix=Math.floor(world.x/SIZE),iz=Math.floor(world.z/SIZE),r=world.y>100?3:2,wanted=new Set()
-  for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const k=(ix+dx)+':'+(iz+dz);wanted.add(k);if(!tiles.has(k))tiles.set(k,tile(ix+dx,iz+dz))}
-  for(const [key,t] of tiles){if(!wanted.has(key)){t.o.traverse(o=>{if(o.isInstancedMesh)o.dispose()});t.o.removeFromParent();tiles.delete(key)}else t.o.position.set(t.x-origin.x,0,t.z-origin.z)}
- }
- return {group,update,get activeTiles(){return tiles.size},release(){group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});group.removeFromParent();plane.dispose();for(const m of [green,water,plots,houses,tree])m.dispose();tiles.clear()}}
-}
+import {BBI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight} from './regionalFlight.js'
+export {makeFlightTerrain} from './flightLandscape.js'
 
 export function makeBbiGameAirfield(parent){
  const a=BBI_GAME_AIRFIELD,root=new THREE.Group();root.name='Bhubaneswar game runway, airside gates and terminal connection';parent.add(root)
