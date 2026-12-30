@@ -6,18 +6,43 @@ import {linearMetroTicketPlan} from '../metroRouteChoice.js'
 import {makeMetroDirectionalGuide} from '../metroDirectionalGuide.js'
 import {metroStationLocal} from '../metroLayout.js'
 import {FARE_GATE_CENTER,FARE_GATE_APPROACH} from '../metroFareGate.js'
-import {makeBbsMetroStations,createBbsStationVisit,bbsStationStreetHeight,bbsStationStreetBlocked,bbsStationRamp,bbsStationBoard,bbsStationTemplate,bbsStationPoint,bbsPlatformWalkable} from './bbsMetroStation.js'
+import {makeBbsMetroStations,createBbsStationVisit,bbsStationStreetHeight,bbsStationStreetBlocked,bbsStationRamp,bbsStationBoard,bbsStationTemplate,bbsStationPoint,bbsPlatformWalkable,bbsStationAccessPath,BBS_STATION_APPROACH_HALF} from './bbsMetroStation.js'
 import {makeTrain,METRO_TRAIN_FLOOR} from '../metroGeometry.js'
 import {PASSENGER_CAR_OFFSETS,passengerCarAt,movePassenger,passengerSeatLocations,recoverPassengerPosition} from '../metroPassengerSpace.js'
 import {stationSeatRoot} from '../stationSeatPose.js'
 import {createBbsCityRoadScene,bbsCityRoadGround} from './bbsCityRoadScene.js'
 import {regionalDestination} from './regionalDestinations.js'
 import {openFootClearance,locateOpenRoad,closestVisitorStop} from './openRoadLayout.js'
+import {BBI_PUBLIC_LOBBIES} from './bbiAirportVisit.js'
+import {ESPLANADE_WALK} from './rasulgarhVisit.js'
+import {SQUARE_METRO_WALK} from './rasulgarhMetro.js'
 import {BBS_METRO_STATIONS,BBS_BUS_STOPS,BBS_METRO_LENGTH,BBS_METRO_RAIL_Y,BBS_METRO_PLATFORM_Y,bbsMetroPoint,bbsBusRoute,bbsBusVehiclePose,bbsBusDispatchPose,bbsBusTurnaroundRoute,bbsBusBayForHeading,nearestBbsMetro,nearestBbsBus,bbsTransitWalkable} from './bbsCityTransitLayout.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ease=t=>t*t*(3-2*t)
 const stationById=id=>BBS_METRO_STATIONS.find(s=>s.id===id)
 const busById=id=>BBS_BUS_STOPS.find(s=>s.id===id)
 const C=220,PIER_OFFSETS=[0,...Array.from({length:13},(_,i)=>[3+i*1.2,-3-i*1.2]).flat()],pierCache=new Map()
+// The open pedestrian graph describes streets, but not the private-venue
+// public approaches rendered by the respective visitor scenes. Reserve
+// their real drawn full-width pavement and lift paths when positioning
+// structural supports; a footing and its matching foot collision are
+// moved together, rather than making an obstructing pier non-solid.
+const protectedPierPaths=[
+ ...BBI_PUBLIC_LOBBIES.map(l=>({points:l.path,half:5.2,arrivalRadius:6.4})),
+ {points:ESPLANADE_WALK,half:3.1},{points:SQUARE_METRO_WALK,half:3.0},
+ ...BBS_METRO_STATIONS.map(s=>({points:bbsStationAccessPath(s),half:BBS_STATION_APPROACH_HALF}))
+].flatMap(({points,half,arrivalRadius})=>[
+ ...points.slice(1).map((b,i)=>({a:points[i],b,half})),
+ ...(arrivalRadius?[{a:points[0],b:points[0],half:arrivalRadius}]:[])
+])
+function visitorPierClear(x,z,r){
+ for(const {a,b,half} of protectedPierPaths){
+  const pad=half+r+.12
+  if(x<Math.min(a.x,b.x)-pad||x>Math.max(a.x,b.x)+pad||z<Math.min(a.z,b.z)-pad||z>Math.max(a.z,b.z)+pad)continue
+  const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1)
+  if(Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<pad)return false
+ }
+ return true
+}
 function box(parent,geo,mat,x,y,z,w,h,d,angle=0,name=''){const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.rotation.y=angle;parent.add(mesh);return mesh}
 function sign(parent,geo,mat,station,x,y,z,w=8){const o=box(parent,geo,mat,x,y,z,w,1.25,.12,0,station.name+' sign');if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=100;const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle='#122a24';ctx.fillRect(0,0,640,100);ctx.fillStyle='#f4dfb5';ctx.font='bold 27px sans-serif';ctx.textAlign='center';ctx.fillText(station.name,320,61,610);const texture=new THREE.CanvasTexture(canvas);const material=new THREE.MeshBasicMaterial({map:texture});const face=new THREE.Mesh(geo,material);face.name=station.name+' label';face.position.set(x,y,z+.071);face.scale.set(w,1.25,.02);parent.add(face);o.userData.signTexture=texture;o.userData.signMaterial=material}}return o}
 function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
@@ -49,7 +74,7 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
    // Keep the actual rounded pier off road/sidewalk lanes. Widen the
    // structural crosshead to a real roadside footing, never leave a random
    // pillar in the middle of the only public road approach.
-   const nx=Math.cos(c.heading),nz=-Math.sin(c.heading),clear=o=>openFootClearance(c.x+nx*o,c.z+nz*o,0)<-1.65
+   const nx=Math.cos(c.heading),nz=-Math.sin(c.heading),clear=o=>{const x=c.x+nx*o,z=c.z+nz*o;return openFootClearance(x,z,0)<-1.65&&visitorPierClear(x,z,1.45)}
    const pierKey=Math.round(d/15);if(!pierCache.has(pierKey))pierCache.set(pierKey,PIER_OFFSETS.find(clear));const o=pierCache.get(pierKey)
    if(o!==undefined){const x=c.x+nx*o,z=c.z+nz*o,base=heightAt(x,z),h=BBS_METRO_RAIL_Y-.8-base,lo=Math.min(-6.7,o-1.5),hi=Math.max(6.7,o+1.5),mid=(lo+hi)/2;batch(t,round,concrete,x,base+h/2,z,1.15,h,1.15);batch(t,round,concrete,x,base+.10,z,1.45,.20,1.45);batch(t,geo,concrete,c.x+nx*mid,BBS_METRO_RAIL_Y-.92,c.z+nz*mid,hi-lo,.9,2.75,c.heading);linePiers.push({x,z,r:1.45})}
   }
@@ -58,7 +83,7 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
  function activate(t){for(const set of t.instances.values()){const o=new THREE.InstancedMesh(set.geo,set.mat,set.matrices.length);set.matrices.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();t.root.add(o)}t.root.visible=true}
  function deactivate(t){for(const o of t.root.children.slice()){o.dispose?.();o.removeFromParent()}t.root.visible=false}
 
- const metroStations=makeBbsMetroStations(root,{heightAt,pierClear:(x,z,r)=>openFootClearance(x,z,0)<-r})
+ const metroStations=makeBbsMetroStations(root,{heightAt,pierClear:(x,z,r)=>openFootClearance(x,z,0)<-r&&visitorPierClear(x,z,r)})
  const stations=new Map()
  function ensureShelter(s){
   if(stations.has(s.id))return stations.get(s.id)
@@ -493,5 +518,5 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
    canBoard:ticket?.mode==='metro'?!!(ticket.scanned&&v?.paid&&v.ready&&!ride&&v.atBoard(track)&&arrival?.train):!!ticket?.scanned&&!ride&&n?.bus?.id===ticket.from&&busReady(p),
    canScan:ticket?.mode==='metro'?!!(!ticket.scanned&&v?.ready&&!ride):!!ticket&&!ticket.scanned&&!ride&&n?.bus?.id===ticket.from}
  }
- return{root,update,status,metroWayfindingStatus:()=>metroGuide.status(),busTraffic:()=>fleet.poses(),buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){metroGuide.release();districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
+ return{root,update,status,metroWayfindingStatus:()=>metroGuide.status(),busTraffic:()=>fleet.poses(),buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,infrastructureBlocked:(x,z,r=.25)=>infra.groundBlocked(x,z,r),walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){metroGuide.release();districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }
