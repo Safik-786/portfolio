@@ -12,17 +12,17 @@ export function privateTerminalSurface(x,z,y,r=RADIUS){
  if(p&&Math.abs(y-p.height)<.245&&Math.abs(x-BRIDGE.x)<=BRIDGE.halfWidth+r+.02&&Math.abs(z-p.z)>BRIDGE.stairHalf+r)return p.height
  return intercityYardSurface(x,z,y,r)
 }
-export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null}){
- const access=createRailAccess();access.ticket={type:'private',destination:'BBS'};access.paid=true
+export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,code='BBS',worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
+ const access=createRailAccess();access.ticket={type:'private',destination:code};access.paid=true
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT}
- const foot={code:'BBS',...boarding,heading};let guide=[]
+ const foot={code,...boarding,heading};let guide=[]
  const support=(x,z,y=foot.y)=>{
   const h=privateTerminalSurface(x,z,y,RADIUS);if(h!==null)return railAccessWalkable(access,x,z,RADIUS)?h:null
   // Fare validation applies to the station footprint, not an infinite
   // half-plane behind its gate. The connected road curves around the rail
   // reservation and must remain accessible after the exit scan.
   if(access.paid||Math.abs(x)<=INTERCITY_YARD.halfLength+RADIUS&&z>=INTERCITY_YARD.back-RADIUS&&z<=INTERCITY_YARD.front+RADIUS)return null
-  const p=bbsTerminalWorld(x,z),next=bbsStationRoadContains(p.x,p.z,RADIUS)?BBS_ACCESS_Y:externalSurface?.(p.x,p.z,RADIUS)??null
+  const p=worldPoint(x,z),next=accessSurface(p.x,p.z,RADIUS)??externalSurface?.(p.x,p.z,RADIUS)??null
   return next!==null&&Math.abs(next-y)<=.245?next:null
  }
  const move=(x,z)=>{const y=support(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(access,x,z);return true}
@@ -47,7 +47,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
  function scan(){if(!requestRailGate(access,foot.x,foot.z))return false;guide=[];return true}
  function guideThroughGate(){if(access.phase!=='open')return false;guide=[[access.lane,access.mode==='exit'?RAIL_GATE_OUTER_Z:RAIL_GATE_INNER_Z]];return true}
  function update(dt,{forward=0,side=0,orbit=0,pace=2.7}={}){
-  dt=Math.min(.1,Math.max(0,dt||0));const opened=stepRailAccess(access,dt);if(opened&&access.mode==='exit')guideThroughGate()
+  dt=Math.min(.1,Math.max(0,dt||0));const opened=stepRailAccess(access,dt);if(opened)guideThroughGate()
   const n=Math.max(1,Math.hypot(forward,side)),manual=Math.abs(forward)+Math.abs(side)>.04
   let dx=(Math.sin(orbit)*forward+Math.cos(orbit)*side)*pace*dt/n,dz=(Math.cos(orbit)*forward-Math.sin(orbit)*side)*pace*dt/n
   if(manual)guide=[]
@@ -57,5 +57,5 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   const movedX=foot.x-fromX,movedZ=foot.z-fromZ;if(Math.hypot(movedX,movedZ)>.0001)foot.heading=rotation+Math.atan2(movedX,movedZ)
   return foot
  }
- return {foot,access,relocate(x,z,y,heading){if(access.paid||support(x,z,y)===null)return false;foot.x=x;foot.z=z;foot.y=y;foot.heading=heading;guide=[];return true},update,guideToExit,guideToCity,scan,guideThroughGate,canWalk:(x,z,y=foot.y)=>support(x,z,y)!==null,canBoard:()=>access.paid&&Math.abs(foot.y-boarding.y)<.2&&Math.hypot(foot.x-boarding.x,foot.z-boarding.z)<2.7,stopGuide:()=>{guide=[]},status:()=>({intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
+ return {foot,access,guideToTrain(){if(code!=='NAND'||!access.paid)return false;const path=findGroundRoute([foot.x,foot.z],[boarding.x,boarding.z],(x,z)=>support(x,z,INTERCITY_PLATFORM_HEIGHT)!==null,.35);if(!path.length)return false;guide=path;return true},guideWaypoints(points){if(access.paid||!points.length)return false;const first=points.reduce((best,p,i)=>Math.hypot(p.x-foot.x,p.z-foot.z)<Math.hypot(points[best].x-foot.x,points[best].z-foot.z)?i:best,0);guide=points.slice(first).map(p=>[p.x,p.z]);return true},relocate(x,z,y,heading){if(access.paid||support(x,z,y)===null)return false;foot.x=x;foot.z=z;foot.y=y;foot.heading=heading;guide=[];return true},update,guideToExit,guideToCity,scan,guideThroughGate,canWalk:(x,z,y=foot.y)=>support(x,z,y)!==null,canBoard:()=>access.paid&&Math.abs(foot.y-boarding.y)<.2&&Math.hypot(foot.x-boarding.x,foot.z-boarding.z)<2.7,stopGuide:()=>{guide=[]},status:()=>({intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
 }

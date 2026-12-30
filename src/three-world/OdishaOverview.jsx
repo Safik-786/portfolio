@@ -1,3 +1,4 @@
+import {BBS_NAND_RAIL_CENTERLINE,BBS_NAND_RAIL_STATIONS} from './regional/nandankananRailRoute.js'
 import {BBS_METRO_STATIONS,BBS_METRO_POINTS,BBS_BUS_STOPS,bbsBusRoute} from './regional/bbsCityTransitLayout.js'
 import {BBS_STATION_CONNECTOR_POINTS} from './intercity/bbsStationRoad.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
@@ -21,7 +22,8 @@ const roadPoints=highwayMapSegment(0,HIGHWAY_LENGTH)
 const cityRoad=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>puriToOdisha(roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18))))
 const poly=points=>points.map(p=>p.x+','+p.z).join(' ')
 const railPoints=REGIONAL_RAIL_CENTERLINE.map(railToOdisha),railStations=REGIONAL_RAIL_PASSENGER_STATIONS.map(railToOdisha)
-const all=[...roadPoints,...cityRoad,...railPoints,...REGIONAL_DESTINATIONS.flatMap(d=>[...d.points,...(d.returnPoints??[])])]
+const northRail=BBS_NAND_RAIL_CENTERLINE.map(railToOdisha),northStations=BBS_NAND_RAIL_STATIONS.slice(1).map(railToOdisha)
+const all=[...roadPoints,...cityRoad,...railPoints,...northRail,...REGIONAL_DESTINATIONS.flatMap(d=>[...d.points,...(d.returnPoints??[])])]
 const minX=Math.min(...all.map(p=>p.x))-600,maxX=Math.max(...all.map(p=>p.x))+600,minZ=Math.min(...all.map(p=>p.z))-1000,maxZ=Math.max(...all.map(p=>p.z))+600
 const cityBusRoutes=BBS_BUS_STOPS.filter(s=>s.id!=='bhubaneswar-station').map(s=>bbsBusRoute('bhubaneswar-station',s.id)).filter(Boolean)
 const fullBounds=[minX,minZ,maxX-minX,maxZ-minZ]
@@ -50,6 +52,8 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   {cityBusRoutes.map((route,i)=><polyline key={i} data-testid="bbs-city-bus-road" points={poly(route.points)} fill="none" stroke="#57b7dc" strokeOpacity=".72" strokeWidth="9" strokeDasharray="65 42" strokeLinejoin="round"/>)}
   {BBS_METRO_STATIONS.map(s=><circle key={'metro-'+s.id} cx={s.center.x} cy={s.center.z} r="42" fill="#f5a54c" stroke="#314f46" strokeWidth="14"><title>{s.name+' metro station'}</title></circle>)}
   {BBS_BUS_STOPS.map(s=><rect key={'bus-'+s.id} x={s.point.x-24} y={s.point.z-24} width="48" height="48" rx="7" fill="#57b7dc" stroke="#314f46" strokeWidth="11"><title>{s.name+' Mo Bus stop'}</title></rect>)}
+  <polyline points={poly(northRail)} fill="none" stroke="#9ecba7" strokeWidth="28" strokeLinejoin="round" data-testid="nandankanan-rail-extension"/>
+  {northStations.map(s=><circle key={s.code} cx={s.x} cy={s.z} r={s.fictional?72:35} fill={s.fictional?"#9ecba7":"#90a79c"} stroke="#314f46" strokeWidth="18"><title>{s.name+(s.fictional?" · virtual terminal":" · reference location")}</title></circle>)}
   {railStations.map(s=><circle key={s.code} cx={s.x} cy={s.z} r="72" fill="#9ecba7" stroke="#314f46" strokeWidth="75"><title>{s.name+" railway station"}</title></circle>)}
   <rect x={precinct.x-TEMPLE_SITE.halfWidth} y={precinct.z-TEMPLE_SITE.halfDepth} width={TEMPLE_SITE.halfWidth*2} height={TEMPLE_SITE.halfDepth*2} fill="#9c835d" stroke="#f4dfb5" strokeWidth="5" data-testid="central-temple-precinct"/>
   <polygon points={poly(cityRoad)} fill="none" stroke="#eee2c4" strokeWidth="23"/>
