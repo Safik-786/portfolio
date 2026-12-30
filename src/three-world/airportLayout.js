@@ -18,3 +18,8 @@ export function canWalkAirport(x,z,obstacles=[],r=.25){
  return !obstacles.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r)
 }
 export const airportGroundY=()=>AIRPORT_Y
+
+// Shared pedestrian approach grades into the airport plateau rather than
+// stepping directly from coastal terrain onto the raised slab.
+export const airportApproach=(x,z,r=0)=>x>=-735-r&&x<=-725+r&&Math.abs(z+520)<=2.4+r
+export function airportApproachY(x,z,terrain){const u=Math.max(0,Math.min(1,(-725-x)/10));return terrain+(AIRPORT_Y-terrain)*u}

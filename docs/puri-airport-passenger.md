@@ -1,0 +1,17 @@
+# Puri airport, public and private journeys
+
+This is an **authored future airport** in the game's compressed Puri world, not a reproduction of an operational airport, real terminal security plan, or commercial airline schedule. The proposed Shree Jagannath airport received government in-principle approval; Odisha Tourism presently identifies Bhubaneswar airport as the nearest operating airport to Puri. The game preserves its 560 m north-facing arcade runway, not the proposed project's real site dimensions. Sources: [Odisha Tourism Puri](https://odishatourism.gov.in/en/destinations/puri), [MoCA in-principle approval](https://civilaviation.gov.in/sites/default/files/2026-12/puri-in-principle-approval.pdf), [state aviation](https://ct.odisha.gov.in/en/transport/aviation/About), [environmental review](https://parivesh.nic.in/utildoc/133812074_1754897545008.pdf). Generic public terminal concepts and pavement markings follow [FAA public passenger terminal guidance](https://www.faa.gov/airports/resources/advisory_circulars/index.cfm/go/document.current/documentNumber/150_5360-13) and [runway/taxiway marking guidance](https://www.faa.gov/Air_traffic/publications/aim_html/chap2_section_3.html), adapted to game scale.
+
+## Playable public passenger loop
+- Reach Puri Airport via the existing road/metro pedestrian approach.
+- Walk to check-in, purchase the fictional scenic charter ticket, and scan at Gate A. The two-state ticket cannot confer private pilot privileges.
+- Optional airport shuttle from the marked gate-side pickup to the aircraft boarding area. A continuously moving scripted coach transfers the player, and cannot be exited while moving. The private jet must be parked at its separate home before this airfield crossing.
+- Walk actual aircraft stairs with a graded collision surface, solid treads, handrails, and an opening in the fuselage; board only from cabin height. Flight is a continuous scripted arcade sightseeing loop over Puri with real takeoff/landing coordinates and no mid-flight exit.
+- On arrival, disembark into the cabin doorway and walk manually down the stairs. Visit the staffed baggage claim counter. A return shuttle resets for subsequent journeys after claim.
+- Separate simulated pilot ID card counter and private pilot gate with physical gate arm, independently authorized. Manual private jet controls and autopark preserved, plus optional cockpit pose integration with the separate cockpit phase.
+
+## Building and performance
+44 × 26 m additional glazed public concourse, polished solid floor and continuous roof daylight opening, service desks and baggage carousel, existing tower raised to ~35m with direction lights, original 26m commuter aircraft and separate service apron vehicles. Static fixtures and characters are instanced. Existing private jet landing and regional road/metro routes remain stable.
+
+## Remaining work (separate phases)
+Private jet's original licensed fuselage still uses the existing close-range cockpit boarding action; physically opening a door and walking its stairs must be designed for that mesh. Public charter flight is Puri sightseeing **return to Puri**, not yet a regional BBI transfer. BBI connection and manual regional flight are separate integrations. No exact real terminal security layout, literal 1,000-acre modeling, real airline service, or measured Android FPS claims. Transfer shuttle is an automatic seated transfer, not a walkable passenger coach cabin. No real payment or identity handling.

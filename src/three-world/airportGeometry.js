@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {AIRPORT_BOUNDS,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
+import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBlocks,makeAirportShuttle,createShuttleState,stepShuttle,SHUTTLE_ROUTE,PILOT_GATE} from './puriPassengerFlight.js'
+import {makeCounterStaff} from './counterStaff.js'
 import {makePrivateJet} from './jetGeometry.js'
 export {AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface}
 
@@ -160,8 +162,8 @@ export function makeAirport(parent,options={}){
   sign(t,s>0?'EXECUTIVE AIRPORT  /  ARRIVALS':'VIP DEPARTURES  /  APRON',12,1.15,s*(hw+.14),4.6,0,s*Math.PI/2)
  }
  for(const side of [-1,1])box(t,ink,0,4.75,side*(atriumDepth+.035),17.65,1.19,.22,'Structural executive terminal entrance fascia')
- sign(t,'CASTACK  •  EXECUTIVE AIRPORT',17.5,1.14,0,4.75,atriumDepth+.18)
- sign(t,'CASTACK AIR  /  PRIVATE TERMINAL',17.5,1.14,0,4.75,-atriumDepth-.18,Math.PI)
+ sign(t,'PURI  •  SHREE JAGANNATH AIRPORT',17.5,1.14,0,4.75,atriumDepth+.18)
+ sign(t,'PURI AIR  /  DEPARTURES & ARRIVALS',17.5,1.14,0,4.75,-atriumDepth-.18,Math.PI)
  // Single-level terminal furniture: open center aisle and warm waiting
  // lounge seating, charging desks, luggage counter, visible information.
  for(const x of [-15,-5,5,15]){
@@ -172,8 +174,8 @@ export function makeAirport(parent,options={}){
  }
  box(t,wood,-8,.60,5.0,7,1.20,1.35,'Check-in and flight concierge desk',true)
  box(t,porcelain,-8,1.24,5,7.12,.12,1.45,'Reception countertop',true);obstacle(t.position.x-8,t.position.z+5,7.15,1.50)
- sign(t,'FLIGHT CONCIERGE  •  PRIVATE CHARTER',6.8,1.02,-8,2.85,6.2)
- for(const x of [-16,-12,-8]){
+ sign(t,'CHECK-IN  •  SCENIC CHARTER',6.8,1.02,-8,2.85,6.2)
+ for(const x of [-10,-8,-6]){
   box(t,dark,x,1.50,4.85,.43,.34,.20,'Concierge monitor',true)
   box(t,steel,x,1.22,4.85,.11,.23,.15)
  }
@@ -193,6 +195,61 @@ export function makeAirport(parent,options={}){
   box(t,bronze,x,.40,z,.85,.80,.85,'Bronze planter',true)
   vegetation?.add(t,'small',x,.81,z,1.6,x+z,true);obstacle(t.position.x+x,t.position.z+z,.92,.92)
  }
+ // A separate public arrivals/departure lounge expands the terminal north
+ // through its existing open central doorway. Continuous polished floor,
+ // high ceiling and glazed frontage; furnishings leave wide clear aisles.
+ const concourse=new THREE.Group();concourse.name='Spacious public arrivals and departure lounge';concourse.position.set(-796,AIRPORT_Y,-567);root.add(concourse)
+ box(concourse,porcelain,0,-.04,0,44,.08,26,'Solid polished concourse flooring');surface(-796,-567,44,26)
+ for(const side of [-1,1]){
+  box(concourse,roof,side*14.7,6.1,0,16.6,.60,28,'Broad modern concourse canopy wing')
+  box(concourse,bronze,side*23.05,5.93,0,.13,.18,28,'Concourse bronze canopy edge')
+  const skylight=box(concourse,atriumGlass,side*3.3,6.71,0,7.1,.10,28,'Raised concourse skylight');skylight.rotation.z=-side*.28
+  for(let z=-13;z<=13;z+=4.3)beam(concourse,steel,[0,7.66,z],[side*6.64,5.78,z],.10,'Skylight structural mullion')
+ }
+ box(concourse,steel,0,7.68,0,.15,.15,28,'Concourse glass ridge')
+ for(const z of [-13.9,13.9]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-6.6,5.78,z,6.6,5.78,z,0,7.68,z],3));g.computeVertexNormals();concourse.add(new THREE.Mesh(g,atriumGlass))}
+ for(const x of [-19,19])for(const z of [-10,10]){box(concourse,bronze,x,.39,z,.8,.78,.8,'Decorative indoor planter',true);vegetation?.add(concourse,'small',x,.79,z,1.5,x+z,true);obstacle(-796+x,-567+z,.86,.86)}
+
+ for(let x=-20;x<=20;x+=4){
+  box(concourse,steel,x,2.9,-13,.26,5.8,.26,'Concourse glazing mullions')
+  if(x<20){box(concourse,glass,x+2,3,-13,3.78,5.45,.09,'Concourse glazed frontage');obstacle(-794+x,-580,3.98,.2)}
+ }
+ for(const side of [-1,1])for(let z=-12;z<=12;z+=4){box(concourse,steel,side*22,3,z,.23,6,.23);if(z<12){box(concourse,glass,side*22,2.9,z+2,.09,5.55,3.78);obstacle(-796+side*22,-565+z,.2,3.98)}}
+ for(let x=-20;x<=20;x+=4)box(concourse,steel,x,.014,0,.025,.012,25.8)
+ for(let z=-12;z<=12;z+=4)box(concourse,steel,0,.014,z,43.8,.012,.025)
+ for(const x of [-15,-5,5,15])for(const z of [-7,5])box(concourse,white,x,5.72,z,7.6,.07,.25,'Recessed architectural ceiling light')
+ sign(concourse,'ARRIVALS   •   BAGGAGE   •   DEPARTURES',18,1.15,0,4.4,-12.8)
+ for(const side of [-1,1])for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+  const x=side*(8+col*2.25),z=-5+row*4
+  box(concourse,steel,x,.23,z,1.7,.35,.72,'Lounge seating frame')
+  box(concourse,leather,x,.52,z,1.58,.23,.77,'Waiting seat cushion')
+  box(concourse,leather,x,.99,z-.33,1.58,.72,.16,'Waiting seatback')
+  obstacle(-796+x,-567+z,1.76,.95)
+ }
+ // Location-specific gate podium/check-in counters, and baggage return
+ // counter. Staff are compact static characters recessed behind furniture.
+ const staffPlacements=[]
+ function staff(g,x,z){const px=g.position.x+x,pz=g.position.z+z;staffPlacements.push({x:px,y:AIRPORT_Y,z:pz,heading:z>8?Math.PI:0,role:'airport service'});obstacle(px,pz,.64,.64)}
+ for(const x of [-10,-8,-6])staff(t,x,3.95)
+ box(t,wood,-18,.53,-2.6,2.4,1.06,.72,'Gate A ticket scan podium',true);box(t,porcelain,-18,1.1,-2.6,2.5,.1,.82);obstacle(-814,-542.6,2.5,.85);staff(t,-18,-3.25)
+ sign(t,'GATE A  •  SCENIC FLIGHT',6.5,.82,-17.5,3.6,-2.6)
+ sign(t,'PRIVATE PILOT ACCESS  •  SOUTH EXIT',14,.82,0,3.45,12.8)
+ box(t,wood,9,.60,5,6.8,1.2,1.35,'Pilot ID card counter',true);box(t,porcelain,9,1.24,5,6.95,.12,1.45);obstacle(-787,-535,7,1.5);staff(t,8,3.95);staff(t,10,3.95)
+ sign(t,'PILOT ID CARD  •  DRIVER ACCESS',8,.91,9,2.85,6.2)
+ sign(t,'PASSENGER GATE A  •  WEST EXIT',13,.82,0,3.45,-11.5)
+ box(t,wood,15,.55,9.2,7.5,1.1,1.15,'Baggage services desk',true);box(t,porcelain,15,1.15,9.2,7.7,.11,1.3);obstacle(-781,-530.8,7.7,1.35)
+ sign(t,'ARRIVALS  •  BAGGAGE CLAIM',8,.82,15,3.4,10)
+ staff(t,14,10.2);staff(t,16,10.2)
+ // Baggage carousel is fully enclosed, with a low beveled return belt and
+ // static luggage; claim interaction remains at the staffed arrivals desk.
+ box(concourse,steel,0,.25,-8,8,.5,3.6,'Baggage carousel solid base',true)
+ box(concourse,dark,0,.53,-8,7.8,.19,3.4,'Rubber baggage carousel belt',true)
+ box(concourse,steel,0,.66,-8,5,.15,1.5,'Carousel central island',true)
+ obstacle(-796,-575,8.2,3.8)
+ for(const [x,z] of [[-2.7,-7],[2.2,-9],[.9,-6.9]])box(concourse,leather,x,.95,z,.68,.58,.45,'Travel baggage',true)
+ // Mark passenger apron path clear of the parked private aircraft.
+ slab('Marked public aircraft boarding apron path',porcelain,-867,-583,3.2,19,AIRPORT_Y+.017)
+
  // Large airside hangar keeps the long private-jet bay visible and the
  // taxi path clear. Hangar front is modeled open across an actual gap.
  const h=new THREE.Group();h.name='Executive jet hangar';h.position.set(AIRPORT_HANGAR.x,AIRPORT_Y,AIRPORT_HANGAR.z);root.add(h)
@@ -212,7 +269,7 @@ export function makeAirport(parent,options={}){
  // White slender operations tower with tapered shaft, two blue-glazed
  // observation levels, an articulated roof and slender antenna. The venue
  // stays entirely clear of runway/taxi circulation.
- const ctl=new THREE.Group();ctl.name='Executive airport observation and operations tower';ctl.position.set(-788,AIRPORT_Y,-655);root.add(ctl)
+ const ctl=new THREE.Group();ctl.name='Executive airport observation and operations tower';ctl.position.set(-788,AIRPORT_Y,-655);ctl.scale.y=1.35;root.add(ctl)
  function cone(g,m,x,y,z,rt,rb,height,n=12,name=''){
   const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,height,n,1,false),m);o.position.set(x,y,z);o.name=name;g.add(o);return o
  }
@@ -240,14 +297,15 @@ export function makeAirport(parent,options={}){
  cone(ctl,steel,0,22.62,0,.6,1.15,1.62,8,'Antenna equipment podium')
  cone(ctl,steel,0,24.16,0,.065,.085,3.15,10,'Thin roof antenna')
  for(const y of [23.1,24.01])box(ctl,steel,0,y,0,1.25,.055,.055,'Antenna crossarm')
- cone(ctl,red,0,25.78,0,.15,.15,.23,12,'Red rooftop beacon')
+ cone(ctl,red,0,25.78,0,.22,.22,.29,12,'Red rooftop beacon')
+ for(const side of [-1,1]){box(ctl,steel,side*3.8,21.8,0,.48,.25,.48,'Navigation light fixture');box(ctl,side<0?red:green,side*3.8,21.98,0,.32,.14,.32,'High visibility direction light')}
  obstacle(ctl.position.x,ctl.position.z,7.3,7.3)
 
  // Parked, static ramp-support vehicles are outside taxi/runway polygons
  // and pedestrian doors. They provide realistic terminal context without
  // introducing new drivable machinery or altering flight mechanics.
- slab('Airport service staging hardstand',apron,-794,-571,43,20,AIRPORT_Y+.016)
- for(const x of [-814,-803,-790,-777])mark(yellow,x,-571,.15,14,AIRPORT_Y+.042)
+ slab('Airport service staging hardstand',apron,-794,-635,43,20,AIRPORT_Y+.016)
+ for(const x of [-814,-803,-790,-777])mark(yellow,x,-635,.15,14,AIRPORT_Y+.042)
  function parked(name,x,z,w,d){
   const g=new THREE.Group();g.name=name;g.position.set(x,AIRPORT_Y+.025,z);root.add(g)
   obstacle(x,z,w+.24,d+.24);return g
@@ -265,7 +323,7 @@ export function makeAirport(parent,options={}){
    box(g,red,side*x,y,-z,.24,.12,.075,'Rear vehicle lamp',true)
   }
  }
- const bus=parked('Airport passenger shuttle bus',-807.5,-571.0,2.68,9.7)
+ const bus=parked('Airport passenger shuttle bus',-807.5,-635.0,2.68,9.7)
  box(bus,dark,0,.57,0,2.35,.46,9.05,'Shuttle chassis',true)
  box(bus,vehicleWhite,0,1.74,0,2.62,2.40,9.45,'White shuttle coachwork',true)
  box(bus,vehicleGlass,0,2.18,0,2.65,1.37,9.12,'Long dark-blue passenger window band',true)
@@ -280,7 +338,7 @@ export function makeAirport(parent,options={}){
  for(const side of [-1,1])box(bus,dark,side*1.42,2.06,3.76,.22,.22,.35,'Bus mirror housing',true)
  lightPair(bus,.86,.97,4.78);serviceWheels(bus,1.19,[-3.05,2.95],.46)
  sign(bus,'AIRPORT SHUTTLE',3.7,.40,1.345,1.19,0,Math.PI/2,'#12392f','#e8e7dd')
- const tug=parked('Airport baggage and service tug',-792,-568.7,2.25,4.15)
+ const tug=parked('Airport baggage and service tug',-792,-632.7,2.25,4.15)
  box(tug,dark,0,.45,0,1.95,.45,3.95,'Airport tug chassis',true)
  box(tug,vehicleWhite,0,.91,.54,2.03,.70,2.75,'Compact tow tug hood',true)
  box(tug,vehicleGlass,0,1.67,-.81,1.70,1.10,1.28,'Tow tug enclosed blue cabin',true)
@@ -288,7 +346,7 @@ export function makeAirport(parent,options={}){
  box(tug,ink,0,1.08,1.97,1.90,.25,.10,'Tug front bumper stripe')
  box(tug,yellow,0,2.47,-.81,.23,.18,.23,'Service tug warning beacon',true)
  lightPair(tug,.71,.80,2.08);serviceWheels(tug,.94,[-1.30,1.35],.37)
- const stair=parked('Parked aircraft boarding stair vehicle',-779.2,-572.4,2.65,7.12)
+ const stair=parked('Parked aircraft boarding stair vehicle',-779.2,-636.4,2.65,7.12)
  box(stair,dark,0,.48,0,2.30,.43,6.95,'Boarding stair carrier chassis',true)
  box(stair,vehicleWhite,0,1.13,1.98,2.45,1.55,2.55,'Stair truck driving cab',true)
  box(stair,vehicleGlass,0,1.73,3.24,2.12,.86,.065,'Stair carrier windshield',true)
@@ -332,8 +390,20 @@ export function makeAirport(parent,options={}){
   for(const [i,o] of list.entries()){inst.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld));o.removeFromParent()}
   inst.computeBoundingSphere();inst.instanceMatrix.needsUpdate=true;root.add(inst)
  }
- const jet=makePrivateJet(root)
- function update(time){jet.update(time)}
+ const pilotGate=new THREE.Group();pilotGate.name='Dedicated simulated private pilot access lane';root.add(pilotGate)
+ slab('Separate pilot access lane',porcelain,-824,-514,9,3.6,AIRPORT_Y+.018)
+ for(const side of [-1,1]){box(pilotGate,steel,-824,AIRPORT_Y+.52,-514+side*1.8,8.5,1.04,.10,'Pilot lane safety railing');obstacle(-824,-514+side*1.8,8.5,.10)}
+ box(pilotGate,ink,-824.35,AIRPORT_Y+.65,-515.42,.48,1.3,.52,'Pilot access card reader')
+ sign(pilotGate,'PRIVATE PILOT  •  ID ACCESS',5.5,.70,-824,AIRPORT_Y+2.6,-515.65)
+ const gateBar=box(pilotGate,steel,-824.4,AIRPORT_Y+1,-514,.12,.12,3.0,'Physical pilot gate arm')
+ const pilotAccess={card:false,verified:false}
+ const employees=makeCounterStaff(root,staffPlacements,{uniform:'airport',name:'Airport check-in, boarding and arrivals staff'})
+ const jet=makePrivateJet(root),charter=makeCharterPlane(root),charterState=createCharterState(),shuttle=makeAirportShuttle(root),shuttleState=createShuttleState()
+ const laneMarks=[]
+ for(let i=1;i<SHUTTLE_ROUTE.length;i++){const a=SHUTTLE_ROUTE[i-1],b=SHUTTLE_ROUTE[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=2;n<d;n+=3){const f=n/d,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;if(Math.abs(x-RUNWAY.x)>RUNWAY.halfWidth+1)laneMarks.push([x,z,Math.atan2(b[0]-a[0],b[1]-a[1])])}}
+ const laneBatch=new THREE.InstancedMesh(cube,yellow,laneMarks.length);laneBatch.name='Batched airport shuttle service lane marks';for(let i=0;i<laneMarks.length;i++){const [x,z,h]=laneMarks[i],d=new THREE.Object3D();d.position.set(x,AIRPORT_Y+.04,z);d.rotation.y=h;d.scale.set(.22,.012,.65);d.updateMatrix();laneBatch.setMatrixAt(i,d.matrix)}root.add(laneBatch)
+ let lastCharter='',lastShuttle=''
+ function update(time,dt=0){gateBar.visible=!pilotAccess.verified;jet.update(time);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,jet,obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>employees.release(),jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }

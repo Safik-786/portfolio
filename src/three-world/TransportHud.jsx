@@ -52,6 +52,8 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   {t.fleetOffer&&!cityTransit?.riding&&<button aria-label={(t.fleetMotorcycle?'Ride ':'Drive ')+t.fleetOffer} className={primary+' absolute bottom-[4.4rem] right-3 z-40 h-11'} onClick={()=>commands.current?.boardFleet()}>{t.fleetMotorcycle?<Bike size={16}/>:<CarFront size={16}/>} {t.fleetMotorcycle?'Ride ':'Drive '}{t.fleetOffer}</button>}
   {cityTransit&&<BbsCityTransitHud state={cityTransit} commands={commands}/>}
  </>}
+ if(t.zone==='airportShuttle')return <button className={primary+' absolute bottom-3 right-3 z-30'} disabled={t.shuttle?.phase!=='arrived'} onClick={()=>commands.current?.airportShuttleAction()}>{t.shuttle?.phase==='arrived'?'Exit shuttle':'Airport transfer'}</button>
+ if(t.zone==='airportPassenger')return <><div className={panel+' absolute top-2 left-1/2 -translate-x-1/2 px-3 py-2 text-xs z-30'}><Plane size={16}/> Puri scenic flight · {t.charter?.speed??0} km/h · {t.charter?.altitude??0} m</div><div className='absolute bottom-3 right-3 flex gap-2 z-30'><button className={button} onClick={()=>commands.current?.transportCamera()}><Camera size={17}/></button><button className={primary} disabled={t.charter?.phase!=='arrived'} onClick={()=>commands.current?.airportPassengerAction()}><LogOut size={16}/>Exit aircraft</button></div></>
  if(t.zone==='jet'){
   return <>
    <div className={panel+' absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-xs tabular-nums'}><Plane size={17} className="text-[#e9c78b]"/><span>{Math.round(t.speed??0)} <small>km/h</small></span><span>{Math.round(t.altitude??0)} <small>m</small></span><span className="border-l border-white/20 pl-2 uppercase">{t.stage??'Taxi'}</span></div>
@@ -79,8 +81,10 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   {t.intercityStation&&t.intercityGatePaid&&<button disabled={t.intercityGateMoving} className={button} onClick={()=>t.intercityGateOpen?commands.current?.goIntercityGate():t.intercityNearGate?commands.current?.scanIntercityTicket():commands.current?.goIntercityGate()}><LogOut size={16}/>{t.intercityGateOpen?'Walk through gate':t.intercityNearGate?'Scan to exit':'Exit gate'}</button>}
 
   {t.stationId==='heritage'&&<button className={primary} onClick={()=>commands.current?.goTemple()}><Navigation size={16}/>Jagannath Temple</button>}
+  {t.zone==='airport'&&t.charter&&<button className={primary} onClick={()=>commands.current?.airportPassengerAction()}><Plane size={16}/>{t.charter.phase==='claim'?'Baggage claim':!t.charter.ticket?(t.charter.nearTicket?'Buy scenic ticket':'Check-in'):!t.charter.scanned?(t.charter.nearGate?'Scan ticket':'Gate A'):t.charter.nearBoard?'Board passenger flight':'Boarding stairs'}</button>}
+  {t.zone==='airport'&&t.shuttle?.available&&t.shuttle.phase==='waiting'&&<button className={button} onClick={()=>commands.current?.airportShuttleAction()}>{t.shuttle.nearPickup?'Board shuttle':'Airport shuttle'}</button>}
   {t.nearJet&&<button className={primary} onClick={()=>commands.current?.mountJet()}><Plane size={16}/>Board jet</button>}
-  {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>Private jet</button>}
+  {t.zone==='airport'&&!t.nearJet&&<button className={button} onClick={()=>commands.current?.goAirportJet()}><Plane size={16}/>{!t.pilot?.card?(t.pilot?.nearId?'Buy pilot ID':'Pilot ID counter'):!t.pilot?.verified?(t.pilot?.nearGate?'Scan pilot ID':'Pilot gate'):'Private jet'}</button>}
   {!t.nearLift&&<button className={button} onClick={()=>commands.current?.goStationLift()}><ArrowUpDown size={16}/>Go to lift</button>}
   {liftAction}
   </>}
