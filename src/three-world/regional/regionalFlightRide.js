@@ -253,7 +253,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  function status(){
   const st=regionalFlightStatus(flight),world=cityTransit?.pose??foot??flight,city=foot?cityTransit?.status(world)??null:null
   return {zone:foot?'regionalAirFoot':'regionalFlight',regionalFlight:true,airRole:flight.mode,aircraftStyle:flight.aircraftStyle,airCanSelectAircraft:canSelectAircraft(),airFoot:!!foot||!!boardingTransition,airBoarding:boardingTransition?.kind??null,airAirport:foot?'BBS':st.airport,airFrom:st.from,airTo:st.to,airAutopilot:st.autopilot,
-   airStage:st.stage,airSpeed:st.speedKmh,airAltitude:st.altitude,airDistance:st.distance,airTotal:st.total,airRemaining:st.remaining,airNotice:st.notice,airCanExit:!foot&&!boardingTransition&&st.canExit,airCanReturn:!!foot&&!boardingTransition&&!cityTransit?.riding&&returnNearPlane()&&(flight.mode!=='passenger'||scanned),
+   airStage:st.stage,airSpeed:st.speedKmh,airAltitude:st.altitude,airThrottle:Math.round(flight.throttle*100)/100,airLanded:flight.landed,airDistance:st.distance,airTotal:st.total,airRemaining:st.remaining,airNotice:st.notice,airCanExit:!foot&&!boardingTransition&&st.canExit,airCanReturn:!!foot&&!boardingTransition&&!cityTransit?.riding&&returnNearPlane()&&(flight.mode!=='passenger'||scanned),
    airNearTicket:!!foot&&dist(foot,access)<12,airTicket:ticket,airScanned:scanned,airGuiding:guide.length>0,airNearPlane:!!foot&&dist(foot,doorApproach())<5,airFleetOffer:foot&&!cityTransit?.riding?fleet?.nearby(foot)?.label??null:null,cityTransit:city,location:{x:world.x,z:world.z,heading:world.heading},airMap:{x:world.x,z:world.z,heading:world.heading}}
  }
  render()

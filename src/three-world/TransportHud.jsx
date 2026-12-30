@@ -1,4 +1,5 @@
 import RegionalFlightHud from './regional/RegionalFlightHud.jsx'
+import {FlightControls,FlightInstrumentStrip,FlightToolbar} from './FlightControls.jsx'
 import BbsCityTransitHud from './regional/BbsCityTransitHud.jsx'
 import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
 import RegionalTransitMap from './RegionalTransitMap.jsx'
@@ -52,13 +53,12 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   {cityTransit&&<BbsCityTransitHud state={cityTransit} commands={commands}/>}
  </>}
  if(t.zone==='airportShuttle')return <button className={primary+' absolute bottom-3 right-3 z-30'} disabled={t.shuttle?.phase!=='arrived'} onClick={()=>commands.current?.airportShuttleAction()}>{t.shuttle?.phase==='arrived'?'Exit shuttle':'Airport transfer'}</button>
- if(t.zone==='airportPassenger')return <><div className={panel+' absolute top-2 left-1/2 -translate-x-1/2 px-3 py-2 text-xs z-30'}><Plane size={16}/> Puri scenic flight · {t.charter?.speed??0} km/h · {t.charter?.altitude??0} m</div><div className='absolute bottom-3 right-3 flex gap-2 z-30'><button className={button} onClick={()=>commands.current?.transportCamera()}><Camera size={17}/></button><button className={primary} disabled={t.charter?.phase!=='arrived'} onClick={()=>commands.current?.airportPassengerAction()}><LogOut size={16}/>Exit aircraft</button></div></>
- if(t.zone==='jet'){
-  return <>
-   <div className={panel+' absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-3 px-3 py-1.5 text-xs tabular-nums'}><Plane size={17} className="text-[#e9c78b]"/>{t.aircraftStyle==='sport'&&<span>Asteria</span>}<span>{Math.round(t.speed??0)} <small>km/h</small></span><span>{Math.round(t.altitude??0)} <small>m</small></span><span className="border-l border-white/20 pl-2 uppercase">{t.stage??'Taxi'}</span></div>
-   {mobile&&<><div className="absolute bottom-12 left-6 z-30 flex gap-3"><Hold Icon={ChevronLeft} k="a" label="Bank left" commands={commands}/><Hold Icon={ChevronRight} k="d" label="Bank right" commands={commands}/></div><div className="absolute bottom-12 right-6 z-30 flex gap-3"><Hold Icon={ChevronDown} k="s" label="Reduce throttle / brake" commands={commands}/><Hold Icon={ChevronUp} k="w" label="Accelerate" commands={commands}/></div><div className="absolute bottom-32 right-6 z-30 flex gap-3"><Hold Icon={ArrowDown} k="f" label="Descend" commands={commands}/><Hold Icon={ArrowUp} k="r" label="Climb" commands={commands}/></div></>}
-   <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 gap-2"><button className={button} onClick={()=>commands.current?.parkJet()} title="Return to the runway"><SquareParking size={17}/>{t.parking?'Cancel return':'Return'}</button><button className={primary} onClick={()=>commands.current?.regionalFlightStart('private')}><Plane size={16}/>Fly to BBS</button><button className={button} aria-label="Toggle cockpit view" onClick={()=>commands.current?.transportCamera()}><Camera size={17}/></button><button disabled={!t.canExit} className={primary} onClick={()=>commands.current?.exitJet()}><LogOut size={16}/>Exit</button></div>
-   </>}
+ if(t.zone==='airportPassenger')return <><FlightInstrumentStrip speed={t.charter?.speed} altitude={t.charter?.altitude} stage={t.charter?.phase} route="Scenic flight"/><FlightToolbar passenger canExit={t.charter?.phase==='arrived'} mobile={mobile} commands={commands}/></>
+ if(t.zone==='jet')return <>
+  <FlightInstrumentStrip speed={t.speed} altitude={t.altitude} stage={t.stage} style={t.aircraftStyle}/>
+  {mobile&&<FlightControls commands={commands} throttle={t.jetThrottle} landed={t.jetLanded??true} autopilot={t.parking}/>}
+  <FlightToolbar mobile={mobile} autopilot={t.parking} canExit={t.canExit} commands={commands}/>
+ </>
  if(t.zone==='train')return <>
   
   <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[70vw] -translate-x-1/2 items-center gap-2 px-3 py-2 text-xs'}><TrainFront size={18} className="shrink-0 text-[#e9c78b]"/><span className="tabular-nums">{Math.round(t.speed??0)} km/h</span><span className="truncate border-l border-white/20 pl-2">{['stationStop','opening','dwelling','closing'].includes(t.stage)?(t.stopName??t.stationName??'Metro'):(t.nextName??t.stationName??'Metro')}</span>{t.doorsOpen&&<DoorOpen size={16} className="shrink-0 text-[#e9c78b]"/>}</div>

@@ -5,6 +5,7 @@ import {railBridgeMix} from './intercity/railBridgeLayout.js'
 import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalFlightRide} from './regional/regionalFlightRide.js'
+import {jetAttitudeInput} from './flightControlsInput.js'
 import {regionalFlightInput,regionalFlightHud} from './regional/regionalFlightBridge.js'
 import {createRegionalRailRide} from './intercity/regionalRailRide.js'
 import {createPrivateRailRide} from './intercity/privateRailRide.js'
@@ -192,7 +193,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const straightRoute=end=>clearWalk(getPosition(),end)?[end]:[]
       // Small collision-aware A* for the reception and coastal footpaths.
       const groundRoute=(end,step=1.2)=>transport?.railwayVisit?transport.railwayGroundRoute(end,step):findGroundRoute(getPosition(),end,walkable,step)
-      const stick={x:0,y:0}
+      const stick={x:0,y:0},flightStick={x:0,y:0}
       let autoRunning=false,touchSprint=false,blockedTime=0,pathRun=false
       const setAutoRun=on=>{
         if(autoRunning===on)return
@@ -200,7 +201,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!on)blockedTime=0
       }
       const setBoostRun=on=>{if(touchSprint===on)return;touchSprint=on;callbacks.current.onBoostRun?.(on)}
-      const clearInput=()=>{keys.clear();stick.x=stick.y=0;if(drag?.cabControl)drag=null;setBoostRun(false);setAutoRun(false)}
+      const clearInput=()=>{keys.clear();stick.x=stick.y=flightStick.x=flightStick.y=0;if(drag?.cabControl)drag=null;setBoostRun(false);setAutoRun(false)}
       const stopPath=()=>{path=[];destination=null;lookAt=null;moving=false;pathRun=false;velocity.set(0,0);callbacks.current.onStatus?.('')}
             const stop=()=>{clearInput();stopPath();intercity?.stopGuide?.();airRide?.stopGuide?.();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
             const nearbySeat=()=>{
@@ -560,7 +561,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
        metroBackToRoof:transport.metroBackToRoof,goTicketMachine:transport.goTicketMachine,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
        requestMetroDrive:transport.requestMetroDrive,metroBoard:transport.metroBoard,metroExit:transport.metroExit,metroDoors:transport.metroDoors,metroSkip:transport.metroSkip,passengerSeatAction:transport.passengerSeatAction,transportCamera:()=>{rideOrbit=0;ridePitch=0;drag=null;transport.toggleCamera()},goStationLift:transport.goStationLift,metroCallLift:transport.metroCallLift,metroEnterLift:transport.metroEnterLift,
        metroTravelLift:transport.metroTravelLift,metroLeaveLift:transport.metroLeaveLift,goTemple:transport.goTemple,airportShuttleAction:transport.airportShuttleAction,airportPassengerAction:transport.airportPassengerAction,goAirportJet:transport.goAirportJet,selectAirportAircraft:transport.selectAirportAircraft,mountJet:transport.mountJet,exitJet:transport.exitJet,parkJet:transport.parkJet,
-       muteAudio:value=>{engineAudio.setMuted(value);worldAudio.setMuted(value)},goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,leaveRegion,takeRegionalExit:id=>{if(region?.beginExit(id))publishBeach()},takeSakhigopalExit:()=>{if(region?.beginExit())publishBeach()},boardFleet,boardRegionalCar:()=>{if(region?.board()){avatar.setReligiousAttire(null);engineAudio.start(car);clearInput();publishBeach()}},regionalMetroTicket:()=>{if(region?.metroTicket())publishBeach()},regionalMetroScan:()=>{if(region?.metroScan())publishBeach()},regionalMetroBoard:()=>{if(region?.metroBoard()){clearInput();publishBeach()}},regionalMetroExit:()=>{if(region?.metroExit()){clearInput();publishBeach()}},regionalMetroSeat:()=>{if(region?.metroSeat())publishBeach()},regionalLiftFloor:level=>{if(region?.requestLiftFloor(level)){clearInput();publishBeach()}},continueRegionalDistrict:id=>{if(region?.continueDistrict(id))publishBeach()},returnRegionalHighway:()=>{if(region?.returnToHighway())publishBeach()},continueRegionalHighway:()=>{if(region?.continueHighway())publishBeach()},toggleConvertibleRoof,goGarage,goMotorcycles:()=>goGarage(true),returnToTower,goHelipad,mountHeli,parkHeli,dismountHeli,switchPilotView,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{setBoostRun(on)},boost:on=>{if(on&&(transport?.zone==='lift'||(car&&!region?.onFoot)||ride||heli||seated))return;if(path.length||moving){const before=velocity.clone();stopPath();velocity.copy(before)}setBoostRun(on);if(on)setAutoRun(true)},autoRun:on=>{stopPath();stick.x=stick.y=0;if(!on)setBoostRun(false);setAutoRun(on)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
+       muteAudio:value=>{engineAudio.setMuted(value);worldAudio.setMuted(value)},goTo,goToLift,stop,exitBeach,returnBeach,goPier,toggleBeachDoor,mountSki,dockSki,mountCar,exitCar,returnCar,leaveRegion,takeRegionalExit:id=>{if(region?.beginExit(id))publishBeach()},takeSakhigopalExit:()=>{if(region?.beginExit())publishBeach()},boardFleet,boardRegionalCar:()=>{if(region?.board()){avatar.setReligiousAttire(null);engineAudio.start(car);clearInput();publishBeach()}},regionalMetroTicket:()=>{if(region?.metroTicket())publishBeach()},regionalMetroScan:()=>{if(region?.metroScan())publishBeach()},regionalMetroBoard:()=>{if(region?.metroBoard()){clearInput();publishBeach()}},regionalMetroExit:()=>{if(region?.metroExit()){clearInput();publishBeach()}},regionalMetroSeat:()=>{if(region?.metroSeat())publishBeach()},regionalLiftFloor:level=>{if(region?.requestLiftFloor(level)){clearInput();publishBeach()}},continueRegionalDistrict:id=>{if(region?.continueDistrict(id))publishBeach()},returnRegionalHighway:()=>{if(region?.returnToHighway())publishBeach()},continueRegionalHighway:()=>{if(region?.continueHighway())publishBeach()},toggleConvertibleRoof,goGarage,goMotorcycles:()=>goGarage(true),returnToTower,goHelipad,mountHeli,parkHeli,dismountHeli,switchPilotView,lookAtTower,liftAction:actLift,seatAction:actSeat,doorAction:actDoor,joystick:(x,y)=>{stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);if(Math.hypot(stick.x,stick.y)>.01)setAutoRun(false)},sprint:on=>{setBoostRun(on)},boost:on=>{if(on&&(transport?.zone==='lift'||(car&&!region?.onFoot)||ride||heli||seated))return;if(path.length||moving){const before=velocity.clone();stopPath();velocity.copy(before)}setBoostRun(on);if(on)setAutoRun(true)},autoRun:on=>{stopPath();stick.x=stick.y=0;if(!on)setBoostRun(false);setAutoRun(on)},flightStick:(x,y)=>{flightStick.x=clamp(x,-1,1);flightStick.y=clamp(y,-1,1)},key:(k,on)=>on?keys.add(k):keys.delete(k),interact:select,inspect,rotateChair:index=>{const chairs=world.agencyChairs.filter(c=>c.department===index);let nearest=null,distance=Infinity;for(const c of chairs){const d=c.base.getWorldPosition(point).distanceTo(player);if(d<distance){distance=d;nearest=c}}if(nearest)nearest.seat.rotation.y+=Math.PI/4},flipCard:index=>{const card=world.hanging.find(c=>c.index===index);if(card)card.flipped=!card.flipped},rotateProduct:index=>{const device=world.deviceGroups[index];if(device)device.rotation.y+=Math.PI/4}}
       const listen=(t,e,fn,opts)=>{t.addEventListener(e,fn,opts);cleanups.push(()=>t.removeEventListener(e,fn,opts))}
       listen(window,'pointerdown',()=>worldAudio.unlock(),{passive:true})
       const currentKeyboardMode=()=>airRide?(airRide.status().airFoot?'regionalFoot':'jet'):keyboardMode({intercity:intercity?{isPrivate:intercity.isPrivate,foot:intercity.foot}:null,regionalFoot:region?.onFoot,car:!!car,ski:!!ride,heli:!!heli,zone:transport.zone,passengerWalking:transport.passengerWalking})
@@ -717,7 +718,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
         if(airRide){
-          const before=player.clone(),wasFoot=airRide.status().airFoot,m=movementInput(keys,stick,autoRunning,touchSprint),p=airRide.update(dt,regionalFlightInput(keys,stick,m,rideOrbit,wasFoot)),u=airRide.status()
+          const before=player.clone(),wasFoot=airRide.status().airFoot,m=movementInput(keys,stick,autoRunning,touchSprint),p=airRide.update(dt,regionalFlightInput(keys,stick,m,rideOrbit,wasFoot,flightStick)),u=airRide.status()
           if(wasFoot!==u.airFoot){clearInput();rideOrbit=0;ridePitch=0;intercityGate.reset()}
           if(p){
            player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(null)
@@ -817,9 +818,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const oldX=player.x,oldZ=player.z
         transport.recognizeTowerRoof(isRoofLanding(journey)&&!heli&&!ride&&!car)
         transport.recognizeStreetLift(outdoors&&isGround(journey)&&!heli&&!ride&&!car&&!seated)
+        const aircraftAttitude=transport.zone==='jet'?jetAttitudeInput(keys,stick,flightStick):null
         const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')?1:Math.max(0,stick.y),
-          steer:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x,
-          vertical:(keys.has('r')?1:0)-(keys.has('f')?1:0),handbrake:keys.has(' ')}
+          steer:aircraftAttitude?.steer??((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x),
+          vertical:aircraftAttitude?.vertical??((keys.has('r')?1:0)-(keys.has('f')?1:0)),handbrake:keys.has(' ')}
         transport.step(dt,transportInput,time);worldAudio.updateMetro(transport.metroAudioState());worldAudio.updateMetroAnnouncement(transport.metroAnnouncementState())
         if(doorLocked&&!car){clearInput();velocity.set(0,0)}
         else if(transport.passengerWalking){const m=movementInput(keys,stick,autoRunning,touchSprint);transport.movePassengerWalk(m.forward,m.side,dt,rideOrbit,m.speed>1.7);velocity.set(0,0);yaw=transport.heading+Math.PI}
