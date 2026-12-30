@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {createServer} from 'vite'
 import * as THREE from 'three'
 import {gameFlightTarget,gameFlightBeaconPose,createGameFlightBeacon} from '../src/three-world/regional/gameFlightDestination.js'
-import {createRegionalFlightState,BBI_GAME_AIRFIELD,PURI_GAME_AIRFIELD,startRegionalReturn,stepRegionalFlight} from '../src/three-world/regional/regionalFlight.js'
+import {createRegionalFlightState,BBI_GAME_AIRFIELD,PURI_GAME_AIRFIELD,PURI_REGIONAL_CHARTER_HOME} from '../src/three-world/regional/regionalFlight.js'
 import {createRegionalFlightRide} from '../src/three-world/regional/regionalFlightRide.js'
 const from=createRegionalFlightState({from:'PURI'}),target=gameFlightTarget(from)
 assert.equal(target.code,'BBS');assert.equal(target.x,BBI_GAME_AIRFIELD.home.x);assert.equal(target.z,BBI_GAME_AIRFIELD.home.z)
@@ -16,6 +16,8 @@ assert.equal(parent.children.length,1);marker.update(from,origin);assert(marker.
 marker.update(from,origin,false);assert(!marker.sprite.visible);marker.release();assert.equal(parent.children.length,0)
 const flightAtBbs=createRegionalFlightState({from:'BBS'}),reverse=gameFlightTarget(flightAtBbs);assert.equal(reverse.code,'PURI');assert.equal(reverse.x,PURI_GAME_AIRFIELD.home.x);assert.equal(reverse.z,PURI_GAME_AIRFIELD.home.z)
 assert.equal(gameFlightBeaconPose({...from,stage:'arrived'}, {...target,arrived:true}),null)
+const charterArrival={...PURI_REGIONAL_CHARTER_HOME,y:PURI_GAME_AIRFIELD.ground,to:'PURI',mode:'passenger',stage:'arrived'}
+const charterTarget=gameFlightTarget(charterArrival);assert.equal(charterTarget.distance,0);assert(charterTarget.arrived);assert.equal(gameFlightBeaconPose(charterArrival,charterTarget),null,'return charter targets its actual stand and removes marker on arrival')
 const stage=new THREE.Group(),ride=createRegionalFlightRide(stage,{scenery:false})
 assert.equal(ride.status().airTarget.code,'BBS');assert(ride.root.getObjectByName('Blue game destination waypoint')?.visible)
 for(let i=0;i<25000&&!ride.status().airCanExit;i++)ride.update(.15)
