@@ -75,12 +75,12 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
  root.add(vehicle.rig);vehicle.rig.visible=true
  const backdropPosition=cityBackdrop?.root.position.clone(),streamer=createHighwayStreamer(root,{signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}),profile=driveProfile(vehicle.index),railPreview=createCorridorSidePreview(root,'rail')
  let lastDistance=-Infinity,lastFreeX=Infinity,lastFreeZ=Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null,transit=null
- function updatePose(){
+ function updatePose(dt=0){
   const p=regionalDriverPose(driver),observer=onFoot&&visitor?visitor:p,chain=onFoot&&(freeDrive||transit?.riding)?nearestHighway(observer.x,observer.z).distance:driver.distance
   if(Math.abs(chain-lastDistance)>16||lastDistance===-Infinity||(freeCar||transit?.riding)&&Math.hypot(observer.x-lastFreeX,observer.z-lastFreeZ)>16){streamer.update(chain,Math.cos(observer.heading??p.heading)>0?-1:1,(freeCar||transit?.riding)?observer:null);railPreview.update(observer,streamer.origin);lastDistance=chain;lastFreeX=observer.x;lastFreeZ=observer.z}
   const origin=streamer.origin
   if(!transit&&nearestBbsMetro(observer,700))transit=createBbsCityTransit(root)
-  transit?.update(0,origin,observer)
+  transit?.update(dt,origin,observer)
   if(cityBackdrop){const visible=driver.route==='highway'&&driver.distance<650;cityBackdrop.root.visible=visible;if(visible)cityBackdrop.root.position.set(backdropPosition.x+PURI_MAP_OFFSET.x-origin.x,backdropPosition.y+cityBackdrop.yOffset,backdropPosition.z+PURI_MAP_OFFSET.z-origin.z)}
   const nearby=regionalDestination(onFoot&&visitor?.routeId?visitor.routeId:driver.route)??REGIONAL_DESTINATIONS.find(d=>!d.connectedOnly&&Math.abs(chain-d.exit)<(freeDrive?300:700))
   if(site&&siteId!==nearby?.id){site.release();site=null;siteId=null;shuttle=null}
@@ -200,12 +200,12 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
    }else driver.freePose={...driver.freePose,x:freeCar.x,z:freeCar.z,heading:freeCar.heading}
    driver.speed=freeCar.speed;driver.arrived=driver.distance>=HIGHWAY_LENGTH-1
    for(const k of ['steer','braking','wheelSpin','rpm','lastGear','shiftLock','shiftHold','flame','contact','lastImpact','impactId','damageEpoch'])vehicle[k]=freeCar[k]
-   updatePose();if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket);return driver
+   updatePose(onFoot?0:dt);if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket);return driver
   }
   const old=regionalDriverPose(driver);stepRegionalDriver(driver,input,dt,profile)
   vehicle.steer=clamp(input.steer??0,-1,1);vehicle.braking=(input.brake??0)>.05;vehicle.speed=driver.speed
   vehicle.wheelSpin=(vehicle.wheelSpin??0)+Math.hypot(regionalDriverPose(driver).x-old.x,regionalDriverPose(driver).z-old.z)/.36
-  advanceTransmission(vehicle,clamp(input.throttle??0,0,1),dt);updatePose();if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket)
+  advanceTransmission(vehicle,clamp(input.throttle??0,0,1),dt);updatePose(onFoot?0:dt);if(shuttle)site?.updateMetro?.(shuttle.update(dt),shuttle.ticket)
   return driver
  },release(seamless=false){
   if(released)return;released=true

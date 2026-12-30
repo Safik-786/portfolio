@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {BBS_METRO_STATIONS as stations,BBS_BUS_STOPS,bbsMetroPoint,bbsBusRoute,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
-import {BBS_BUS_SEATS,BBS_BUS_FLOOR,BBS_BUS_UPPER,moveBbsBusPassenger,busCabinHeight,createBbsCityTransit} from '../src/three-world/regional/bbsCityTransit.js'
+import {BBS_BUS_SEATS,BBS_BUS_FLOOR,BBS_BUS_UPPER,moveBbsBusPassenger,busCabinHeight,createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt} from '../src/three-world/regional/bbsCityTransit.js'
 const rail=stations.find(s=>s.id==='bhubaneswar-station'),baramunda=stations.find(s=>s.id==='baramunda'),zoo=stations.find(s=>s.id==='nandankanan')
 assert.equal(stations.length,15);assert.equal(BBS_BUS_STOPS.length,15)
 for(const s of stations){
  const p=bbsMetroPoint(s.distance,2);assert(Math.hypot(p.x-s.center.x,p.z-s.center.z)<1e-5);assert(bbsTransitWalkable(s.center.x,s.center.z));if(s!==rail){const route=bbsBusRoute(rail.id,s.id);assert(route&&route.length>0,s.name);assert(bbsBusRoute(s.id,rail.id))}
 }
+const lines=makeBbsBusTimetable();assert.equal(lines.length,14)
+for(const line of lines){for(const part of line.trips){const p=bbsServiceBusAt(line,part.t1+2);assert(p.doors&&p.stop===part.stop);assert(!bbsServiceBusAt(line,(part.t0+part.t1)/2).doors)}}
 assert.equal(BBS_BUS_SEATS.length,24)
 let p={x:0,z:-6.9,deck:0};for(let i=0;i<70;i++)p=moveBbsBusPassenger(p,0,.06);assert.equal(p.deck,1);assert.equal(busCabinHeight(p),BBS_BUS_UPPER)
 for(let i=0;i<70;i++)p=moveBbsBusPassenger(p,0,-.06);assert.equal(p.deck,0);assert.equal(busCabinHeight(p),BBS_BUS_FLOOR)

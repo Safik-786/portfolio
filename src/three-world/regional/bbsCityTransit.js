@@ -118,9 +118,49 @@ function createBus(parent){
  root.visible=false
  return{root,setDoors(open){for(const d of doors)d.mesh.position.z=5.57+d.side*(.43+.83*open)},release(){root.removeFromParent();root.traverse(o=>{o.userData.signTexture?.dispose();o.userData.signMaterial?.dispose()});shell.dispose();wheel.dispose();mats.forEach(m=>m.dispose())}}
 }
+// Autonomous background service: road-graph itineraries, bidirectional
+// loops and station dwell. Separate from the boardable passenger coach.
+export function makeBbsBusTimetable(){
+ const hub='bhubaneswar-station',lines=[]
+ for(const stop of BBS_BUS_STOPS){
+  if(stop.id===hub)continue
+  const routes=[bbsBusRoute(hub,stop.id),bbsBusRoute(stop.id,hub)];if(routes.some(r=>!r))continue
+  const trips=[];let clock=0
+  for(const route of routes){let start=0
+   for(const q of route.stops){const duration=Math.max(6,(q.distance-start)/16);trips.push({route,start,end:q.distance,t0:clock,t1:clock+duration,t2:clock+duration+7,stop:q.id});clock+=duration+7;start=q.distance}
+  }
+  if(clock>0)lines.push({id:stop.id,period:clock,trips})
+ }
+ return lines
+}
+export function bbsServiceBusAt(line,time){const t=((time%line.period)+line.period)%line.period,part=line.trips.find(p=>t<p.t2)??line.trips.at(-1),d=part.start+(part.end-part.start)*ease(clamp((t-part.t0)/(part.t1-part.t0),0,1)),q=part.route.at(d)
+ return {...q,doors:t>=part.t1,stop:t>=part.t1?part.stop:null}
+}
+function createAmbientBusFleet(root){
+ const lines=makeBbsBusTimetable(),pool=[]
+ function update(time,origin,observer,activeBus){
+  if(!observer){for(const b of pool)b.root.visible=false;return}
+  const points=[]
+  for(const [i,line] of lines.entries())for(const phase of [0,.5]){
+   const p=bbsServiceBusAt(line,time+line.period*phase+i*17),q={...p,x:p.x-Math.cos(p.heading)*2.1,z:p.z+Math.sin(p.heading)*2.1},distance=dist(q,observer)
+   if(distance<240&&(!activeBus||dist(q,activeBus)>17))points.push({...q,distance})
+  }
+  points.sort((a,b)=>a.distance-b.distance)
+  // The interiors of the playable coach are reserved for the boardable
+  // service. A small near-player pool keeps traffic rendering bounded.
+  const selected=[]
+  for(const p of points){if(selected.length>=3)break;if(!selected.some(q=>dist(p,q)<16))selected.push(p)}
+  for(let i=0;i<selected.length;i++){
+   if(!pool[i])pool.push(createBus(root))
+   const p=selected[i],b=pool[i];b.root.name='Autonomous Mo Bus service traffic';b.root.visible=true;b.root.position.set(p.x-origin.x,.04,p.z-origin.z);b.root.rotation.y=p.heading;b.setDoors(+p.doors)
+  }
+  for(let i=selected.length;i<pool.length;i++)pool[i].root.visible=false
+ }
+ return {update,release(){pool.forEach(b=>b.release())}}
+}
 export function createBbsCityTransit(parent,{districts=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
- const infra=makeInfrastructure(root),bus=createBus(root)
+ const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root)
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null
@@ -196,8 +236,9 @@ export function createBbsCityTransit(parent,{districts=false}={}){
   const active=worldPose??observer;infra.updateOrigin(origin,active);renderDistrict(active)
   if(train){train.root.visible=ride?.mode==='metro';if(train.root.visible)train.update({distance:ride.distance,speed:ride.speed/3.6,doors:ride.doors,doorSide:ride.track===0?1:-1,station:ride.index,phase:ride.phase})}
   bus.root.visible=ride?.mode==='bus';if(bus.root.visible){const p=ride.route.at(ride.busDistance);bus.root.position.set(p.x-origin.x,.04,p.z-origin.z);bus.root.rotation.y=p.heading;bus.setDoors(ride.doors)}
+  fleet.update(elapsed,origin,active,ride?.mode==='bus'?ride.route.at(ride.busDistance):null)
   return worldPose?{...worldPose}:null
  }
  function status(p){const n=nearest(p);if(!ride&&!ticket&&!n?.metro&&!n?.bus)return null;return {metro:n?.metro?.id??null,bus:n?.bus?.id??null,metroName:n?.metro?.name??null,busName:n?.bus?.name??null,mode:ride?.mode??ticket?.mode??lastMode,selected:selected??null,ticket:ticket?{mode:ticket.mode,from:ticket.from,to:ticket.to,scanned:ticket.scanned}:null,riding:!!ride,phase:ride?.phase??null,speed:ride?.speed??0,station:ride?ride.mode==='bus'?ride.stopName??ride.from.name:BBS_METRO_STATIONS[ride.index]?.name??ride.from.name:null,destination:ride?.to.name??(ticket?stationById(ticket.to)?.name:null),canExit:ride?.phase==='arrived'&&!ride.seat&&(ride.mode!=='bus'||ride.local.deck===0),seat:!!seatNearby(),seated:!!ride?.seat,deck:ride?.local?.deck??null,canBoard:!!ticket?.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from,canScan:!!ticket&&!ticket.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from}}
- return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();bus.release();infra.release();root.removeFromParent()}}
+ return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();bus.release();fleet.release();infra.release();root.removeFromParent()}}
 }
