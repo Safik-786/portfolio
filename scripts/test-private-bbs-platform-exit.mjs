@@ -38,7 +38,7 @@ assert(ride.canExit());assert.equal(ride.status().privateRailExitStation,'BBS');
 let status=ride.status();assert(status.intercityFoot&&status.privateRailFoot&&status.passengerWalking&&!status.passengerSeated);assert(platformAt(ride.foot.x,ride.foot.z)?.number===3);assert.equal(ride.foot.y,.92)
 const map0=mapHudKey(status.intercityMap);ride.update(.1,{forward:1,orbit:0,pace:2});assert.equal(ride.drive.state.distance,REGIONAL_RAIL_LENGTH);assert.equal(ride.drive.state.speed,0);assert(!ride.turnAround(),'cannot move parked train while outside')
 // Walk back to physical cabin then can re-board the exact same train.
-assert(ride.boardReturn());assert.equal(ride.status().zone,'intercityDriver');assert(ride.disembark());assert(ride.guideExit())
+assert(ride.boardReturn());for(let k=0;k<160&&ride.foot;k++)ride.update(.05);assert(!ride.foot);assert.equal(ride.status().zone,'intercityDriver');assert(ride.disembark());assert(ride.guideExit())
 for(let i=0;i<2000&&!ride.status().intercityTerminalGateNearby;i++)ride.update(.1)
 assert(ride.status().intercityTerminalGateNearby);status=ride.status();assert(!equalHudSnapshot(map0,mapHudKey(status.intercityMap)),'walking at fixed train distance updates live map coordinates')
 assert(ride.scanTerminalGate());for(let i=0;i<150;i++)ride.update(.1);assert(!ride.status().intercityTerminalGatePaid);assert(ride.guideExit());for(let i=0;i<1000&&ride.status().privateRailGuiding;i++)ride.update(.1);assert(ride.status().privateRailNearCity);assert(ride.getPosition().y===.24);ride.release();assert(old.visible)

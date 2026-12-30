@@ -22,7 +22,7 @@ assert.equal(yard.fareGates.length,6);for(const x of RAIL_GATE_LANES)assert.equa
 const gates=yard.fareGates.filter(g=>g.lane===0),before=gates.map(o=>o.leaf.position.x);yard.setFareGate(0,1);assert(gates[0].leaf.position.x<before[0]&&gates[1].leaf.position.x>before[1]);assert.equal(yard.fareGates.find(g=>g.lane===6.25&&g.side===-1).led.material.color.getHex(),0xe24539);yard.release()
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
 let ui={},boarded=null
-const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:type=>{boarded=type;return true},walkTo(end){assert(t.walkable(...end),'reachable actual gate waypoint');player.x=end[0];player.z=end[1];return true}})
+const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:type=>{boarded=type;return true},walkTo(end){assert(t.walkable(...end),'reachable actual gate waypoint');player.x=end[0];player.z=end[1];player.y=t.onFootHeight(player.x,player.z);return true}})
 const world=(x,z)=>[-360-x,-796.5-z]
 assert(t.teleportTo('landmark:central'))
 for(const ax of [-47,47]){assert(t.walkable(...world(ax,23)),'annex entry');assert(t.walkable(...world(ax,13)),'annex interior')}
@@ -31,7 +31,7 @@ t.intercityBoard();assert(!boarded)
 t.goIntercityTickets();t.buyIntercityTicket('private');assert.equal(ui.intercityTicket,'private');t.goIntercityPlatform();assert(ui.intercityNearGate);assert(!ui.intercityGatePaid)
 assert(!t.walkable(...world(0,-60)));assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},k);t.afterWalk()}
 assert(ui.intercityGatePaid)
-t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},20);assert(ui.intercityNearTrain);assert.equal(ui.intercityPlatform,3)
-t.intercityBoard();assert.equal(boarded,'private');assert.equal(t.zone,null)
-assert(t.teleportTo('landmark:central'));assert(t.arrivePrivateRailPlatform());assert(ui.intercityGatePaid,'private driver returns to paid platform');assert(!t.walkable(...world(0,RAIL_GATE_Z)),'returning driver cannot bypass ticket scan');t.goIntercityGate();assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},30+k);t.afterWalk()}assert(!ui.intercityGatePaid,'driver scans valid ticket before leaving station');
+t.goIntercityPlatform();for(let k=0;k<30;k++){t.step(.05,{throttle:0,brake:0,steer:0},20+k);t.afterWalk()}assert(ui.intercityNearTrain);assert.equal(ui.intercityPlatform,3)
+t.intercityBoard();for(let k=0;k<30&&!boarded;k++){t.step(.05,{},100+k);t.afterWalk()}assert.equal(boarded,'private');assert.equal(t.zone,null)
+assert(t.teleportTo('landmark:central'));assert(t.arrivePrivateRailPlatform());assert(ui.intercityGatePaid,'private driver returns to paid platform');assert(!t.walkable(...world(0,RAIL_GATE_Z)),'returning driver cannot bypass ticket scan');t.goIntercityGate();for(let k=0;k<30;k++){t.step(.05,{},130+k);t.afterWalk()}assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},30+k);t.afterWalk()}assert(!ui.intercityGatePaid,'driver scans valid ticket before leaving station');
 t.release();console.log('PASS: valid scanned travel/platform ticket only; animated gate, no side bypass, platform-only boarding exclusion, annex entries, and physical P3 private drive boarding')

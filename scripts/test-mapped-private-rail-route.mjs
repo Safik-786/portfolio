@@ -39,7 +39,7 @@ const scene=new THREE.Group(),stream=createRegionalRailStreamer(scene,MAPPED_RAI
 const switches=makeRailSwitchPreview(scene);switches.update('compact',mappedRailAt(MAPPED_RAIL_FORK),{x:0,z:0});assert(scene.children.some(o=>o.name.includes('mapped-puri')&&o.visible));switches.release()
 const ride=createPrivateRailRide(scene);assert(ride.selectRoute('mapped'));assert.equal(ride.status().privateRailRoute,'mapped')
 Object.assign(ride.drive.state,{distance:MAPPED_RAIL_LENGTH,phase:'arrived',station:'BBS',speed:0,physicalSpeed:0})
-assert(ride.disembark());assert.equal(ride.foot.code,'BBS');assert(ride.boardReturn());assert(ride.continueJourney());assert.equal(ride.status().intercityDestination,'NAND');ride.release()
+assert(ride.disembark());assert.equal(ride.foot.code,'BBS');assert(ride.boardReturn());for(let k=0;k<160&&ride.foot;k++)ride.update(.05);assert(!ride.foot);assert(ride.continueJourney());assert.equal(ride.status().intercityDestination,'NAND');ride.release()
 assert.equal(keyAction('m','privateRail'),'switchRailRoute')
 const vite=await createServer({server:{middlewareMode:true,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'})
 try{const {default:Hud}=await vite.ssrLoadModule('/src/three-world/PrivateRailDriverHud.jsx'),{default:Map}=await vite.ssrLoadModule('/src/three-world/OdishaOverview.jsx')

@@ -10,7 +10,7 @@ const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.
 let ui={},ride=null,now=0
 const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'railway door or station target walkable '+end);player.x=end[0];player.z=end[1];player.y=t.onFootHeight(player.x,player.z);return true}})
 assert(t.teleportTo('landmark:central'));assert(ui.intercityStation)
-t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();assert(ui.intercityNearGate&&!ui.intercityGatePaid);assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}assert(ui.intercityGatePaid);t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},75);assert(ui.intercityNearTrain);t.intercityBoard();t.afterWalk();assert(ride,'physically walked through Vande Bharat door')
+t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();assert(ui.intercityNearGate&&!ui.intercityGatePaid);assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}assert(ui.intercityGatePaid);t.goIntercityPlatform();for(let k=0;k<30;k++){t.step(.05,{throttle:0,brake:0,steer:0},75+k);t.afterWalk()}assert(ui.intercityNearTrain);t.intercityBoard();for(let k=0;k<30&&!ride;k++){t.step(.05,{},150+k);t.afterWalk()}assert(ride,'physically walked through Vande Bharat door')
 ride.start();const before=ride.getPosition()
 for(let i=0;i<50;i++)ride.update(.1,{forward:1,side:1,orbit:.2})
 assert(ride.journey.state.distance>50);assert(Number.isFinite(ride.getPosition().x))
@@ -28,7 +28,7 @@ function walkTo(x,z){
  assert.fail('Bhubaneswar walking path blocked: '+JSON.stringify(ride.foot)+' to '+x+','+z)
 }
 walkTo(ride.foot.x,-65);walkTo(31,-65);walkTo(31,-63);walkTo(32,-63);walkTo(46,-63);walkTo(46,-51);walkTo(31,-51);walkTo(31,-49);walkTo(INTERCITY_DOORS[0],-49);walkTo(INTERCITY_DOORS[0],-45-INTERCITY_PLATFORM_EDGE-.35)
-assert(ride.status().intercityCanReturn,'return train reachable via grade-separated bridge')
+for(let k=0;k<18;k++)ride.update(.05);assert(ride.status().intercityCanReturn,'return train reachable via grade-separated bridge')
 // Start the specific gate regression at the real scanner approach (separate
 // from the full walking/bridge route above), then use normal movement.
 function verifyTerminalExit(){
@@ -58,7 +58,7 @@ function verifyTerminalExit(){
 }
 verifyTerminalExit()
 
-assert(ride.boardReturn());assert.equal(ride.journey.state.trip.direction,-1);ride.start()
+for(let k=0;k<18;k++)ride.update(.05);assert(ride.boardReturn());for(let k=0;k<160&&ride.foot;k++)ride.update(.05);assert(!ride.foot);assert.equal(ride.journey.state.trip.direction,-1);ride.start()
 for(let i=0;i<2000&&!ride.journey.state.finished;i++)ride.journey.update(.15)
 assert(ride.journey.state.finished&&ride.journey.state.station.code==='PURI')
 ride.update(.01);ride.requestExit();for(let i=0;i<120&&!ride.foot;i++)ride.update(.1)

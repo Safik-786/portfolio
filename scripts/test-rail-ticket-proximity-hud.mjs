@@ -5,7 +5,7 @@ import {createServer} from 'vite'
 const vite=await createServer({server:{middlewareMode:true,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'})
 try{
  const {default:Hud}=await vite.ssrLoadModule('/src/three-world/TransportHud.jsx')
- const render=transport=>renderToStaticMarkup(createElement(Hud,{transport,commands:{current:{}}}))
+ const render=(transport,mobile=false)=>renderToStaticMarkup(createElement(Hud,{transport,mobile,commands:{current:{}}}))
  const street={zone:'street',stationId:'railway',intercityStation:true,intercityGatePaid:false,intercityTicket:null}
  assert(!render(street).includes('Platform ticket'),'no purchase button across the station')
  const near=render({...street,intercityNearTicket:true})
@@ -19,5 +19,17 @@ try{
  assert(render({...paid,intercityNearConsist:true,intercityNearEngine:false}).includes('Go to engine'))
  assert(!render({...paid,intercityNearConsist:true,intercityNearEngine:false}).includes('Drive private train'))
  assert(render({...paid,intercityNearEngine:true,intercityNearTrain:true}).includes('Drive private train'))
- console.log('PASS bottom station actions only near real tickets/seats; private Drive constrained to engine prompt.')
+ for(const mobile of [false,true]){
+  assert(render({...paid,intercityNearConsist:true,intercityNearEngine:false},mobile).includes('Go to engine'))
+  assert(!render({...paid,intercityNearConsist:true,intercityNearEngine:false},mobile).includes('Drive private train'))
+  assert(render({...paid,intercityNearEngine:true,intercityNearTrain:true,intercityDoorOpening:true},mobile).includes('Opening door…'))
+  assert(render({...paid,intercityNearEngine:true,intercityNearTrain:true},mobile).includes('Drive private train'))
+  const privateFoot={...foot,privateRailFoot:true,intercityTerminalGatePaid:true,privateRailNearConsist:true}
+  assert(render(privateFoot,mobile).includes('Go to engine'));assert(!render(privateFoot,mobile).includes('Drive private train'))
+  assert(render({...privateFoot,privateRailNearEngine:true,privateRailDoorOpening:true},mobile).includes('Opening cab…'))
+  assert(render({...privateFoot,privateRailNearEngine:true,intercityCanReturn:true},mobile).includes('Drive private train'))
+  assert(render({...foot,intercityTerminalGatePaid:true,intercityNearReturnConsist:true},mobile).includes('Go to door'))
+  assert(render({...foot,intercityTerminalGatePaid:true,intercityCanReturn:true},mobile).includes('Board return to Puri'))
+ }
+ console.log('PASS bottom station actions only near actual tickets, seats, engine and public coach doors on desktop and mobile.')
 }finally{await vite.close()}
