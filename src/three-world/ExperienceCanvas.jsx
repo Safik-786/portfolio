@@ -1,3 +1,4 @@
+import {stationSeatAvailable} from './stationSeatPose.js'
 import {railBridgeMix} from './intercity/railBridgeLayout.js'
 import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
@@ -198,7 +199,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         let nearest=null,distance=1.13
         for(const item of candidates){
           const d=Math.hypot(player.x-item.approach[0],player.z-item.approach[1])
-          if(d<distance){distance=d;nearest=item}
+          if(d<distance&&stationSeatAvailable(item,player,walkable)){distance=d;nearest=item}
         }
         return nearest
       }
@@ -212,12 +213,15 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(seated){
           const chair=seated;seated=null;stop()
           player.set(chair.approach[0],chair.floorY??GROUND_HEIGHT,chair.approach[1]);yaw=chair.heading+Math.PI;pitch=CHASE_PITCH;zoom=CHASE_ZOOM
+          if(chair.stationBench)avatar.resetLocomotion()
           publishSeat();return
         }
         const chair=nearbySeat();if(!chair)return
         stop();seated=chair
-        // The rig's sitting hips are behind the root by roughly 20 cm.
-        player.set(chair.x+Math.sin(chair.heading)*.21,(chair.floorY??GROUND_HEIGHT)+chair.level,chair.z+Math.cos(chair.heading)*.21)
+        // Waiting benches use the real chair clip's calibrated root offset.
+        // Keep the other legacy room/vehicle anchors unchanged.
+        if(chair.stationBench){player.set(chair.x,chair.floorY,chair.z);avatar.resetLocomotion('Sitting')}
+        else player.set(chair.x+Math.sin(chair.heading)*.21,(chair.floorY??GROUND_HEIGHT)+chair.level,chair.z+Math.cos(chair.heading)*.21)
         avatar.root.rotation.y=chair.heading;yaw=chair.heading+Math.PI
         publishSeat()
       }
@@ -685,7 +689,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           else if(isTopLanding(journey))player.y=TOWER_HEIGHT
           else if(isRoofLanding(journey))player.y=ROOF_HEIGHT
         }
-        if(seated){clearInput();velocity.set(0,0)}
+        if(seated){clearInput();if(path.length||moving)stopPath();velocity.set(0,0)}
         if(was!=='exit'&&journey.phase==='exit'){yaw=0;pitch=CHASE_PITCH;zoom=CHASE_ZOOM;avatar.root.rotation.y=Math.PI}
         if(finishLanding(journey,player)){zoom=CHASE_ZOOM;publishJourney()}
         publishJourney(false,time);world.updateOfficeDoors(dt,prefs.current.reducedMotion);if(seatDoorGate.due(time)){publishSeat();publishDoor()}
@@ -777,6 +781,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         }
         const vehicle=ride||car||heli,rideTargets=ride?jetSkiRideTargets(ride,rideCache):vehicle?sampleRideTargets(vehicle.grips,vehicle.feet,rideCache):null
         avatar.setReligiousAttire(religiousAttireAt(player.x,player.z,{onFoot:!vehicle&&!seated&&!transport.mounted(),street:transport.zone==='street'||outdoors,previous:avatar.religiousAttire}))
+        if(seated?.stationBench)avatar.placeStationSeat(seated)
         avatar.update(motionDt,transport.passengerWalking?transport.passengerWalkSpeed:transport.liftTransferring?Math.min(actualSpeed,1.6):transport.mounted()&&!transport.walkInLift?0:actualSpeed,prefs.current.reducedMotion,!!seated||!!vehicle||transport.seated,transport.rideTargets()??rideTargets,!vehicle&&!seated&&!transport.seated?(transport.zone?()=>player.y:outdoors?(x,z)=>Math.max(beachHeight(x,z,tower.coastalSurfaces),transport.groundHeight(x,z)):()=>player.y):null)
         // A close, shoulder-level third-person camera with collision-aware boom.
         // A swipe changes the viewing direction independently of the joystick.
@@ -790,7 +795,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         }
         if(seated){
           camera.position.set(seated.camera[0],(seated.floorY??GROUND_HEIGHT)+2.08,seated.camera[1])
-          focus.set(player.x+Math.sin(seated.heading)*.7,(seated.floorY??GROUND_HEIGHT)+1.18,player.z+Math.cos(seated.heading)*.7)
+          const focusOffset=seated.stationBench ? .20 : .7
+          focus.set(player.x+Math.sin(seated.heading)*focusOffset,(seated.floorY??GROUND_HEIGHT)+(seated.stationBench ? .84 : 1.18),player.z+Math.cos(seated.heading)*focusOffset)
           camera.lookAt(focus);avatar.root.visible=true
         }
         if(heli){

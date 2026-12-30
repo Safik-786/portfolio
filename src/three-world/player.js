@@ -1,3 +1,4 @@
+import {stationSeatRoot} from './stationSeatPose.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -229,7 +230,7 @@ export function makePlayer() {
   }
   function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
   loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
-  return {root,resetLocomotion,setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
+  return {root,resetLocomotion,placeStationSeat(seat){const p=stationSeatRoot(seat,model&&model.visible?(realistic?'realistic':'legacy'):'fallback');root.position.set(p.x,p.y,p.z);root.rotation.set(0,p.heading,0)},setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.45?'Boost':speed>(realistic?(['Run','Boost'].includes(lastState)?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state
     if(mixer&&!(templeAttire&&!templeVariant)){

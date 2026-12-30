@@ -1,0 +1,38 @@
+/* Neutral graphite game controls. The map/distance retains its world theme. */
+.rail-driver-icon-button {
+  background: rgba(16, 19, 24, .57);
+  border: 1px solid rgba(235, 241, 249, .38);
+  box-shadow: 0 3px 8px #0005;
+}
+.rail-driver-icon-button:active { background: #555e6bd9; }
+.rail-driver-brake, .rail-horn-button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  width: clamp(50px, 12vh, 74px);
+  height: clamp(50px, 12vh, 74px);
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.rail-brake-pedal-svg { width: 86%; height: 94%; filter: drop-shadow(0 2px 2px #000b); }
+.rail-pedal-face { fill: #353b44; stroke: #dce0e6; }
+.rail-pedal-grip { fill: #e7eaf0; }
+.rail-driver-brake[aria-pressed=true] .rail-pedal-face,
+.rail-driver-brake:active .rail-pedal-face { fill: #8b272b; stroke: #ffb4ae; }
+.rail-driver-brake:active .rail-brake-pedal-svg { transform: scale(.94); }
+.rail-horn-svg { width: 90%; height: 82%; filter: drop-shadow(0 2px 2px #000e); }
+.rail-horn-button:active .rail-horn-svg { transform: scale(.93); }
+.rail-driver-accelerator {
+  background: rgba(19, 23, 31, .61);
+  border: 1px solid rgba(232, 239, 249, .45);
+  border-radius: 12px;
+  box-shadow: 0 3px 8px #0005;
+}
+.rail-power-slider { accent-color: #d9dee6; }
+.rail-driver-icon-button:focus-visible, .rail-driver-brake:focus-visible,
+.rail-horn-button:focus-visible, .rail-power-slider:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

@@ -1,3 +1,4 @@
+import {STATION_SEAT as SEAT} from './stationSeatPose.js'
 import {GRAND_CENTRAL_CIVIC,civicFootprints} from './intercity/railwayCivicLayout.js'
 import {makeIntercityRailYard} from './intercity/intercityStationGeometry.js'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_HALL_SEATS} from './intercity/intercityStationLayout.js'
@@ -695,7 +696,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const side of [-1,1])for(let z=back+3;z<front-1;z+=5){box(g,'railIvory',side*(w/2-.40),p+2.3,z,.08,4.0,4.76);box(g,'railGold',side*(w/2-.32),p+.45,z,.08,.16,4.8);box(g,'railGreen',side*(w/2-.31),p+4.25,z,.095,.16,4.8)}
  for(let z=back+3;z<front;z+=5.5){box(g,'railIvory',0,p+11.68,z,w-1.1,.18,5.42);box(g,'railDark',0,p+11.49,z-2.7,w-1,.18,.15);for(const x of [-21,-7,7,21]){box(g,'railGold',x,p+11.39,z,8.1,.09,.25);box(g,'railLuminaire',x,p+11.31,z,7.7,.08,.15)}}
  for(const x of [-17,0,17]){pillar(g,'railGold',x,p+9.1,zc,.08,4.5);box(g,'railDark',x,p+6.85,zc,2.6,.13,1.1);box(g,'railLuminaire',x,p+6.76,zc,2.45,.11,.95)}
- for(const o of INTERCITY_HALL_SEATS){box(g,'railGreen',o.x,p+.47,o.z,o.w,.16,o.d);box(g,'railGreen',o.x,p+.79,o.z+.31,o.w,.52,.12);for(const dx of [-1.85,0,1.85]){pillar(g,'railDark',o.x+dx,p+.20,o.z,.075,.4);box(g,'railGold',o.x+dx,p+.11,o.z,.23,.12,.56)}block(g,o.x,o.z,o.w,o.d,1.1)}
+ for(const o of INTERCITY_HALL_SEATS){box(g,'railGreen',o.x,p+SEAT.top-.08,o.z+SEAT.behind,o.w,.16,o.d);box(g,'railGreen',o.x,p+.78,o.z+SEAT.backrest,o.w,.52,SEAT.backDepth);for(const dx of [-1.85,0,1.85]){pillar(g,'railDark',o.x+dx,p+.20,o.z,.075,.4);box(g,'railGold',o.x+dx,p+.11,o.z,.23,.12,.56)}block(g,o.x,o.z+SEAT.behind,o.w,o.d+.12,1.1)}
  sign(g,'DEPARTURES · PLATFORMS 1–4',0,p+5.95,zc-4,11,.72);sign(g,'EXIT · CITY FORECOURT',0,p+4.95,front-.60,8.7,.62);
  for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);// Two independent, walkable railway annexes flank the public forecourt.
  // Doorways are real openings and all walls have matching obstruction bounds.

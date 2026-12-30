@@ -1,3 +1,4 @@
+import {STATION_SEAT as SEAT} from '../stationSeatPose.js'
 import {makeBallastTexture} from './ballastTexture.js'
 import {RAIL_GATE_Z,RAIL_GATE_LANES,RAIL_GATE_HALF} from './intercityFareAccess.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
@@ -70,8 +71,8 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
     box('lamp',x,p.height+3.55,p.z+side*2.12,10.45,.075,.12)
    }
    box('lamp',x,p.height+3.5,p.z,.10,.08,3.2)
-   box('wood',x+3,p.height+.44,p.z+.38,2.65,.18,.73)
-   box('seat',x+3,p.height+.48,p.z+.38,2.64,.09,.63);box('wood',x+3,p.height+.84,p.z+.70,2.65,.63,.16);box('seat',x+3,p.height+.85,p.z+.60,2.58,.56,.08)
+   box('wood',x+3,p.height+SEAT.top-.12,p.z+.38+SEAT.behind,2.65,.15,SEAT.depth)
+   box('seat',x+3,p.height+SEAT.top-.045,p.z+.38+SEAT.behind,2.64,.09,SEAT.depth);box('wood',x+3,p.height+.78,p.z+.38+SEAT.backrest+.04,2.65,.56,.12);box('seat',x+3,p.height+.78,p.z+.38+SEAT.backrest-.02,2.58,.52,.06)
    for(const xx of [-.93,.93])box('steel',x+3+xx,p.height+.22,p.z+.38,.11,.44,.56)
   }
   for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI)}
@@ -145,7 +146,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   // Light stone dado, polished bronze trim and layered acoustic ceiling.
   for(const side of [-1,1])for(let z=-28;z<=-8;z+=5){box('ceiling',side*29.01,2.2,z,.08,3.8,4.82);box('brass',side*28.94,.62,z,.065,.10,4.83);box('accent',side*28.94,3.95,z,.07,.15,4.83)}
   for(let z=-29;z<-4;z+=6){box('ceiling',0,9.45,z,57.8,.20,5.92);box('roofTrim',0,9.29,z-3,.18,.18,5.85);box('accent',0,9.31,z,58,.14,.15);for(const x of [-18,0,18])box('lamp',x,9.18,z,6.5,.12,.23)}
-  for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.72,o.z,o.w,.14,o.d);box('seat',o.x,1.05,o.z+.31,o.w,.55,.12);for(const dx of [-1.85,0,1.85]){pole('steel',o.x+dx,.46,o.z,.075,.45);box('lightSteel',o.x+dx,.32,o.z,.20,.12,.50)}}
+  for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.24+SEAT.top-.07,o.z+SEAT.behind,o.w,.14,o.d);box('seat',o.x,.24+.78,o.z+SEAT.backrest,o.w,.55,SEAT.backDepth);for(const dx of [-1.85,0,1.85]){pole('steel',o.x+dx,.46,o.z,.075,.45);box('lightSteel',o.x+dx,.32,o.z,.20,.12,.50)}}
   for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
   sign('INFORMATION · DEPARTURES',0,5.7,-19,10,.65)
   sign('EXIT · CITY FORECOURT',0,4.75,-4.5,8.5,.65,Math.PI)

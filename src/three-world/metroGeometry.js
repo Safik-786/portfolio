@@ -1,3 +1,4 @@
+import {STATION_SEAT as SEAT} from './stationSeatPose.js'
 import {METRO_COACH_BASE_HALF,METRO_COACH_HALF,METRO_COACH_X_SCALE,METRO_CABIN_Y} from './metroCabinDimensions.js'
 import {islandClearance} from './highwayJunctionLayout.js'
 import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
@@ -480,9 +481,9 @@ function makeStation(parent,station,index,heightAt){
  // infrastructure, leaving the central route wide enough for players.
  const waitingSeats=[]
  for(const z of PLATFORM_WAITING_OFFSETS){
-  for(const dz of [-.84,0,.84]){const p=stationPoint(station,out-1.08,z+dz),a=stationPoint(station,out-2.10,z+dz),c=stationPoint(station,out-3.1,z+dz+1.1);waitingSeats.push({id:station.id+'-waiting-'+z+'-'+dz,label:'Metro waiting seat',x:p.x,z:p.z,heading:station.heading-station.side*Math.PI/2,approach:[a.x,a.z],camera:[c.x,c.z],work:false,level:.08,floorY:station.y})}
-  box(g,material.jade,out-1.08,.45,z,.73,.18,2.60,'Station lounge bench',true)
-  box(g,material.leather,out-.72,.82,z,.20,.62,2.65,'Premium upholstered backrest',true)
+  for(const dz of [-.84,0,.84]){const p=stationPoint(station,out-1.08,z+dz),a=stationPoint(station,out-2.10,z+dz),c=stationPoint(station,out-3.1,z+dz+1.1);waitingSeats.push({id:station.id+'-waiting-'+z+'-'+dz,label:'Metro waiting seat',x:p.x,z:p.z,heading:station.heading-station.side*Math.PI/2,approach:[a.x,a.z],camera:[c.x,c.z],work:false,stationBench:true,level:0,floorY:station.y})}
+  box(g,material.jade,out-1.08+SEAT.behind,SEAT.top-.09,z,SEAT.depth,.18,2.60,'Station lounge bench',true)
+  box(g,material.leather,out-1.08+SEAT.backrest,.78,z,SEAT.backDepth,.62,2.65,'Premium upholstered backrest',true)
   for(const side of [-1,1])box(g,material.bronze,out-1.08,.21,z+side*.92,.14,.42,.11,'Station bench leg')
  }
  const platformTickets=PLATFORM_TICKET_OFFSETS.map(z=>{ticketMachine(g,out-.44,z);return stationPoint(station,out-1.16,z)})
