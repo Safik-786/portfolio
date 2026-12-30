@@ -13,7 +13,7 @@ import {stationSeatRoot} from '../stationSeatPose.js'
 import {createBbsCityRoadScene,bbsCityRoadGround} from './bbsCityRoadScene.js'
 import {regionalDestination} from './regionalDestinations.js'
 import {openFootClearance,locateOpenRoad,closestVisitorStop} from './openRoadLayout.js'
-import {BBS_METRO_STATIONS,BBS_BUS_STOPS,BBS_METRO_LENGTH,BBS_METRO_RAIL_Y,BBS_METRO_PLATFORM_Y,bbsMetroPoint,bbsBusRoute,bbsBusVehiclePose,bbsBusDispatchPose,bbsBusBayForHeading,nearestBbsMetro,nearestBbsBus,bbsTransitWalkable} from './bbsCityTransitLayout.js'
+import {BBS_METRO_STATIONS,BBS_BUS_STOPS,BBS_METRO_LENGTH,BBS_METRO_RAIL_Y,BBS_METRO_PLATFORM_Y,bbsMetroPoint,bbsBusRoute,bbsBusVehiclePose,bbsBusDispatchPose,bbsBusTurnaroundRoute,bbsBusBayForHeading,nearestBbsMetro,nearestBbsBus,bbsTransitWalkable} from './bbsCityTransitLayout.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ease=t=>t*t*(3-2*t)
 const stationById=id=>BBS_METRO_STATIONS.find(s=>s.id===id)
 const busById=id=>BBS_BUS_STOPS.find(s=>s.id===id)
@@ -138,31 +138,26 @@ export function moveBbsBusPassenger(local,dx,dz){
 function createBus(parent,traffic=false){return buildBbsDoubleDecker(parent,{floor:BBS_BUS_FLOOR,upper:BBS_BUS_UPPER,seats:BBS_BUS_SEATS,stairBegin:STAIR_BEGIN,stairEnd:STAIR_END,traffic})}
 // Autonomous background service: road-graph itineraries, bidirectional
 // loops and station dwell. Separate from the boardable passenger coach.
+let cachedBusTimetable=null
 export function makeBbsBusTimetable(){
+ if(cachedBusTimetable)return cachedBusTimetable
  const hub='bhubaneswar-station',lines=[]
  for(const stop of BBS_BUS_STOPS){
   if(stop.id===hub)continue
   const routes=[bbsBusRoute(hub,stop.id),bbsBusRoute(stop.id,hub)];if(routes.some(r=>!r))continue
   const trips=[];let clock=0
   for(const [direction,route] of routes.entries()){let start=0,first=true
-   for(const q of route.stops){const duration=Math.max(6,(q.distance-start)/16),turn=first?12:0,prior=routes[1-direction],turnFrom=first?bbsBusVehiclePose(prior,prior.length):null
-    trips.push({route,start,end:q.distance,t0:clock,moveAt:clock+turn,t1:clock+turn+duration,t2:clock+turn+duration+7,stop:q.id,turnFrom})
+   for(const q of route.stops){const duration=Math.max(6,route.travelSeconds(start,q.distance)*1.36),prior=routes[1-direction],turnRoute=first?bbsBusTurnaroundRoute(prior,route):null,turn=turnRoute&&turnRoute.length>.01?Math.max(6,turnRoute.travelSeconds(0,turnRoute.length)*1.30):0
+    trips.push({route,start,end:q.distance,t0:clock,moveAt:clock+turn,t1:clock+turn+duration,t2:clock+turn+duration+7,stop:q.id,turnRoute})
     clock+=turn+duration+7;start=q.distance;first=false}
   }
   if(clock>0){const period=Math.ceil(clock/60)*60;trips.at(-1).t2=period;lines.push({id:stop.id,period,trips})}
  }
- return lines
-}
-function turnaround(a,b,u){
- // At a route reversal the coach cannot teleport from one curb to the
- // opposite bay. A continuous tangent-matched U-turn uses the carriageway.
- const reach=Math.max(9,Math.min(16,dist(a,b)*.67)),p={x:a.x+Math.sin(a.heading)*reach,z:a.z+Math.cos(a.heading)*reach},q={x:b.x-Math.sin(b.heading)*reach,z:b.z-Math.cos(b.heading)*reach},t=u,v=1-t
- const calc=k=>v*v*v*a[k]+3*v*v*t*p[k]+3*v*t*t*q[k]+t*t*t*b[k],der=k=>3*v*v*(p[k]-a[k])+6*v*t*(q[k]-p[k])+3*t*t*(b[k]-q[k])
- return {...b,x:calc('x'),z:calc('z'),heading:Math.atan2(der('x'),der('z')),rise:(a.rise??0)*(1-t)+(b.rise??0)*t,grade:0}
+ cachedBusTimetable=lines;return lines
 }
 export function bbsServiceBusAt(line,time){const t=((time%line.period)+line.period)%line.period,part=line.trips.find(p=>t<p.t2)??line.trips.at(-1)
- if(part.turnFrom&&t<part.moveAt){const b=bbsBusVehiclePose(part.route,0),u=ease(clamp((t-part.t0)/(part.moveAt-part.t0),0,1));return {...turnaround(part.turnFrom,b,u),doors:false,stop:null}}
- const d=part.start+(part.end-part.start)*ease(clamp((t-part.moveAt)/(part.t1-part.moveAt),0,1)),q=bbsBusVehiclePose(part.route,d)
+ if(part.turnRoute&&t<part.moveAt){const u=clamp((t-part.t0)/(part.moveAt-part.t0),0,1),d=part.turnRoute.distanceAtTime(part.turnRoute.timeAt(part.turnRoute.length)*u);return {...bbsBusVehiclePose(part.turnRoute,d),doors:false,stop:null}}
+ const u=clamp((t-part.moveAt)/(part.t1-part.moveAt),0,1),startTime=part.route.timeAt(part.start),d=part.route.distanceAtTime(startTime+part.route.travelSeconds(part.start,part.end)*u),q=bbsBusVehiclePose(part.route,d)
  return {...q,doors:t>=part.t1,stop:t>=part.t1?part.stop:null}
 }
 // Oriented physical shell clearance, including the camera mirrors and
@@ -182,37 +177,70 @@ function footInBus(p,x,z,r=.25){const dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si
  // the 3.55m coach shell, with a small skin tolerance.
  return Math.abs(dx*c-dz*si)<1.90+r&&Math.abs(dx*si+dz*c)<7.40+r}
 function createAmbientBusFleet(root,busGround){
- const lines=makeBbsBusTimetable(),pool=[],slots=[],cooldowns=new Map();let lastScan=-Infinity,lastObserver=null,lastTime=null
+ const lines=makeBbsBusTimetable(),pool=[],slots=[],cooldowns=new Map(),delays=new Map();let lastScan=-Infinity,lastObserver=null,lastTime=null
  const schedules=lines.flatMap((line,i)=>Array.from({length:line.period/60},(_,j)=>({id:i+':'+j,line,phase:j*60+i*3.7})))
  const sample=(schedule,time)=>bbsServiceBusAt(schedule.line,time+schedule.phase)
- const clear=(p,others,active)=>!bbsBusesOverlap(p,active,1.2)&&others.every(q=>!bbsBusesOverlap(p,q,1.4))
- function remove(slot,time,delay=12){slot.bus.root.visible=false;slots.splice(slots.indexOf(slot),1);cooldowns.set(slot.v.id,time+delay)}
+ const clear=(p,others,active)=>(!active||dist(p,active)>18)&&!bbsBusesOverlap(p,active,1.2)&&others.every(q=>!bbsBusesOverlap(p,q,1.4))
+ function remove(slot,time,delay=12){slot.bus.root.visible=false;slots.splice(slots.indexOf(slot),1);delays.set(slot.v.id,slot.clock-time);cooldowns.set(slot.v.id,time+delay)}
  function update(time,origin,observer,activeBus,reservation=null){
   if(!observer){for(const slot of slots.slice())remove(slot,time);lastTime=time;return}
   const dt=lastTime===null?0:clamp(time-lastTime,0,.15);lastTime=time
   // Persistent identity and pose: the old nearest-three list reassigned
   // mesh slots every .24 seconds and could pop a stopped bus to another
   // line. Only retire once beyond a hysteresis radius or reserve a bay.
-  for(const slot of slots.slice())if(dist(slot.p,observer)>280||bbsBusesOverlap(slot.p,activeBus,.35))remove(slot,time,22)
+  for(const slot of slots.slice())if(dist(slot.p,observer)>280||activeBus&&dist(slot.p,activeBus)<17.5||bbsBusesOverlap(slot.p,activeBus,.35))remove(slot,time,22)
+  function footGap(p){
+   const dx=observer.x-p.x,dz=observer.z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading),l=Math.abs(dx*c-dz*si)-1.90,along=dx*si+dz*c,a=Math.abs(along)-7.40
+   // Longitudinal approach has a larger stop margin, but the body-side
+   // safety clearance must not create a 0.9m invisible wall trapping the
+   // pedestrian and the bus beside each other at a terminal entrance.
+   return {gap:Math.max(l,a),front:along>0&&l<.25}
+  }
+  function footBlocked(slot,p){
+   const y=observer.y??0;if(y>=slot.supportY+5.9||y<=slot.supportY-1)return false
+   const next=footGap(p),old=footGap(slot.p),margin=next.front?.85:.32
+   return next.gap<margin&&next.gap<=old.gap+.008
+  }
+  function moveSlot(slot,p,clock,reverse=false){slot.roll+=(reverse?-1:1)*dist(p,slot.p);slot.p=p;slot.clock=clock;slot.blockedBy=null;slot.wait=0}
   for(const slot of slots){
-   const p=sample(slot.v,slot.clock+dt),others=slots.filter(q=>q!==slot).map(q=>q.p)
-   const footGround=observer.y??0,blockedFoot=footGround<slot.supportY+5.9&&footGround>slot.supportY-1&&footInBus(p,observer.x,observer.z,.9)
+   const other=slots.find(q=>q.v.id===slot.yieldTo)
+   if(slot.yieldTo&&(!other||dist(slot.p,other.p)>27))slot.yieldTo=null
+   const retreat=!!slot.yieldTo,clock=slot.clock+dt*(retreat?-0.80:1)
+   const p=sample(slot.v,clock),others=slots.filter(q=>q!==slot),blocker=others.find(q=>bbsBusesOverlap(p,q.p,1.4))
+   const stationary=dist(p,slot.p)<.002&&Math.abs(Math.atan2(Math.sin(p.heading-slot.p.heading),Math.cos(p.heading-slot.p.heading)))<.003
    const reserved=reservation?.point&&bbsBusesOverlap(p,reservation.point,1)&&!bbsBusesOverlap(slot.p,reservation.point,1)
-   if(!blockedFoot&&!reserved&&clear(p,others,activeBus)){slot.roll+=dist(p,slot.p);slot.p=p;slot.clock+=dt}
-   // Hold both the physical pose and its service clock, not a visual-only
-   // hidden transform. Buses remain safely stopped until the lane clears.
+   if(stationary){
+    // Advancing a stationary dwell/door timer does not move a collision
+    // hull. A nearby stopped coach cannot freeze that timer forever.
+    moveSlot(slot,{...p,doors:retreat?false:p.doors},clock,retreat)
+   }else if(!footBlocked(slot,p)&&!reserved&&!blocker&&(!activeBus||dist(p,activeBus)>18)&&!bbsBusesOverlap(p,activeBus,1.2)){
+    moveSlot(slot,retreat?{...p,doors:false}:p,clock,retreat)
+   }else{slot.blockedBy=blocker?.v.id??null;slot.wait=(slot.wait??0)+dt}
+  }
+  // Junction/one-lane deadlock: two scheduled vehicles can request the
+  // same swept space from opposing directions. Keep both collision hulls
+  // and let one deterministically yield by backing along its already
+  // travelled route, slowly, until the other has passed. A rear coach
+  // yields first when both are facing the same direction.
+  for(const a of slots){
+   if(a.yieldTo||a.wait<1.4||!a.blockedBy)continue
+   const b=slots.find(q=>q.v.id===a.blockedBy)
+   if(!b||b.yieldTo||b.wait<1.4||b.blockedBy!==a.v.id)continue
+   const aligned=Math.cos(a.p.heading-b.p.heading)>.7,front=(b.p.x-a.p.x)*Math.sin(a.p.heading)+(b.p.z-a.p.z)*Math.cos(a.p.heading)
+   const yielding=aligned?(front>0?a:b):(a.v.id.localeCompare(b.v.id)>0?a:b),priority=yielding===a?b:a
+   yielding.yieldTo=priority.v.id
   }
   if(time-lastScan>=.24||!lastObserver||dist(observer,lastObserver)>12){
    lastScan=time;lastObserver={...observer}
    for(const [id,until] of cooldowns)if(time>=until)cooldowns.delete(id)
    if(slots.length<3){
-    let points=schedules.filter(v=>!cooldowns.has(v.id)&&!slots.some(s=>s.v.id===v.id)).map(v=>({v,p:sample(v,time)}))
+    let points=schedules.filter(v=>!cooldowns.has(v.id)&&!slots.some(s=>s.v.id===v.id)).map(v=>({v,clock:time+(delays.get(v.id)??0),p:sample(v,time+(delays.get(v.id)??0))}))
     const duplicate=reservation?.lineId?points.filter(q=>q.v.line.id===reservation.lineId&&dist(q.p,reservation.point)<90).sort((a,b)=>dist(a.p,reservation.point)-dist(b.p,reservation.point))[0]:null
     if(duplicate)points=points.filter(q=>q.v.id!==duplicate.v.id)
     points=points.filter(q=>dist(q.p,observer)>28&&dist(q.p,observer)<240&&(!reservation||!bbsBusesOverlap(q.p,reservation.point,1.4))).sort((a,b)=>dist(a.p,observer)-dist(b.p,observer))
     for(const q of points){if(slots.length>=3)break;if(!clear(q.p,slots.map(s=>s.p),activeBus))continue
      let b=pool.find(v=>!slots.some(s=>s.bus===v));if(!b){b=createBus(root,true);pool.push(b)}
-     const grounded=busGround.pose(q.p);slots.push({v:q.v,p:q.p,clock:time,roll:0,bus:b,supportY:grounded.y,grounded})
+     const grounded=busGround.pose(q.p);slots.push({v:q.v,p:q.p,clock:q.clock,roll:0,bus:b,supportY:grounded.y,grounded})
     }
    }
   }
@@ -399,7 +427,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
    }
    worldPose=poseOnMetro()
   }else if(r.phase==='moving'){
-   const stop=r.route.stops[r.busStop]??{id:r.to.id,distance:r.route.length},length=stop.distance-r.busStart,duration=Math.max(6,length/42),u=clamp(r.time/duration,0,1),d=r.busStart+length*ease(u);r.busDistance=d;r.speed=Math.round(Math.min(55,length/duration*6*u*(1-u)*.9));worldPose=poseOnBus()
+   const stop=r.route.stops[r.busStop]??{id:r.to.id,distance:r.route.length},travel=r.route.travelSeconds(r.busStart,stop.distance),duration=Math.max(6,travel*.82),u=clamp(r.time/duration,0,1),d=r.route.distanceAtTime(r.route.timeAt(r.busStart)+travel*u);r.busDistance=d;r.speed=Math.round(Math.min(65,r.route.speedAt(d)*3.6));worldPose=poseOnBus()
     if(u===1){r.phase=stop.id===r.to.id?'arrived':'stop';r.stopName=stop.name;r.time=0;r.speed=0;r.doors=1}
   }else if(r.phase==='stop'){
    const unsafe=!r.seat&&(r.local.deck==='stairs'||r.local.deck===0&&r.local.z>5.0&&r.local.x<-.55)
@@ -454,7 +482,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   return worldPose?{...worldPose}:null
  }
  function status(p){
-  const n=nearest(p),v=stationVisit,station=v?.station,s=ride?BBS_METRO_STATIONS[ride.index]:station,next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,(next.distance-ride.busStart)/42)-ride.time)):null
+  const n=nearest(p),v=stationVisit,station=v?.station,s=ride?BBS_METRO_STATIONS[ride.index]:station,next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,ride.route.travelSeconds(ride.busStart,next.distance)*.82)-ride.time)):null
   if(!ride&&!v&&!ticket&&!n?.metro&&!n?.bus)return null
   const mode=ride?.mode??(v?'metro':ticket?.mode??lastMode),phase=ride?.phase??v?.phase??null
   const track=ticket?.mode==='metro'?ticket.plan.track:0,arrival=ticket?.mode==='metro'&&v?.paid?bbsMetroArrival(ticket.from,track,elapsed):null
