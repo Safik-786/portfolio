@@ -1,0 +1,14 @@
+# Puri temple micro-detail polish
+
+This update is an original, **game-scale Kalinga-inspired interpretation**, not a surveyed reconstruction of the real Shree Jagannath Temple, its restricted sanctuary or sacred sculpture. References were used for architectural structure/style, not copied image pixels:
+
+- [Odisha Tourism: Shree Jagannath Temple](https://odishatourism.gov.in/en/places/shree-jagannath-temple) — Vimana, Jagamohan, Natyamandira and Bhoga Mandapa, the Singhadwara, and the real approximately 65m spire.
+- [Odisha Review, June/July 2018, pp. 110–129](https://magazines.odisha.gov.in/Orissareview/2018/Jun-July/engpdf/110-129.pdf) — the pancha-ratha plan, five projections on each face of the curvilinear rekha deul, Kalinga stone mouldings and hall architecture.
+
+The existing map-anchored site, 120-foot game spire, axial four halls, mature trees, outer/inner gate paths, plinth, 22 stair walking surfaces, dress/footwear transition and sanctum barrier remain unchanged. The new continuous curved tower follows a five-ratha-inspired rib outline rather than stacked overlapping boxes. Beveled stone columns have an integrated profile and ornamented collars; lintels and plinth have original shallow foliage-and-bead bands. The larger corner shrines have curvilinear silhouettes against smaller stepped roofs. The Lion Gate's stylized guardians have more articulated proportions and dressed stone surfaces. No deity arrangement or access behavior changed.
+
+All new texture pixels are seeded procedural 128 × 128 RGBA stone maps and bump data. Metric UVs measure the actual instance scale on modeled stone walls, so seams do not become oversized stretched bands. The tower uses its own metric UV strip. Relief and dressed stone share materials; pavers have two repeat transforms over the same data. No external downloads or new network textures; the geometry still uses the existing district instanced mesh batching. The existing mature vegetation controller continues to handle mobile LOD independently.
+
+Review the actual district scene at `scripts/temple-stonework-preview.html` in a local Vite server. `showTemple('court'|'hall'|'side'|'entry'|'shrine'|'tower')` selects eye-height/camera review, `renderTemple()` returns a PNG data URL. These views inspect the original runtime model and material shader on WebGL, not a generated illustration.
+
+Regression: `node scripts/test-temple-stonework.mjs` checks deterministic textures, tower ray continuity, beveled columns, real district materials and clear walking aisle. Existing `test-temple-access`, `test-temple-attire`, `test-temple-interior`, `test-temple-precinct-reference`, `test-central-temple-site`, `test-heritage-landmarks`, `test-district-geometry` retain their actual interaction/scale/collision/geometry budgets. The district budget remains under 250,000 triangles and 75 draws per precinct. Dedicated phone WebGL frame-time profiling still belongs to live release testing.
