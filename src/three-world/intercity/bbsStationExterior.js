@@ -82,6 +82,22 @@ export function makeBbsStationExterior(){
   for(let i=0;i<12;i++)beam('dark','Central atrium connected structural rib',central(-1+i/6,v),central(-1+(i+1)/6,v),.15,.20)
  }
  const C=(u,v,h=-.30)=>bbsCanopyPoint(u,v,h)
+ // Tree-like structural columns rooted in the preserved entrance boundary,
+ // branching from a robust stem to precise nodes on the curved canopy.
+ for(const col of BBS_FACADE_COLUMNS){
+  const {x,z,y}=col
+  box('ochre','Grounded canopy pillar footing',x,y+.13,z,.72,.26,.72)
+  const stem=[[x,y+.26,z+.12],[x,2.35,z+.15],[x,4.70,z+.58],[x,7.0,z+.76],[x,8.25,z+1.12]]
+  for(let i=1;i<stem.length;i++)beam('steel','Branching structural column · connected main stem',stem[i-1],stem[i],.29,.29,true)
+    for(const [dx,v] of [[-3.65,.82],[3.65,.82],[-1.9,.36],[1.9,.36]]){
+   const u=clamp((x+dx)/30.2,-.99,.99),end=C(u,v,-.46)
+   const middle=[x+dx*.34,9.85,z+(end[2]-z)*.31]
+   const upper=[x+dx*.72,end[1]-1.55,end[2]-.95]
+   const p=[stem.at(-1),middle,upper,end]
+   for(let i=1;i<p.length;i++)beam('steel','Branching structural column · continuous steel branch',p[i-1],p[i],.17,.17,true)
+   box('dark','Branch to lattice mechanical bearing',end[0],end[1]+.06,end[2],.51,.18,.51)
+  }
+ }
  for(const {geo,part,mat,items} of bins.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=part;items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingBox();mesh.computeBoundingSphere();root.add(mesh)}
  return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();for(const t of textures)t.dispose()}}
 }
