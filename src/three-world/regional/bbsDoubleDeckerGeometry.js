@@ -144,5 +144,5 @@ export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairE
   movable(g,dark,0,-side*.23,0,.15,.05,.15,'Hub',wheel)
   for(let i=0;i<6;i++){const a=i*Math.PI/3;movable(g,dark,.27*Math.cos(a),-side*.235,.27*Math.sin(a),.068,.025,.068,'Wheel lug recess',wheel)}
  }
- return {root,setDoors(f){for(const d of doors)d.g.position.z=5.58+d.side*(.43+.85*f)},setRoll(distance){for(const w of wheels)w.rotation.y=distance/.56},release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
+ return {root,setDoors(f){for(const d of doors)d.g.position.z=5.58+d.side*(.43+.85*f)},setRoll(distance){for(const w of wheels)w.rotation.y=-distance/.56},setWheelSupport(offsets){wheels.forEach((w,i)=>{w.position.y=.56+(offsets?.[i]??0)})},release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
 }

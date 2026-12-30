@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {createBbsBusGround} from './bbsBusGround.js'
 import {buildBbsDoubleDecker} from './bbsDoubleDeckerGeometry.js'
 import {makeBbsMetroFleet,bbsMetroArrival,bbsMetroServiceAt} from './bbsMetroFleet.js'
 import {makeBbsMetroStations,createBbsStationVisit,bbsStationStreetHeight,bbsStationStreetBlocked,bbsStationRamp,bbsStationBoard} from './bbsMetroStation.js'
@@ -15,7 +16,7 @@ const busById=id=>BBS_BUS_STOPS.find(s=>s.id===id)
 const C=220
 function box(parent,geo,mat,x,y,z,w,h,d,angle=0,name=''){const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.rotation.y=angle;parent.add(mesh);return mesh}
 function sign(parent,geo,mat,station,x,y,z,w=8){const o=box(parent,geo,mat,x,y,z,w,1.25,.12,0,station.name+' sign');if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=100;const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle='#122a24';ctx.fillRect(0,0,640,100);ctx.fillStyle='#f4dfb5';ctx.font='bold 27px sans-serif';ctx.textAlign='center';ctx.fillText(station.name,320,61,610);const texture=new THREE.CanvasTexture(canvas);const material=new THREE.MeshBasicMaterial({map:texture});const face=new THREE.Mesh(geo,material);face.name=station.name+' label';face.position.set(x,y,z+.071);face.scale.set(w,1.25,.02);parent.add(face);o.userData.signTexture=texture;o.userData.signMaterial=material}}return o}
-function makeInfrastructure(parent,{heightAt=()=>.16}={}){
+function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
  const root=new THREE.Group();root.name='Connected Bhubaneswar · 15-station elevated city metro & Mo Bus stops';parent.add(root)
  const geo=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,10)
  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.83}),concrete=mat(0xa3a8a2),rail=mat(0xb9bfbd),dark=mat(0x353e42),gold=mat(0xdab46e),stone=mat(0xe3d8bd),green=mat(0x315650),wood=mat(0x635749),shelterRed=mat(0xb92b32),shelterGreen=mat(0x27714c),shelterSilver=mat(0xbcc7c8),shelterGrey=mat(0xc9c7c3),glass=new THREE.MeshStandardMaterial({color:0xabc8cc,roughness:.30,transparent:true,opacity:.45}),mats=[concrete,rail,dark,gold,stone,green,wood,glass,shelterRed,shelterGreen,shelterSilver,shelterGrey]
@@ -52,14 +53,14 @@ function makeInfrastructure(parent,{heightAt=()=>.16}={}){
   if(stations.has(s.id))return stations.get(s.id)
   const bus=busById(s.id),bg=new THREE.Group();bg.name=s.name+' · Mo Bus curbside bays';bg.position.set(bus.roadPoint.x,0,bus.roadPoint.z);root.add(bg)
   for(const bay of bus.bays){
-   const curb=new THREE.Group();curb.name='Curbside bus pull-off and passenger shelter';curb.position.set(bay.center.x-bus.roadPoint.x,0,bay.center.z-bus.roadPoint.z);curb.rotation.y=bay.heading;bg.add(curb)
+   const curb=new THREE.Group();curb.name='Curbside bus pull-off and passenger shelter';curb.position.set(bay.center.x-bus.roadPoint.x,busGround.bayTop(bay)-.05,bay.center.z-bus.roadPoint.z);curb.rotation.y=bay.heading;bg.add(curb)
    // Bus bay is physically beyond the 4.8m road half-width (6.95m center).
    // Dark pull-off, border, tactile boarding strip and a separate pavement.
-   box(curb,geo,dark,0,.025,0,4.15,.05,24,0,'Dedicated bus pull-off asphalt')
-   box(curb,geo,shelterGrey,-3.60,.075,0,3.05,.15,24,0,'Continuous passenger pavement')
+   box(curb,geo,dark,0,-.13,0,4.15,.36,24,0,'Solid grounded bus pull-off asphalt')
+   box(curb,geo,shelterGrey,-3.60,-.04,0,3.05,.38,24,0,'Solid continuous passenger pavement')
    for(let z=-11;z<12;z+=2)box(curb,geo,(Math.floor((z+11)/2)%2)?dark:stone,-2.13,.10,z,.15,.20,2,0,'Black and white curb blocks')
    box(curb,geo,shelterRed,-2.43,.16,0,.38,.035,18,0,'Tactile stop edge')
-   box(curb,geo,shelterGrey,-4.9,.08,0,2.1,.16,13,0,'Shelter plinth')
+   box(curb,geo,shelterGrey,-4.9,-.05,0,2.1,.42,13,0,'Grounded shelter plinth')
    box(curb,geo,shelterSilver,-4.86,2.7,0,2.35,.17,10.5,0,'Weatherproof shelter roof')
    for(const z of [-4.7,4.7])for(const x of [-5.8,-3.9])box(curb,geo,shelterSilver,x,1.35,z,.12,2.7,.12,0,'Shelter columns')
    box(curb,geo,shelterGreen,-5.82,1.55,0,.08,2.05,9.4,0,'Green heritage shelter backdrop')
@@ -132,50 +133,90 @@ export function makeBbsBusTimetable(){
   if(stop.id===hub)continue
   const routes=[bbsBusRoute(hub,stop.id),bbsBusRoute(stop.id,hub)];if(routes.some(r=>!r))continue
   const trips=[];let clock=0
-  for(const route of routes){let start=0
-   for(const q of route.stops){const duration=Math.max(6,(q.distance-start)/16);trips.push({route,start,end:q.distance,t0:clock,t1:clock+duration,t2:clock+duration+7,stop:q.id});clock+=duration+7;start=q.distance}
+  for(const [direction,route] of routes.entries()){let start=0,first=true
+   for(const q of route.stops){const duration=Math.max(6,(q.distance-start)/16),turn=first?12:0,prior=routes[1-direction],turnFrom=first?bbsBusVehiclePose(prior,prior.length):null
+    trips.push({route,start,end:q.distance,t0:clock,moveAt:clock+turn,t1:clock+turn+duration,t2:clock+turn+duration+7,stop:q.id,turnFrom})
+    clock+=turn+duration+7;start=q.distance;first=false}
   }
   if(clock>0){const period=Math.ceil(clock/60)*60;trips.at(-1).t2=period;lines.push({id:stop.id,period,trips})}
  }
  return lines
 }
-export function bbsServiceBusAt(line,time){const t=((time%line.period)+line.period)%line.period,part=line.trips.find(p=>t<p.t2)??line.trips.at(-1),d=part.start+(part.end-part.start)*ease(clamp((t-part.t0)/(part.t1-part.t0),0,1)),q=bbsBusVehiclePose(part.route,d)
+function turnaround(a,b,u){
+ // At a route reversal the coach cannot teleport from one curb to the
+ // opposite bay. A continuous tangent-matched U-turn uses the carriageway.
+ const reach=Math.max(9,Math.min(16,dist(a,b)*.67)),p={x:a.x+Math.sin(a.heading)*reach,z:a.z+Math.cos(a.heading)*reach},q={x:b.x-Math.sin(b.heading)*reach,z:b.z-Math.cos(b.heading)*reach},t=u,v=1-t
+ const calc=k=>v*v*v*a[k]+3*v*v*t*p[k]+3*v*t*t*q[k]+t*t*t*b[k],der=k=>3*v*v*(p[k]-a[k])+6*v*t*(q[k]-p[k])+3*t*t*(b[k]-q[k])
+ return {...b,x:calc('x'),z:calc('z'),heading:Math.atan2(der('x'),der('z')),rise:(a.rise??0)*(1-t)+(b.rise??0)*t,grade:0}
+}
+export function bbsServiceBusAt(line,time){const t=((time%line.period)+line.period)%line.period,part=line.trips.find(p=>t<p.t2)??line.trips.at(-1)
+ if(part.turnFrom&&t<part.moveAt){const b=bbsBusVehiclePose(part.route,0),u=ease(clamp((t-part.t0)/(part.moveAt-part.t0),0,1));return {...turnaround(part.turnFrom,b,u),doors:false,stop:null}}
+ const d=part.start+(part.end-part.start)*ease(clamp((t-part.moveAt)/(part.t1-part.moveAt),0,1)),q=bbsBusVehiclePose(part.route,d)
  return {...q,doors:t>=part.t1,stop:t>=part.t1?part.stop:null}
 }
-function createAmbientBusFleet(root,busRise=()=>0){
- const lines=makeBbsBusTimetable(),pool=[];let selections=[],lastScan=-Infinity,lastObserver=null
+// Oriented physical shell clearance, including the camera mirrors and
+// safe longitudinal headway. Parallel opposite lanes may coexist, but
+// two buses cannot overlap sideways or queue nose-to-tail inside a bay.
+export function bbsBusesOverlap(a,b,margin=0){
+ if(!a||!b||dist(a,b)>20+2*margin)return false
+ const dx=b.x-a.x,dz=b.z-a.z,axes=p=>[[Math.cos(p.heading),-Math.sin(p.heading)],[Math.sin(p.heading),Math.cos(p.heading)]],aa=axes(a),bb=axes(b),half=[2.12+margin*.4,7.46+margin]
+ for(const axis of [...aa,...bb]){
+  const dot=(x,y)=>x[0]*y[0]+x[1]*y[1],reach=frames=>Math.abs(dot(axis,frames[0]))*half[0]+Math.abs(dot(axis,frames[1]))*half[1]
+  if(Math.abs(dx*axis[0]+dz*axis[1])>=reach(aa)+reach(bb))return false
+ }
+ return true
+}
+function footInBus(p,x,z,r=.25){const dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading);return Math.abs(dx*c-dz*si)<2.12+r&&Math.abs(dx*si+dz*c)<7.46+r}
+function createAmbientBusFleet(root,busGround){
+ const lines=makeBbsBusTimetable(),pool=[],slots=[],cooldowns=new Map();let lastScan=-Infinity,lastObserver=null,lastTime=null
  const schedules=lines.flatMap((line,i)=>Array.from({length:line.period/60},(_,j)=>({id:i+':'+j,line,phase:j*60+i*3.7})))
- function sample(schedule,time){return bbsServiceBusAt(schedule.line,time+schedule.phase)}
- function safe(p,observer,activeBus){const d=dist(p,observer);return d>13&&d<240&&(!activeBus||dist(p,activeBus)>18)}
+ const sample=(schedule,time)=>bbsServiceBusAt(schedule.line,time+schedule.phase)
+ const clear=(p,others,active)=>!bbsBusesOverlap(p,active,1.2)&&others.every(q=>!bbsBusesOverlap(p,q,1.4))
+ function remove(slot,time,delay=12){slot.bus.root.visible=false;slots.splice(slots.indexOf(slot),1);cooldowns.set(slot.v.id,time+delay)}
  function update(time,origin,observer,activeBus,reservation=null){
-  if(!observer){for(const b of pool)b.root.visible=false;return}
-  // Select the nearby scheduled identities only four times per second;
-  // physical poses of selected vehicles still update every frame.
+  if(!observer){for(const slot of slots.slice())remove(slot,time);lastTime=time;return}
+  const dt=lastTime===null?0:clamp(time-lastTime,0,.15);lastTime=time
+  // Persistent identity and pose: the old nearest-three list reassigned
+  // mesh slots every .24 seconds and could pop a stopped bus to another
+  // line. Only retire once beyond a hysteresis radius or reserve a bay.
+  for(const slot of slots.slice())if(dist(slot.p,observer)>280||bbsBusesOverlap(slot.p,activeBus,.35))remove(slot,time,22)
+  for(const slot of slots){
+   const p=sample(slot.v,slot.clock+dt),others=slots.filter(q=>q!==slot).map(q=>q.p)
+   const footGround=observer.y??0,blockedFoot=footGround<slot.supportY+5.9&&footGround>slot.supportY-1&&footInBus(p,observer.x,observer.z,.9)
+   const reserved=reservation?.point&&bbsBusesOverlap(p,reservation.point,1)&&!bbsBusesOverlap(slot.p,reservation.point,1)
+   if(!blockedFoot&&!reserved&&clear(p,others,activeBus)){slot.roll+=dist(p,slot.p);slot.p=p;slot.clock+=dt}
+   // Hold both the physical pose and its service clock, not a visual-only
+   // hidden transform. Buses remain safely stopped until the lane clears.
+  }
   if(time-lastScan>=.24||!lastObserver||dist(observer,lastObserver)>12){
    lastScan=time;lastObserver={...observer}
-   let points=schedules.map(v=>({v,p:sample(v,time)}))
-   const duplicate=reservation?.lineId?points.filter(q=>q.v.line.id===reservation.lineId&&dist(q.p,reservation.point)<90).sort((a,b)=>dist(a.p,reservation.point)-dist(b.p,reservation.point))[0]:null
-   if(duplicate)points=points.filter(q=>q.v.id!==duplicate.v.id)
-   points=points.filter(q=>safe(q.p,observer,activeBus)).sort((a,b)=>dist(a.p,observer)-dist(b.p,observer))
-   const chosen=[]
-   for(const q of points){if(chosen.length>=3)break;if(!chosen.some(k=>dist(k.p,q.p)<16))chosen.push(q)}
-   selections=chosen.map(q=>q.v)
+   for(const [id,until] of cooldowns)if(time>=until)cooldowns.delete(id)
+   if(slots.length<3){
+    let points=schedules.filter(v=>!cooldowns.has(v.id)&&!slots.some(s=>s.v.id===v.id)).map(v=>({v,p:sample(v,time)}))
+    const duplicate=reservation?.lineId?points.filter(q=>q.v.line.id===reservation.lineId&&dist(q.p,reservation.point)<90).sort((a,b)=>dist(a.p,reservation.point)-dist(b.p,reservation.point))[0]:null
+    if(duplicate)points=points.filter(q=>q.v.id!==duplicate.v.id)
+    points=points.filter(q=>dist(q.p,observer)>28&&dist(q.p,observer)<240&&(!reservation||!bbsBusesOverlap(q.p,reservation.point,1.4))).sort((a,b)=>dist(a.p,observer)-dist(b.p,observer))
+    for(const q of points){if(slots.length>=3)break;if(!clear(q.p,slots.map(s=>s.p),activeBus))continue
+     let b=pool.find(v=>!slots.some(s=>s.bus===v));if(!b){b=createBus(root,true);pool.push(b)}
+     const grounded=busGround.pose(q.p);slots.push({v:q.v,p:q.p,clock:time,roll:0,bus:b,supportY:grounded.y,grounded})
+    }
+   }
   }
-  for(let i=0;i<selections.length;i++){
-   if(!pool[i])pool.push(createBus(root,true))
-   const p=sample(selections[i],time),b=pool[i]
-   b.root.name='Autonomous Mo Bus service '+selections[i].id
-   b.root.visible=safe(p,observer,activeBus)
-   if(b.root.visible){b.root.position.set(p.x-origin.x,.04+Math.max(busRise(p.x,p.z),p.rise??0),p.z-origin.z);b.root.rotation.set(-(p.grade??0),p.heading,0,'YXZ');b.setDoors(+p.doors);b.setRoll(time*8)}
+  for(const s of slots){
+   const p=s.p,b=s.bus
+   if(!s.grounded||s.grounded.x!==p.x||s.grounded.z!==p.z||s.grounded.heading!==p.heading)s.grounded=busGround.pose(p)
+   const q=s.grounded;s.supportY=q.y
+   b.root.name='Autonomous Mo Bus service '+s.v.id;b.root.visible=true
+   b.root.position.set(p.x-origin.x,q.y,p.z-origin.z);b.root.rotation.set(-q.pitch,p.heading,q.roll,'YXZ');b.setWheelSupport(q.wheels);b.setDoors(+p.doors);b.setRoll(s.roll)
   }
-  for(let i=selections.length;i<pool.length;i++)pool[i].root.visible=false
  }
- return {update,release(){pool.forEach(b=>b.release())}}
+ return {update,blocksFoot(x,z,r,y){return slots.some(s=>(y===null||y===undefined||y>=s.supportY-.3&&y<s.supportY+5.9)&&footInBus(s.p,x,z,r))},poses:()=>slots.map(s=>({...s.p,id:s.v.id,y:s.supportY})),release(){pool.forEach(b=>b.release());slots.length=0}}
 }
 export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
  const heightAt=(x,z)=>roadGroundOverride?.(x,z,.25)??bbsCityRoadGround(x,z,.25)??.16
- const infra=makeInfrastructure(root,{heightAt}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busRise),cityRoads=districts?createBbsCityRoadScene(root):null
+ const busGround=createBbsBusGround({roadGroundOverride,busRise})
+ const infra=makeInfrastructure(root,{heightAt,busGround}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busGround),cityRoads=districts?createBbsCityRoadScene(root):null
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0,stationVisit=null
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null,reservedPose=null
@@ -197,12 +238,13 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   districtScene?.setOrigin(origin)
  }
  function blocksFoot(x,z,r=.25,y=null){
-  if(y!==null&&y>.55)return false
-  if(!ride&&reservedPose){const p=reservedPose,dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading);if(Math.abs(dx*c-dz*si)<1.9+r&&Math.abs(dx*si+dz*c)<7.4+r)return true}
-  return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-5.12+r&&l>-5.92-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
+  if(fleet.blocksFoot(x,z,r,y))return true
+  if(!ride&&reservedPose){const h=groundContact(reservedPose).y;if((y===null||y>=h-.30&&y<h+5.9)&&footInBus(reservedPose,x,z,r))return true}
+  return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{if(y!==null&&(y<busGround.bayTop(b)-.35||y>busGround.bayTop(b)+2.7))return false;const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-4.88+r&&l>-5.94-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
  }
  function surface(x,z,r=.25,previousY=null){
   if(blocksFoot(x,z,r,previousY))return null
+  const bay=busGround.baySurface(x,z,r);if(bay!==null&&(previousY===null||Math.abs(bay-previousY)<=.245))return bay
   if(previousY!==null&&previousY>.35){
    const h=roadGroundOverride?.(x,z,r)
    if(h!==null&&h!==undefined&&Math.abs(h-previousY)<=.245)return h
@@ -279,8 +321,11 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
  function transform(p,x,z,y,heading=p.heading){return {...p,x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*z,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*z,y,heading}}
  function poseOnMetro(y=null){const r=ride,car=passengerCarAt(r.local.z),off=PASSENGER_CAR_OFFSETS[car],p=bbsMetroPoint(r.distance+off,r.track),seat=metroSeats.find(s=>s.id===r.seat),pose=transform(p,r.local.x,r.local.z-off,y??BBS_METRO_PLATFORM_Y,p.heading+(seat?.heading??0))
   if(seat)return {...stationSeatRoot({...pose,floorY:BBS_METRO_PLATFORM_Y}),seated:true,physicalSeat:pose};return pose}
- function busBase(p){return .04+Math.max(busRise(p.x,p.z),p.rise??0)}
- function busPose(p,x,z,y){const a=transform(p,x,z,busBase(p)+y+(p.grade??0)*z,p.heading);return a}
+ let contactKey=null,contactPose=null
+ function groundContact(p){if(!contactKey||contactKey.x!==p.x||contactKey.z!==p.z||contactKey.heading!==p.heading){contactKey=p;contactPose=busGround.pose(p)}return contactPose}
+ function busBase(p){return groundContact(p).y}
+ const localBus=new THREE.Vector3(),busEuler=new THREE.Euler()
+ function busPose(p,x,z,y){const q=groundContact(p);localBus.set(x,y,z).applyEuler(busEuler.set(-q.pitch,p.heading,q.roll,'YXZ'));return {...p,x:p.x+localBus.x,z:p.z+localBus.z,y:q.y+localBus.y,heading:p.heading}}
  function poseOnBus(){const r=ride,p=bbsBusVehiclePose(r.route,r.busDistance),s=BBS_BUS_SEATS.find(s=>s.id===r.seat),pose=busPose(p,r.local.x,r.local.z,busCabinHeight(r.local))
   if(s)return {...stationSeatRoot({...pose,floorY:pose.y}),seated:true,physicalSeat:pose};return pose}
  function seatNearby(){if(!ride||!['moving','stop','arrived','closing'].includes(ride.phase))return null;const list=ride.mode==='metro'?metroSeats:BBS_BUS_SEATS.filter(s=>s.deck===ride.local.deck)
@@ -373,9 +418,10 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if(!ride&&busPoint){const dx=active.x-busPoint.x,dz=active.z-busPoint.z,c=Math.cos(busPoint.heading),si=Math.sin(busPoint.heading);if(Math.abs(dx*c-dz*si)<2.35&&Math.abs(dx*si+dz*c)<7.9)busPoint=null}
   reservedPose=!ride?busPoint:null
   bus.root.visible=!!busPoint
-  if(busPoint){const p=busPoint;bus.root.position.set(p.x-origin.x,busBase(p),p.z-origin.z);bus.root.rotation.set(-(p.grade??0),p.heading,0,'YXZ');bus.setDoors(ride?.doors??(ready?1:0));bus.setRoll(ride?.busDistance??(busPoint.approachLength??0)*approach)}
+  if(busPoint){const p=busPoint;const q=groundContact(p);bus.root.position.set(p.x-origin.x,q.y,p.z-origin.z);bus.root.rotation.set(-q.pitch,p.heading,q.roll,'YXZ');bus.setWheelSupport(q.wheels);bus.setDoors(ride?.doors??(ready?1:0));bus.setRoll(ride?.busDistance??(busPoint.approachLength??0)*approach)}
   const hub='bhubaneswar-station',lineId=ticket?.mode==='bus'?(ticket.from===hub?ticket.to:ticket.to===hub?ticket.from:null):null
-  fleet.update(elapsed,origin,active,busPoint,busPoint&&lineId?{lineId,point:busPoint}:null)
+  const planned=ticket?.mode==='bus'&&ticket.scanned&&!ride?pickup():null,plannedPoint=planned&&dist(active,planned.waiting)<90?{...planned.center,heading:planned.heading}:null
+  fleet.update(elapsed,origin,active,busPoint,lineId&&(busPoint||plannedPoint)?{lineId,point:busPoint??plannedPoint}:null)
   return worldPose?{...worldPose}:null
  }
  function status(p){
@@ -390,5 +436,5 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
    canBoard:ticket?.mode==='metro'?!!(ticket.scanned&&v?.paid&&v.ready&&!ride&&arrival?.train):!!ticket?.scanned&&!ride&&n?.bus?.id===ticket.from&&busReady(p),
    canScan:ticket?.mode==='metro'?!!(!ticket.scanned&&v?.ready&&!ride):!!ticket&&!ticket.scanned&&!ride&&n?.bus?.id===ticket.from}
  }
- return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
+ return{root,update,status,busTraffic:()=>fleet.poses(),buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }

@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Bhubaneswar station bus grounding review</title><style>body{margin:0}canvas{display:block}</style><script type="module">
+import * as THREE from 'three'
+import {BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading} from '../src/three-world/regional/bbsCityTransitLayout.js'
+import {createBbsCityTransit} from '../src/three-world/regional/bbsCityTransit.js'
+import {bbsNorthBridgeGround,bbsNorthBridgeBusRise,makeBbsStationRoad,bbsTerminalWorld} from '../src/three-world/intercity/bbsStationRoad.js'
+import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.setClearColor(0xaecce1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xeaf4ff,0x888579,2.4));const sun=new THREE.DirectionalLight(0xffeed9,2.9);sun.position.set(-30,50,30);scene.add(sun)
+const s=BBS_BUS_STOPS.find(s=>s.id==='bhubaneswar-station'),origin={...s.roadPoint},route=bbsBusRoute(s.id,'nandankanan'),bay=bbsBusBayForHeading(s.id,route.at(0).heading),observer={...s.anchor,y:.24}
+const road=makeBbsStationRoad(scene,{northExtension:true});road.setOrigin(origin)
+const station=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),a=bbsTerminalWorld(0,0),b=bbsTerminalWorld(0,1);station.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);station.root.position.set(a.x-origin.x,0,a.z-origin.z);scene.add(station.root)
+const t=createBbsCityTransit(scene,{districts:true,roadGroundOverride:bbsNorthBridgeGround,busRise:bbsNorthBridgeBusRise})
+const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.05,450)
+function focus(p,dist=10){const side={x:Math.cos(p.heading),z:-Math.sin(p.heading)},fwd={x:Math.sin(p.heading),z:Math.cos(p.heading)}
+ cam.position.set(p.x-origin.x+side.x*dist+fwd.x*8,(p.y??.24)+2.1,p.z-origin.z+side.z*dist+fwd.z*8);cam.lookAt(p.x-origin.x,(p.y??.24)+2.8,p.z-origin.z);renderer.render(scene,cam)
+}
+window.showBuses=(mode='ambient')=>{if(mode==='reserved'){t.buy('bus','nandankanan',observer);t.scan(observer);for(let i=0;i<405&&!t.status(bay.waiting)?.canBoard;i++)t.update(.15,origin,{...bay.waiting,y:.42});const b=scene.getObjectByName('Odisha heritage electric double-decker');focus({x:b.position.x+origin.x,z:b.position.z+origin.z,y:b.position.y,heading:b.rotation.y},11)}else{
+ let best=null;for(let i=0;i<780;i++){t.update(.15,origin,observer);best=t.busTraffic().sort((a,b)=>Math.hypot(a.x-observer.x,a.z-observer.z)-Math.hypot(b.x-observer.x,b.z-observer.z))[0];if(best&&Math.hypot(best.x-observer.x,best.z-observer.z)<27)break}focus(best??{...bay.center,heading:bay.heading,y:.26},12)}
+ return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,traffic:t.busTraffic()}
+}
+t.update(.15,origin,observer);window.showBuses();window.ready=true
+</script>
