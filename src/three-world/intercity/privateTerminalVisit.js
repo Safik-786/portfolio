@@ -1,3 +1,4 @@
+import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {INTERCITY_BRIDGE as BRIDGE,INTERCITY_PLATFORMS,INTERCITY_PLATFORM_HEIGHT,INTERCITY_YARD,intercityYardSurface,platformAt,intercityTicketNearby,intercityWaitingSeats} from './intercityStationLayout.js'
 import {createRailAccess,buyRailAccess,railGateNearby,requestRailGate,stepRailAccess,railAccessWalkable,completeRailCrossing,RAIL_GATE_INNER_Z,RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import {bbsTerminalWorld,bbsStationRoadContains,BBS_ACCESS_Y} from './bbsStationRoad.js'
@@ -9,16 +10,17 @@ const RADIUS=.24
 // The raised bridge deck and the low platform are separate physical levels.
 // Allow the public ground-level passage under its high slab, beside the stair
 // flights, without weakening the guardrails for anyone standing upstairs.
-export function privateTerminalSurface(x,z,y,r=RADIUS){return intercityYardSurface(x,z,y,r)}
+export function privateTerminalSurface(x,z,y,r=RADIUS,code='BBS'){return code==='BBS'&&bbsStationExteriorBlocks(x,z,r)?null:intercityYardSurface(x,z,y,r)}
 export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,externalBlocked=null,vehicleBlocked=null,code='BBS',boardingDoor=null,worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
  const access=createRailAccess();access.ticket={type:'private',destination:code};access.paid=true
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT},doorState=createRailBoarding()
  if(boardingDoor)Object.assign(doorState,{door:boardingDoor,amount:1,target:1})
  const foot={code,...boarding,heading};let guide=[],boardRequested=false,seated=null
  const support=(x,z,y=foot.y)=>{
+  if(code==='BBS'&&bbsStationExteriorBlocks(x,z,RADIUS))return null
   const mapped=worldPoint(x,z);if(!access.paid&&vehicleBlocked?.(mapped.x,mapped.z,RADIUS))return null
   if(boardingDoor&&Math.abs(y-INTERCITY_PLATFORM_HEIGHT)<.245&&railDoorPassage(doorState,x,z,RADIUS,access.paid,true))return INTERCITY_PLATFORM_HEIGHT
-  const h=privateTerminalSurface(x,z,y,RADIUS);if(h!==null)return railAccessWalkable(access,x,z,RADIUS)?h:null
+  const h=privateTerminalSurface(x,z,y,RADIUS,code);if(h!==null)return railAccessWalkable(access,x,z,RADIUS)?h:null
   // Fare validation applies to the station footprint, not an infinite
   // half-plane behind its gate. The connected road curves around the rail
   // reservation and must remain accessible after the exit scan.

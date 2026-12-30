@@ -1,3 +1,4 @@
+import {bbsStationExteriorBlocks} from '../intercity/bbsStationExterior.js'
 import * as THREE from 'three'
 import {OLD_TOWN_POINTS,OLD_TOWN_LENGTH,OLD_TOWN_EXIT,OLD_TOWN_GATE_LATERAL,OLD_TOWN_STOPS,OLD_TOWN_ROAD_NETWORK,OLD_TOWN_LINGARAJ as L,OLD_TOWN_BINDU_SAGAR as B,OLD_TOWN_STATE_MUSEUM as M,OLD_TOWN_BBS as S,OLD_TOWN_RAVI_TALKIES as R,OLD_TOWN_KALPANA as K,oldTownAt,OLD_TOWN_RETURN_POINTS,OLD_TOWN_RETURN_LENGTH,OLD_TOWN_RETURN_MERGE,oldTownReturnAt} from './oldTownRoute.js'
 import {buildLingarajArchitecture} from './lingarajArchitecture.js'
@@ -46,7 +47,7 @@ const siteStops=OLD_TOWN_STOPS.map(o=>({...o,heading:oldTownAt(o.distance).headi
   const l=stationLocal(x,z)
   // Public station forecourt; railway platform boarding remains the
   // existing intercity mode until the cross-mode transfer is integrated.
-  return around<65&&l.z>=-3.3+r&&(Math.abs(l.x)<32||oldTownRoadDistance(x,z)<10)
+  return !bbsStationExteriorBlocks(l.x,l.z,r)&&around<65&&l.z>=-3.3+r&&(Math.abs(l.x)<32||oldTownRoadDistance(x,z)<10)
  }
  return around<30&&oldTownRoadDistance(x,z)<10.0
  },walkHeight(x,z){return o.id==='lingaraj-view'?LINGARAJ_PUBLIC_PLATFORM.height(x,z):.08},inside:()=>false}))

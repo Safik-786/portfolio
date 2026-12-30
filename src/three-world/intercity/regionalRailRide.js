@@ -1,3 +1,4 @@
+import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {fleetGroundAt,fleetReserved} from '../regional/fleetHubLayout.js'
 import {railDisplayLeg} from './railDistanceDisplay.js'
 import {createBbsCityTransit} from '../regional/bbsCityTransit.js'
@@ -134,6 +135,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
    const terminal=foot.code==='BBS'?arrivalYard:puriYard
    stepRailAccess(terminalAccess,dt);terminal.setFareGate(terminalAccess.lane,terminalAccess.amount)
    const move=(x,z)=>{
+    if(foot.code==='BBS'&&bbsStationExteriorBlocks(x,z,.24))return false
     const map=foot.code==='BBS'?bbsTerminalWorld(x,z):null;if(map&&!terminalAccess.paid&&fleet?.contains(map.x,map.z,.24))return false
     const y=foot.code==='BBS'&&Math.abs(foot.y-INTERCITY_PLATFORM_HEIGHT)<.24&&railDoorPassage(returnBoarding,x,z,.24,terminalAccess.paid,!!returnTrain)?INTERCITY_PLATFORM_HEIGHT:intercityYardSurface(x,z,foot.y,.24)
     if(y!==null){if(!railAccessWalkable(terminalAccess,x,z,.24))return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(terminalAccess,x,z);return true}

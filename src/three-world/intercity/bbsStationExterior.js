@@ -11,10 +11,11 @@ export const BBS_EXTERIOR=Object.freeze({
 export const isBbsStationExterior=name=>/^Bhubaneswar Railway Station$/i.test(name)
 const F=BBS_EXTERIOR,boxGeo=new THREE.BoxGeometry(),poleGeo=new THREE.CylinderGeometry(1,1,1,12)
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-// Branches are attached to the existing blocked front wall/door jamb zone.
-// This deliberately avoids introducing new obstacles on the game forecourt,
-// station road, gate lanes or terminal interior walk paths.
-export const BBS_FACADE_COLUMNS=Object.freeze([-25.8,-14.5,14.5,25.8].map(x=>Object.freeze({x,z:-4,y:F.forecourtHeight,r:.36})))
+// Four freestanding stone piers stand on the existing forecourt, not
+// the ticket/road axis. Their maximum physical base footprint is exported
+// so every visitor controller uses the same obstacle.
+export const BBS_FACADE_COLUMNS=Object.freeze([-25.8,-14.5,14.5,25.8].map(x=>Object.freeze({x,z:-2.85,y:F.forecourtHeight,halfW:1.10,halfD:.97})))
+export const bbsStationExteriorBlocks=(x,z,r=.25)=>BBS_FACADE_COLUMNS.some(p=>Math.abs(x-p.x)<p.halfW+r&&Math.abs(z-p.z)<p.halfD+r)
 const palette={
  sandstone:{color:0xc9a77f,roughness:.88},pale:{color:0xe6d1ab,roughness:.83}, ochre:{color:0xb9895e,roughness:.8},
  inset:{color:0x916c4e,roughness:.91},dark:{color:0x45555a,roughness:.43,metalness:.35},steel:{color:0xd9e0e0,roughness:.37,metalness:.67},
@@ -150,19 +151,31 @@ export function makeBbsStationExterior(){
  for(let j=0;j<=10;j++){const v=j/10;for(let i=0;i<24;i++)beam('steel','Canopy continuous transverse lattice',C(-1+i/12,v),C(-1+(i+1)/12,v),.12,.17)}
  for(let i=0;i<24;i++)for(let j=0;j<10;j++)if((i+j)%2===0)beam('shadow','Canopy diagonal truss lattice',C(-1+i/12,j/10,-.36),C(-1+(i+1)/12,(j+1)/10,-.36),.085,.09)
  for(let i=0;i<48;i++)beam('steel','Continuous rounded eave trim',C(-1+i/24,1,-.08),C(-1+(i+1)/24,1,-.08),.21,.21,true)
- // Tree-like structural columns rooted in the preserved entrance boundary,
- // branching from a robust stem to precise nodes on the curved canopy.
+ // Four prominent square sandstone-clad columns anchor the branching
+ // silver tree supports. Rooted bases, layered mouldings, deep corner
+ // reveals and cap bearings keep the structure visibly substantial.
  for(const col of BBS_FACADE_COLUMNS){
-  const {x,z,y}=col
-  box('ochre','Grounded canopy pillar footing',x,y+.13,z,.72,.26,.72)
-  const stem=[[x,y+.26,z+.12],[x,2.35,z+.15],[x,4.70,z+.58],[x,7.0,z+.76],[x,8.25,z+1.12]]
-  for(let i=1;i<stem.length;i++)beam('steel','Branching structural column · connected main stem',stem[i-1],stem[i],.29,.29,true)
-    for(const [dx,v] of [[-3.65,.82],[3.65,.82],[-1.9,.36],[1.9,.36]]){
+  const {x,z,y,halfW,halfD}=col
+  const w=halfW*2,d=halfD*2
+  box('ochre','Grounded sandstone column square plinth',x,y+.14,z,w,.28,d)
+  box('pale','Beveled sandstone plinth cap',x,y+.34,z,w-.10,.15,d-.10)
+  box('sandstone','Massive sandstone-clad canopy column pier',x,y+2.70,z,w-.42,4.60,d-.40)
+  for(const side of [-1,1]){
+   box('ochre','Recessed column side strip',x+side*.73,y+2.72,z+d*.39,.11,4.32,.055)
+   box('pale','Projecting column corner moulding',x+side*.84,y+2.72,z+d*.40,.115,4.36,.10)
+  }
+  for(const k of [1.7,2.95,4.2])box('ochre','Sandstone column horizontal masonry joint',x,y+k,z+d*.40,w-.43,.055,.055)
+  box('ochre','Deep sandstone pier upper band',x,y+5.05,z,w-.18,.30,d-.18)
+  box('pale','Substantial square sandstone pier capital',x,y+5.35,z,w,.26,d)
+  box('dark','Visible steel column bearing on stone capital',x,y+5.54,z,.86,.14,.86)
+  const stem=[[x,y+5.61,z],[x,7.15,z+.1],[x,8.55,z+.55]]
+  for(let i=1;i<stem.length;i++)beam('steel','Branching structural column · connected main stem',stem[i-1],stem[i],.36,.36,true)
+  for(const [dx,v] of [[-3.65,.82],[3.65,.82],[-1.9,.36],[1.9,.36]]){
    const u=clamp((x+dx)/30.2,-.99,.99),end=C(u,v,-.46)
-   const middle=[x+dx*.34,9.85,z+(end[2]-z)*.31]
-   const upper=[x+dx*.72,end[1]-1.55,end[2]-.95]
+   const middle=[x+dx*.31,10.18,z+(end[2]-z)*.32]
+   const upper=[x+dx*.73,end[1]-1.48,end[2]-.88]
    const p=[stem.at(-1),middle,upper,end]
-   for(let i=1;i<p.length;i++)beam('steel','Branching structural column · continuous steel branch',p[i-1],p[i],.17,.17,true)
+   for(let i=1;i<p.length;i++)beam('steel','Branching structural column · continuous steel branch',p[i-1],p[i],.19,.19,true)
    box('dark','Branch to lattice mechanical bearing',end[0],end[1]+.06,end[2],.51,.18,.51)
   }
  }

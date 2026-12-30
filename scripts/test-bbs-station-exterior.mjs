@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {BBS_EXTERIOR as F,BBS_FACADE_COLUMNS,bbsCanopyPoint,makeBbsStationExterior,isBbsStationExterior} from '../src/three-world/intercity/bbsStationExterior.js'
+import {BBS_EXTERIOR as F,BBS_FACADE_COLUMNS,bbsStationExteriorBlocks,bbsCanopyPoint,makeBbsStationExterior,isBbsStationExterior} from '../src/three-world/intercity/bbsStationExterior.js'
 import {intercityYardWalkable,intercityYardSurface,INTERCITY_TERMINAL_FORECOURT} from '../src/three-world/intercity/intercityStationLayout.js'
 import {withinCivicFootprint,TERMINAL_CIVIC} from '../src/three-world/intercity/railwayCivicLayout.js'
 const stage=Number(process.argv[2]??6)
@@ -17,11 +17,12 @@ const names=keyword=>ex.root.children.filter(o=>o.name.includes(keyword))
 if(stage>=2){
  assert.equal(BBS_FACADE_COLUMNS.length,4)
  for(const p of BBS_FACADE_COLUMNS){
-  assert(p.z===F.front);assert(Math.abs(p.x)>F.atriumHalf+.35)
+  assert(p.z>F.front);assert(Math.abs(p.x)>F.atriumHalf+p.halfW)
   assert(!withinCivicFootprint(TERMINAL_CIVIC,p.x,p.z,.5))
-  assert(!intercityYardWalkable(p.x,p.z,.24,true),'support rooted in existing blocked wall')
+  assert(bbsStationExteriorBlocks(p.x,p.z,.24),'real new support blocked');assert(!bbsStationExteriorBlocks(0,p.z,.24),'central gate unchanged')
  }
- assert(names('connected main stem').length&&names('continuous steel branch').length)
+ assert(names('Massive sandstone-clad canopy column pier').length&&names('connected main stem').length&&names('continuous steel branch').length)
+ const pier=ex.root.getObjectByName('Massive sandstone-clad canopy column pier');assert.equal(pier.count,4)
 }
 if(stage>=3){
  assert(bbsCanopyPoint(0,1)[2]>10&&bbsCanopyPoint(0,1)[1]>17)
