@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading,bbsBusVehiclePose,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
+import {BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading,bbsBusVehiclePose,bbsBusDispatchPose,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
 import {createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt,BBS_BUS_FLOOR,BBS_BUS_UPPER} from '../src/three-world/regional/bbsCityTransit.js'
 import {openRoadClearance} from '../src/three-world/regional/openRoadLayout.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -14,8 +14,21 @@ const route=bbsBusRoute('bhubaneswar-station','nandankanan'),bay=bbsBusBayForHea
 assert(dist(bbsBusVehiclePose(route,0),bay.center)<.001)
 for(const stop of route.stops){const p=bbsBusVehiclePose(route,stop.distance),b=bbsBusBayForHeading(stop.id,route.at(stop.distance).heading);assert(dist(p,b.center)<.001)}
 for(const l of makeBbsBusTimetable()){assert.equal(l.period%60,0);for(const p of l.trips)assert(bbsServiceBusAt(l,p.t1+1).doors)}
+const entering=bbsBusDispatchPose(route,0),aligned=bbsBusDispatchPose(route,1);assert(entering.approachLength>1);assert(dist(entering,aligned)>5);assert(dist(aligned,bay.center)<.001)
 const scene=new THREE.Group(),t=createBbsCityTransit(scene)
-const o={x:pickup.x,z:pickup.z};assert(t.buy('bus','nandankanan',pickup));assert(t.scan(pickup));t.update(0,o,pickup)
+const o={x:pickup.x,z:pickup.z};t.update(.15,o,pickup)
+assert(t.buy('bus','nandankanan',pickup));assert(t.scan(pickup))
+const coachBefore=scene.getObjectByName('Odisha heritage electric double-decker')
+for(let i=0;i<400&&t.status(pickup).departureSeconds>5;i++)t.update(.15,o,pickup)
+assert(coachBefore.visible,'scheduled arriving coach visible before dispatch')
+const arriving=coachBefore.position.clone();assert(!t.status(pickup).canBoard,'cannot board while arriving')
+for(let i=0;i<400&&!t.status(pickup).canBoard;i++)t.update(.15,o,pickup)
+assert(t.status(pickup).canBoard,'same coach becomes boardable')
+assert(coachBefore.visible&&coachBefore.position.distanceTo(arriving)>1,'same arriving coach moves into bay')
+assert(dist({x:coachBefore.position.x+o.x,z:coachBefore.position.z+o.z},bay.center)<.01)
+const visible=[];scene.traverse(o=>{if(o.name.startsWith('Autonomous Mo Bus service ')&&o.visible)visible.push(o)})
+assert(visible.every(v=>v.position.distanceTo(coachBefore.position)>17),'no duplicated bus beside dispatch')
+
 assert(t.blocksFoot(bay.center.x,bay.center.z,.25),'reserved bus physical shell blocks outside player')
 assert(!t.blocksFoot(pickup.x,pickup.z,.25),'curb waiting area clear')
 const coach=scene.getObjectByName('Odisha heritage electric double-decker');assert(coach?.visible)

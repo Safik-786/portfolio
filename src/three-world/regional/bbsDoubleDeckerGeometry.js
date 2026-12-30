@@ -138,7 +138,7 @@ export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairE
  }
  const wheels=[]
  for(const side of [-1,1])for(const z of [-4.6,4.6]){
-  const g=new THREE.Group();g.name='Rolling wheel';g.position.set(side*1.57,.56,z);g.rotation.z=Math.PI/2;root.add(g);wheels.push(g)
+  const g=new THREE.Group();g.name='Rolling wheel';g.position.set(side*1.57,.56,z);g.rotation.order='ZXY';g.rotation.z=Math.PI/2;root.add(g);wheels.push(g)
   movable(g,rubber,0,0,0,.56,.36,.56,'Tire',wheel)
   movable(g,silver,0,-side*.19,0,.40,.06,.40,'Silver alloy rim',wheel)
   movable(g,dark,0,-side*.23,0,.15,.05,.15,'Hub',wheel)

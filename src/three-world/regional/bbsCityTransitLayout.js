@@ -75,6 +75,47 @@ export const BBS_BUS_STOPS=BBS_METRO_STATIONS.map((s,i)=>{
  return {...s,roadPoint,bays,point:bays[0].waiting}
 })
 export function bbsBusBayForHeading(id,heading){const s=BBS_BUS_STOPS.find(s=>s.id===id);return s?.bays.reduce((a,b)=>Math.cos(b.heading-heading)>Math.cos(a.heading-heading)?b:a)}
+// Dispatch approaches follow the mapped edge behind the selected curb
+// heading, then ease from the travel lane into the exact bay. This retains
+// a visible arriving coach rather than spawning one beside the avatar.
+const approachCache=new Map()
+export function bbsBusDispatchPose(route,progress){
+ const p0=route.at(0),bay=bbsBusBayForHeading(route.from,p0.heading)
+ if(!bay)return bbsBusVehiclePose(route,0)
+ const key=route.from+':'+bay.heading
+ let track=approachCache.get(key)
+ if(!track){
+  const p=bay.centerline,h=bay.heading,dx=Math.sin(h),dz=Math.cos(h)
+  let best=null
+  for(const n of graph)for(const id of n.links.keys()){
+   if(id<=n.id)continue
+   const q=graph[id],len=dist(n,q),tx=(q.x-n.x)/len,tz=(q.z-n.z)/len,
+    t=clamp(((p.x-n.x)*tx+(p.z-n.z)*tz)/len,0,1),x=n.x+tx*len*t,z=n.z+tz*len*t,err=Math.hypot(p.x-x,p.z-z),align=Math.abs(tx*dx+tz*dz)
+   if(err>.35||align<.20)continue
+   const behind=tx*dx+tz*dz>0?n:q,d=dist(p,behind)
+   if(d<.03)continue
+   if(!best||err<best.err-.01||Math.abs(err-best.err)<.01&&d>best.d)best={behind,err,d,other:behind===n?q:n}
+  }
+  const pts=[p];let len=0
+  if(best){
+   let n=best.behind,prev=best.other
+   pts.push(n);len+=dist(p,n)
+   while(len<33){
+    const a=pts[pts.length-2],vx=n.x-a.x,vz=n.z-a.z,l=Math.hypot(vx,vz)||1
+    const options=[...n.links.keys()].filter(id=>id!==prev.id).map(id=>graph[id]).sort((a,b)=>((b.x-n.x)*vx+(b.z-n.z)*vz)/(dist(b,n)*l)-((a.x-n.x)*vx+(a.z-n.z)*vz)/(dist(a,n)*l))
+    const q=options[0];if(!q||((q.x-n.x)*vx+(q.z-n.z)*vz)/(dist(q,n)*l)<.42)break
+    pts.push(q);len+=dist(n,q);prev=n;n=q
+   }
+  }
+  const chain=[0];for(let i=1;i<pts.length;i++)chain.push(chain.at(-1)+dist(pts[i-1],pts[i]))
+  track={pts,chain,length:Math.min(32,len)};approachCache.set(key,track)
+ }
+ if(track.length<.1)return {...bbsBusVehiclePose(route,0),approachLength:0}
+ const u=clamp(progress,0,1),v=(1-u)*track.length,t=track.pts
+ function sample(d){d=clamp(d,0,track.length);let i=1;while(i<track.chain.length-1&&track.chain[i]<d)i++;if(t.length<2)return t[0];const a=t[i-1],b=t[i],k=(d-track.chain[i-1])/(track.chain[i]-track.chain[i-1]||1);return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k}}
+ const centerline=sample(v),a=sample(v+.4),b=sample(v-.4),roadHeading=dist(a,b)>.01?Math.atan2(b.x-a.x,b.z-a.z):bay.heading,f=u*u*(3-2*u),heading=roadHeading+Math.atan2(Math.sin(bay.heading-roadHeading),Math.cos(bay.heading-roadHeading))*f,z=left(centerline,heading,2.15+(BBS_BUS_BAY_OFFSET-2.15)*f),rise=mappedRouteElevation({...centerline,heading})
+ return {...z,heading,rise:rise.y,grade:rise.grade,y:.13+rise.y,approachLength:track.length}
+}
 export function bbsBusVehiclePose(route,d){
  const p=route.at(d),stops=[{id:route.from,distance:0},...route.stops],near=stops.reduce((a,b)=>!a||Math.abs(d-b.distance)<Math.abs(d-a.distance)?b:a,null),delta=Math.abs(d-near.distance)
  const lane=left(p,p.heading,2.15)
