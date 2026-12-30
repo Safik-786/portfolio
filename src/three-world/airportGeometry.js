@@ -236,21 +236,10 @@ export function makeAirport(parent,options={}){
    box(g,red,side*x,y,-z,.24,.12,.075,'Rear vehicle lamp',true)
   }
  }
- const bus=parked('Airport passenger shuttle bus',-807.5,-635.0,2.68,9.7)
- box(bus,dark,0,.57,0,2.35,.46,9.05,'Shuttle chassis',true)
- box(bus,vehicleWhite,0,1.74,0,2.62,2.40,9.45,'White shuttle coachwork',true)
- box(bus,vehicleGlass,0,2.18,0,2.65,1.37,9.12,'Long dark-blue passenger window band',true)
- box(bus,vehicleWhite,0,2.85,0,2.65,.34,9.45,'Shuttle white curved roof',true)
- for(const side of [-1,1]){
-  box(bus,ink,side*1.315,1.18,0,.04,.26,9.28,'Dark green airport shuttle beltline')
-  for(const zz of [-3.5,-1.75,0,1.75,3.5])box(bus,vehicleWhite,side*1.333,2.18,zz,.055,1.37,.062,'Passenger side window pillar')
- }
- box(bus,vehicleWhite,0,1.18,4.754,2.50,.67,.15,'Bus front lower fascia',true)
- box(bus,dark,0,.65,4.76,2.45,.25,.22,'Passenger bus bumper',true)
- box(bus,vehicleGlass,0,2.21,4.73,2.37,1.22,.075,'Large bus bonded windscreens',true)
- for(const side of [-1,1])box(bus,dark,side*1.42,2.06,3.76,.22,.22,.35,'Bus mirror housing',true)
- lightPair(bus,.86,.97,4.78);serviceWheels(bus,1.19,[-3.05,2.95],.46)
- sign(bus,'AIRPORT SHUTTLE',3.7,.40,1.345,1.19,0,Math.PI/2,'#12392f','#e8e7dd')
+ const parkedCoach=makeAirportShuttle(root)
+ parkedCoach.root.name='Parked detailed airport shuttle coach'
+ parkedCoach.update({x:-807.5,z:-635,heading:0,phase:'parked'})
+ obstacle(-807.5,-635,2.75,6.7)
  const tug=parked('Airport baggage and service tug',-792,-632.7,2.25,4.15)
  box(tug,dark,0,.45,0,1.95,.45,3.95,'Airport tug chassis',true)
  box(tug,vehicleWhite,0,.91,.54,2.03,.70,2.75,'Compact tow tug hood',true)
@@ -318,7 +307,7 @@ export function makeAirport(parent,options={}){
  const campus=makeAirportCampus(root,{heightAt:options?.terrainHeight});obstacles.push(...campus.obstacles);surfaces.push(...campus.surfaces)
  const detail=new THREE.Group();detail.name='Near airport terminal and staffed arrival details';root.add(detail)
  const keep=new Set([runwayGroup,campus.root,jet.rig,charter.root,shuttle.root,detail]);for(const o of [...root.children])if(!keep.has(o))detail.add(o)
- function updateCampusVisibility(camera,range=1100){campus.update(camera,Math.max(900,range+320));detail.visible=Math.hypot(camera.x-AIRPORT_TERMINAL.x,camera.z-AIRPORT_TERMINAL.z)<Math.max(820,range+120)}
+ function updateCampusVisibility(camera,range=1100){parkedCoach.root.visible=Math.hypot(camera.x+807.5,camera.z+635)<190;campus.update(camera,Math.max(900,range+320));detail.visible=Math.hypot(camera.x-AIRPORT_TERMINAL.x,camera.z-AIRPORT_TERMINAL.z)<Math.max(820,range+120)}
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;jet.update(time);pilotBoarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
