@@ -34,7 +34,7 @@ export function addBbsTicketHall({box,sign}){
   box('lightSteel',x,y+.86,z,w-.06,1.50,d-.09,'BBS kiosk · continuous solid cabinet')
   box('signal',x,y+1.13,front-.045,w-.14,.93,.085,'BBS kiosk · recessed control panel')
   box('glass',x,y+1.31,front+.002,.68,.51,.014,'BBS kiosk · touch display')
-  sign('SELECT TICKET',x,y+1.31,front-.008,.61,.22,0,.018)
+  sign('SELECT TICKET',x,y+1.31,front+.008,.61,.22,0,.018)
   box('roofTrim',x,y+1.70,z,w-.025,.16,d-.02,'BBS kiosk · joined header')
   sign('TICKETS '+String(k.id).padStart(2,'0'),x,y+1.7,front-.008,.78,.17,0,.018)
   box('signal',x,y+.71,front-.01,.58,.15,.045,'BBS kiosk · recessed printer outlet')
