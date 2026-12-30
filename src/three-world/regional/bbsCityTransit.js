@@ -244,7 +244,14 @@ function createAmbientBusFleet(root,busGround){
    if(slot.yieldFoot&&(dist(observer,slot.yieldFoot)>2.8||(observer.y??0)>slot.supportY+5.9))slot.yieldFoot=null
    if(!slot.yieldFoot){slot.footWait=wouldBlockFoot?(slot.footWait??0)+dt:0;if(slot.footWait>=1.2)slot.yieldFoot={x:observer.x,z:observer.z}}
    if(slot.yieldFoot&&footGap(slot.p).gap>1.65){slot.blockedBy=null;slot.wait=0;continue}
-   const retreat=!!(slot.yieldTo||slot.yieldFoot),clock=slot.clock+dt*(retreat?-0.80:1)
+   // On a curved lane, reversing can rotate the front corner *towards*
+   // the pedestrian even though following the lane forward opens space.
+   // Prefer the separating forward sweep in that case instead of locking
+   // both the coach and player indefinitely into a retreat-only state.
+   const footYield=!!slot.yieldFoot,oldGap=footYield?footGap(slot.p).gap:0
+   const opensForward=footYield&&!wouldBlockFoot&&footGap(forwardPose).gap>oldGap+.008&&
+    [.25,.5,.75].every(f=>{const q=sample(slot.v,slot.clock+dt*f);return !footBlocked(slot,q)&&footGap(q).gap>=oldGap-.004})
+   const retreat=!!(slot.yieldTo||footYield&&!opensForward),clock=slot.clock+dt*(retreat?-0.80:1)
    const p=retreat?sample(slot.v,clock):forwardPose,others=slots.filter(q=>q!==slot),blocker=others.find(q=>bbsBusesOverlap(p,q.p,retreat?.30:1.4))
    const stationary=dist(p,slot.p)<.002&&Math.abs(Math.atan2(Math.sin(p.heading-slot.p.heading),Math.cos(p.heading-slot.p.heading)))<.003
    const reserved=reservation?.point&&bbsBusesOverlap(p,reservation.point,1)&&!bbsBusesOverlap(slot.p,reservation.point,1)
