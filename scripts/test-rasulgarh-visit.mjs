@@ -11,6 +11,7 @@ const near=(a,b,r=.04)=>Math.hypot(a.x-b.x,a.z-b.z)<r
 assert(near(D.at(0),OLD_TOWN_DESTINATION.park));assert(near(G.at(0),highwayAt(RASULGARH_HIGHWAY_EXIT,G.entryLateral)))
 assert(near(D.returnAt(D.returnLength),G.at(0)))
 const scene=new THREE.Group(),site=makeRasulgarhScene(scene);site.root.updateMatrixWorld(true)
+const mall=site.root.getObjectByName('Nexus Esplanade One · playable luxury shopping mall');assert(mall);assert.equal(mall.userData.referenceSiteAcres,5.06);assert(Math.abs(mall.userData.gameBuildingFootprintSquareMeters-8587.8)<.01);assert(mall.getObjectByName('Continuous sculptural wave canopy'));
 const road=[];site.root.traverse(o=>{if(o.isMesh&&o.name==='Mapped Old Town road surface')road.push(o)})
 const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0)
 for(const [at,length] of [[D.at,D.length],[D.returnAt,D.returnLength],[G.at,G.length]])for(let d=0;d<=length;d+=79){const p=at(d);ray.set(new THREE.Vector3(p.x-M.center.x,2,p.z-M.center.z),down);ray.far=4;assert(ray.intersectObjects(road).length,'connected rendered road '+d)}

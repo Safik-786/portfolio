@@ -39,7 +39,8 @@ const mat=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.76,.
 export function buildEsplanadeArchitecture(parent,layout,origin){
  const root=new THREE.Group();root.name='Nexus Esplanade One · playable luxury shopping mall';root.position.set(layout.center.x-origin.x,0,layout.center.z-origin.z);root.rotation.y=layout.heading;parent.add(root)
  const {hw,hd,atrium,lift,doorHalf}=layout,W=hw*2,D=hd*2,F=MALL_LEVEL_HEIGHT,H=MALL_PUBLIC_FLOORS*F
- const ms={porcelain:mat(0xf0eee8,{roughness:.28}),champagne:mat(0xe2d4bc,{roughness:.27}),dark:mat(0x292c2e,{roughness:.43}),glass:mat(0x91abae,{metalness:.2,roughness:.18,transparent:true,opacity:.26}),glazing:mat(0x658691,{metalness:.3,roughness:.24}),zinc:mat(0xb2b6b7,{metalness:.73,roughness:.28}),bronze:mat(0xac8862,{metalness:.58,roughness:.30}),white:mat(0xe1e2e0),wood:mat(0x9b7959),green:mat(0x76985b),floor:mat(0xdfd7cb,{roughness:.30}),accent:mat(0x1c4439),light:new THREE.MeshStandardMaterial({color:0xfff4d7,emissive:0xffe3a7,emissiveIntensity:.65}),shop1:mat(0x9f6447),shop2:mat(0x66817f),shop3:mat(0xb6a29c)}
+ root.userData.referenceSiteAcres=5.06;root.userData.gameBuildingFootprintSquareMeters=W*D;root.userData.playableRetailFloors=MALL_PUBLIC_FLOORS
+ const ms={porcelain:mat(0xf0eee8,{roughness:.28}),champagne:mat(0xe2d4bc,{roughness:.27}),dark:mat(0x292c2e,{roughness:.43}),glass:mat(0x91abae,{metalness:.2,roughness:.18,transparent:true,opacity:.26}),glazing:mat(0x658691,{metalness:.3,roughness:.24}),zinc:mat(0xb2b6b7,{metalness:.73,roughness:.28}),bronze:mat(0xac8862,{metalness:.58,roughness:.30}),white:mat(0xe1e2e0),canopy:mat(0x30363a,{metalness:.44,roughness:.35,side:THREE.DoubleSide}),panel:mat(0xd0d2d2,{metalness:.44,roughness:.46}),blueglass:mat(0x426a8c,{metalness:.45,roughness:.20}),wood:mat(0x9b7959),green:mat(0x76985b),floor:mat(0xdfd7cb,{roughness:.30}),accent:mat(0x1c4439),light:new THREE.MeshStandardMaterial({color:0xfff4d7,emissive:0xffe3a7,emissiveIntensity:.65}),shop1:mat(0x9f6447),shop2:mat(0x66817f),shop3:mat(0xb6a29c)}
  const cube=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,24),batches=new Map(),textures=[]
  function part(geo,m,x,y,z,w,h,d,angle=0,name='Mall architectural detail'){const g=geo.clone();g.scale(w,h,d);g.rotateY(angle);g.translate(x,y,z);const a=batches.get(m)||[];a.push(g);batches.set(m,a)}
  const box=(m,x,y,z,w,h,d,name,angle=0)=>part(cube,m,x,y,z,w,h,d,angle,name)
@@ -49,7 +50,8 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  box(ms.floor,0,-.10,hd+8.5,W-4,.2,17,'Mall drop-off tiled forecourt')
  for(let x=-hw+3;x<=hw-3;x+=3)box(ms.champagne,x,.009,hd+8.5,.055,.013,16.8,'Forecourt tile joint')
  for(let s of [-1,1]){
-  box(ms.green,s*(hw-7),.12,hd+7,5,.24,7,'Landscaped plaza bed')
+  box(ms.dark,s*(hw-7),.17,hd+7,5,.34,7,'Raised plaza planter curb');box(ms.green,s*(hw-7),.36,hd+7,4.6,.12,6.6,'Landscaped plaza bed')
+  for(let dz of [-2,0,2]){pole(ms.wood,s*(hw-7),1.4,hd+7+dz,.11,2.2,'Planter tree trunk');part(cyl,ms.green,s*(hw-7),2.75,hd+7+dz,1.3,1.25,1.3,0,'Trimmed plaza tree crown')}
   for(let x of [-1.4,1.4])box(ms.wood,s*(hw-7)+x,.42,hd+11.5,1.7,.24,.6,'Outdoor bench')
   const w=(hw-doorHalf-1);box(ms.glazing,s*(doorHalf+w/2),2.35,hd-.05,w,4.7,.15,'Front glass shop façade')
   for(let x=doorHalf+2;x<hw-1;x+=3.2)box(ms.zinc,s*x,2.35,hd+.06,.13,4.7,.19,'Connected glass facade mullion')
@@ -60,9 +62,9 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  // Curved sculptural zinc canopy follows a smooth wave, grounded on
  // cylindrical supports, intentionally distinct from generic box façades.
  const canopyPos=[],canopyIdx=[],n=80
- for(let i=0;i<=n;i++){const x=-hw+1+(W-2)*i/n,curve=Math.cos(x/W*Math.PI*2),y=5.75+.65*curve,ext=5.4+1.6*curve;canopyPos.push(x,y,hd-.3,x,y+.16,hd+ext);if(i<n){const k=i*2;canopyIdx.push(k,k+1,k+2,k+1,k+3,k+2)}}
- const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(canopyPos,3));canopyGeo.setIndex(canopyIdx);canopyGeo.computeVertexNormals();const canopy=new THREE.Mesh(canopyGeo,ms.zinc);ms.zinc.side=THREE.DoubleSide;canopy.name='Continuous sculptural wave canopy';root.add(canopy)
- for(let x=-hw+6;x<hw-3;x+=11){const y=5.75+.65*Math.cos(x/W*Math.PI*2);pole(ms.zinc,x,y/2,hd+4,.32,y,'Real canopy support column')}
+ for(let i=0;i<=n;i++){const x=-hw+1+(W-2)*i/n,curve=Math.cos(x/W*Math.PI*3),y=5.75+.75*curve,ext=5.4+1.6*curve;canopyPos.push(x,y,hd-.3,x,y+.16,hd+ext);if(i<n){const k=i*2;canopyIdx.push(k,k+1,k+2,k+1,k+3,k+2)}}
+ const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(canopyPos,3));canopyGeo.setIndex(canopyIdx);canopyGeo.computeVertexNormals();const canopy=new THREE.Mesh(canopyGeo,ms.canopy);canopy.name='Continuous sculptural wave canopy';root.add(canopy)
+ for(let x=-hw+6;x<hw-3;x+=11){const y=5.75+.75*Math.cos(x/W*Math.PI*3);pole(ms.dark,x,y/2,hd+4,.32,y,'Real canopy support column')}
  // Full mall height: upper commercial levels with repeating zinc panels.
  const towerH=H+18
  for(let s of [-1,1]){
@@ -74,7 +76,20 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
   if(s===1)box(ms.white,0,towerH/2,-hd+.35,W,towerH,.7,'Rear structural wall')
  }
  box(ms.white,0,(towerH+F)/2,hd-.2,W,towerH-F,.58,'Upper façade behind zinc fins')
- for(let x=-hw+1.5;x<hw-1.5;x+=2.6){const y=F+((towerH-F)/2),ext=(towerH-F)*(.90+.08*Math.sin(x*.15));box(ms.zinc,x,y,hd+.45,.78,ext,.8,'Vertical zinc façade fin');box(ms.glazing,x+1.1,y,hd+.08,.95,ext*.96,.10,'Narrow dark glazed strip')}
+ // Long silver-grey modular elevation, black reveal joints and blue glass blades.
+ for(let x=-hw+2.8;x<hw-1.5;x+=5.6){
+  for(let y=F+2;y<towerH-1;y+=4.1)box(ms.panel,x,y,hd+.15,5.42,3.95,.30,'Silver modular facade cassette')
+  box(ms.dark,x-2.75,(towerH+F)/2,hd+.34,.095,towerH-F,.07,'Black vertical panel reveal')
+  if(Math.round((x+hw)/5.6)%3===1){
+   box(ms.blueglass,x,(towerH+F)/2,hd+.48,2.15,towerH-F-.8,.48,'Vertical blue glass facade fin')
+   box(ms.zinc,x-1.13,(towerH+F)/2,hd+.65,.16,towerH-F-.8,.35,'Silver glass fin edge')
+   box(ms.zinc,x+1.13,(towerH+F)/2,hd+.65,.16,towerH-F-.8,.35,'Silver glass fin edge')
+  }
+ }
+ for(let y=F;y<towerH;y+=4.1)box(ms.dark,0,y,hd+.34,W-.4,.095,.07,'Black horizontal panel reveal')
+ sign('NEXUS ESPLANADE',-hw*.38,towerH-4,hd+.82,25,2.2)
+ sign('CINEMAS',hw*.52,towerH-4,hd+.82,16,2.2)
+
  for(let f=4;f<7;f++)box(ms.glazing,0,f*F+.35,-hd-.03,W-3,2.0,.12,'Upper commercial floor window band')
  // Playable floors: ground is solid, 3 upper platforms each have a true
  // ovoid atrium cutout instead of a decorative surface above the void.
