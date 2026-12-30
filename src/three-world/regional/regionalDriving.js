@@ -107,7 +107,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   const station=FLEET_HUBS[0]
   if(fleet&&Math.hypot(observer.x-station.x,observer.z-station.z)<850){
    if(!bbsScene){const road=makeBbsStationRoad(root,{northExtension:true,fleetReserved}),yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),a=bbsTerminalWorld(0,0),b=bbsTerminalWorld(0,1);yard.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);root.add(yard.root);bbsScene={road,yard,a}}
-   bbsScene.road.setOrigin(origin,true);bbsScene.yard.root.position.set(bbsScene.a.x-origin.x,0,bbsScene.a.z-origin.z);bbsScene.yard.setFareGate(null,0);if(site?.station)site.station.visible=false
+   bbsScene.road.setOrigin(origin,true,observer);bbsScene.yard.root.position.set(bbsScene.a.x-origin.x,0,bbsScene.a.z-origin.z);bbsScene.yard.setFareGate(null,0);if(site?.station)site.station.visible=false
   }else if(bbsScene){bbsScene.road.release();bbsScene.yard.release();bbsScene=null;if(site?.station)site.station.visible=true}
   fleet?.sync(root,observer,origin)
   vehicle.x=p.x-origin.x;vehicle.z=p.z-origin.z;vehicle.heading=p.heading;vehicle.speed=driver.speed

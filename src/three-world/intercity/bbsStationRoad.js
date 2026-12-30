@@ -1,3 +1,4 @@
+import {makeBbsStationLandscape,landscapeWalkClearance,landscapeBlockClearance,landscapeSurface,landscapeReserved} from './bbsStationLandscape.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {intercityYardSurface} from './intercityStationLayout.js'
 import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
@@ -60,8 +61,8 @@ export const BBS_STATION_PROTECTION=Object.freeze({
 })
 function segmentError(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a[0]-dx*t,p.z-a[1]-dz*t)}
 export function bbsStationBarrierClearance(x,z){
- const p=bbsTerminalLocal(x,z);if(p.x<27||p.x>92||p.z<1||p.z>28)return Infinity
- const f=BBS_STATION_PROTECTION;return Math.min(...[...f.medians,...f.rails].map(r=>segmentError(p,r.a,r.b)-r.radius))
+ const p=bbsTerminalLocal(x,z),garden=landscapeBlockClearance(p.x,p.z);if(p.x<27||p.x>92||p.z<1||p.z>28)return garden
+ const f=BBS_STATION_PROTECTION;return Math.min(garden,...[...f.medians,...f.rails].map(r=>segmentError(p,r.a,r.b)-r.radius))
 }
 export const bbsStationBarrierAt=(x,z,r=.24)=>bbsStationBarrierClearance(x,z)<r
 // The protected raised walkway is only 6cm above the road (a gentle
@@ -74,6 +75,9 @@ export function bbsStationParkingGrade(x,z){
  return BBS_ACCESS_Y+.06*ramp(-road/1.2)*ramp((p.x-30)/1.2)
 }
 export const bbsStationParkingSurface=(x,z,r=.24)=>bbsStationParkingClearance(x,z,true)>=r&&!bbsStationBarrierAt(x,z,r)?bbsStationParkingGrade(x,z):null
+export function bbsStationLandscapeSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);return bbsStationBarrierAt(x,z,r)?null:landscapeSurface(p.x,p.z,r)}
+export function bbsStationLandscapeClearance(x,z){const p=bbsTerminalLocal(x,z);return Math.min(landscapeWalkClearance(p.x,p.z),bbsStationBarrierClearance(x,z))}
+export function bbsStationSiteReserved(x,z,r=0){const p=bbsTerminalLocal(x,z);return bbsStationParkingClearance(x,z,true)>-r||landscapeReserved(p.x,p.z,r)}
 export function bbsForecourtContains(x,z,r=.24){const p=bbsTerminalLocal(x,z),a=BBS_PUBLIC_FORECOURT;return Math.abs(p.x)<=a.halfWidth-r&&p.z>=a.near-r&&p.z<=a.far-r}
 export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(p.x,p.z,r)||bbsStationBarrierAt(x,z,r))return null;if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
 // This connector originally curved past the BBS rail buffer. The optional
@@ -103,6 +107,7 @@ export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
  if(bbsStationBarrierAt(x,z,r))return null
  if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y
  const parking=bbsStationParkingSurface(x,z,r);if(parking!==null)return parking
+ const garden=bbsStationLandscapeSurface(x,z,r);if(garden!==null)return garden
  const p=connectorNearest(x,z),len=connectorChain.at(-1),rise=northExtension?bridgeRise(p.distance):0
  if(p.error<bbsStationFootHalf(p.distance)-r)return BBS_ACCESS_Y+rise
  // Real rendered flat landscaped shoulder. Do not extend the verge across
@@ -132,12 +137,13 @@ export function bbsStationConnectorAt(x,z,height=null,foot=false){
   const t=bbsTerminalLocal(x,z),alongMouth=t.z>22.4||t.x<46.5||t.x>79.5
   const surfaceY=foot?bbsStationParkingGrade(x,z):BBS_ACCESS_Y;return {id:'old-town',distance:0,along:0,heading:heading+(alongMouth?0:Math.PI/2),x,z,y:surfaceY-.085,surfaceY,grade:0,mapped:true,returnPath:false,clearance:Math.min(parking,bbsStationBarrierClearance(x,z)),half:foot?3.5:3.25,parking:true}
  }
+ if(foot&&(height===null||height<.8)){const g=bbsStationLandscapeClearance(x,z);if(g>=0&&(!best||g>best.clearance)){const y=bbsStationLandscapeSurface(x,z,0);if(y!==null)return {id:'old-town',distance:0,along:0,heading,x,z,y:y-.085,surfaceY:y,grade:0,mapped:true,returnPath:false,clearance:g,half:1.5,landscape:true}}}
  if(best&&(height===null||height<.8))best.clearance=Math.min(best.clearance,bbsStationBarrierClearance(x,z))
  return best
 }
 export function bbsStationRoadContains(x,z,r=.24){
  if(bbsStationBarrierAt(x,z,r))return false
- if(bbsStationParkingClearance(x,z,true)>=r)return true
+ if(bbsStationParkingClearance(x,z,true)>=r||bbsStationLandscapeClearance(x,z)>=r)return true
  const nearest=connectorNearest(x,z);if(nearest.error<bbsStationFootHalf(nearest.distance)-r)return true
  const radius=5.4-r
  if(radius<0)return false
@@ -150,7 +156,7 @@ export function bbsStationRoadContains(x,z,r=.24){
 }
 export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=null,connectorOnly=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
- const origin=terminal
+ const origin=terminal,landscape=makeBbsStationLandscape(root,bbsTerminalWorld,origin)
  const source=connectorOnly?BBS_STATION_CONNECTOR_POINTS:BBS_STATION_ACCESS_POINTS
  // Every road cross-section is sampled at the same 2m maximum interval
  // as its smooth width taper and vertical profile. Filled round joins
@@ -352,5 +358,5 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  batch('Street-facing house doors',doors,0x75604a)
  batch('Finished entrance porch awnings',awnings,0x6d786c)
  batch('Window sill trim',trim,0xe3d7c1)
- return {root,setOrigin(o,visible=true){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible},release(){root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
+ return {root,setOrigin(o,visible=true,observer=o){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible;landscape.update(o,observer,visible)},release(){landscape.release();root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
 }

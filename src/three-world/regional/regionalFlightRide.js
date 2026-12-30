@@ -85,7 +85,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   const railOrigin=bbsTerminalWorld(0,0)
   if(foot&&cityTransit&&dist(observer,railOrigin)<1000){
    if(!bbsRailVisit){const road=makeBbsStationRoad(root,{northExtension:true,connectorOnly:true}),yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),forward=bbsTerminalWorld(0,1);yard.root.rotation.y=Math.atan2(forward.x-railOrigin.x,forward.z-railOrigin.z);root.add(yard.root);bbsRailVisit={road,yard}}
-   bbsRailVisit.road.setOrigin(origin);bbsRailVisit.yard.root.position.set(railOrigin.x-origin.x,0,railOrigin.z-origin.z)
+   bbsRailVisit.road.setOrigin(origin,true,observer);bbsRailVisit.yard.root.position.set(railOrigin.x-origin.x,0,railOrigin.z-origin.z)
   }else if(bbsRailVisit){bbsRailVisit.road.release();bbsRailVisit.yard.release();bbsRailVisit=null}
   const pos=localPose(flight)
   if(charter){

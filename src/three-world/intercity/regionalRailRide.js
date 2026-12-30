@@ -47,7 +47,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   origin=streamer.update(journey.state.distance,journey.state.trip.direction)
   if(Math.abs(journey.state.distance-lastRoadPreview)>40||lastPreviewOrigin?.x!==origin.x||lastPreviewOrigin?.z!==origin.z){roadPreview.update(extendedRailPose(journey.state.distance,1),origin);lastRoadPreview=journey.state.distance;lastPreviewOrigin={...origin}}
   yardPose('PURI',puriYard);yardPose('BBS',arrivalYard)
-  bbsAccessRoad.setOrigin(origin,foot?.code==='BBS'||Math.abs(journey.state.distance-REGIONAL_RAIL_LENGTH)<950)
+  bbsAccessRoad.setOrigin(origin,foot?.code==='BBS'||Math.abs(journey.state.distance-REGIONAL_RAIL_LENGTH)<950,foot?.code==='BBS'?(cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z)):journey.position())
   positionTrain(train,journey.state.trip.trackIndex,journey.state.trip.direction,journey.state.distance);train.setDoors(journey.state.doors,-1)
   const direction=-journey.state.trip.direction,oppositeDistance=direction<0?Math.max(0,REGIONAL_RAIL_LENGTH-journey.elapsed*475):Math.min(REGIONAL_RAIL_LENGTH,journey.elapsed*475);opposing.root.visible=!foot&&Math.abs(oppositeDistance-journey.state.distance)<(interiorMode?235:800);if(opposing.root.visible){positionTrain(opposing,direction===1?0:2,direction,oppositeDistance);opposing.setDoors(0)}
   if(returnTrain){const code=foot?.code??journey.state.trip.to.code;positionTrain(returnTrain,code==='BBS'?2:0,code==='BBS'?-1:1,code==='BBS'?REGIONAL_RAIL_LENGTH:0);}

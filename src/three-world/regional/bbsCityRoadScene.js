@@ -6,7 +6,7 @@ import {nearestHighway} from './regionalRoute.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {bbsMappedRoadSegments,bbsJunctionFinishes,mappedRoadAt,mappedRoadClearance,mappedFootSurface,mappedSegmentRaised} from './bbsRoadCorridors.js'
 import {bbsRoadJointFinishes,bbsRoadMarkingBounds,jointWedges,jointSurfaceY,ROAD_JOINT_TOP,PAVEMENT_JOINT_TOP,ROAD_JOINT_SHOULDER} from './bbsRoadFinishing.js'
-import {bbsStationRoadContains,bbsForecourtContains,BBS_ACCESS_Y,bbsStationBarrierAt,bbsStationParkingSurface} from '../intercity/bbsStationRoad.js'
+import {bbsStationRoadContains,bbsForecourtContains,BBS_ACCESS_Y,bbsStationBarrierAt,bbsStationParkingSurface,bbsStationLandscapeSurface} from '../intercity/bbsStationRoad.js'
 
 const TILE=384,tiles=new Map(),radius=7.6,key=(x,z)=>x+':'+z
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -42,7 +42,7 @@ for(const c of bbsJunctionFinishes())cell(Math.floor(c.p.x/TILE),Math.floor(c.p.
 const nearestSegment=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)}
 export function bbsCityRoadGround(x,z,r=.25,previousY=null,legacyStationRoad=true){
  if((previousY===null||previousY<.8)&&bbsStationBarrierAt(x,z,r))return null
- const parking=legacyStationRoad?bbsStationParkingSurface(x,z,r):null;if(parking!==null&&(previousY===null||Math.abs(previousY-parking)<=.245))return parking
+ const parking=legacyStationRoad?(bbsStationParkingSurface(x,z,r)??bbsStationLandscapeSurface(x,z,r)):null;if(parking!==null&&(previousY===null||Math.abs(previousY-parking)<=.245))return parking
  indexTiles();if(legacyStationRoad&&(bbsForecourtContains(x,z,r)||bbsStationRoadContains(x,z,r))&&(previousY===null||Math.abs(previousY-BBS_ACCESS_Y)<=.245))return BBS_ACCESS_Y
  const mapped=mappedFootSurface(x,z,r,previousY);if(mapped)return mapped.y
  if(previousY!==null&&previousY>.325)return null

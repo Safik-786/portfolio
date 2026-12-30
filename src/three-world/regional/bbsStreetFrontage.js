@@ -13,7 +13,7 @@ import {RASULGARH_MALL,RASULGARH_SQUARE} from './rasulgarhRoute.js'
 import {BARAMUNDA_TERMINAL,KHANDAGIRI_CAVES,UDAYAGIRI_CAVES} from './baramundaRoute.js'
 import {BBI_AIRPORT_T1,BBI_AIRPORT_T2,BBI_AIRPORT_LINK_BUILDING,BBI_AIRPORT_PARKING,BBI_AIRPORT_SQUARE} from './bbiAirportRoute.js'
 import {NAND_BOUNDARY,NAND_LAKE} from './nandankananRoute.js'
-import {bbsTerminalLocal,BBS_STATION_CONNECTOR_POINTS} from '../intercity/bbsStationRoad.js'
+import {bbsTerminalLocal,BBS_STATION_CONNECTOR_POINTS,bbsStationSiteReserved} from '../intercity/bbsStationRoad.js'
 import {fleetReserved} from './fleetHubLayout.js'
 
 export const FRONTAGE_TILE=384,FRONTAGE_RADIUS=1,FRONTAGE_DETAIL_RANGE=110
@@ -105,7 +105,7 @@ function initialize(){
 function protectedPoint(x,z){
  for(const b of protectedBoxes)if(boxContains(b,x,z,10))return true
  for(const c of circleIndex.get(cellAt(x,z))??[])if(Math.hypot(x-c.x,z-c.z)<c.r+2)return true
- const p=bbsTerminalLocal(x,z);if(Math.abs(p.x)<75&&p.z>-100&&p.z<25)return true
+ const p=bbsTerminalLocal(x,z);if(Math.abs(p.x)<75&&p.z>-100&&p.z<25||bbsStationSiteReserved(x,z,3.2))return true
  if(fleetReserved(x,z,2.3))return true
  for(const r of reserves.get(cellAt(x,z))??[])if(distance(x,z,r.a,r.b)<r.width+3.3)return true
  return false

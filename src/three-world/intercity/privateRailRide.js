@@ -62,7 +62,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
   if(Math.abs(s.distance-profile.end)<600&&!nandScene)nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true})
   if(nandScene){nandScene.setOrigin(origin);nandScene.root.visible=nearNand}
   if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(profile.pose(Math.min(s.distance,profile.length),1),origin);lastRoad=s.distance;lastOrigin={...origin}}
-  roadGroup.visible=s.distance-profile.length<500;placeTerminal(puri,0,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,profile.length,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-profile.length)<950)
+  roadGroup.visible=s.distance-profile.length<500;placeTerminal(puri,0,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,profile.length,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-profile.length)<950,p)
   placeModel(train,PRIVATE_RAIL_TRACK,s.direction,s.distance)
   const travel=(elapsed*420)%(2*profile.length),trafficDirection=travel<profile.length?1:-1,trafficDistance=travel<profile.length?travel:2*profile.length-travel
   traffic.root.visible=Math.abs(s.distance-trafficDistance)<(inside?240:700)
@@ -79,7 +79,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
     cityTransit.update(dt,origin,observer,{x,z});const arrival=cityTransit.takeArrival()
     if(arrival){const q=bbsTerminalLocal(arrival.x,arrival.z);visit.relocate(q.x,q.z,arrival.y,arrival.heading)}
    }
-   (visit.foot.code==='NAND'?nandTerminal.yard:bbs).setFareGate(visit.access.lane,visit.access.amount);nandScene?.updateAnimals(dt);const f=visit.foot,m=f.code==='NAND'?nandRailLocalToWorld(f.x,f.z):cityTransit?.pose??bbsTerminalWorld(f.x,f.z);fleet?.sync(root,m,origin);return getPosition()
+   (visit.foot.code==='NAND'?nandTerminal.yard:bbs).setFareGate(visit.access.lane,visit.access.amount);nandScene?.updateAnimals(dt);const f=visit.foot,m=f.code==='NAND'?nandRailLocalToWorld(f.x,f.z):cityTransit?.pose??bbsTerminalWorld(f.x,f.z);if(f.code==='BBS')bbsAccessRoad.setOrigin(origin,true,m);fleet?.sync(root,m,origin);return getPosition()
   }
   elapsed+=Math.max(0,Math.min(.15,dt||0));drive.update(dt,{throttle,brake});render(inside);return getPosition()
  }
