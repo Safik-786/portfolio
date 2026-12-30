@@ -30,7 +30,7 @@ function arrowShape(scale=1){
 const segmentDistance=(p,a,b)=>{const x=b[0]-a[0],z=b[1]-a[1],f=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/(x*x+z*z||1)));return distance(p,[a[0]+x*f,a[1]+z*f])}
 // A single world-space arrow plus a destination ring. Calculate only when
 // the next step changes, or the visitor actually leaves the planned path.
-export function createAirportWayfinding(scene,walkable,heightAt){
+export function createAirportWayfinding(scene,walkable,heightAt,{routeStep=.8,probe=.20}={}){
  const root=new THREE.Group();root.name='Airport live wayfinding';scene.add(root);root.visible=false
  const white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false}),blue=new THREE.MeshBasicMaterial({color:0x2677ea,side:THREE.DoubleSide,depthWrite:false})
  const outline=new THREE.Mesh(arrowShape(1.16),white),arrow=new THREE.Mesh(arrowShape(),blue)
@@ -50,7 +50,7 @@ export function createAirportWayfinding(scene,walkable,heightAt){
    let at=p
    for(const q of [...(target.via??[]),target.point]){
     if(distance(at,q)<.05)continue
-    const segment=findGroundRoute(at,q,(x,z)=>walkable(x,z,.25),.8)
+    const segment=findGroundRoute(at,q,(x,z)=>walkable(x,z,.25),routeStep,probe)
     if(!segment.length){points=[];break}
     points.push(...segment);at=q
    }

@@ -29,11 +29,11 @@ function ride(origin,dest,track){
  assert.equal(ui.stationId,METRO_STATIONS[origin].id)
  t.goTicketMachine();wait(()=>ui.nearTicket,350,'physically approach ticket counter')
  t.metroTicket(METRO_STATIONS[dest].id);assert(ui.hasTicket&&ui.ticketPlan.track===track)
- assert.equal(t.metroWayfindingStatus()?.id,'metro-gate-'+origin+'-'+(track+1))
+ assert.equal(t.metroWayfindingStatus()?.id,'metro-gate-'+origin+'-'+(track+1));assert(t.metroWayfindingStatus().visible,'visible ticket arrow')
  // Go to actual scanner. Gate traversal follows its moving interlock.
  t.metroGate();wait(()=>ui.nearGate,300,'scanner approach')
  t.metroGate();wait(()=>ui.gateOpen,100,'scan')
- wait(()=>t.metroWayfindingStatus()?.id?.startsWith('metro-platform-'),300,'assigned-track world arrow')
+ wait(()=>t.metroWayfindingStatus()?.id?.startsWith('metro-platform-'),300,'assigned-track world arrow');assert(t.metroWayfindingStatus().visible,'visible assigned-track arrow')
  wait(()=>ui.canBoard,1000,'matching open train')
  assert.equal(ui.arrivalTrack,track+1)
  t.metroBoard(METRO_STATIONS[dest===7?0:dest+1].id,false);assert.equal(t.zone,'platform','cannot board with a different destination')

@@ -19,10 +19,10 @@ function go(destination,track){
  assert(t.board(observer));wait(s=>s.platformReady,'lift to platform')
  assert(t.buy('metro',destination.id,observer));let s=wait(s=>s.canScan,'ticket ready')
  assert.equal(s.ticket.plan.track,track)
- assert(t.metroWayfindingStatus()?.id.startsWith('bbs-metro-scan-'),'ticket arrow points to physical scanner')
+ assert(t.metroWayfindingStatus()?.visible&&t.metroWayfindingStatus()?.id.startsWith('bbs-metro-scan-'),'ticket arrow points to physical scanner')
  assert(t.scan(observer));s=wait(s=>s.canBoard,'correct platform & actual train arrive')
  assert(s.metroWaitingAtPlatform&&s.metroTrack===track+1)
- assert(t.metroWayfindingStatus()?.id.startsWith('bbs-metro-board-'))
+ assert(t.metroWayfindingStatus()?.visible&&t.metroWayfindingStatus()?.id.startsWith('bbs-metro-board-'))
  const assigned=s.ticket.plan
  assert(t.board(observer));let seen=[]
  for(let i=0;i<7500;i++){t.update(.15,{x:observer.x,z:observer.z},observer);s=t.status(observer);if(s.station!==seen.at(-1))seen.push(s.station);if(s.phase==='arrived'&&s.canExit)break}
