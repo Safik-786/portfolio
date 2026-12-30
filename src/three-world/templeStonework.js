@@ -6,7 +6,7 @@ const SIZE=128
 const noise=(x,y)=>{let v=Math.imul(x+1657,1597334677)^Math.imul(y+991,3812015801);v=Math.imul(v^(v>>>16),2246822519);return ((v^(v>>>13))>>>0)/4294967295}
 const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 export function templeStoneMaps(kind='ashlar'){
- const rgb=new Uint8Array(SIZE*SIZE*4),height=new Uint8Array(rgb.length)
+ const rgb=new Uint8Array(SIZE*SIZE*4),height=new Uint8Array(rgb.length),normal=new Uint8Array(rgb.length),orm=new Uint8Array(rgb.length)
  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
   const u=x/SIZE,v=y/SIZE,row=Math.floor(v*4),bx=(u*3+(row%2)*.5)%1,by=(v*4)%1
   const grain=(noise(x,y)-.5)*.10+(noise(x>>2,y>>2)-.5)*.07+(Math.sin(x*.17+y*.08)*Math.sin(y*.20-x*.04))*(kind==='dressed'?.009:.035)
@@ -21,8 +21,22 @@ export function templeStoneMaps(kind='ashlar'){
   const p=(y*SIZE+x)*4,value=THREE.MathUtils.clamp((kind==='relief'?.62:.70)+(kind==='relief'?.36:.25)*shape+variation+grain,0,1),base=kind==='paver'?[213,202,184]:[231,225,216]
   for(let ch=0;ch<3;ch++){rgb[p+ch]=Math.round(base[ch]*value);height[p+ch]=Math.round(THREE.MathUtils.clamp(.23+.66*shape+grain*.48,0,1)*255)}rgb[p+3]=height[p+3]=255
  }
- function map(data,color){const t=new THREE.DataTexture(data,SIZE,SIZE);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t}
- return {map:map(rgb,true),bump:map(height,false)}
+ // Derive a seamless tangent-space normal and packed roughness/AO from
+ // the same original stone height field. The albedo/relief pattern is not
+ // replaced or misaligned. Keep the existing height map for compatibility.
+ const pixel=(x,y)=>height[4*(((y+SIZE)%SIZE)*SIZE+(x+SIZE)%SIZE)]/255
+ // Light periodic low-pass filtering keeps fine grain in the albedo rather
+ // than making every pixel a specular microfacet. Preserve carved seams.
+ const filtered=(x,y)=>(pixel(x,y)*4+2*(pixel(x-1,y)+pixel(x+1,y)+pixel(x,y-1)+pixel(x,y+1)) +pixel(x-1,y-1)+pixel(x-1,y+1)+pixel(x+1,y-1)+pixel(x+1,y+1))/16
+ const strength=kind==='relief'?1.25:kind==='paver'?.65:kind==='dressed'?.5:.85
+ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+  const i=4*(y*SIZE+x),h=pixel(x,y),dx=(filtered(x+1,y)-filtered(x-1,y))*strength,dy=(filtered(x,y+1)-filtered(x,y-1))*strength,len=Math.hypot(dx,dy,1)
+  normal[i]=Math.round(127.5*(1-dx/len));normal[i+1]=Math.round(127.5*(1-dy/len));normal[i+2]=Math.round(127.5*(1+1/len));normal[i+3]=255
+  const low=kind==='dressed'?.79:.84,rough=THREE.MathUtils.clamp(low+.075*(1-h)+.045*(noise(x>>2,y>>2)-.5),.76,.97)
+  orm[i]=Math.round(255*(.93-.12*(1-h)));orm[i+1]=Math.round(255*rough);orm[i+2]=0;orm[i+3]=255
+ }
+ function map(data,color){const t=new THREE.DataTexture(data,SIZE,SIZE);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t}
+ return {map:map(rgb,true),bump:map(height,false),normal:map(normal,false),orm:map(orm,false)}
 }
 
 // Five ratha projections on each face, a continuous curving deul surface.
@@ -71,6 +85,15 @@ export function metricStoneUV(material,{u=2.1,v=1.7}={}){
  #endif
  #ifdef USE_BUMPMAP
  vBumpMapUv=vBumpMapUv*tileScale+vec2(.17,.11);
+ #endif
+ #ifdef USE_NORMALMAP
+ vNormalMapUv=vNormalMapUv*tileScale+vec2(.17,.11);
+ #endif
+ #ifdef USE_ROUGHNESSMAP
+ vRoughnessMapUv=vRoughnessMapUv*tileScale+vec2(.17,.11);
+ #endif
+ #ifdef USE_AOMAP
+ vAoMapUv=vAoMapUv*tileScale+vec2(.17,.11);
  #endif
 #endif`)
  }

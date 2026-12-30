@@ -82,10 +82,11 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
 
 
  // Compact original stone maps work in browser and headless scene alike.
- const ashlar=templeStoneMaps('ashlar'),relief=templeStoneMaps('relief'),dressed=templeStoneMaps('dressed');textures.push(ashlar.map,ashlar.bump,relief.map,relief.bump,dressed.map,dressed.bump)
- for(const name of ['templeRoof','templeRib','templeCornice','templeStone','templeBlockA','templeBlockB','templeBlockC','templeAsh']){const m=mat(name),t=['templeRib','templeCornice','templeAsh'].includes(name)?dressed:ashlar;m.map=t.map;m.bumpMap=t.bump;m.bumpScale=.035;m.roughness=.94;metricStoneUV(m)}
- const sculpture=mat('templeSculpted');sculpture.map=dressed.map;sculpture.bumpMap=dressed.bump;sculpture.bumpScale=.018;sculpture.roughness=.94;metricStoneUV(sculpture,{u:.9,v:1.15})
- const car=mat('templeCarved');car.map=relief.map;car.bumpMap=relief.bump;car.bumpScale=.065;car.roughness=.92;metricStoneUV(car,{u:1.45,v:.65})
+ const ashlar=templeStoneMaps('ashlar'),relief=templeStoneMaps('relief'),dressed=templeStoneMaps('dressed');for(const t of [ashlar,relief,dressed])textures.push(t.map,t.bump,t.normal,t.orm)
+ const stonePBR=(m,t,strength=.34)=>{m.map=t.map;m.bumpMap=t.bump;m.normalMap=t.normal;m.normalScale.setScalar(strength);m.roughnessMap=t.orm;m.aoMap=t.orm;m.aoMapIntensity=.55;m.roughness=1;m.metalness=0}
+ for(const name of ['templeRoof','templeRib','templeCornice','templeStone','templeBlockA','templeBlockB','templeBlockC','templeAsh']){const m=mat(name),t=['templeRib','templeCornice','templeAsh'].includes(name)?dressed:ashlar;stonePBR(m,t);m.bumpScale=.035;metricStoneUV(m)}
+ const sculpture=mat('templeSculpted');stonePBR(sculpture,dressed,.24);sculpture.bumpScale=.018;metricStoneUV(sculpture,{u:.9,v:1.15})
+ const car=mat('templeCarved');stonePBR(car,relief,.48);car.bumpScale=.065;metricStoneUV(car,{u:1.45,v:.65})
  const columnGeo=stoneColumnGeometry();geometries.push(columnGeo)
  const column=(x,y,z,w,h,d=w)=>add(g,columnGeo,'templeSculpted',x,y,z,w,h,d)
  const carved=(x,y,z,w,h,d)=>box(g,'templeCarved',x,y,z,w,h,d)
@@ -113,10 +114,10 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(let z=-D+4;z<D;z+=3.2)for(const x of [-6,6])box(g,'templeMortar',x,.078,z,.045,.016,3.05)
  // Large worn stone flags, baked fine mortar and grain. The two copies
  // reuse the same source pixels and only vary their repeat transform.
- const pavers=templeStoneMaps('paver');textures.push(pavers.map,pavers.bump)
+ const pavers=templeStoneMaps('paver');textures.push(pavers.map,pavers.bump,pavers.normal,pavers.orm)
  for(const [name,repeatX,repeatY] of [['templePaving',Math.round((2*W-1)/3),Math.round((2*D-1)/3.8)],['templeHallFloor',8,11]]){
-  const map=pavers.map.clone(),bump=pavers.bump.clone();map.repeat.set(repeatX,repeatY);bump.repeat.copy(map.repeat);map.needsUpdate=bump.needsUpdate=true;textures.push(map,bump)
-  const m=mat(name);m.map=map;m.bumpMap=bump;m.bumpScale=.016;m.color.setHex(0xffffff);m.roughness=.96
+  const maps=Object.fromEntries(Object.entries(pavers).map(([key,t])=>[key,t.clone()]));for(const t of Object.values(maps)){t.repeat.set(repeatX,repeatY);t.needsUpdate=true;textures.push(t)}
+  const m=mat(name);stonePBR(m,maps,.27);m.bumpScale=.016;m.color.setHex(0xffffff)
  }
  box(g,'templePaving',0,.056,0,2*W-1.04,.008,2*D-1.04)
  const wallMaterial=['templeBlockA','templeBlockB','templeBlockC'],laterite=['templeLateriteA','templeLateriteB','templeLateriteC']

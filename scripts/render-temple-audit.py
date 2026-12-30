@@ -12,7 +12,9 @@ for name,loc,target,scale in [
  ('temple-top',(0,0,240),(0,0,0),205),
  ('temple-gate',(24,-107,6),(0,-18,18),None),
  ('temple-courtyard',(24,-35,1.8),(0,-8,12),None),
- ('temple-side',(52,5,3),(0,0,16),None)
+ ('temple-side',(52,5,3),(0,0,16),None),
+ ('stone-close',(13,-28,2.2),(6,-16,2.7),None),
+ ('gate-close',(7,-88,2.2),(4,-82,3.0),None)
 ]:
  if os.environ.get('AUDIT_VIEWS') and name not in os.environ['AUDIT_VIEWS'].split(','):continue
  c.location=loc;c.rotation_euler=(Vector(target)-c.location).to_track_quat('-Z','Y').to_euler()
