@@ -62,6 +62,13 @@ export function makeBbsStationExterior(){
   box('ochre','Deep plinth',x,.53,F.front+.30,w,.76,.14)
   box('pale','Projecting cornice',x,13.55,F.front+.14,w+.04,.40,1.1)
   box('pale','Side parapet cap',side*29.7,13.56,-18,.92,.40,27.8)
+  // Tall strip windows at the outward ends give the upper wings depth.
+  for(const y of [5.55,9.32,12.04]){
+   const xx=side*29.92
+   for(const z of [-29.8,-24.9,-20.0,-15.1,-10.2,-5.3])box('dark','Deep-set side glazed bay',xx,y,z,.12,2.5,3.55)
+   for(const z of [-29.8,-24.9,-20.0,-15.1,-10.2,-5.3])box('glass','Side wing glazing',xx+side*.078,y,z,.055,2.30,3.35)
+   for(const z of [-31.55,-27.95,-25.1,-23.1,-20.2,-18.2,-15.2,-13.3,-10.4,-8.4,-5.5])box('bronze','Side window reveal frame',xx+side*.12,y,z,.11,2.55,.12)
+  }
   // Two real roof slabs are tied to the masonry piers.
   box('roof','Solid station wing roof',side*20.0,F.wingHeight-.22,-18,20.2,.44,28.05)
   box('dark','Wing fascia plate',side*20,F.wingHeight-.02,-4,20,.20,1.08)
@@ -74,6 +81,22 @@ export function makeBbsStationExterior(){
   box('sandstone','Atrium rear piers',side*9.64,8.9,-32,.67,17.3,.84)
   box('dark','Atrium longitudinal rim beam',side*9.72,16.52,-18,.25,.31,28.1)
  }
+ // Upper curtain wall follows the curving roof silhouette in multiple
+ // glazed horizontal bands and continuous silver steel mullions.
+ const xs=Array.from({length:11},(_,i)=>-9.35+i*1.87)
+ const crown=x=>17.1+1.08*Math.cos(x/9.8*Math.PI/2)
+ const front=-3.36
+ for(let i=0;i<xs.length-1;i++){const x=(xs[i]+xs[i+1])/2,h=crown(x)-.18;box('glass','Rear clerestory glazing',x,(10.55+h)/2,-31.92,1.75,h-10.55,.09);box('steel','Rear clerestory supporting mullion',xs[i],(10.55+h)/2,-31.88,.12,h-10.55,.15)}
+ for(let i=0;i<xs.length-1;i++){
+  const a=xs[i],b=xs[i+1],x=(a+b)/2,h=crown(x)
+  for(const [lo,hi] of [[5.93,9.28],[9.40,12.67],[12.79,15.65],[15.77,h-.14]]){
+   box('glass','Blue glass curtain wall panel',x,(lo+hi)/2,front,b-a-.11,hi-lo,.065)
+   box('dark','Glazing support gasket',x,lo,front+.075,b-a,.09,.11)
+  }
+ }
+ for(const x of xs)box('steel','Continuous vertical curtain mullion',x,(5.93+crown(x))/2,front+.09,.13,crown(x)-5.93,.19)
+ for(const y of [5.93,9.33,12.73,15.71])box('steel','Continuous horizontal curtain transom',0,y,front+.09,19.2,.17,.18)
+ for(let i=0;i<xs.length-1;i++)beam('steel','Curved crown mullion',[xs[i],crown(xs[i]),front+.09],[xs[i+1],crown(xs[i+1]),front+.09],.22,.19)
  // Curved solid roof central span, protecting the real tall atrium space.
  const central=(u,v)=>[u*9.82,16.90+1.28*(1-u*u),-32+27.95*v]
  addMesh(patchGeometry(central,22,8),'roof','Continuous central curved atrium roof')
