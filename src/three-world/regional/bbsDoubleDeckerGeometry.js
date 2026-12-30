@@ -6,7 +6,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // Inspired by Odisha's orange electric double-deck heritage fleet.
 export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairEnd,traffic=false}){
  const root=new THREE.Group();root.name='Odisha heritage electric double-decker';parent.add(root);root.visible=false
- const cube=new THREE.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,2,.08),wheel=new THREE.CylinderGeometry(1,1,1,20),ring=new THREE.TorusGeometry(1,.09,6,20)
+ const cube=new THREE.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,traffic?1:2,.08),wheel=new THREE.CylinderGeometry(1,1,1,20),ring=new THREE.TorusGeometry(1,.09,6,20)
  const geometries=[cube,rounded,wheel,ring],materials=[],textures=[],batches=new Map(),tmp=new THREE.Object3D()
  function mat(color,opts={}){const m=new THREE.MeshStandardMaterial({color,roughness:.63,...opts});materials.push(m);return m}
  const orange=mat(0xcd4b13,{roughness:.38,metalness:.15}),amber=mat(0xf07d25,{roughness:.4,metalness:.13}),cream=mat(0xece4d2,{roughness:.72}),dark=mat(0x171f24,{roughness:.48}),rubber=mat(0x181818,{roughness:.96}),silver=mat(0xc2c5c6,{metalness:.8,roughness:.32}),floorMat=mat(0x565a5c,{roughness:.94}),blue=mat(0x315777,{roughness:.85}),blueEdge=mat(0x1e3649),rail=mat(0xdba932,{metalness:.2,roughness:.4}),glass=mat(0x426779,{transparent:true,opacity:traffic?.58:.31,roughness:.19,metalness:.25,depthWrite:false,side:THREE.DoubleSide}),windshield=mat(0x4f7886,{transparent:true,opacity:traffic?.65:.37,roughness:.12,depthWrite:false,side:THREE.DoubleSide}),light=mat(0xe8f1f3,{emissive:0xe2e9ef,emissiveIntensity:.35}),red=mat(0xd42823,{emissive:0x801811,emissiveIntensity:.55}),trim=mat(0x493a32)
@@ -142,7 +142,11 @@ export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairE
   movable(g,rubber,0,0,0,.56,.36,.56,'Tire',wheel)
   movable(g,silver,0,-side*.19,0,.40,.06,.40,'Silver alloy rim',wheel)
   movable(g,dark,0,-side*.23,0,.15,.05,.15,'Hub',wheel)
-  for(let i=0;i<6;i++){const a=i*Math.PI/3;movable(g,dark,.27*Math.cos(a),-side*.235,.27*Math.sin(a),.068,.025,.068,'Wheel lug recess',wheel)}
+  // The distant autonomous coach keeps every lug at precisely the same
+  // pose, but a single per-wheel instance batch follows the rolling rim.
+  // Leave the full player-boardable coach and tyre/axle geometry intact.
+  if(traffic){const lugs=new THREE.InstancedMesh(wheel,dark,6);lugs.name='Batched wheel lug recess';for(let i=0;i<6;i++){const a=i*Math.PI/3;tmp.position.set(.27*Math.cos(a),-side*.235,.27*Math.sin(a));tmp.rotation.set(0,0,0);tmp.scale.set(.068,.025,.068);tmp.updateMatrix();lugs.setMatrixAt(i,tmp.matrix)}lugs.computeBoundingSphere();g.add(lugs)}
+  else for(let i=0;i<6;i++){const a=i*Math.PI/3;movable(g,dark,.27*Math.cos(a),-side*.235,.27*Math.sin(a),.068,.025,.068,'Wheel lug recess',wheel)}
  }
  return {root,setDoors(f){for(const d of doors)d.g.position.z=5.58+d.side*(.43+.85*f)},setRoll(distance){for(const w of wheels)w.rotation.y=-distance/.56},setWheelSupport(offsets){wheels.forEach((w,i)=>{w.position.y=.56+(offsets?.[i]??0)})},release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
 }
