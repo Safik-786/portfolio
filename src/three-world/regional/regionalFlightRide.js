@@ -41,7 +41,8 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   const nextOrigin={x:Math.round(observer.x/512)*512,z:Math.round(observer.z/512)*512},rebased=nextOrigin.x!==origin.x||nextOrigin.z!==origin.z
   origin=nextOrigin
   if(rebased&&cityTransit)cityTransit.update(0,origin,observer)
-  airport.root.position.set(PURI_MAP_OFFSET.x-origin.x,0,PURI_MAP_OFFSET.z-origin.z);airport.root.visible=dist(observer,{x:PURI_MAP_OFFSET.x-850,z:PURI_MAP_OFFSET.z-740})<2400
+  airport.root.position.set(PURI_MAP_OFFSET.x-origin.x,0,PURI_MAP_OFFSET.z-origin.z);airport.root.visible=dist(observer,{x:PURI_MAP_OFFSET.x-1700,z:PURI_MAP_OFFSET.z-1600})<2900
+  if(airport.root.visible)airport.updateCampusVisibility(odishaToPuri(observer),1230)
   airfield.setOrigin(origin);airfield.root.visible=dist(observer,bbiHome)<2800
   terrain.update(observer,origin)
   if(roads&&(dist(observer,lastRoad)>180||lastRoad.ox!==origin.x||lastRoad.oz!==origin.z)){
