@@ -4,7 +4,7 @@ import {createPrivateRailRide} from '../src/three-world/intercity/privateRailRid
 import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayRoute.js'
 import {INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,platformAt} from '../src/three-world/intercity/intercityStationLayout.js'
 import {createPrivateTerminalVisit,privateTerminalSurface} from '../src/three-world/intercity/privateTerminalVisit.js'
-import {bbsStationRoadContains,bbsTerminalWorld} from '../src/three-world/intercity/bbsStationRoad.js'
+import {bbsStationRoadContains,bbsTerminalWorld,BBS_STATION_ACCESS_POINTS} from '../src/three-world/intercity/bbsStationRoad.js'
 import {mapHudKey} from '../src/three-world/railMapTracking.js'
 import {equalHudSnapshot} from '../src/three-world/performancePolicy.js'
 import {keyboardMode,keyAction} from '../src/three-world/keyboardControls.js'
@@ -23,6 +23,9 @@ for(const start of [-52.65,52.65]){
  assert(!v.status().intercityTerminalGatePaid);assert(v.status().intercityTerminalCanLeave)
  assert(v.guideToCity());for(let i=0;i<1000&&v.status().privateRailGuiding;i++)v.update(.1)
  assert(Math.abs(v.foot.z-29)<.2);assert(bbsStationRoadContains(...Object.values(bbsTerminalWorld(v.foot.x,v.foot.z))));assert(!v.canBoard())
+ const o=bbsTerminalWorld(0,0),rot=Math.PI/2,c=Math.cos(rot),s=Math.sin(rot)
+ for(let i=1;i<BBS_STATION_ACCESS_POINTS.length;i++){const p=BBS_STATION_ACCESS_POINTS[i-1],q=BBS_STATION_ACCESS_POINTS[i],dx=(p.x+q.x)/2-o.x,dz=(p.z+q.z)/2-o.z;assert(v.canWalk(dx*c-dz*s,dx*s+dz*c,.24),'exit ticket opens continuous mapped public road segment '+i)}
+ assert(!v.canWalk(0,-69,.24),'cannot use the city road to enter the tracks')
 }
 assert.equal(privateTerminalSurface(INTERCITY_BRIDGE.x,-65.65,INTERCITY_PLATFORM_HEIGHT),INTERCITY_PLATFORM_HEIGHT,'walk under footbridge on platform')
 assert.equal(privateTerminalSurface(INTERCITY_BRIDGE.x,-65.65,INTERCITY_BRIDGE.height),INTERCITY_BRIDGE.height,'bridge deck remains upstairs')

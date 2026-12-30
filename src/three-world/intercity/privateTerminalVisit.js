@@ -1,4 +1,4 @@
-import {INTERCITY_BRIDGE as BRIDGE,INTERCITY_PLATFORMS,INTERCITY_PLATFORM_HEIGHT,intercityYardSurface,platformAt} from './intercityStationLayout.js'
+import {INTERCITY_BRIDGE as BRIDGE,INTERCITY_PLATFORMS,INTERCITY_PLATFORM_HEIGHT,INTERCITY_YARD,intercityYardSurface,platformAt} from './intercityStationLayout.js'
 import {createRailAccess,railGateNearby,requestRailGate,stepRailAccess,railAccessWalkable,completeRailCrossing,RAIL_GATE_INNER_Z,RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import {bbsTerminalWorld,bbsStationRoadContains,BBS_ACCESS_Y} from './bbsStationRoad.js'
 import {findGroundRoute} from '../groundPath.js'
@@ -17,9 +17,11 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0}){
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT}
  const foot={code:'BBS',...boarding,heading};let guide=[]
  const support=(x,z,y=foot.y)=>{
-  if(!railAccessWalkable(access,x,z,RADIUS))return null
-  const h=privateTerminalSurface(x,z,y,RADIUS);if(h!==null)return h
-  if(access.paid||Math.abs(y-BBS_ACCESS_Y)>.245)return null
+  const h=privateTerminalSurface(x,z,y,RADIUS);if(h!==null)return railAccessWalkable(access,x,z,RADIUS)?h:null
+  // Fare validation applies to the station footprint, not an infinite
+  // half-plane behind its gate. The connected road curves around the rail
+  // reservation and must remain accessible after the exit scan.
+  if(access.paid||Math.abs(y-BBS_ACCESS_Y)>.245||Math.abs(x)<=INTERCITY_YARD.halfLength+RADIUS&&z>=INTERCITY_YARD.back-RADIUS&&z<=INTERCITY_YARD.front+RADIUS)return null
   const p=bbsTerminalWorld(x,z);return bbsStationRoadContains(p.x,p.z,RADIUS)?BBS_ACCESS_Y:null
  }
  const move=(x,z)=>{const y=support(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(access,x,z);return true}
@@ -54,5 +56,5 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0}){
   const movedX=foot.x-fromX,movedZ=foot.z-fromZ;if(Math.hypot(movedX,movedZ)>.0001)foot.heading=rotation+Math.atan2(movedX,movedZ)
   return foot
  }
- return {foot,access,update,guideToExit,guideToCity,scan,guideThroughGate,canBoard:()=>access.paid&&Math.abs(foot.y-boarding.y)<.2&&Math.hypot(foot.x-boarding.x,foot.z-boarding.z)<2.7,stopGuide:()=>{guide=[]},status:()=>({intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
+ return {foot,access,update,guideToExit,guideToCity,scan,guideThroughGate,canWalk:(x,z,y=foot.y)=>support(x,z,y)!==null,canBoard:()=>access.paid&&Math.abs(foot.y-boarding.y)<.2&&Math.hypot(foot.x-boarding.x,foot.z-boarding.z)<2.7,stopGuide:()=>{guide=[]},status:()=>({intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
 }
