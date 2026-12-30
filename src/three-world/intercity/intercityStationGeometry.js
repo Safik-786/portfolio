@@ -1,3 +1,4 @@
+import {makeBbsStoneFloor} from './bbsStoneFloor.js'
 import {addBbsPlatformFinish} from './bbsPlatformFinish.js'
 import {makeBbsRailLiftGeometry} from './bbsRailLiftGeometry.js'
 import {addBbsBridgeFinish} from './bbsBridgeFinish.js'
@@ -22,7 +23,8 @@ const colors={bbsTactile:0xd6ab56,platformStone:0xbfc2bf,platformJoint:0x858b8b,
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='platformStone'?.48:name==='hallTile'?.38:name==='loungeSeat'?.63:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
- const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null
+ const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null;const bbsFloor=bbsExterior?makeBbsStoneFloor(INTERCITY_PLATFORMS):null
+ if(bbsFloor)root.add(bbsFloor.platform,bbsFloor.hall)
  let released=false;const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[],coachBoards=new Map()
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='bbsTactile'){const size=32,pixels=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const r=Math.min(Math.hypot(x-15.5,y-7.5),Math.hypot(x-15.5,y-23.5)),v=Math.round(55+190*Math.max(0,1-r/5));const i=(y*size+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}const t=new THREE.DataTexture(pixels,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(560,1);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;m.bumpMap=t;m.bumpScale=.004;textures.push(t)}if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part=''){
@@ -67,10 +69,10 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   // walking surfaces are at the same actual height as the train floor.
   const slab=.18
   box(bbsExterior?'platformBase':'brick',0,(p.height-slab)/2,p.z,112,p.height-slab,p.width)
-  box(bbsExterior?'platformStone':'stone',0,p.height-slab/2,p.z,112,slab,p.width)
+  if(!bbsExterior)box('stone',0,p.height-slab/2,p.z,112,slab,p.width)
   for(const side of [-1,1])box('granite',0,p.height+.001,p.z+side*1.05,111.8,.002,.07)
-  for(let x=-54;x<=54;x+=2)box(bbsExterior?'platformJoint':'joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
-  for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box(bbsExterior?'platformJoint':'joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
+  if(!bbsExterior){for(let x=-54;x<=54;x+=2)box('joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
+  for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box('joint',0,p.height+.001,p.z+zz,111.8,.002,.018)}
   for(const side of [-1,1])box('edge',0,p.height-.15,p.z+side*(p.width/2-.025),112,.30,.05)
   // End guards match the existing physical platform bounds; trains keep
   // their separate rail openings and the bridge is the only track crossing.
@@ -239,10 +241,10 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(terminal){
   const facade='brick',h=10.5
   const f=INTERCITY_TERMINAL_FORECOURT
-  box(bbsExterior?'hallTile':'stone',0,.12,-18,60,.24,28)
+  if(!bbsExterior)box('stone',0,.12,-18,60,.24,28)
   box('granite',0,f.height/2,(f.front+f.back)/2,60,f.height,f.front-f.back)
-  for(let x=-28;x<30;x+=3)box(bbsExterior?'hallJoint':'joint',x,.241,-18,.018,.002,27.7)
-  for(let z=-30;z<-4;z+=3)box(bbsExterior?'hallJoint':'joint',0,.241,z,59.7,.002,.018)
+  if(!bbsExterior){for(let x=-28;x<30;x+=3)box('joint',x,.241,-18,.018,.002,27.7)
+  for(let z=-30;z<-4;z+=3)box('joint',0,.241,z,59.7,.002,.018)}
   for(const x of [-10.5,10.5])box('accent',x,.243,-18,.11,.005,27.6)
   for(const side of [-1,1])box('accent',side*28.6,.243,-18,.5,.005,27.6)
   // Light stone dado, polished bronze trim and layered acoustic ceiling.
@@ -319,5 +321,5 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(parked)for(const [type,track] of [['blue',1],['vande',2],[bbsExterior?'private':'blue',3]])setCoachService(track,type,1)
  const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
- return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){if(released)return;released=true;railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){if(released)return;released=true;bbsFloor?.release();railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }
