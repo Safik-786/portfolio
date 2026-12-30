@@ -51,6 +51,7 @@ function node(p){const ix=Math.floor(p.x/CELL),iz=Math.floor(p.z/CELL)
  const n={id:graph.length,x:p.x,z:p.z,links:new Map()};graph.push(n);const k=ix+':'+iz;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(n);return n}
 function path(pts){if(!pts?.length)return;for(let i=1;i<pts.length;i++){const a=node(pts[i-1]),b=node(pts[i]),cost=dist(a,b);if(a!==b){a.links.set(b.id,cost);b.links.set(a.id,cost)}}}
 for(const d of city){path(d.points);path(d.returnPoints)}path(BBS_STATION_ACCESS_POINTS)
+export const BBS_CITY_ROAD_EDGES=Object.freeze(graph.flatMap(a=>[...a.links.keys()].filter(id=>id>a.id).map(id=>({a:{x:a.x,z:a.z},b:{x:graph[id].x,z:graph[id].z}}))))
 const nearestNode=p=>graph.reduce((best,n)=>!best||dist(p,n)<dist(p,best)?n:best,null)
 const stationBusNodes=BBS_METRO_STATIONS.map(s=>nearestNode(s.id==='bhubaneswar-station'?s.anchor:s.busAnchor))
 export const BBS_BUS_STOPS=BBS_METRO_STATIONS.map((s,i)=>({...s,point:{x:stationBusNodes[i].x,z:stationBusNodes[i].z}}))

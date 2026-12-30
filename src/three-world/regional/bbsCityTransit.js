@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {makeTrain,METRO_TRAIN_FLOOR} from '../metroGeometry.js'
 import {PASSENGER_CAR_OFFSETS,passengerCarAt,movePassenger,passengerSeatLocations,recoverPassengerPosition} from '../metroPassengerSpace.js'
 import {stationSeatRoot} from '../stationSeatPose.js'
+import {createBbsCityRoadScene,bbsCityRoadGround} from './bbsCityRoadScene.js'
 import {regionalDestination} from './regionalDestinations.js'
 import {openFootClearance,locateOpenRoad,closestVisitorStop} from './openRoadLayout.js'
 import {BBS_METRO_STATIONS,BBS_BUS_STOPS,BBS_METRO_LENGTH,BBS_METRO_RAIL_Y,BBS_METRO_PLATFORM_Y,bbsMetroPoint,bbsBusRoute,nearestBbsMetro,nearestBbsBus,bbsTransitWalkable} from './bbsCityTransitLayout.js'
@@ -160,7 +161,7 @@ function createAmbientBusFleet(root){
 }
 export function createBbsCityTransit(parent,{districts=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
- const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root)
+ const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root),cityRoads=districts?createBbsCityRoadScene(root):null
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null
@@ -185,7 +186,7 @@ export function createBbsCityTransit(parent,{districts=false}={}){
   if(bbsTransitWalkable(x,z,r))return .16
   const loc=districtAt({x,z}),d=regionalDestination(loc?.district),s=d?.stops?.find(s=>s.id===loc.stop)
   if(s?.walkable?.(x,z,r,0))return s.walkHeight?.(x,z,0)??.08
-  if(!s?.inside?.(x,z)&&openFootClearance(x,z,0)>=r)return .08
+  if(!s?.inside?.(x,z)){const terrain=bbsCityRoadGround(x,z,r);if(terrain!==null)return terrain;if(openFootClearance(x,z,0)>=r)return .08}
   return null
  }
  const pointTrain=d=>{const track=ride?.track??0,p=bbsMetroPoint(d,track);return {...p,x:p.x-origin.x,z:p.z-origin.z}}
@@ -233,12 +234,12 @@ export function createBbsCityTransit(parent,{districts=false}={}){
  function update(dt,nextOrigin,p,input={}){
   origin=nextOrigin??origin;observer=p??observer;dt=clamp(Number(dt)||0,0,.15);elapsed+=dt
   if(ride){walkCabin(input,dt);transition(dt)}
-  const active=worldPose??observer;infra.updateOrigin(origin,active);renderDistrict(active)
+  const active=worldPose??observer;infra.updateOrigin(origin,active);cityRoads?.update(origin,active);renderDistrict(active)
   if(train){train.root.visible=ride?.mode==='metro';if(train.root.visible)train.update({distance:ride.distance,speed:ride.speed/3.6,doors:ride.doors,doorSide:ride.track===0?1:-1,station:ride.index,phase:ride.phase})}
   bus.root.visible=ride?.mode==='bus';if(bus.root.visible){const p=ride.route.at(ride.busDistance);bus.root.position.set(p.x-origin.x,.04,p.z-origin.z);bus.root.rotation.y=p.heading;bus.setDoors(ride.doors)}
   fleet.update(elapsed,origin,active,ride?.mode==='bus'?ride.route.at(ride.busDistance):null)
   return worldPose?{...worldPose}:null
  }
  function status(p){const n=nearest(p);if(!ride&&!ticket&&!n?.metro&&!n?.bus)return null;return {metro:n?.metro?.id??null,bus:n?.bus?.id??null,metroName:n?.metro?.name??null,busName:n?.bus?.name??null,mode:ride?.mode??ticket?.mode??lastMode,selected:selected??null,ticket:ticket?{mode:ticket.mode,from:ticket.from,to:ticket.to,scanned:ticket.scanned}:null,riding:!!ride,phase:ride?.phase??null,speed:ride?.speed??0,station:ride?ride.mode==='bus'?ride.stopName??ride.from.name:BBS_METRO_STATIONS[ride.index]?.name??ride.from.name:null,destination:ride?.to.name??(ticket?stationById(ticket.to)?.name:null),canExit:ride?.phase==='arrived'&&!ride.seat&&(ride.mode!=='bus'||ride.local.deck===0),seat:!!seatNearby(),seated:!!ride?.seat,deck:ride?.local?.deck??null,canBoard:!!ticket?.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from,canScan:!!ticket&&!ticket.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from}}
- return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();bus.release();fleet.release();infra.release();root.removeFromParent()}}
+ return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }
