@@ -1,5 +1,6 @@
 import {findGroundRoute} from './groundPath.js'
 import {airportWaypoint,createAirportWayfinding} from './airportWayfinding.js'
+import {pilotGuideVia} from './pilotAccessLayout.js'
 import {METRO_COACH_X_SCALE,METRO_CABIN_THRESHOLD,METRO_WALK_PACE,METRO_RUN_PACE} from './metroCabinDimensions.js'
 import {islandClearance} from './highwayJunctionLayout.js'
 import {templeFrontApproach} from './templeSiteLayout.js'
@@ -272,7 +273,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return arrivalCache.eta
  }
  function tell(m){notify(m)}
- function route(p,label){const ok=walkTo([p.x??p[0],p.z??p[1]],label);if(!ok)tell('Walk toward '+label.toLowerCase()+'.');return ok}
+ function route(p,label,via=[]){const ok=walkTo([p.x??p[0],p.z??p[1]],label,via);if(!ok)tell('Walk toward '+label.toLowerCase()+'.');return ok}
  function setPosition(p,y=p.y){player.set(p.x??p[0],y,p.z??p[1])}
  const hudGate=createUpdateGate(100),stationChoices=METRO_STATIONS.map(({id,name})=>({id,name}))
  function publish(force=true){
@@ -504,8 +505,9 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function goAirportJet(){
   if(zone!=='airport')return
   if(!airport.pilotAccess.card){if(near(player,PILOT_ID,2)){airport.pilotAccess.card=true;airportJourneyIntent='pilot';publish()}else route(PILOT_ID,'Pilot ID counter');return}
-  if(!airport.pilotAccess.verified){if(near(player,PILOT_GATE,2)){airport.pilotAccess.verified=true;airportJourneyIntent='pilot';airport.update(0);publish()}else route(PILOT_GATE,'Private pilot access gate');return}
-  airportJourneyIntent='pilot';route(near(player,pilotStairBottom(flight),2.2)||pilotStairSurface(flight,player.x,player.z)!==null?pilotThreshold(flight):pilotStairBottom(flight),'Private jet boarding stair');publish()
+  if(!airport.pilotAccess.verified){if(near(player,PILOT_GATE,2)){airport.pilotAccess.verified=true;airportJourneyIntent='pilot';airport.update(0);publish()}else route(PILOT_GATE,'Private pilot access gate',pilotGuideVia(player,false,flight));return}
+  airportJourneyIntent='pilot';const onStair=near(player,pilotStairBottom(flight),2.2)||pilotStairSurface(flight,player.x,player.z)!==null
+  route(onStair?pilotThreshold(flight):pilotStairBottom(flight),'Private jet boarding stair',onStair?[]:pilotGuideVia(player,true,flight));publish()
  }
  function selectAirportAircraft(style){
   if(zone!=='airport'||!airport.pilotAccess.verified||!near(player,PILOT_GATE,3)||!canExitJet(flight)||Math.hypot(flight.x+850,flight.z+535)>=5||!['sport','executive'].includes(style))return false

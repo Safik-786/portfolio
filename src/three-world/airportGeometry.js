@@ -8,6 +8,7 @@ import {makeAirportCampus} from './airportCampusGeometry.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {makeAirportTerminalArchitecture,terminalCeilingHeight} from './airportTerminalArchitecture.js'
 import {makeSelectableAirportJet} from './selectableAirportJet.js'
+import {makePilotAccessGeometry} from './pilotAccessGeometry.js'
 export {AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface}
 
 export function makeAirport(parent,options={}){
@@ -161,7 +162,13 @@ export function makeAirport(parent,options={}){
  supportedSign(t,'GATE A  •  SCENIC FLIGHT',6.5,.82,-17.5,3.6,-2.6)
  supportedSign(t,'PRIVATE PILOT ACCESS  •  SOUTH EXIT',14,.82,0,3.45,12.8)
  box(t,wood,9,.60,5,6.8,1.2,1.35,'Pilot ID card counter',true);box(t,porcelain,9,1.24,5,6.95,.12,1.45);obstacle(-787,-535,7,1.5);staff(t,8,3.95);staff(t,10,3.95)
- supportedSign(t,'PILOT ID CARD  •  DRIVER ACCESS',8,.91,9,2.85,6.2)
+ supportedSign(t,'PILOT SERVICES  •  ID CARD',8,.91,9,2.85,6.2)
+ const pilotNavy=mat(0x214764,{roughness:.49,metalness:.25})
+ box(t,pilotNavy,9,.69,5.72,6.56,1.04,.055,'Dedicated pilot services desk face')
+ box(t,bronze,9,.25,5.77,6.56,.065,.035,'Pilot desk metal trim')
+ sign(t,'PILOT ID  |  CREW SERVICES',5.8,.31,9,.84,5.80,0,'#214764','#ffffff')
+ for(const px of [7.9,10.1]){box(t,dark,px,1.52,5.04,.45,.34,.10,'Pilot card processing display',true);box(t,steel,px,1.31,5.05,.13,.12,.19,'Pilot card display stand')}
+ box(t,steel,9,1.34,5.46,.42,.12,.26,'Pilot credential issuance tray')
  supportedSign(t,'PASSENGER GATE A  •  WEST EXIT',13,.82,0,3.45,-11.5)
  box(t,wood,15,.55,9.2,7.5,1.1,1.15,'Baggage services desk',true);box(t,porcelain,15,1.15,9.2,7.7,.11,1.3);obstacle(-781,-530.8,7.7,1.35)
  supportedSign(t,'ARRIVALS  •  BAGGAGE CLAIM',8,.82,15,3.4,10)
@@ -305,12 +312,13 @@ export function makeAirport(parent,options={}){
   for(const [i,o] of list.entries()){inst.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld));o.removeFromParent()}
   inst.computeBoundingSphere();inst.instanceMatrix.needsUpdate=true;root.add(inst)
  }
+ const pilotWalkway=makePilotAccessGeometry(root,{obstacle,slab,sign})
  const pilotGate=new THREE.Group();pilotGate.name='Dedicated simulated private pilot access lane';root.add(pilotGate)
- slab('Separate pilot access lane',porcelain,-824,-514,9,3.6,AIRPORT_Y+.018)
- for(const side of [-1,1]){box(pilotGate,steel,-824,AIRPORT_Y+.52,-514+side*1.8,8.5,1.04,.10,'Pilot lane safety railing');obstacle(-824,-514+side*1.8,8.5,.10)}
  box(pilotGate,ink,-824.35,AIRPORT_Y+.65,-515.42,.48,1.3,.52,'Pilot access card reader')
  sign(pilotGate,'PRIVATE PILOT  •  ID ACCESS',5.5,.70,-824,AIRPORT_Y+2.6,-515.65)
  const gateBar=box(pilotGate,steel,-824.4,AIRPORT_Y+1,-514,.12,.12,3.0,'Physical pilot gate arm')
+ const readerRed=box(pilotGate,red,-824.09,AIRPORT_Y+1.29,-515.42,.035,.15,.15,'Pilot scanner locked indicator')
+ const readerGreen=box(pilotGate,green,-824.09,AIRPORT_Y+1.29,-515.42,.035,.15,.15,'Pilot scanner approved indicator')
  const pilotAccess={card:false,verified:false}
  const employees=makeCounterStaff(root,staffPlacements,{uniform:'airport',name:'Airport check-in, boarding and arrivals staff'})
  const jet=makeSelectableAirportJet(root,options.aircraftStyle),charter=makeCharterPlane(root),charterState=createCharterState(),shuttle=makeAirportShuttle(root),shuttleState=createShuttleState()
@@ -322,7 +330,7 @@ export function makeAirport(parent,options={}){
  const keep=new Set([runwayGroup,campus.root,jet.rig,charter.root,shuttle.root,detail]);for(const o of [...root.children])if(!keep.has(o))detail.add(o)
  function updateCampusVisibility(camera,range=1100){parkedCoach.root.visible=Math.hypot(camera.x+807.5,camera.z+635)<190;campus.update(camera,Math.max(900,range+320));detail.visible=Math.hypot(camera.x-AIRPORT_TERMINAL.x,camera.z-AIRPORT_TERMINAL.z)<Math.max(820,range+120)}
  let lastCharter='',lastShuttle=''
- function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
+ function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;readerRed.visible=!pilotAccess.verified;readerGreen.visible=pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();rampGeo.dispose();rampMat.dispose()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }

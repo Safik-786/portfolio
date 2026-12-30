@@ -3,15 +3,16 @@ import {findGroundRoute} from './groundPath.js'
 import {AIRPORT_Y} from './airportLayout.js'
 import {GATE,CLAIM,STAIR_BOTTOM,BOARD_POINT,SHUTTLE_PICKUP,PILOT_GATE} from './puriPassengerFlight.js'
 import {pilotStairBottom,pilotThreshold,pilotStairSurface} from './privateJetBoarding.js'
+import {pilotGuideVia} from './pilotAccessLayout.js'
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const point=p=>[p.x,p.z]
 export function airportWaypoint({zone,intent,charter,shuttle,pilot,flight,player}){
  if(zone!=='airport'||!intent)return null
  if(intent==='pilot'&&pilot.card){
-  if(!pilot.verified)return {id:'pilot-scan',point:PILOT_GATE,label:'Pilot ID scanner',radius:1.6}
+  if(!pilot.verified)return {id:'pilot-scan',point:PILOT_GATE,label:'Pilot ID scanner',radius:1.6,via:pilotGuideVia(player,false,flight)}
   const bottom=pilotStairBottom(flight),top=pilotThreshold(flight)
   const stairs=pilotStairSurface(flight,player.x,player.z)
-  return stairs!==null||distance(point(player),bottom)<1.3?{id:'pilot-board',point:top,label:'Private jet door',radius:.36}:{id:'pilot-stairs',point:bottom,label:'Private jet stairs',radius:.65}
+  return stairs!==null||distance(point(player),bottom)<1.3?{id:'pilot-board',point:top,label:'Private jet door',radius:.36}:{id:'pilot-stairs',point:bottom,label:'Private jet stairs',radius:.65,via:pilotGuideVia(player,true,flight)}
  }
  if(intent==='passenger'&&charter.ticket){
   if(charter.phase==='claim')return player.y>AIRPORT_Y+.24?{id:'passenger-exit-stairs',point:STAIR_BOTTOM,label:'Descend aircraft stairs',radius:.4}:{id:'claim',point:CLAIM,label:'Baggage claim',radius:1.6}
@@ -45,7 +46,14 @@ export function createAirportWayfinding(scene,walkable,heightAt){
   const drift=from&&points.length?segmentDistance(p,from,points[0]):Infinity
   if(changed||clock-lastPlan>.75&&(drift>1.8||!points.length&&distance(p,target.point)>target.radius)){
    stage=target;from=p;lastPlan=clock;revision++
-   points=findGroundRoute(p,target.point,(x,z)=>walkable(x,z,.25),.8)
+   points=[]
+   let at=p
+   for(const q of [...(target.via??[]),target.point]){
+    if(distance(at,q)<.05)continue
+    const segment=findGroundRoute(at,q,(x,z)=>walkable(x,z,.25),.8)
+    if(!segment.length){points=[];break}
+    points.push(...segment);at=q
+   }
    // Deliberately hide the arrow if terrain is blocked instead of guiding
    // through walls or through an unverified ticket gate.
   }
