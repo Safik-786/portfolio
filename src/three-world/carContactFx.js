@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {intersectContactMesh,warmContactRayMesh} from './contactRayIndex.js'
 
 const MAX_MARKS=6,MARK_VERTICES=240,MAX_SPARKS=96
 const clamp=THREE.MathUtils.clamp
@@ -7,24 +8,26 @@ const random=n=>((Math.sin(n*127.1+311.7)*43758.5453123)%1+1)%1
 // Cast onto the actual continuous coachwork, rather than putting a floating
 // flat rectangle at the oversized collision box. The tiny surface offset
 // keeps the shallow scrape visible without z-fighting.
-function surfacePoint(car,side,a,y){
+function contactMeshes(car){
  const shell=car.coachwork?.contactMesh??car.coachwork?.mesh
- if(!shell)return null
+ if(!shell)return []
+ const imported=car.exterior??car.licensedExterior
+ const effectiveVisible=o=>{for(let p=o;p&&p!==car.body;p=p.parent)if(!p.visible)return false;return true}
+ return car.coachwork?.contactMesh?[...new Set([shell,...(car.coachwork.contactMeshes??[]),...(Array.isArray(imported)?imported:imported&&!imported.isMesh?Object.values(imported):[])])].filter(o=>o?.isMesh&&effectiveVisible(o)&&!o.material?.transparent):[shell]
+}
+function surfacePoint(car,side,a,y,candidates){
+ if(!candidates.length)return null
  const sideHit=side==='left'||side==='right'
  const sign=side==='left'||side==='rear'?-1:1
  const start=sideHit?new THREE.Vector3(sign*2,y,a):new THREE.Vector3(a,y,sign*3.1)
  const end=sideHit?new THREE.Vector3(0,y,a):new THREE.Vector3(a,y,0)
  car.body.localToWorld(start);car.body.localToWorld(end)
  const ray=new THREE.Raycaster(start,end.clone().sub(start).normalize(),0,start.distanceTo(end))
- const imported=car.exterior??car.licensedExterior
- const effectiveVisible=o=>{for(let p=o;p&&p!==car.body;p=p.parent)if(!p.visible)return false;return true}
- const candidates=car.coachwork?.contactMesh
-   ? [...new Set([shell,...(car.coachwork.contactMeshes??[]),...(Array.isArray(imported)?imported:imported&&!imported.isMesh?Object.values(imported):[])])].filter(o=>o?.isMesh&&effectiveVisible(o)&&!o.material?.transparent)
-   : [shell]
  // Imported grilles, bumpers and dark fascia are separate visible panels.
  // Choose the first real opaque surface, rather than tracing the hidden
  // simulation hull through a hole in a real bumper.
- const hit=ray.intersectObjects(candidates,false)[0]
+ let hit=null
+ for(const mesh of candidates){const candidate=intersectContactMesh(ray,mesh);if(candidate&&(!hit||candidate.distance<hit.distance))hit=candidate}
  if(!hit)return null
  const p=car.body.worldToLocal(hit.point.clone())
  // coachwork.mesh is the body-local shell. Use its actual triangle normal
@@ -55,7 +58,7 @@ function scratchMark(car,event){
   const d=sideHit?coachwork.section(a):edge
   return sideHit?THREE.MathUtils.lerp(d.flank+.025,d.shoulder,.36):THREE.MathUtils.lerp(d.bot,d.sideTop,.43)
  }
- const positions=[],colors=[],anchor=surfacePoint(car,side,center,baseY(center))?.point
+ const candidates=contactMeshes(car),positions=[],colors=[],anchor=surfacePoint(car,side,center,baseY(center),candidates)?.point
  // Several irregular parallel hairline scuffs, tapering to points. Dark
  // displaced paint and a narrow exposed primer line look like abrasion,
  // rather than emissive damage or stickers.
@@ -68,7 +71,7 @@ function scratchMark(car,event){
    const t=k/9,a=clamp(center+offset+(t-.5)*span,min,max)
    const y=baseY(a)+shift+Math.sin(t*Math.PI*2+stroke)*.008
    const half=(stroke===1?.0055:.0038)*Math.sin(Math.PI*t)+.0008
-   const hit=surfacePoint(car,side,a,y)
+   const hit=surfacePoint(car,side,a,y,candidates)
    if(!hit){prior=null;continue}
    if(prior){
     const delta=hit.point.clone().sub(prior.hit.point),distance=delta.length()
@@ -118,7 +121,7 @@ function refreshScratch(state){
 // refresh-rate-dependent fire. All resources are ordinary Three objects.
 export function makeCarContactFx(group,cars,roadHeight,railContact=()=>true){
  const scratchMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.22,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,depthWrite:false})
- const states=cars.map(car=>makeScratchState(car,scratchMaterial))
+ const states=cars.map(car=>{for(const mesh of contactMeshes(car))warmContactRayMesh(mesh);return makeScratchState(car,scratchMaterial)})
  const geometry=new THREE.BufferGeometry(),positions=new Float32Array(MAX_SPARKS*6),intensity=new Float32Array(MAX_SPARKS*2)
  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage))
  geometry.setAttribute('intensity',new THREE.BufferAttribute(intensity,1).setUsage(THREE.DynamicDrawUsage))

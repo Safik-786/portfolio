@@ -106,14 +106,32 @@ export function mappedFootSurface(x,z,r=.25,previousY=null){
  }
  return best
 }
+// Collision probes need only the signed distance, not a list of candidate
+// objects, angles, grade and headings. Retain the identical height filter
+// and Euclidean distance formula used by mappedRoadAt.
 export function mappedRoadClearance(x,z,height=null,foot=false){let best=-100
- for(const p of bbsMappedRoadCandidates(x,z)){if(height!=null&&Math.abs(p.y-height)>.85)continue;best=Math.max(best,p.s.half+(foot&&!mappedSegmentRaised(p.s)?BBS_PAVEMENT_HALF:0)-p.distance)}
+ for(const s of local(x,z)){
+  const half=s.half+(foot&&!mappedSegmentRaised(s)?BBS_PAVEMENT_HALF:0)
+  if(half<=best)continue
+  const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,t=clamp(((x-s.a.x)*dx+(z-s.a.z)*dz)/(dx*dx+dz*dz||1),0,1)
+  if(height!=null&&Math.abs(s.a.y+(s.b.y-s.a.y)*t-height)>.85)continue
+  const errorX=x-(s.a.x+dx*t),errorZ=z-(s.a.z+dz*t),limit=half-best
+  if(errorX*errorX+errorZ*errorZ>=limit*limit)continue
+  best=Math.max(best,half-Math.hypot(errorX,errorZ))
+ }
  return best
 }
 // A route vertex from the previous scenic graph is not a separate ground
 // road when it lies on the mapped elevated centerline.
-export function mappedBridgeAt(x,z){let best=null
- for(const p of bbsMappedRoadCandidates(x,z))if(p.s.bridge&&p.distance<1.2&&(!best||p.distance<best.distance))best=p
+export function mappedBridgeAt(x,z){let best=null,distance=1.2
+ for(const s of local(x,z)){
+  if(!s.bridge)continue
+  const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,t=clamp(((x-s.a.x)*dx+(z-s.a.z)*dz)/(dx*dx+dz*dz||1),0,1),px=s.a.x+dx*t,pz=s.a.z+dz*t
+  const err=Math.hypot(x-px,z-pz)
+  if(err>=distance)continue
+  distance=err;const len=Math.hypot(dx,dz)
+  best={s,distance:err,x:px,z:pz,y:s.a.y+(s.b.y-s.a.y)*t,grade:Math.atan2(s.b.y-s.a.y,len),heading:Math.atan2(dx,dz),along:s.along+len*t}
+ }
  return best
 }
 

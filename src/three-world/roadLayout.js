@@ -34,9 +34,21 @@ export function cornerPoint(c,t,extra=0){
  const r=JUNCTION_RADIUS,a=Math.PI+Math.PI/2*t
  return {x:c.x+c.sx*(c.verticalHalf+extra+r+r*Math.cos(a)),z:c.z+c.sz*(c.horizontalHalf+extra+r+r*Math.sin(a))}
 }
+// A corner only contributes within its finite square. Index the exact
+// existing pavement corner domains once instead of scanning every junction
+// for each sample of each swept car.
+const CORNER_CELL=32,cornerGrid=new Map(),cornerKey=(x,z)=>x+':'+z
+for(const c of JUNCTION_CORNERS){
+ const x=c.x+c.sx*(c.verticalHalf+SIDEWALK),z=c.z+c.sz*(c.horizontalHalf+SIDEWALK)
+ const xx=x+c.sx*JUNCTION_RADIUS,zz=z+c.sz*JUNCTION_RADIUS
+ for(let i=Math.floor(Math.min(x,xx)/CORNER_CELL);i<=Math.floor(Math.max(x,xx)/CORNER_CELL);i++)for(let j=Math.floor(Math.min(z,zz)/CORNER_CELL);j<=Math.floor(Math.max(z,zz)/CORNER_CELL);j++){
+  const k=cornerKey(i,j);if(!cornerGrid.has(k))cornerGrid.set(k,[]);cornerGrid.get(k).push(c)
+ }
+}
 function cornerClearance(x,z,extra=0){
  let best=-Infinity
- for(const c of JUNCTION_CORNERS){
+ const candidates=extra===SIDEWALK?cornerGrid.get(cornerKey(Math.floor(x/CORNER_CELL),Math.floor(z/CORNER_CELL)))??[]:JUNCTION_CORNERS
+ for(const c of candidates){
   const dx=(x-c.x)*c.sx-c.verticalHalf-extra,dz=(z-c.z)*c.sz-c.horizontalHalf-extra
   if(dx<0||dz<0||dx>JUNCTION_RADIUS||dz>JUNCTION_RADIUS)continue
   best=Math.max(best,Math.hypot(JUNCTION_RADIUS-dx,JUNCTION_RADIUS-dz)-JUNCTION_RADIUS)
@@ -49,14 +61,19 @@ export function roadOffset(x,z){
  return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-ROAD_RADIUS
 }
 export function inParking(x,z,margin=0){return x>=PARK.minX-margin&&x<=PARK.maxX+margin&&z>=PARK.minZ-margin&&z<=PARK.maxZ+margin}
-export function streetDistance(x,z){let d=Infinity;for(const r of CITY_STREETS){const dx=r.x1-r.x0,dz=r.z1-r.z0,t=clamp(((x-r.x0)*dx+(z-r.z0)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-r.x0-dx*t,z-r.z0-dz*t))}return d}
+const streetProbes=CITY_STREETS.map(r=>{const dx=r.x1-r.x0,dz=r.z1-r.z0;return {...r,dx,dz,len2:dx*dx+dz*dz}})
+export function streetDistance(x,z){let d2=Infinity;for(const r of streetProbes){
+ const t=clamp(((x-r.x0)*r.dx+(z-r.z0)*r.dz)/r.len2,0,1),xx=x-r.x0-r.dx*t,zz=z-r.z0-r.dz*t
+ d2=Math.min(d2,xx*xx+zz*zz)
+ }return Math.sqrt(d2)}
 export function roadClearance(x,z){
  const a=FUEL_STOP.apron,bay=Math.min(x-a.minX,a.maxX-x,z-a.minZ,a.maxZ-z)
  let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),nhApproachClearance(x,z,SIDEWALK),BYPASS_SLIP_HALF+SIDEWALK-slipDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay,puriFleetClearance(x,z))
  for(const {rect:r} of TOURISM_PARKING)clearance=Math.max(clearance,Math.min(x-r.minX,r.maxX-x,z-r.minZ,r.maxZ-z))
  for(const b of PARKED_TOURISM_COLLIDERS){
-  const dx=Math.max(b.minX-x,0,x-b.maxX),dz=Math.max(b.minZ-z,0,z-b.maxZ),outside=Math.hypot(dx,dz)
-  clearance=Math.min(clearance,outside>0?outside:-Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z))
+  const dx=Math.max(b.minX-x,0,x-b.maxX),dz=Math.max(b.minZ-z,0,z-b.maxZ),d2=dx*dx+dz*dz
+  if(d2>0&&(clearance<=0||d2>=clearance*clearance))continue
+  clearance=Math.min(clearance,d2>0?Math.sqrt(d2):-Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z))
  }
  // Pump islands and canopy piers are physical exclusions, not pass-through
  // scenery; keep the connected driving surface around them.
@@ -162,24 +179,42 @@ function vehicleContact(x,z,heading,w,l,other){
 // Determine the actual invalid point on the vehicle footprint. Sampling the
 // longitudinal edge stations (not just the center) follows the curved and
 // concave sidewalk reservations. All samples stay on the drivable surface.
-export function driveContact(x,z,heading,cars=[],self=null){
+// Collision footprint follows the rendered coachwork bounds when present.
+// Broad vehicle SAT retains the conservative parking envelope for other cars.
+function roadProbe(x,z,heading,self,firstOnly=false){
  const c=Math.cos(heading),s=Math.sin(heading),w=self?.halfWidth??.99,l=self?.halfLength??2.17
+ const f=self?.roadFootprint,left=f?.minX??-w,right=f?.maxX??w,rear=f?.minZ??-l,front=f?.maxZ??l
  const clearanceAt=self?.roadClearance??roadClearance
  let worst=null
- const count=Math.max(4,Math.ceil(2*l/.87))
- for(const lx of [-w,0,w])for(let i=0;i<=count;i++){
-  const lz=-l+2*l*i/count
+ const count=Math.max(4,Math.ceil((front-rear)/.87))
+ for(const lx of [left,0,right])for(let i=0;i<=count;i++){
+  const lz=rear+(front-rear)*i/count
   const px=x+c*lx+s*lz,pz=z-s*lx+c*lz,clearance=clearanceAt(px,pz)+ROAD_TOLERANCE
-  if(clearance<0&&(!worst||-clearance>worst.depth))worst={kind:'road',depth:-clearance,pointX:px,pointZ:pz,localX:lx,localZ:lz}
+  if(clearance<0){
+   if(firstOnly)return true
+   if(!worst||-clearance>worst.depth)worst={kind:'road',depth:-clearance,pointX:px,pointZ:pz,localX:lx,localZ:lz}
+  }
  }
- if(worst){const [nx,nz]=roadNormal(worst.pointX,worst.pointZ,x-worst.pointX,z-worst.pointZ,clearanceAt);return {...worst,normalX:nx,normalZ:nz}}
+ return worst
+}
+export function driveContact(x,z,heading,cars=[],self=null){
+ const w=self?.halfWidth??.99,l=self?.halfLength??2.17
+ let worst=roadProbe(x,z,heading,self)
+ if(worst){const [nx,nz]=roadNormal(worst.pointX,worst.pointZ,x-worst.pointX,z-worst.pointZ,self?.roadClearance??roadClearance);return {...worst,normalX:nx,normalZ:nz}}
  for(const car of cars)if(car!==self){
   const contact=vehicleContact(x,z,heading,w,l,car)
   if(contact&&(!worst||contact.depth>worst.depth))worst=contact
  }
  return worst
 }
-export function canDrive(x,z,heading,cars=[],self=null){return !driveContact(x,z,heading,cars,self)}
+// Search/binary refinement only needs a boolean. Do not calculate normals or
+// scan every remaining point after finding one off-road sample.
+export function canDrive(x,z,heading,cars=[],self=null){
+ if(roadProbe(x,z,heading,self,true))return false
+ const w=self?.halfWidth??.99,l=self?.halfLength??2.17
+ for(const car of cars)if(car!==self&&vehicleContact(x,z,heading,w,l,car))return false
+ return true
+}
 // Conservative advancement to the first valid fraction. Each frame is swept
 // in short spatial steps before the search, so high-speed cars cannot hop
 // over a sidewalk edge or thin corner of a parked car.
@@ -200,8 +235,7 @@ function advanceSafe(car,dx,dz,angle,cars){
 // vehicle. Never leave an invalid footprint wedged in place. The correction
 // is bounded, collision-tested and applied only to an already invalid pose.
 function recoverContact(car,cars){
- const first=driveContact(car.x,car.z,car.heading,cars,car)
- if(!first)return true
+ if(canDrive(car.x,car.z,car.heading,cars,car))return true
  let x=car.x,z=car.z
  for(let i=0;i<8;i++){
   const hit=driveContact(x,z,car.heading,cars,car)

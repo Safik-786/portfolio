@@ -55,8 +55,9 @@ export function openRoadClearance(x,z,height=null){
  let best=Math.max(mappedRoadClearance(x,z,height),fleetClearance(x,z,height),bbsStationConnectorAt(x,z,height)?.clearance??-Infinity)
  const city=odishaToPuri({x,z})
  if(Math.abs(city.x-PURI_HIGHWAY_GATE.x)<40&&city.z>PURI_HIGHWAY_GATE.z-20&&city.z<PURI_HIGHWAY_GATE.z+130)best=cityRoadClearance(city.x,city.z)
- for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;let value=s.half-p.distance
-  if(height!=null&&Math.abs((s.id==='highway'?highwayElevation(p.along):0)-height)>.9)continue
+ for(const s of localSegments(x,z)){if(s.half<=best)continue;const p=nearestOnSegment(x,z,s),value=s.half-p.distance
+  if(value<=best||height!=null&&Math.abs((s.id==='highway'?highwayElevation(p.along):0)-height)>.9)continue
+  if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue
   // Round segment endpoints are necessary at junctions, but not across
   // the planted strip. Actual median geometry and physics agree.
   best=Math.max(best,value)

@@ -7,6 +7,7 @@ import {createCarBadges,placeBadge,plateMaterial} from './carBadges.js'
 import {buildCarShell,buildCarCanopy,sweepTrim,rodBetween,headlampPatch} from './vehicleSurfaces.js'
 import {makeCarContactFx} from './carContactFx.js'
 import {makeGuardrails} from './guardrails.js'
+import {measureVehicleRoadFootprint} from './vehicleRoadFootprint.js'
 import {FUEL_STOP} from './fuelStationLayout.js'
 import {TOURISM_PARKING,sitePoint} from './tourismLayout.js'
 import {finishGWagon} from './gwagonExterior.js'
@@ -418,6 +419,7 @@ export function makeCoastalDrive(root){
   if(phantom)return finishPhantom(car,exteriorChildren)
   return car
  })
+ for(const car of cars)car.roadFootprint=measureVehicleRoadFootprint(car)
  const motorcycles=makeMotorcycles(group,MOTORCYCLE_HOMES),vehicles=[...cars,...motorcycles]
  const guardrails=makeGuardrails(group,roadHeight)
  const contactFx=makeCarContactFx(group,vehicles,roadHeight,(x,z)=>guardrails.contains(x,z,.40))
