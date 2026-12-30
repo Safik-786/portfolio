@@ -171,13 +171,19 @@ function buildBike(group,home,index,style){
    for(const s of [-1,1])badge(body,'Z900',s*.225,1.01,.035,.13,.047,s*Math.PI/2,'#edf5e9')
   }
   const nose=loft(body,sport?[[.24,.97,.12,.06,.64],[.48,.97,.23,.10,.63],[.73,.93,.245,.11,.58],[.89,.875,.20,.08,.50],[.96,.85,.13,.04,.50],[1.0,.845,.02,.014,.58]]:[[.22,1.00,.095,.05,.60],[.35,.97,.14,.10,.52],[.47,.91,.17,.096,.48],[.57,.86,.12,.075,.48],[.61,.83,.025,.043,.5]],color,sport?'BMW sharp shark nose':'Z900 angular headlight surround')
+  // Conform each headlamp lens to the actual sculpted fascia. Project the
+  // curved outline from in front, then offset a few millimetres so the
+  // housing doesn't disappear into its own painted panel.
+  nose.updateWorldMatrix(true,false)
+  const lampRay=new THREE.Raycaster(),nosePoint=(x,y,fallback,lift)=>{const start=body.localToWorld(new THREE.Vector3(x,y,2)),end=body.localToWorld(new THREE.Vector3(x,y,0));lampRay.set(start,end.sub(start).normalize());const hit=lampRay.intersectObject(nose,false)[0];return [x,y,(hit?body.worldToLocal(hit.point.clone()).z:fallback)+lift]}
+  const fasciaPatch=(points,mat,name,lift)=>patch(body,points.map(([x,y,z])=>nosePoint(x,y,z,lift)),mat,name)
   for(const side of [-1,1]){
-   const z=sport?.977:.604,y=sport?.868:.88
-   patch(body,[[side*.017,y-.035,z+.02],[side*.165,y-.004,z-.065],[side*.188,y+.043,z-.105],[side*.08,y+.042,z-.018]],dark,'Recessed black LED headlamp aperture')
-   patch(body,[[side*.029,y-.021,z+.022],[side*.15,y+.010,z-.060],[side*.157,y+.023,z-.075],[side*.056,y+.013,z+.008]],headlight,'Angular split LED headlamp')
+   const y=sport?.887:.903, z=sport?.94:.56
+   fasciaPatch([[side*.025,y-.030,z],[side*.154,y-.023,z-.035],[side*.169,y+.029,z-.10],[side*.08,y+.042,z-.005]],dark,'Recessed black LED headlamp aperture',.023)
+   fasciaPatch([[side*.043,y-.015,z],[side*.136,y-.005,z-.025],[side*.149,y+.012,z-.07],[side*.067,y+.017,z]],headlight,'Angular split LED headlamp',.030)
    if(sport){patch(body,[[side*.16,.87,.52],[side*.19,.82,.67],[side*.275,.70,.34],[side*.283,.79,.28]],dark,'Deep side intake');patch(body,[[side*.22,.91,.53],[side*.34,.85,.50],[side*.35,.824,.34],[side*.255,.86,.32]],dark,'Racing aero wing')}
   }
-  if(sport){patch(body,[[-.065,.838,1.004],[.065,.838,1.004],[.035,.802,.97],[-.035,.802,.97]],dark,'Central ram air vent');loft(body,[[.37,1.19,.09,.012,.9],[.47,1.15,.145,.02,.88],[.67,1.08,.19,.024,.8],[.81,1.01,.19,.014,.8]],glass,'Sloping smoked racing windshield')}
+  if(sport){fasciaPatch([[-.050,.853,.99],[.050,.853,.99],[.025,.828,.96],[-.025,.828,.96]],dark,'Central ram air vent',.021);loft(body,[[.37,1.19,.09,.012,.9],[.47,1.15,.145,.02,.88],[.67,1.08,.19,.024,.8],[.81,1.01,.19,.014,.8]],glass,'Sloping smoked racing windshield')}
   box(body,black,[0,1.035,.27],[.22,.055,.13],'Digital dash housing');badge(body,'0   1',0,1.068,.24,.18,.052,Math.PI,'#e7f3ff','#101827')
   if(naked)nose.name='Fixed Kawasaki angular front fascia'
  }
