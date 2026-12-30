@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
 import {AIRPORT_CAMPUS} from '../airportLayout.js'
-import {BBI_GAME_AIRFIELD} from './regionalFlight.js'
+import {BBI_GAME_AIRFIELD,bbiFlightWalkSurface} from './regionalFlight.js'
+import {bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
 import {HIGHWAY_LENGTH,highwayMapSegment} from './regionalRoute.js'
 import {REGIONAL_RAIL_CENTERLINE} from './regionalRailwayRoute.js'
 import {bbsMappedRoadSegments} from './bbsRoadCorridors.js'
@@ -22,7 +23,12 @@ const palettes=[[103,137,74],[115,147,74],[136,156,86],[151,155,92],[176,163,109
 const pondWater=[65,115,126],seaWater=[55,113,143],shade=[56,78,45],bank=[151,149,111]
 const urbanCenter={x:-2450,z:-13200}
 const districtPoints=[...BBI_AIRPORT_POINTS,...BBI_AIRPORT_RETURN_POINTS],district={minX:Math.min(...districtPoints.map(p=>p.x))-165,maxX:Math.max(...districtPoints.map(p=>p.x))+165,minZ:Math.min(...districtPoints.map(p=>p.z))-165,maxZ:Math.max(...districtPoints.map(p=>p.z))+165}
-const inDetailedDistrict=(x,z)=>x>district.minX&&x<district.maxX&&z>district.minZ&&z<district.maxZ
+const railTerminal=bbsTerminalWorld(0,0)
+// Explicitly reserve the exact public airside walk corridor and rail yard
+// after the continuous ground patch; aerial trees/roof proxies must never
+// occupy their physical pedestrian surfaces.
+export const aerialDetailReserved=(x,z)=>(x>district.minX&&x<district.maxX&&z>district.minZ&&z<district.maxZ)||Math.hypot(x-railTerminal.x,z-railTerminal.z)<140||bbiFlightWalkSurface(x,z,-15)!==null
+const inDetailedDistrict=aerialDetailReserved
 const regionalIndex=new Map(),frontageIndex=new Map();let indexed=false
 const mappedLakes=[{outer:OLD_TOWN_BINDU_SAGAR.outer,holes:OLD_TOWN_BINDU_SAGAR.innerIslands},{outer:NAND_LAKE,holes:[]}].map(p=>({...p,minX:Math.min(...p.outer.map(v=>v.x)),maxX:Math.max(...p.outer.map(v=>v.x)),minZ:Math.min(...p.outer.map(v=>v.z)),maxZ:Math.max(...p.outer.map(v=>v.z))}))
 function inside(x,z,ring){let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)yes=!yes}return yes}

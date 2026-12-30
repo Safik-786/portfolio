@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict'
+import {aerialDetailReserved} from '../src/three-world/regional/flightLandscape.js'
+import {BBI_GAME_AIRFIELD} from '../src/three-world/regional/regionalFlight.js'
+import {bbsTerminalWorld} from '../src/three-world/intercity/bbsStationRoad.js'
+for(const p of BBI_GAME_AIRFIELD.walkPath)assert(aerialDetailReserved(p.x,p.z),'public route free of aerial props')
+const railPt=bbsTerminalWorld(0,0);assert(aerialDetailReserved(railPt.x,railPt.z),'station yard reserved')
 import * as THREE from 'three'
 import {makeFlightTerrain,FLIGHT_LAND_TILE,FLIGHT_LAND_TEXTURE,FLIGHT_LAND_Y} from '../src/three-world/regional/flightLandscape.js'
 import {highwayAt,HIGHWAY_LENGTH} from '../src/three-world/regional/regionalRoute.js'
