@@ -18,10 +18,23 @@ function segmentDistance(p,a,b){const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((p.x-a.x)*d
 // A dedicated access approach connects the road catchment to the real Puri
 // lift entrance. The final leg reaches the actual ramp mouth, not the rail centre.
 export function bbsStationAccessPath(s){return [s.anchor,bbsStationPoint(s,14,26,.16),bbsStationRamp(s)]}
-export function bbsStationStreetHeight(s,x,z,heightAt=()=>.16){
- const t=bbsStationTemplate(s),p=metroStationLocal(t,x,z),y=metroStreetLandingHeight(t,heightAt)
+export const BBS_STATION_APPROACH_HALF=2.2
+const flatHeight=()=>.16,accessCache=new WeakMap(),landingCache=new WeakMap()
+function cachedLanding(s,heightAt){let byStation=landingCache.get(heightAt);if(!byStation){byStation=new Map();landingCache.set(heightAt,byStation)}if(!byStation.has(s.id))byStation.set(s.id,metroStreetLandingHeight(bbsStationTemplate(s),heightAt));return byStation.get(s.id)}
+export function bbsStationAccessPieces(s,heightAt=flatHeight){
+ let byStation=accessCache.get(heightAt);if(!byStation){byStation=new Map();accessCache.set(heightAt,byStation)}if(byStation.has(s.id))return byStation.get(s.id)
+ const path=bbsStationAccessPath(s),out=[]
+ for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=distance(a,b),n=Math.max(1,Math.ceil(len/2));for(let j=0;j<n;j++){const t=j/n,u=(j+1)/n,p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t},q={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u};out.push({p,q,yp:heightAt(p.x,p.z)+.025,yq:heightAt(q.x,q.z)+.025})}}
+ byStation.set(s.id,out);return out
+}
+export function bbsStationStreetHeight(s,x,z,heightAt=flatHeight,r=.25){
+ const t=bbsStationTemplate(s),p=metroStationLocal(t,x,z),y=cachedLanding(s,heightAt)
  if(Math.abs(p.along-METRO_LIFT_OFFSET)<=2.6&&p.lateral>=7.2&&p.lateral<=METRO_STREET_RAMP_END)return p.lateral<=10.175?y:metroStreetRampHeight(t,p.lateral,p.along,y,heightAt)
- const path=bbsStationAccessPath(s);return path.slice(1).some((b,i)=>segmentDistance({x,z},path[i],b)<2.25)?heightAt(x,z)+.025:null
+ // Match the exact interpolated centreline strip height (not a different
+ // ground sample underneath a ramp), including rounded filled corners.
+ let best=null
+ for(const {p,q,yp,yq} of bbsStationAccessPieces(s,heightAt)){const dx=q.x-p.x,dz=q.z-p.z,t=clamp(((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-p.x-t*dx,z-p.z-t*dz);if(d<BBS_STATION_APPROACH_HALF-r&&(!best||d<best.d))best={d,y:yp+(yq-yp)*t}}
+ return best?.y??null
 }
 export function bbsStationStreetBlocked(s,x,z,r=.25){
  const v=metroStationLocal(bbsStationTemplate(s),x,z)
@@ -49,13 +62,14 @@ export function makeBbsMetroStations(parent,{heightAt=()=>.16,pierClear=()=>true
   // segments avoid floating flat bridges when the entrance terrain changes.
   const pieces=[],seams=[]
   function matrix(x,y,z,w,h,d,heading,pitch){dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(-pitch,heading,0,'YXZ');dummy.updateMatrix();return dummy.matrix.clone()}
-  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=distance(a,b),n=Math.max(1,Math.ceil(len/2.0)),heading=Math.atan2(b.x-a.x,b.z-a.z)
-   for(let j=0;j<n;j++){
-    const t=j/n,u=(j+1)/n,p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t},q={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u},yp=heightAt(p.x,p.z)+.025,yq=heightAt(q.x,q.z)+.025,pitch=Math.atan2(yq-yp,len/n)
-    pieces.push(matrix((p.x+q.x)/2,(yp+yq)/2-.045,(p.z+q.z)/2,4.35,.09,Math.hypot(len/n,yq-yp)+.07,heading,pitch))
-    if(j>0)seams.push(matrix(p.x,yp+.002,p.z,4.32,.004,.026,heading,pitch))
-   }
+  for(const [i,{p,q,yp,yq}] of bbsStationAccessPieces(s,heightAt).entries()){
+   const length=distance(p,q),heading=Math.atan2(q.x-p.x,q.z-p.z),pitch=Math.atan2(yq-yp,length)
+   pieces.push(matrix((p.x+q.x)/2,(yp+yq)/2-.18,(p.z+q.z)/2,BBS_STATION_APPROACH_HALF*2,.36,Math.hypot(length,yq-yp)+.05,heading,pitch))
+   if(i>0)seams.push(matrix(p.x,yp+.002,p.z,4.36,.004,.026,heading,pitch))
   }
+  // The radius-aware solver covers each corner; physically fill that
+  // exact curved union so the visitor never steps on a nonexistent surface.
+  for(const p of path){const y=heightAt(p.x,p.z)+.024,o=new THREE.Mesh(new THREE.CylinderGeometry(BBS_STATION_APPROACH_HALF,BBS_STATION_APPROACH_HALF,.36,24),mat);o.name='Solid public approach joint landing';o.position.set(p.x,y-.18,p.z);walkway.add(o)}
   for(const [list,m,name] of [[pieces,mat,'Connected solid non-slip access pavement'],[seams,seamMat,'Flush access walkway joints']])if(list.length){const mesh=new THREE.InstancedMesh(geo,m,list.length);mesh.name=name;list.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.computeBoundingSphere();walkway.add(mesh)}
   const row={kit,walkway};active.set(id,row);apply(id);return row
  }
@@ -64,13 +78,13 @@ export function makeBbsMetroStations(parent,{heightAt=()=>.16,pierClear=()=>true
   const desired=new Set(BBS_METRO_STATIONS.filter(s=>distance(s.center,observer)<600).map(s=>s.id))
   // Keep the nearest station even when just outside the visual radius.
   for(const id of desired)ensure(id)
-  for(const [id,row] of active)if(!desired.has(id)&&distance(BBS_METRO_STATIONS.find(s=>s.id===id).center,observer)>780){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose()});row.walkway.removeFromParent();active.delete(id)}
+  for(const [id,row] of active)if(!desired.has(id)&&distance(BBS_METRO_STATIONS.find(s=>s.id===id).center,observer)>780){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.geometry!==geo)o.geometry.dispose()});row.walkway.removeFromParent();active.delete(id)}
  }
  function setLift(id,fraction,amount=0){const p=state(id);if(p.fraction===fraction&&p.amount===amount)return;p.fraction=fraction;p.amount=amount;apply(id)}
  function setFareGate(id,gate){const p=state(id);if(p.gate===gate)return;p.gate=gate;apply(id)}
  function setScreen(id,track,value){const p=state(id),k=track===0?'screen0':'screen1';if(p[k]===value)return;p[k]=value;apply(id)}
- function release(){for(const row of active.values()){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose()});row.walkway.removeFromParent()}active.clear();root.removeFromParent();geo.dispose();mat.dispose();seamMat.dispose()}
- return {root,ensure,update,setLift,setFareGate,setScreen,liftFraction:id=>state(id).fraction,release,get activeCount(){return active.size}}
+ function release(){for(const row of active.values()){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.geometry!==geo)o.geometry.dispose()});row.walkway.removeFromParent()}active.clear();root.removeFromParent();geo.dispose();mat.dispose();seamMat.dispose()}
+ return {root,ensure,update,setLift,setFareGate,setScreen,groundBlocked:(x,z,r=.25)=>[...active.values()].some(row=>row.kit.groundFootprints.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+r)),liftFraction:id=>state(id).fraction,release,get activeCount(){return active.size}}
 }
 const floor=.16
 const shaft=local(METRO_LIFT_LATERAL,METRO_LIFT_OFFSET),hall=local(3.04,20),machine=local(METRO_PLATFORM_OUTER-1.16,PLATFORM_TICKET_OFFSETS[0]),gateOutside=local(FARE_GATE_CENTER,FARE_GATE_APPROACH),gateInside=local(FARE_GATE_CENTER,FARE_GATE_Z-1.5)

@@ -1,3 +1,4 @@
+import {airportApproach} from './airportLayout.js'
 import * as THREE from 'three'
 import {pedestrianAccessRoutes,metroAccessRoutes} from './metroAccess.js'
 import {roadClearance} from './roadLayout.js'
@@ -23,7 +24,7 @@ export function makeMetroAccessPaths(parent,heightAt){
    const point=(u,v,h)=>{const x=a[0]+dx*u+nx*v,z=a[1]+dz*u+nz*v;return [x,heightAt(x,z)+h,z]}
    for(let j=0;j<n;j++){
     const u0=j/n,u1=(j+1)/n,t=(u0+u1)/2,x=a[0]+dx*t,z=a[1]+dz*t
-    if(roadClearance(x,z)>-.15)continue
+    if(roadClearance(x,z)>-.15||route.station.startsWith('airport')&&airportApproach(x,z,.04))continue
     if(!isStation){quad(base,[point(u0,-half,.034),point(u0,half,.034),point(u1,-half,.034),point(u1,half,.034)]);continue}
     for(let c=0;c<cols;c++){
      const v0=-half+2*half*c/cols,v1=-half+2*half*(c+1)/cols

@@ -13,7 +13,7 @@ import {BBS_METRO_STATIONS,BBS_BUS_STOPS,BBS_METRO_LENGTH,BBS_METRO_RAIL_Y,BBS_M
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ease=t=>t*t*(3-2*t)
 const stationById=id=>BBS_METRO_STATIONS.find(s=>s.id===id)
 const busById=id=>BBS_BUS_STOPS.find(s=>s.id===id)
-const C=220
+const C=220,PIER_OFFSETS=[0,...Array.from({length:13},(_,i)=>[3+i*1.2,-3-i*1.2]).flat()],pierCache=new Map()
 function box(parent,geo,mat,x,y,z,w,h,d,angle=0,name=''){const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.rotation.y=angle;parent.add(mesh);return mesh}
 function sign(parent,geo,mat,station,x,y,z,w=8){const o=box(parent,geo,mat,x,y,z,w,1.25,.12,0,station.name+' sign');if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=100;const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle='#122a24';ctx.fillRect(0,0,640,100);ctx.fillStyle='#f4dfb5';ctx.font='bold 27px sans-serif';ctx.textAlign='center';ctx.fillText(station.name,320,61,610);const texture=new THREE.CanvasTexture(canvas);const material=new THREE.MeshBasicMaterial({map:texture});const face=new THREE.Mesh(geo,material);face.name=station.name+' label';face.position.set(x,y,z+.071);face.scale.set(w,1.25,.02);parent.add(face);o.userData.signTexture=texture;o.userData.signMaterial=material}}return o}
 function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
@@ -22,7 +22,7 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.83}),concrete=mat(0xa3a8a2),rail=mat(0xb9bfbd),dark=mat(0x353e42),gold=mat(0xdab46e),stone=mat(0xe3d8bd),green=mat(0x315650),wood=mat(0x635749),shelterRed=mat(0xb92b32),shelterGreen=mat(0x27714c),shelterSilver=mat(0xbcc7c8),shelterGrey=mat(0xc9c7c3),glass=new THREE.MeshStandardMaterial({color:0xabc8cc,roughness:.30,transparent:true,opacity:.45}),mats=[concrete,rail,dark,gold,stone,green,wood,glass,shelterRed,shelterGreen,shelterSilver,shelterGrey]
  const portraitGeo=new THREE.PlaneGeometry(.82,.82),portraitMat=typeof window!=='undefined'?new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load(new URL('../assets/naveen-patnaik-portrait.webp',import.meta.url).href)}):null
  if(portraitMat)portraitMat.map.colorSpace=THREE.SRGBColorSpace
- const groups=new Map(),tmp=new THREE.Object3D()
+ const groups=new Map(),tmp=new THREE.Object3D(),linePiers=[]
  function batchShelter(group){const sets=new Map()
   for(const o of group.children.slice())if(o.isMesh&&(o.geometry===geo||o.geometry===round)){
    const key=o.geometry.id+':'+o.material.id;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(o)
@@ -41,7 +41,14 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
    for(const side of [-1,1])batch(t,geo,rail,x+Math.cos(angle)*side*.78,BBS_METRO_RAIL_Y-.04,z-Math.sin(angle)*side*.78,.085,.10,len+.12,angle)
    for(let p=d;p<e;p+=1.8){const s=bbsMetroPoint(p,track);batch(t,geo,wood,s.x,BBS_METRO_RAIL_Y-.16,s.z,2.22,.16,.30,s.heading)}
   }
-  if(Math.round(d/15)%4===0){batch(t,round,concrete,c.x,(BBS_METRO_RAIL_Y-.8)/2,c.z,1.15,BBS_METRO_RAIL_Y-.8,1.15);batch(t,geo,concrete,c.x,BBS_METRO_RAIL_Y-.92,c.z,13.4,.9,2.75,c.heading)}
+  if(Math.round(d/15)%4===0){
+   // Keep the actual rounded pier off road/sidewalk lanes. Widen the
+   // structural crosshead to a real roadside footing, never leave a random
+   // pillar in the middle of the only public road approach.
+   const nx=Math.cos(c.heading),nz=-Math.sin(c.heading),clear=o=>openFootClearance(c.x+nx*o,c.z+nz*o,0)<-1.65
+   const pierKey=Math.round(d/15);if(!pierCache.has(pierKey))pierCache.set(pierKey,PIER_OFFSETS.find(clear));const o=pierCache.get(pierKey)
+   if(o!==undefined){const x=c.x+nx*o,z=c.z+nz*o,base=heightAt(x,z),h=BBS_METRO_RAIL_Y-.8-base,lo=Math.min(-6.7,o-1.5),hi=Math.max(6.7,o+1.5),mid=(lo+hi)/2;batch(t,round,concrete,x,base+h/2,z,1.15,h,1.15);batch(t,round,concrete,x,base+.10,z,1.45,.20,1.45);batch(t,geo,concrete,c.x+nx*mid,BBS_METRO_RAIL_Y-.92,c.z+nz*mid,hi-lo,.9,2.75,c.heading);linePiers.push({x,z,r:1.45})}
+  }
  }
  let activeTrack=new Set(),lastTrackCell=null,lastTrackOrigin=null
  function activate(t){for(const set of t.instances.values()){const o=new THREE.InstancedMesh(set.geo,set.mat,set.matrices.length);set.matrices.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();t.root.add(o)}t.root.visible=true}
@@ -100,7 +107,7 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
  }
  function lift(id,y){metroStations.setLift(id,y/BBS_METRO_PLATFORM_Y,0)}
  function release(){metroStations.release();for(const row of [...stations.values()])dropShelter(row);for(const t of activeTrack)deactivate(t);activeTrack.clear();for(const t of groups.values())t.root.removeFromParent();groups.clear();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});root.removeFromParent();geo.dispose();round.dispose();portraitGeo.dispose();portraitMat?.map?.dispose();portraitMat?.dispose();mats.forEach(m=>m.dispose())}
- return{root,updateOrigin,lift,release,metroStations}
+ return{root,updateOrigin,lift,release,metroStations,groundBlocked:(x,z,r)=>linePiers.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+r)||metroStations.groundBlocked(x,z,r)}
 }
 export const BBS_BUS_ROWS=Object.freeze([-2.8,-1.3,.2,1.7,3.2,4.7])
 export const BBS_BUS_FLOOR=.66,BBS_BUS_UPPER=3.32
@@ -215,10 +222,10 @@ function createAmbientBusFleet(root,busGround){
  }
  return {update,blocksFoot(x,z,r,y){return slots.some(s=>(y===null||y===undefined||y>=s.supportY-.3&&y<s.supportY+5.9)&&footInBus(s.p,x,z,r))},poses:()=>slots.map(s=>({...s.p,id:s.v.id,y:s.supportY})),release(){pool.forEach(b=>b.release());slots.length=0}}
 }
-export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0}={}){
+export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0,legacyStationRoad=true}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
- const heightAt=(x,z)=>roadGroundOverride?.(x,z,.25)??bbsCityRoadGround(x,z,.25)??.16
- const busGround=createBbsBusGround({roadGroundOverride,busRise})
+ const heightAt=(x,z)=>roadGroundOverride?.(x,z,.25)??bbsCityRoadGround(x,z,.25,null,legacyStationRoad)??.16
+ const busGround=createBbsBusGround({roadGroundOverride,busRise,legacyStationRoad})
  const infra=makeInfrastructure(root,{heightAt,busGround}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busGround),cityRoads=districts?createBbsCityRoadScene(root):null
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0,stationVisit=null
  const metroSeats=passengerSeatLocations()
@@ -241,6 +248,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   districtScene?.setOrigin(origin)
  }
  function blocksFoot(x,z,r=.25,y=null){
+  if((y===null||y<.8)&&infra.groundBlocked(x,z,r))return true
   if(fleet.blocksFoot(x,z,r,y))return true
   if(!ride&&reservedPose){const h=groundContact(reservedPose).y;if((y===null||y>=h-.30&&y<h+5.9)&&footInBus(reservedPose,x,z,r))return true}
   return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{if(y!==null&&(y<busGround.bayTop(b)-.35||y>busGround.bayTop(b)+2.7))return false;const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-4.88+r&&l>-5.94-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
@@ -251,7 +259,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if(previousY!==null&&previousY>.35){
    const h=roadGroundOverride?.(x,z,r)
    if(h!==null&&h!==undefined&&Math.abs(h-previousY)<=.245)return h
-   const road=bbsCityRoadGround(x,z,r,previousY);if(road!==null)return road
+   const road=bbsCityRoadGround(x,z,r,previousY,legacyStationRoad);if(road!==null)return road
    // Access ramp may be on a raised street landing; do not mistake its
    // height for an unrelated flyover deck or permit a step into thin air.
    const s=nearestBbsMetro({x,z},58)?.station,stationY=s?bbsStationStreetHeight(s,x,z,heightAt):null
@@ -264,10 +272,11 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   const stationHeight=nearStation?bbsStationStreetHeight(nearStation,x,z,heightAt):null
   if(stationHeight!==null)return stationHeight
   const override=roadGroundOverride?.(x,z,r);if(override!==null&&override!==undefined)return override
-  if(bbsTransitWalkable(x,z,r))return .16
+  if(legacyStationRoad&&bbsTransitWalkable(x,z,r))return .16
+
   const loc=districtAt({x,z}),d=regionalDestination(loc?.district),s=d?.stops?.find(s=>s.id===loc.stop)
   if(s?.walkable?.(x,z,r,0))return s.walkHeight?.(x,z,0)??.08
-  if(!s?.inside?.(x,z)){const terrain=bbsCityRoadGround(x,z,r,previousY);if(terrain!==null)return terrain;if(openFootClearance(x,z,0)>=r)return .08}
+  if(!s?.inside?.(x,z)){const terrain=bbsCityRoadGround(x,z,r,previousY,legacyStationRoad);if(terrain!==null)return terrain;if(legacyStationRoad&&openFootClearance(x,z,0)>=r)return .08}
   return null
  }
  const pointTrain=d=>{const track=ride?.track??0,p=bbsMetroPoint(d,track);return {...p,x:p.x-origin.x,z:p.z-origin.z}}

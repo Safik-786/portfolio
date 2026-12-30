@@ -38,15 +38,22 @@ export function regionalTaxiAt(x,z,margin=0){
  return null
 }
 const lineDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
+// The old airside walkway ends at the mapped public T1 exterior road.
+// Grade smoothly from the airfield datum onto the existing public pavement
+// instead of snapping the avatar 8cm at an unrendered rounded endpoint.
+export const BBI_PUBLIC_PAVEMENT_Y=.08
+export function bbiFlightPathHeight(x,z){
+ const path=BBI_GAME_AIRFIELD.walkPath,a=path.at(-2),b=path.at(-1),dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-a.x-t*dx,z-a.z-t*dz),remaining=(1-t)*Math.hypot(dx,dz)
+ return d<=4.5?mix(BBI_PUBLIC_PAVEMENT_Y,BBI_GAME_AIRFIELD.ground,clamp(remaining/7,0,1)):BBI_GAME_AIRFIELD.ground
+}
 export function bbiFlightWalkSurface(x,z,r=.25){
  const path=BBI_GAME_AIRFIELD.walkPath
  const h=BBI_ARRIVAL_HALL,inside=Math.abs(x-h.x)<h.w/2-r&&Math.abs(z-h.z)<h.d/2-r
  const seat=BBI_ARRIVAL_SEATING.some(s=>Math.abs(x-s.x)<s.w/2+r&&Math.abs(z-s.z)<s.d/2+r)
  if(seat)return null
  if(inside)return BBI_GAME_AIRFIELD.ground
- // Doorway corners share the existing walk corridor. No new opening on
- // the closed east/south facade.
- return path.slice(1).some((b,i)=>lineDistance(x,z,path[i],b)<3.4-r)?BBI_GAME_AIRFIELD.ground:null
+ // The connected physical corridor opens only at the two real doorways.
+ return path.slice(1).some((b,i)=>lineDistance(x,z,path[i],b)<3.5-r)?bbiFlightPathHeight(x,z):null
 }
 export function regionalSafeHeight(x,z){
  for(const a of Object.values(REGIONAL_AIRFIELDS)){

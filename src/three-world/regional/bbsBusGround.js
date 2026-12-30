@@ -11,21 +11,21 @@ export const BBS_BUS_WHEEL_X=1.57,BBS_BUS_WHEEL_Z=4.6
 // Ground is resolved from the same road/shelter dimensions that are drawn.
 // Each curb bay has one continuous paved support, above adjoining road
 // layers (station road is .24m, not the old .04m bus datum).
-export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0}={}){
+export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0,legacyStationRoad=true}={}){
  const bayTops=new Map()
  function bareHeight(x,z,expected=0){
   const bridge=busRise(x,z)
   if(bridge>.001)return BBS_ACCESS_Y+bridge
-  const verge=expected<.35&&bbsStationRoadContains(x,z,-12.6)?.12:-Infinity
+  const verge=legacyStationRoad&&expected<.35&&bbsStationRoadContains(x,z,-12.6)?.12:-Infinity
   const onVerge=h=>Math.max(h,verge)
   const h=roadGroundOverride?.(x,z,0)
   if(finite(h)&&Math.abs(h-expected)<.9)return onVerge(h)
   const m=mappedRoadAt(x,z,expected,0)
   const foot=mappedFootSurface(x,z,0,expected+BBS_ROAD_SURFACE_TOP)
-  if(bbsStationRoadContains(x,z,0)&&expected<.85)return BBS_ACCESS_Y
+  if(legacyStationRoad&&bbsStationRoadContains(x,z,0)&&expected<.85)return BBS_ACCESS_Y
   if(m)return onVerge(m.y+BBS_ROAD_SURFACE_TOP)
   if(foot)return onVerge(foot.y)
-  const old=bbsCityRoadGround(x,z,0,expected+.08)
+  const old=bbsCityRoadGround(x,z,0,expected+.08,legacyStationRoad)
   // Fallback walking collision intentionally uses an .08m datum; its
   // actual streamed asphalt mesh has top .007m. Tyres use the mesh.
   if(finite(old))return onVerge(Math.abs(old-.08)<1e-5?.007:old)

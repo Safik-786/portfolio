@@ -1,5 +1,6 @@
+import {bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
 import * as THREE from 'three'
-import {BBI_GAME_AIRFIELD,PURI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING} from './regionalFlight.js'
+import {BBI_GAME_AIRFIELD,PURI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight,bbiFlightWalkSurface} from './regionalFlight.js'
 import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
 const SIZE=512,hash=(x,z,k=0)=>((Math.sin(x*127.1+z*311.7+k*73.37)*43758.5453123)%1+1)%1
 const color=(x,z)=>hash(x,z)>.70?0xc0b17d:hash(x,z)>.36?0x829c6d:0x94a87c
@@ -23,7 +24,8 @@ export function makeFlightTerrain(parent){
    for(let k=0;k<24;k++){
     const x=hash(ix,iz,k+11)*SIZE,z=hash(ix,iz,k+48)*SIZE,wx=x+x0,wz=z+z0
     const nearRunway=[PURI_GAME_AIRFIELD,BBI_GAME_AIRFIELD].some(a=>Math.abs(wx-a.runwayX)<340&&wz>a.minZ-250&&wz<a.maxZ+250)
-    if(!nearRunway&&hash(ix,iz,k+72)>.40)locations.push({x,z,k})
+    const rail=bbsTerminalWorld(0,0),publicSite=Math.hypot(wx-BBI_GAME_AIRFIELD.publicAccess.x,wz-BBI_GAME_AIRFIELD.publicAccess.z)<180||bbiFlightWalkSurface(wx,wz,-15)!==null||Math.hypot(wx-rail.x,wz-rail.z)<140
+    if(!nearRunway&&!publicSite&&hash(ix,iz,k+72)>.40)locations.push({x,z,k})
    }
    if(locations.length){const b=new THREE.InstancedMesh(plane,houses,locations.length),t=new THREE.InstancedMesh(plane,tree,locations.length)
     locations.forEach(({x,z,k},i)=>{const h=3+hash(ix,iz,k)*5;set(b,i,x,h/2-.01,z,5+hash(ix,iz,k+2)*10,h,7+hash(ix,iz,k+3)*10);set(t,i,x+8,2.8,z+8,4,5.6,4)});b.computeBoundingSphere();t.computeBoundingSphere();o.add(b,t)}
@@ -59,7 +61,14 @@ export function makeBbiGameAirfield(parent){
  i=0;for(let k=0;k<Math.floor(length/35);k++)for(const side of [-1,1]){matrix.makeTranslation(a.runwayX-origin.x+side*(a.halfWidth+.7),G+.10,a.minZ-origin.z+12+k*35);lights.setMatrixAt(i++,matrix)}
  lights.computeBoundingSphere();root.add(lights)
  segment(yellow,{x:a.runwayX,z:a.home.z},{x:a.home.x,z:a.home.z},.20,G+.016,'Taxi center guidance',.011)
- for(let j=1;j<a.walkPath.length;j++)segment(stone,a.walkPath[j-1],a.walkPath[j],7,G-.025,'Continuous pedestrian terminal connection',.05)
+ // A real continuous grade-matched ribbon with rounded landing corners.
+ // Its footprint equals the capsule union used by the walking predicate.
+ const pathV=[],pathI=[],addQuad=(p,q)=>{const dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||1,nx=dz/l,nz=-dx/l,k=pathV.length/3;for(const v of [p,q])for(const s of [-1,1]){const x=v.x+s*nx*3.5,z=v.z+s*nz*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z),z-origin.z)}pathI.push(k,k+2,k+1,k+1,k+2,k+3)}
+ for(let j=1;j<a.walkPath.length;j++){const p=a.walkPath[j-1],q=a.walkPath[j],n=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/2));for(let i=0;i<n;i++)addQuad({x:p.x+(q.x-p.x)*i/n,z:p.z+(q.z-p.z)*i/n},{x:p.x+(q.x-p.x)*(i+1)/n,z:p.z+(q.z-p.z)*(i+1)/n})}
+ // Filled circular corners and last-mile forecourt seam instead of gaps
+ // between rectangular pieces. Stable polygon offset avoids coplanar flicker.
+ for(const p of a.walkPath){const k=pathV.length/3;pathV.push(p.x-origin.x,bbiFlightPathHeight(p.x,p.z)+.003,p.z-origin.z);for(let j=0;j<=32;j++){const theta=j*Math.PI/16,x=p.x+Math.cos(theta)*3.5,z=p.z+Math.sin(theta)*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z)+.003,z-origin.z);if(j>0)pathI.push(k,k+j+1,k+j)}}
+ const walkwayGeo=new THREE.BufferGeometry();walkwayGeo.setAttribute('position',new THREE.Float32BufferAttribute(pathV,3));walkwayGeo.setIndex(pathI);walkwayGeo.computeVertexNormals();const walkwayMat=stone.clone();walkwayMat.side=THREE.DoubleSide;walkwayMat.polygonOffset=true;walkwayMat.polygonOffsetFactor=-2;walkwayMat.polygonOffsetUnits=-2;mats.push(walkwayMat);const walkway=new THREE.Mesh(walkwayGeo,walkwayMat);walkway.name='Solid continuous graded pedestrian terminal connection';root.add(walkway)
  box(stone,a.home.x+9,G-.035,a.home.z+4,34,.07,28,'Arrival walking apron')
  // A distinct game terminal entrance, not a recreation of restricted
  // real airport airside architecture. Open passage through to public T1.

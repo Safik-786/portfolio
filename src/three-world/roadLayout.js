@@ -1,3 +1,4 @@
+import {airportApproachVehicleClearance,airportApproach} from './airportLayout.js'
 import {NH_APPROACH_HALF,BYPASS_SLIP_HALF,slipDistance,islandClearance,junctionReserved,nhApproachClearance,cityMedianClearance} from './highwayJunctionLayout.js'
 import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION} from './regional/regionalGateway.js'
 import {puriFleetClearance} from './puriFleetLayout.js'
@@ -82,10 +83,10 @@ export function roadClearance(x,z){
   const outside=Math.hypot(dx,dz),signed=outside>0?outside:-Math.min(x-b[0],b[1]-x,z-b[2],b[3]-z)
   clearance=Math.min(clearance,signed)
  }
- return Math.min(clearance,islandClearance(x,z),cityMedianClearance(x,z))
+ return Math.min(clearance,islandClearance(x,z),cityMedianClearance(x,z),airportApproachVehicleClearance(x,z))
 }
 export function onRoad(x,z,margin=0){return roadClearance(x,z)>=-margin}
-export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)||junctionReserved(x,z,margin)||cityMedianClearance(x,z)<=margin
+export const roadReserved=(x,z,margin=1.5)=>onRoad(x,z,margin)||airportApproach(x,z,margin)||junctionReserved(x,z,margin)||cityMedianClearance(x,z)<=margin
 export function boardwalkX(z,dockStart){
  const t=clamp((z-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK))/(dockStart-(BEACH_ROAD_Z+ROAD_HALF+SIDEWALK)),0,1)
  return CROSS_X+3.6*Math.sin(Math.PI*t)*Math.sin(2*Math.PI*t)

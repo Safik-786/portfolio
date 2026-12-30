@@ -1,3 +1,5 @@
+import {intercityYardSurface} from './intercityStationLayout.js'
+import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import * as THREE from 'three'
 import {nearBbsMappedRoads} from '../regional/bbsRoadCorridors.js'
 import {OLD_TOWN_BBS,OLD_TOWN_RETURN_POINTS} from '../regional/oldTownRoute.js'
@@ -18,6 +20,11 @@ function soften(points){const out=[points[0]];for(let i=1;i<points.length;i++){c
 export const BBS_STATION_CONNECTOR_POINTS=Object.freeze(soften(soften(authored)))
 export const BBS_STATION_ACCESS_POINTS=Object.freeze([...BBS_STATION_CONNECTOR_POINTS,...OLD_TOWN_RETURN_POINTS.slice(1)])
 export const BBS_ACCESS_Y=.24
+// Physically paved extension of the actual station forecourt (existing
+// forecourt ends at local z=17). Broad public ground joins metro anchor z=29.
+export const BBS_PUBLIC_FORECOURT=Object.freeze({halfWidth:30,near:17,far:34,y:BBS_ACCESS_Y})
+export function bbsForecourtContains(x,z,r=.24){const p=bbsTerminalLocal(x,z),a=BBS_PUBLIC_FORECOURT;return Math.abs(p.x)<=a.halfWidth-r&&p.z>=a.near-r&&p.z<=a.far-r}
+export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
 // This connector originally curved past the BBS rail buffer. The optional
 // northward railway passes beneath it, so preserve the road's x/z shape but
 // add a smooth grade-separated crossing in the extension-enabled scene.
@@ -34,10 +41,19 @@ function connectorNearest(x,z){
  }
  return best
 }
-export function bbsNorthBridgeGround(x,z,r=.24){
- const p=connectorNearest(x,z)
- return p.error<5.4-r?BBS_ACCESS_Y+bridgeRise(p.distance):bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null
+export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
+ if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y
+ const p=connectorNearest(x,z),len=connectorChain.at(-1),rise=northExtension?bridgeRise(p.distance):0
+ if(p.error<5.4-r)return BBS_ACCESS_Y+rise
+ // Real rendered flat landscaped shoulder. Do not extend the verge across
+ // elevated bridge parapets, railway track envelopes, or into unrelated
+ // mapped road houses at the outer junction. The visible grass has support.
+ const flat=!northExtension||bridgeRise(p.distance-5)<.02&&bridgeRise(p.distance+5)<.02
+ if(flat&&p.distance<len-14&&p.error<18-r&&regionalRailwayNearest(x,z).error>=16)return .12
+ return null
 }
+export function bbsNorthBridgeGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,true)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
+export function bbsFlatPublicGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,false)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
 export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<5.4?bridgeRise(p.distance):0}
 
 // Physical road projection shared by the new regional vehicle transfer and
@@ -63,10 +79,11 @@ export function bbsStationRoadContains(x,z,r=.24){
  }
  return false
 }
-export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=null}={}){
+export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=null,connectorOnly=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
  const origin=terminal
- const path=northExtension?BBS_STATION_ACCESS_POINTS.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))}):BBS_STATION_ACCESS_POINTS
+ const source=connectorOnly?BBS_STATION_CONNECTOR_POINTS:BBS_STATION_ACCESS_POINTS
+ const path=northExtension?source.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))}):source
  const rise=p=>northExtension?bbsNorthBridgeBusRise(p.x,p.z):0
  function strip(name,left,right,y,color){
   const v=[],idx=[],p=path
@@ -78,7 +95,9 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals()
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.94,side:THREE.DoubleSide}));m.name=name;root.add(m)
  }
- strip('landscaped access road verge',-18,18,.12,0x81936b)
+ // Join the rendered station plaza to its public road and metro anchor.
+ const f=BBS_PUBLIC_FORECOURT,corner=[[-f.halfWidth,f.near],[f.halfWidth,f.near],[-f.halfWidth,f.far],[f.halfWidth,f.far]].map(([x,z])=>bbsTerminalWorld(x,z)),pverts=corner.flatMap(p=>[p.x-origin.x,f.y-.002,p.z-origin.z]),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(pverts,3));pg.setIndex([0,2,1,1,2,3]);pg.computeVertexNormals();const pm=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({color:0xd6cfb9,roughness:.87,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));pm.name='Continuous BBS station public forecourt extension';root.add(pm)
+ strip('landscaped access road verge' ,-18,18,.12,0x81936b)
  strip('continuous connected public road',-4,4,BBS_ACCESS_Y,0x454849)
  strip('pedestrian pavement left',-5.4,-4,BBS_ACCESS_Y,0xc5bcaa)
  strip('pedestrian pavement right',4,5.4,BBS_ACCESS_Y,0xc5bcaa)
@@ -102,7 +121,7 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  // reservation and terminal footprint; no per-frame building work.
  const houses=[],roofs=[],windows=[],plinths=[],doors=[],trim=[],awnings=[]
  let distance=0,last=-50
- for(let i=1;i<OLD_TOWN_RETURN_POINTS.length&&distance<1050;i++){
+ for(let i=1;!connectorOnly&&i<OLD_TOWN_RETURN_POINTS.length&&distance<1050;i++){
   const a=OLD_TOWN_RETURN_POINTS[i-1],b=OLD_TOWN_RETURN_POINTS[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)
   if(len<.1)continue
   for(let at=0;at<len;at+=6){

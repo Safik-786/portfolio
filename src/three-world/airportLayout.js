@@ -64,6 +64,15 @@ export function canWalkAirport(x,z,obstacles=[],r=.25){
  return !obstacles.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r)
 }
 export const airportGroundY=()=>AIRPORT_Y
-// Untouched pedestrian connection from public arrival road into terminal.
-export const airportApproach=(x,z,r=0)=>x>=-735-r&&x<=-725+r&&Math.abs(z+520)<=2.4+r
+// Connected raised pedestrian ramp down to the public road. The same
+// measured profile drives mesh vertices, player support and vehicle stop.
+export const AIRPORT_APPROACH=Object.freeze({minX:-735,maxX:-725,z:-520,halfWidth:2.4,railEnd:-726.15})
+export const airportApproach=(x,z,r=0)=>x>=AIRPORT_APPROACH.minX-r&&x<=AIRPORT_APPROACH.maxX+r&&Math.abs(z-AIRPORT_APPROACH.z)<=AIRPORT_APPROACH.halfWidth+r
 export function airportApproachY(x,z,terrain){const u=Math.max(0,Math.min(1,(-725-x)/10));return terrain+(AIRPORT_Y-terrain)*u}
+// End grade is the real road surface, not the bare terrain beneath it.
+export const airportApproachSurfaceY=(x,z,heightAt)=>airportApproachY(x,z,heightAt(AIRPORT_APPROACH.maxX,z)+.085)
+export function airportApproachBarrier(x,z,r=.25){return x>=AIRPORT_APPROACH.minX-r&&x<=AIRPORT_APPROACH.railEnd+r&&Math.abs(Math.abs(z-AIRPORT_APPROACH.z)-AIRPORT_APPROACH.halfWidth)<.105+r}
+// Allow the radius-wide join between the two coplanar physical solids.
+export function airportApproachFoot(x,z,r=.25){return airportApproach(x,z,-r)||Math.abs(x-AIRPORT_APPROACH.minX)<=r+.03&&Math.abs(z-AIRPORT_APPROACH.z)<=AIRPORT_APPROACH.halfWidth-r}
+// Car wheels remain on the approach road, not the higher pedestrian ramp.
+export function airportApproachVehicleClearance(x,z){const dx=Math.max(AIRPORT_APPROACH.minX-x,x-(AIRPORT_APPROACH.maxX-.4)),dz=Math.abs(z-AIRPORT_APPROACH.z)-AIRPORT_APPROACH.halfWidth;return Math.hypot(Math.max(0,dx),Math.max(0,dz))+Math.min(0,Math.max(dx,dz))}

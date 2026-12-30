@@ -1,3 +1,5 @@
+import {makeBbsStationRoad,bbsTerminalWorld,bbsTerminalLocal,bbsPublicConnectorGround,bbsPublicRailTerminalSurface,bbsNorthBridgeBusRise} from '../intercity/bbsStationRoad.js'
+import {makeIntercityRailYard} from '../intercity/intercityStationGeometry.js'
 import * as THREE from 'three'
 import {makeAirport} from '../airportGeometry.js'
 import {createAirportWayfinding} from '../airportWayfinding.js'
@@ -7,7 +9,7 @@ import {createHighwayStreamer} from './regionalHighwayGeometry.js'
 import {nearestHighway} from './regionalRoute.js'
 import {regionalRailwayNearest} from './regionalRailwayRoute.js'
 import {createRegionalRailStreamer} from '../intercity/regionalRailGeometry.js'
-import {makeBbiAirportScene} from './bbiAirportVisit.js'
+import {makeBbiAirportScene,bbiPublicSurface} from './bbiAirportVisit.js'
 import {createBbsCityTransit} from './bbsCityTransit.js'
 import {makeBbiGameAirfield,makeFlightTerrain} from './regionalFlightScenery.js'
 import {createRegionalFlightState,stepRegionalFlight,engageRegionalAutopilot,cancelRegionalAutopilot,startRegionalReturn,regionalFlightStatus,regionalFlightCanExit,regionalFlightAirfield,BBI_GAME_AIRFIELD,bbiFlightWalkSurface} from './regionalFlight.js'
@@ -33,7 +35,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  const airfield=makeBbiGameAirfield(root),terrain=makeFlightTerrain(root)
  const roadLayer=new THREE.Group();roadLayer.name='Actual regional highway from air';root.add(roadLayer)
  const roads=scenery?createHighwayStreamer(roadLayer,{behind:1,ahead:2}):null,rail=scenery?createRegionalRailStreamer(root):null
- let bbiScene=null,cityTransit=null,boardingTransition=null,returnGuidance=false,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
+ let bbiScene=null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
  const path=BBI_GAME_AIRFIELD.walkPath,access=path.at(-1)
  const bbiHome=BBI_GAME_AIRFIELD.home
  const wayfinder=createAirportWayfinding(root,(x,z,r)=>flightGround(x,z,r,foot?.y??BBI_GAME_AIRFIELD.ground)!==null,(x,z)=>flightGround(x,z,0,foot?.y??BBI_GAME_AIRFIELD.ground)??BBI_GAME_AIRFIELD.ground)
@@ -76,6 +78,14 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   }
   if(scenery&&!cityTransit&&dist(observer,bbiHome)<2200){if(!bbiScene)bbiScene=makeBbiAirportScene(root);bbiScene.setOrigin(origin);bbiScene.root.visible=true}
   else if(bbiScene)bbiScene.root.visible=false
+  // Flight visitors have no pre-existing rail-yard parent. Build the same
+  // physically connected canonical BBS station as road/rail visitors when
+  // approaching it; don't leave the metro anchor on bare grass.
+  const railOrigin=bbsTerminalWorld(0,0)
+  if(foot&&cityTransit&&dist(observer,railOrigin)<1000){
+   if(!bbsRailVisit){const road=makeBbsStationRoad(root,{northExtension:true,connectorOnly:true}),yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),forward=bbsTerminalWorld(0,1);yard.root.rotation.y=Math.atan2(forward.x-railOrigin.x,forward.z-railOrigin.z);root.add(yard.root);bbsRailVisit={road,yard}}
+   bbsRailVisit.road.setOrigin(origin);bbsRailVisit.yard.root.position.set(railOrigin.x-origin.x,0,railOrigin.z-origin.z)
+  }else if(bbsRailVisit){bbsRailVisit.road.release();bbsRailVisit.yard.release();bbsRailVisit=null}
   const pos=localPose(flight)
   if(charter){
    charter.update({...pos,phase:regionalFlightCanExit(flight)?'arrived':'flying'})
@@ -103,11 +113,12 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   const onPath=bbiFlightWalkSurface(x,z,r)
   if(onPath!==null)return onPath
   if(dist({x,z},approach)<1.5-r)return approach.y
+  const stationPoint=bbsTerminalLocal(x,z);if(Math.abs(stationPoint.x)<60+r&&stationPoint.z>=-82-r&&stationPoint.z<-31.0)return null
   return cityTransit?.surface(x,z,r,previous)??null
  }
  function startBbiVisit(){
   bbiScene?.release();bbiScene=null
-  if(!cityTransit)cityTransit=createBbsCityTransit(root,{districts:true,roadGroundOverride:(x,z,r)=>bbiFlightWalkSurface(x,z,r)})
+  if(!cityTransit)cityTransit=createBbsCityTransit(root,{districts:true,legacyStationRoad:false,roadGroundOverride:(x,z,r)=>bbiFlightWalkSurface(x,z,r)??bbiPublicSurface(x,z,r)??bbsPublicRailTerminalSurface(x,z,r)??bbsPublicConnectorGround(x,z,r,true),busRise:bbsNorthBridgeBusRise})
   cityTransit.update(0,origin,foot)
  }
  function requestExit(){
@@ -249,7 +260,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  return {root,flight,privateJet,get aircraftRoot(){return aircraftRoot},selectAircraft,update,getPosition,cameraView,status,get foot(){return foot},get arrival(){return arrival},get seated(){return !boardingTransition&&(!foot||!!cityTransit?.status(cityTransit.pose??foot)?.seated)},
   wayfindingStatus:()=>wayfinder.status(),sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),fleetOffer:()=>foot&&!cityTransit?.riding?fleet?.nearby(foot)??null:null,stopGuide:()=>{guide=[]},cityTransitStatus:()=>foot?cityTransit?.status(cityTransit.pose??foot)??null:null,requestExit,boardReturn,guideToTerminal,guideToPlane,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
   cityTransitBuy:(mode,to)=>foot&&cityTransit?.buy(mode,to,foot),cityTransitScan:()=>foot&&cityTransit?.scan(foot),cityTransitBoard:()=>foot&&cityTransit?.board(foot),cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),rideTargets:()=>flight.mode==='private'&&!foot?{grips:privateJet.grips,feet:privateJet.feet}:null,
-  release(){if(released)return;released=true;wayfinder.release();fleet?.hide();cityTransit?.release();bbiScene?.release();roads?.release();rail?.release();terrain.release();airfield.release();airport.release?.();releaseGeometry(airport.root);releaseGeometry(privateJet.rig);if(charter)releaseGeometry(charter.root);root.removeFromParent();for(const [o,v] of hidden)o.visible=v}
+  release(){if(released)return;released=true;wayfinder.release();fleet?.hide();cityTransit?.release();bbiScene?.release();bbsRailVisit?.road.release();bbsRailVisit?.yard.release();roads?.release();rail?.release();terrain.release();airfield.release();airport.release?.();releaseGeometry(airport.root);releaseGeometry(privateJet.rig);if(charter)releaseGeometry(charter.root);root.removeFromParent();for(const [o,v] of hidden)o.visible=v}
  }
 }
 const PI_OVER_THREE=Math.PI/3

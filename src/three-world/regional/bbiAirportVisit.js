@@ -5,6 +5,8 @@ import {pointInRing,ringDistance} from './binduSagarGeometry.js'
 import {createOldTownUrban} from './oldTownUrban.js'
 import {OLD_TOWN_BBS,OLD_TOWN_EXIT} from './oldTownRoute.js'
 import {makeIntercityRailYard} from '../intercity/intercityStationGeometry.js'
+export const BBI_VISITOR_PAVEMENT_Y=.08
+const PUBLIC_APPROACH_HALF=5.2,PUBLIC_FORECOURT_RADIUS=6.4
 const origin=T1.center,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function projection(x,z,a,b){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),u=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(l*l||1)));return {u,l,d:Math.hypot(x-a.x-dx*u,z-a.z-dz*u)}}
 const pathDistance=(x,z,pts)=>Math.min(...pts.slice(1).map((b,i)=>projection(x,z,pts[i],b).d))
@@ -21,10 +23,17 @@ function lobby(t,id,name){
  while(!fits()&&depth>7.5){depth-=.5}
  while(!fits()&&width>6.2){width=Math.max(6.2,width-.5)}
  const inside=world(0,depth/2),path=[p,door,inside],amenities=[{x:-width*.32,z:depth*.55},{x:width*.32,z:depth*.55}]
- const walkable=(x,z,r=.28)=>{const l=local(x,z);if(l.z>=0&&pointInRing(x,z,ring))return Math.abs(l.x)<width/2-r&&l.z<depth-r&&!amenities.some(q=>Math.abs(l.x-q.x)<.45+r&&Math.abs(l.z-q.z)<.7+r);return pathDistance(x,z,path)<3.5-r||dist({x,z},p)<5-r}
+ const walkable=(x,z,r=.28)=>{const l=local(x,z),within=pointInRing(x,z,ring)
+  // Public facade is solid except the actual 5.4m opening. Door approach
+  // widens outside the jambs, not through the glass wall.
+  if(Math.abs(l.z)<.18+r&&Math.abs(l.x)>2.7-r)return false
+  if(l.z>=0&&within)return Math.abs(l.x)<width/2-r&&l.z<depth-r&&!amenities.some(q=>Math.abs(l.x-q.x)<.45+r&&Math.abs(l.z-q.z)<.7+r)
+  return pathDistance(x,z,path)<PUBLIC_APPROACH_HALF-r||dist({x,z},p)<PUBLIC_FORECOURT_RADIUS-r
+ }
  return {id,name,terminal:t,ring,e,u,door,f,n,depth,width,inside,path,world,local,amenities,walkable,walkHeight:()=>.08,insidePublic:(x,z)=>{const l=local(x,z);return l.z>0&&l.z<depth&&Math.abs(l.x)<width/2}}
 }
 export const BBI_PUBLIC_LOBBIES=[lobby(T1,'biju-patnaik-airport','Biju Patnaik Airport · Terminal 1'),lobby(T2,'airport-t2','International Terminal 2')]
+export function bbiPublicSurface(x,z,r=.25){return BBI_PUBLIC_LOBBIES.some(l=>l.walkable(x,z,r))?BBI_VISITOR_PAVEMENT_Y:null}
 export const BBI_VISIT_STOPS=BBI_AIRPORT_STOPS.map(s=>{
  const l=BBI_PUBLIC_LOBBIES.find(l=>l.id===s.id)
  return {...s,name:l?.name??'Airport Square',walkable:l?.walkable??((x,z,r=.28)=>dist({x,z},s.park)<10-r&&roadDistance(x,z)<12),walkHeight:()=>.08,inside:()=>false,publicLobby:l?.inside}
@@ -72,7 +81,10 @@ export function makeBbiAirportScene(parent){
   for(const x of [-width/2,width/2])segment(white,world(x,0),world(x,depth),(h-1)/2,h-1,.16)
   sign('EXPLORE ODISHA · Visitor gallery',world(0,depth-.12),3.3,5.8,.76,face)
   for(const q of l.amenities){const p=world(q.x,q.z);box(gold,p.x,.46,p.z,.87,.18,1.38,angle);box(steel,p.x,.2,p.z,.75,.4,1.24,angle)}
-  for(let i=1;i<l.path.length;i++)segment(tile,l.path[i-1],l.path[i],.025,.11,6.8)
+  // Match the actual sidewalk solver: broad solid public forecourt and
+  // capsule-ended walkway on the approach to the real open entrance.
+  for(let i=1;i<l.path.length;i++)segment(tile,l.path[i-1],l.path[i],.025,.11,PUBLIC_APPROACH_HALF*2)
+  for(const q of l.path){const r=q===l.path[0]?PUBLIC_FORECOURT_RADIUS:PUBLIC_APPROACH_HALF,ring=Array.from({length:40},(_,i)=>({x:q.x+Math.cos(i*Math.PI/20)*r,z:q.z+Math.sin(i*Math.PI/20)*r}));surface(ring,BBI_VISITOR_PAVEMENT_Y+.003,tile,'Solid visitor arrival forecourt and approach corner')}
   for(let x=-width/2+.7;x<=width/2-.7;x+=1.4){const p=world(x,depth-.5);box(dark,p.x,1.55,p.z,.55,.95,.10,angle)} // simple Odisha-style geometric exhibition panels
   const p=world(0,depth*.50);box(light,p.x,h-2,p.z,width-.65,.12,.25,angle)
  }

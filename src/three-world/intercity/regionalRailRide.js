@@ -1,7 +1,7 @@
 import {fleetGroundAt,fleetReserved} from '../regional/fleetHubLayout.js'
 import {railDisplayLeg} from './railDistanceDisplay.js'
 import {createBbsCityTransit} from '../regional/bbsCityTransit.js'
-import {bbsTerminalWorld,bbsTerminalLocal,bbsStationRoadContains,BBS_ACCESS_Y,makeBbsStationRoad} from './bbsStationRoad.js'
+import {bbsTerminalWorld,bbsTerminalLocal,bbsStationRoadContains,bbsFlatPublicGround,BBS_ACCESS_Y,makeBbsStationRoad} from './bbsStationRoad.js'
 import {createRailAccess,buyRailAccess,railGateNearby,requestRailGate,stepRailAccess,railAccessWalkable,completeRailCrossing,resetRailAccess} from './intercityFareAccess.js'
 import {railAnnouncement} from './railAnnouncements.js'
 import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
@@ -140,7 +140,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
     // Beyond the public forecourt, the mapped NH316 access is walkable
     // only after a successful exit scan. Never enter paid surfaces from it.
     if(foot.code!=='BBS'||terminalAccess.paid)return false
-    const p=bbsTerminalWorld(x,z),next=(fleet?fleetGroundAt(p.x,p.z,.24):null)??(bbsStationRoadContains(p.x,p.z,.24)?BBS_ACCESS_Y:cityTransit?.walkable(p.x,p.z,.24)?cityTransit.groundHeight(p.x,p.z):null)
+    const p=bbsTerminalWorld(x,z),next=(fleet?fleetGroundAt(p.x,p.z,.24):null)??(bbsFlatPublicGround(p.x,p.z,.24)??(cityTransit?.walkable(p.x,p.z,.24)?cityTransit.groundHeight(p.x,p.z):null))
     if(next===null||Math.abs(foot.y-next)>.245)return false
     foot.x=x;foot.z=z;foot.y=next;return true
    }

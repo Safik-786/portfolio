@@ -130,3 +130,23 @@ curtain wall, not a surveyed replica of a real airport.
   gallery floor and a real controller walking route from original metro
   arrival across the entire new hall. Existing jet, charter, and 999-acre
   campus tests remain required.
+
+### Public ground and city continuity
+
+The Puri east public pedestrian approach now rises from its measured road-edge
+grade at x=-725 to the existing airport level at x=-735, with a 4.8 m physical
+surface and matching side rails. Its road-end opening hands player control back
+to the outside world without teleporting. Vehicles use the adjacent public road
+rather than the raised pedestrian ramp. BBI's aircraft walkway, terminal
+doorway and arrival forecourt share their actual continuous rendered floor
+heights, including rounded joins. The terminal's public road leads into the
+mapped city network.
+
+The BBS station's physically paved forecourt now reaches the city metro approach
+(railway-local z=17–34). Flight visitors approaching the railway see the
+canonical terminal/yard and grade-separated public connector as well as the
+city district, but cannot access the paid rail yard through unsupported
+ground. The city metro approach slabs and pillar footprints use the same
+physical surface and collision dimensions. Coverage is tested with mesh
+raycasts, actual walking, and vehicle steps in
+`scripts/test-airport-ground-continuity.mjs`.

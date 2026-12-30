@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {AIRPORT_CAMPUS,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
+import {AIRPORT_CAMPUS,AIRPORT_APPROACH,airportApproachSurfaceY,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
 import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBlocks,makeAirportShuttle,createShuttleState,stepShuttle,SHUTTLE_ROUTE,PILOT_GATE} from './puriPassengerFlight.js'
 import {pilotStairSurface} from './privateJetBoarding.js'
 import {makeCounterStaff} from './counterStaff.js'
 import {makeAirportCampus} from './airportCampusGeometry.js'
+import {worldGroundHeight} from './coastalLandscape.js'
 import {makeAirportTerminalArchitecture,terminalCeilingHeight} from './airportTerminalArchitecture.js'
 import {makeSelectableAirportJet} from './selectableAirportJet.js'
 export {AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface}
@@ -72,6 +73,18 @@ export function makeAirport(parent,options={}){
  }
  base.computeBoundingSphere();lit.computeBoundingSphere();runwayGroup.add(base,lit)
  for(const [z,m] of [[RUNWAY.minZ+2,green],[RUNWAY.maxZ-2,red]]){const threshold=new THREE.InstancedMesh(cube,m,12);threshold.name='Paved runway threshold lights';for(let k=0;k<12;k++){dummy.position.set(RUNWAY.x+(k-5.5)*2.7,AIRPORT_Y+.11,z);dummy.scale.set(.18,.15,.18);dummy.updateMatrix();threshold.setMatrixAt(k,dummy.matrix)}threshold.computeBoundingSphere();runwayGroup.add(threshold)}
+ // Solid graded pedestrian ramp bridges the actual public roadway to the
+ // plateau. The airport surface query uses the very same end-road grade.
+ const ramp= AIRPORT_APPROACH,heightAt=options?.terrainHeight??worldGroundHeight,rampVerts=[],rampIndex=[],rampN=40,rampCols=8
+ const rampY=(x,z)=>airportApproachSurfaceY(x,z,heightAt)
+ for(let i=0;i<=rampN;i++)for(let j=0;j<=rampCols;j++){const x=ramp.minX+(ramp.maxX-ramp.minX)*i/rampN,z=ramp.z+ramp.halfWidth*(2*j/rampCols-1);rampVerts.push(x,rampY(x,z),z)}
+ for(let i=0;i<rampN;i++)for(let j=0;j<rampCols;j++){const a=i*(rampCols+1)+j,b=a+rampCols+1;rampIndex.push(a,a+1,b,b,a+1,b+1)}
+ // Continuous stone side faces meet the underlying terrain to eliminate
+ // the floating-slab appearance even at the raised airport boundary.
+ for(const side of [-1,1]){const z=ramp.z+side*ramp.halfWidth,offset=rampVerts.length/3;for(let i=0;i<=rampN;i++){const x=ramp.minX+(ramp.maxX-ramp.minX)*i/rampN;rampVerts.push(x,rampY(x,z),z,x,heightAt(x,z)-.12,z)}for(let i=0;i<rampN;i++){const a=offset+i*2;rampIndex.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVerts,3));rampGeo.setIndex(rampIndex);rampGeo.computeVertexNormals();const rampMat=porcelain.clone();rampMat.side=THREE.DoubleSide;rampMat.polygonOffset=true;rampMat.polygonOffsetFactor=-4;rampMat.polygonOffsetUnits=-4;const rampMesh=new THREE.Mesh(rampGeo,rampMat);rampMesh.name='Solid graded airport public road pedestrian ramp';root.add(rampMesh)
+ const rampRail=new THREE.Group();rampRail.name='Physical side guardrails on airport access incline';root.add(rampRail)
+ for(const side of [-1,1]){const z=ramp.z+side*ramp.halfWidth;for(let i=0;i<=8;i++){const x=ramp.minX+(ramp.railEnd-ramp.minX)*i/8,y=rampY(x,z);box(rampRail,steel,x,y+.47,z,.13,.94,.13,'Anchored airport ramp rail post');if(i<8){const x2=ramp.minX+(ramp.railEnd-ramp.minX)*(i+1)/8,y2=rampY(x2,z),v=new THREE.Vector3(x2-x,y2-y,0),o=box(rampRail,steel,(x+x2)/2,(y+y2)/2+.88,z,.105,v.length()+.025,.105,'Continuous ramp side rail');o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())}}}
  // Walkway connects the real metro elevator street exit directly to an
  // open premium terminal and onward to the boarding apron.
  slab('Metro arrival and executive forecourt',porcelain,-764.5,-532,28,40,AIRPORT_Y+.016)
@@ -311,5 +324,5 @@ export function makeAirport(parent,options={}){
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();rampGeo.dispose();rampMat.dispose()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }
