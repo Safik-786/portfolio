@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import data from './assets/jetMeshData.js'
 import {newJet} from './jetFlight.js'
+import {makeJetCockpit,executiveCockpitPose} from './jetCockpitGeometry.js'
+import {cockpitSideGlazing} from './jetSideGlazing.js'
 const decode=(s,Type)=>new Type(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
 function geo(d){
  const g=new THREE.BufferGeometry()
@@ -19,7 +21,7 @@ export function makePrivateJet(parent){
  const physical=(color,props={})=>new THREE.MeshPhysicalMaterial({color,metalness:.32,roughness:.35,side:THREE.DoubleSide,...props})
  const pearl=physical(0xe9e8e1,{metalness:.48,roughness:.27,clearcoat:1,clearcoatRoughness:.12}),ink=physical(0x12352f,{metalness:.42,roughness:.33,clearcoat:.9}),bronze=physical(0xc2a06f,{metalness:.78,roughness:.25,clearcoat:.62})
  const steel=physical(0x9ba7ac,{metalness:.84,roughness:.28}),rubber=physical(0x12191b,{metalness:.03,roughness:.88}),engine=physical(0xe0e5e2,{metalness:.52,roughness:.28,clearcoat:.75})
- const glass=physical(0x284557,{metalness:.07,roughness:.13,transparent:true,opacity:.63,depthWrite:false,clearcoat:.9})
+ const glass=physical(0x90b9c9,{metalness:.05,roughness:.13,transparent:true,opacity:.24,depthWrite:false,clearcoat:.9})
  const leather=physical(0xc9ae8d,{metalness:.0,roughness:.67}),cream=physical(0xf1e6d2,{metalness:0,roughness:.74}),walnut=physical(0x544239,{metalness:.07,roughness:.45})
  const dash=physical(0x20292b,{metalness:.15,roughness:.65}),floorMat=physical(0x3b3d3b,{metalness:0,roughness:.9}),led=new THREE.MeshBasicMaterial({color:0xe4f6e7})
  // Fit the original windshield opening to the eye-height camera of the
@@ -82,10 +84,12 @@ export function makePrivateJet(parent){
   if(name==='pylons'||name==='wing')geometry=clearCabinSpan(geometry)
   const mesh=new THREE.Mesh(geometry,m);mesh.name='Original aircraft '+name;body.add(mesh);parts[name]=mesh
  }
+ // Actual additional side apertures provide the missing pilot side view.
+ const opened=cockpitSideGlazing(parts.body.geometry,parts.glass.geometry);parts.body.geometry.dispose();parts.glass.geometry.dispose();parts.body.geometry=opened.body;parts.glass.geometry=opened.glass;const seal=new THREE.Mesh(opened.rim,new THREE.MeshStandardMaterial({color:0x333a3d,roughness:.86,metalness:0}));seal.name='Contour-fitted cockpit window seals';body.add(seal)
  // Separate interior-facing shell: the exterior remains pristine pearl,
  // while cockpit window surrounds are dark and the passenger cabin warm.
  const liningGeometry=parts.body.geometry.clone(),lp=liningGeometry.getAttribute('position'),colors=[]
- const soft=new THREE.Color(0xd8c9ae),panel=new THREE.Color(0x525f61),woodLining=new THREE.Color(0x665248)
+ const soft=new THREE.Color(0xd8c9ae),panel=new THREE.Color(0x838987),woodLining=new THREE.Color(0x665248)
  for(let i=0;i<lp.count;i++){
   const y=lp.getY(i),z=lp.getZ(i)
   const color=z>5.65?panel:y<1.92?woodLining:soft
@@ -158,57 +162,9 @@ export function makePrivateJet(parent){
   box(body,cream,side*.42,3.03,.95,.17,.06,7.55,'Slim passenger ceiling light housing',true)
   box(body,led,side*.42,2.988,.95,.10,.009,7.46,'Warm continuous overhead cabin lighting')
  }
- // Three inset instrument displays sit forward of the pilot and are
- // visible while looking through the fully opened virtual windshield.
- box(body,dash,0,2.22,8.68,1.70,.40,.43,'Premium sculpted cockpit instrument console',true)
- box(body,walnut,0,2.01,8.47,1.58,.038,.065,'Cockpit walnut beltline')
- // Overhead fascia provides the characteristic executive cockpit silhouette.
- box(body,dash,0,3.09,8.10,.72,.075,.54,'Recessed overhead control panel',true)
- for(const x of [-.24,-.12,0,.12,.24])for(const z of [7.94,8.07,8.20]){
-  box(body,steel,x,3.043,z,.065,.015,.045,'Overhead cabin switch',true)
-  if(z===8.07)box(body,led,x,3.034,z+.033,.025,.008,.012,'Small overhead status light')
- }
-
- box(body,ink,0,2.27,8.452,1.61,.34,.032,'Instrument display surrounding bezel',true)
- const screens=new THREE.Mesh(new THREE.PlaneGeometry(1.48,.275),led)
- screens.position.set(0,2.278,8.427);screens.rotation.y=Math.PI;screens.name='Illuminated panoramic flight dashboard';body.add(screens)
- let repaintDashboard=()=>{}
- if(typeof document!=='undefined'){
-  const cv=document.createElement('canvas');cv.width=1024;cv.height=190;const ctx=cv.getContext('2d')
-  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;screens.material=new THREE.MeshBasicMaterial({map})
-  let lastPaint=-Infinity
-  repaintDashboard=()=>{
-   const now=performance.now();if(now-lastPaint<200)return;lastPaint=now
-   ctx.fillStyle='#0b141d';ctx.fillRect(0,0,1024,190)
-   const frame=(x,w,label)=>{
-    ctx.fillStyle='#15282c';ctx.fillRect(x,5,w,180);ctx.strokeStyle='#39555a';ctx.lineWidth=2;ctx.strokeRect(x,5,w,180)
-    ctx.fillStyle='#9bd1bb';ctx.font='bold 16px sans-serif';ctx.fillText(label,x+10,25)
-   }
-   frame(10,330,'FLIGHT');frame(347,330,'NAVIGATION');frame(684,330,'EXECUTIVE')
-   ctx.fillStyle='#467fa5';ctx.fillRect(91,35,168,62);ctx.fillStyle='#a68b60';ctx.fillRect(91,97,168,62)
-   ctx.strokeStyle='#d1e3dc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(91,97);ctx.lineTo(259,97);ctx.moveTo(145,97);ctx.lineTo(166,97);ctx.moveTo(185,97);ctx.lineTo(205,97);ctx.stroke()
-   ctx.fillStyle='#e7f7eb';ctx.font='bold 30px monospace';ctx.fillText(String(Math.round(flight.speed*3.6)).padStart(3,'0'),18,90);ctx.fillText(String(Math.round(flight.y)).padStart(3,'0'),267,90)
-   ctx.fillStyle='#8fbab3';ctx.font='14px sans-serif';ctx.fillText('SPEED',18,111);ctx.fillText('ALT',271,111)
-   ctx.strokeStyle='#496b79';ctx.lineWidth=1
-   for(let n=0;n<5;n++){ctx.beginPath();ctx.moveTo(365+n*62,39);ctx.lineTo(365+n*62,170);ctx.moveTo(365,39+n*30);ctx.lineTo(660,39+n*30);ctx.stroke()}
-   ctx.strokeStyle='#7ed9ad';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(390,145);ctx.lineTo(470,82);ctx.lineTo(540,118);ctx.lineTo(630,47);ctx.stroke()
-   ctx.fillStyle='#edf3db';ctx.beginPath();ctx.moveTo(530,94);ctx.lineTo(519,113);ctx.lineTo(541,113);ctx.closePath();ctx.fill()
-   ctx.fillStyle='#a5d7bc';ctx.font='bold 27px sans-serif';ctx.fillText(flight.landed?'GROUND':'AIRBORNE',702,61)
-   ctx.fillStyle='#e4f1e4';ctx.font='19px sans-serif';ctx.fillText(flight.parking?'RETURNING TO AIRPORT':'PASSENGER FLIGHT',702,92)
-   ctx.font='16px sans-serif';ctx.fillStyle='#8bc8b0';ctx.fillText('THROTTLE',702,126)
-   ctx.fillStyle='#35484b';ctx.fillRect(805,112,184,16);ctx.fillStyle='#82bba5';ctx.fillRect(805,112,184*THREE.MathUtils.clamp(flight.throttle,0,1),16)
-   ctx.fillStyle='#b9d4c9';ctx.fillText(flight.gear>.5?'GEAR DOWN':'GEAR UP',702,161);map.needsUpdate=true
-  }
-  repaintDashboard()
- }
- for(const s of [-1,1]){
-  const x=s*.43
-  const column=cylinder(body,steel,x,2.05,8.05,.043,.36);column.rotation.x=-.40
-  box(body,dash,x,2.23,8.06,.31,.08,.055,'Flight yoke crossbar')
-  for(const side of [-1,1])box(body,dash,x+side*.14,2.27,8.06,.055,.16,.07,'Flight yoke hand grip')
-  box(body,steel,x-.12,1.67,8.12,.12,.075,.07,'Foot pedal');box(body,steel,x+.12,1.67,8.12,.12,.075,.07,'Foot pedal')
- }
- box(body,walnut,0,2.02,7.88,.18,.31,.70,'Premium center console')
+ // Real fitted glass cockpit with individual panel geometry and live
+ // flight-state instruments, independent from the passenger cabin.
+ const cockpit=makeJetCockpit(body,flight)
  // Side inlet rings and fans. Model nacelles have intact curved skins;
  // chrome inlet collars and dark internal fan discs are rendered beneath.
  for(const s of [-1,1]){
@@ -239,12 +195,11 @@ export function makePrivateJet(parent){
  // Physically seated avatar uses the same proven compensated rig as cars
  // and helicopter. The two grip markers and foot pedals are intentional.
  const anchor=new THREE.Object3D();anchor.position.set(-.43,1.93+.17-.552,7.47+.69);body.add(anchor)
- const camera=new THREE.Object3D();camera.position.set(-.32,2.73,7.30);body.add(camera)
+ const camera=new THREE.Object3D();camera.position.set(-.24,2.73,7.30);body.add(camera)
  const cabinCamera=new THREE.Object3D();cabinCamera.position.set(0,2.72,-3.7);body.add(cabinCamera)
- const grips=[],feet=[]
- for(const side of [-1,1]){const g=new THREE.Object3D();g.position.set(-.43+side*.14,2.27,8.075);body.add(g);grips.push(g);const f=new THREE.Object3D();f.position.set(-.43+side*.12,1.67,8.12);body.add(f);feet.push(f)}
- function update(){
-  repaintDashboard()
+ const {grips,feet}=cockpit
+ function update(time){
+  cockpit.update()
   rig.position.set(flight.x,flight.y,flight.z);rig.rotation.y=flight.heading
   body.rotation.x=flight.pitch;body.rotation.z=flight.bank
   for(const gear of gears){
@@ -255,5 +210,5 @@ export function makePrivateJet(parent){
   }
  }
  update()
- return {flight,rig,body,anchor,camera,cabinCamera,grips,feet,parts,gears,cockpitFloor,update}
+ return {flight,rig,body,anchor,camera,cabinCamera,grips,feet,parts,gears,cockpitFloor,cockpit,cockpitPose:(orbit,pitch)=>executiveCockpitPose(body,camera,orbit,pitch),update}
 }
