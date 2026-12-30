@@ -111,16 +111,21 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   if(charter){const v=point(charter.anchor);return {x:v.x,y:v.y,z:v.z,heading:flight.heading,controlHeading:flight.heading}}
   const v=point(privateJet.anchor);return {x:v.x,y:v.y,z:v.z,heading:flight.heading,controlHeading:flight.heading}
  }
+ function boardingPath(){
+  const a=doorApproach()
+  // Walk outward past the nose, not laterally through its guarded stairs or wings.
+  return !charter&&privateJet.boarding?[a,{x:bbiHome.x+15,z:a.z},{x:bbiHome.x+15,z:path[0].z},...path.slice(1)]:[a,...path]
+ }
  function guideToTerminal(){
   if(!foot||cityTransit?.riding)return false
-  const a=doorApproach(),start=dist(foot,a)<18?0:path.reduce((best,p,i)=>dist(foot,p)<dist(foot,path[best])?i:best,0)
-  guide=path.slice(start);return true
+  const a=doorApproach(),route=boardingPath(),start=dist(foot,a)<18?0:route.reduce((best,p,i)=>dist(foot,p)<dist(foot,route[best])?i:best,0)
+  guide=route.slice(start);return true
  }
  function guideToPlane(){
   if(!foot||cityTransit?.riding||flight.mode==='passenger'&&!scanned)return false
   if(Math.min(...path.map(p=>dist(foot,p)))>48)return false
-  const list=[...path].reverse(),start=list.reduce((best,p,i)=>dist(foot,p)<dist(foot,list[best])?i:best,0)
-  guide=[...list.slice(start),doorApproach()];if(!charter&&privateJet.boarding){const [x,z]=privateJet.boarding.threshold(flight);guide.push({x,z})}return true
+  const list=boardingPath().reverse(),start=list.reduce((best,p,i)=>dist(foot,p)<dist(foot,list[best])?i:best,0)
+  guide=list.slice(start);if(!charter&&privateJet.boarding){const [x,z]=privateJet.boarding.threshold(flight);guide.push({x,z})}return true
  }
  function buyTicket(){
   if(!foot||flight.mode!=='passenger'||dist(foot,access)>12||ticket)return false
