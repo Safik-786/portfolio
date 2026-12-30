@@ -176,11 +176,16 @@ function buildBike(group,home,index,style){
   // housing doesn't disappear into its own painted panel.
   nose.updateWorldMatrix(true,false)
   const lampRay=new THREE.Raycaster(),nosePoint=(x,y,fallback,lift)=>{const start=body.localToWorld(new THREE.Vector3(x,y,2)),end=body.localToWorld(new THREE.Vector3(x,y,0));lampRay.set(start,end.sub(start).normalize());const hit=lampRay.intersectObject(nose,false)[0];return [x,y,(hit?body.worldToLocal(hit.point.clone()).z:fallback)+lift]}
-  const fasciaPatch=(points,mat,name,lift)=>patch(body,points.map(([x,y,z])=>nosePoint(x,y,z,lift)),mat,name)
+  const fasciaPatch=(points,mat,name,lift)=>{
+   const n=7,p=[],ix=[],lerp=THREE.MathUtils.lerp
+   for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){const a=i/n,b=j/n,xyz=[0,1,2].map(k=>lerp(lerp(points[0][k],points[1][k],b),lerp(points[3][k],points[2][k],b),a));p.push(...nosePoint(...xyz,lift))}
+   for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;ix.push(a,a+1,b,b,a+1,b+1)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return add(body,g,mat,[0,0,0],name)
+  }
   for(const side of [-1,1]){
    const y=sport?.887:.903, z=sport?.94:.56
-   fasciaPatch([[side*.025,y-.030,z],[side*.154,y-.023,z-.035],[side*.169,y+.029,z-.10],[side*.08,y+.042,z-.005]],dark,'Recessed black LED headlamp aperture',.023)
-   fasciaPatch([[side*.043,y-.015,z],[side*.136,y-.005,z-.025],[side*.149,y+.012,z-.07],[side*.067,y+.017,z]],headlight,'Angular split LED headlamp',.030)
+   fasciaPatch([[side*.025,y-.030,z],[side*.142,y-.019,z-.035],[side*.151,y+.027,z-.10],[side*.08,y+.042,z-.005]],dark,'Recessed black LED headlamp aperture',.014)
+   fasciaPatch([[side*.043,y-.015,z],[side*.126,y-.003,z-.025],[side*.137,y+.012,z-.07],[side*.067,y+.017,z]],headlight,'Angular split LED headlamp',.019)
    if(sport){patch(body,[[side*.16,.87,.52],[side*.19,.82,.67],[side*.275,.70,.34],[side*.283,.79,.28]],dark,'Deep side intake');patch(body,[[side*.22,.91,.53],[side*.34,.85,.50],[side*.35,.824,.34],[side*.255,.86,.32]],dark,'Racing aero wing')}
   }
   if(sport){fasciaPatch([[-.050,.853,.99],[.050,.853,.99],[.025,.828,.96],[-.025,.828,.96]],dark,'Central ram air vent',.021);loft(body,[[.37,1.19,.09,.012,.9],[.47,1.15,.145,.02,.88],[.67,1.08,.19,.024,.8],[.81,1.01,.19,.014,.8]],glass,'Sloping smoked racing windshield')}
