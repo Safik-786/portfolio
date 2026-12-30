@@ -1,3 +1,4 @@
+import KeyboardHelp from './KeyboardHelp.jsx'
 import RegionalMap from './regional/RegionalMap.jsx'
 import GameLoadingScreen from './GameLoadingScreen.jsx'
 import {enterGameFullscreen,unlockGameOrientation} from './nativeFullscreen.js'
@@ -66,7 +67,7 @@ export default function PortfolioWorld() {
   const lockPreference=useRef(landscapeLocked);lockPreference.current=landscapeLocked
   const autoFullscreen=useRef({portrait:isPortrait(),attempted:false,pending:isTouchDevice(),requesting:false})
   const [full,setFull]=useState(false),[copyStatus,setCopyStatus]=useState(''),[welcome,setWelcome]=useState(initial.current==='entrance')
-  useEffect(()=>{if(help||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,mobile,portrait,orientationDismissed])
+  useEffect(()=>{if(help||settingsOpen||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,settingsOpen,mobile,portrait,orientationDismissed])
   const room=transportArea?{name:transport.stationName??(transport.zone==='jet'?'Executive Jet':'City Metro'),tagline:'Coastal transport',description:'Explore the city by rail or air.'}:current==='helicopter'?{name:'Emerald Helicopter',tagline:'Scenic coastal flight',description:'Fly around the city and land on the rooftop.'}:current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Puri Golden Beach',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
   const items=roomItems[current]||[]
   const item=selected&&roomItems[selected.room]?.[selected.index]
@@ -93,7 +94,7 @@ export default function PortfolioWorld() {
     const orientationQuery=window.matchMedia('(orientation: portrait)');orientationQuery.addEventListener?.('change',resizeView)
     window.addEventListener('pointerup',onGesture,true);window.addEventListener('click',onGesture,true);window.addEventListener('resize',resizeView);screen.orientation?.addEventListener?.('change',resizeView)
     if(isTouchDevice()&&lockPreference.current)tryLandscapeFullscreen()
-    const esc=e=>{if(e.key==='Escape'){setSelected(null);setHelp(false)}}
+    const esc=e=>{if(e.key==='Escape'){setSelected(null);setHelp(false)}else if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.('input,textarea,select,[contenteditable=true]')){e.preventDefault();if(!e.repeat){setSettingsOpen(false);setHelp(v=>!v)}}}
     document.addEventListener('fullscreenchange',fn);window.addEventListener('keydown',esc)
     return ()=>{
       document.body.style.overflow=prev;document.documentElement.style.overflow=html;document.title=title
@@ -169,7 +170,7 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:full?'100%':'100vw',height:full?'100%':mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||(mobile&&portrait&&!orientationDismissed)}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||settingsOpen||(mobile&&portrait&&!orientationDismissed)}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
@@ -245,10 +246,11 @@ export default function PortfolioWorld() {
         {copyStatus&&<p className="mt-2 text-xs" role="status">{copyStatus}</p>}
       </section>}
 
-      {help&&<aside className={card+' absolute left-1/2 top-1/4 z-10 max-h-[64vh] w-[min(92vw,420px)] -translate-x-1/2 overflow-auto p-4'}>
+      {help&&<aside role="dialog" aria-label="Game controls and settings" className={card+' absolute left-1/2 top-1/2 z-[60] max-h-[86dvh] w-[min(94vw,760px)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 sm:p-5'}>
         <button className="float-right rounded p-1 hover:bg-white/15" aria-label="Close controls" onClick={()=>setHelp(false)}><X size={18}/></button>
-        <h2 className="font-serif text-xl">Controls</h2>
-        <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Tap Exit to stop and get out.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Sprint or Auto Run. On desktop, WASD / arrows move · drag to orbit · E interact · Shift runs · scroll to zoom · Escape stops movement.'}</p>
+        <h2 className="font-serif text-xl">Controls &amp; settings</h2>
+        <p className="mt-2 text-sm text-white/80">{beach.helicopter?'W/S fly · A/D turn · R/F climb and descend. Use the landing icon to return and the exit icon once landed.':beach.driving?'W/S accelerate and brake · A/D steer · Space handbrake. On touchscreens, use the four arrow buttons. Tap Exit to stop and get out.':beach.riding?'W/S throttle and brake · A/D steer. On touchscreens, use the four arrow buttons. Tap the anchor to return to the dock.':'Use the mobile joystick, Boost or Auto Run. Desktop: WASD / arrows to move, Shift to sprint, B for boost, T for auto-run.'}</p>
+        <KeyboardHelp/>
         {!vehicleActive&&!beach.outside&&!topFloor&&<p className="mt-2 text-xs text-[#e9c78b]">{journey.instruction}</p>}
         <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/> Reduced motion</label>
         <label className="mt-3 flex items-center gap-2 text-sm">Graphics quality <select className="rounded bg-[#285146] p-1" value={quality} onChange={e=>setQuality(e.target.value)}><option value="auto">Auto</option><option value="low">Low</option><option value="high">High</option></select></label>
@@ -257,7 +259,7 @@ export default function PortfolioWorld() {
       </aside>}
       {ready&&!error&&!transportArea&&beach.helicopter&&mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
       {boostRun&&!vehicleActive&&!reduced&&!help&&<div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true"><style>{`@keyframes saffix-boost-trail{0%{opacity:0;transform:translateX(-35px) scaleX(.45)}35%{opacity:.44}100%{opacity:0;transform:translateX(35px) scaleX(1.3)}}`}</style>{Array.from({length:8},(_,i)=><span key={i} className="absolute h-px w-[clamp(22px,8vw,105px)] bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{top:(12+i*11)+'%',[i%2?'right':'left']:(i%3)*2+'%',animation:'saffix-boost-trail .62s linear infinite',animationDelay:(i*.11)+'s'}}/>)}</div>}
-      {mobile&&(!vehicleActive||(transport.zone==='lift'&&!transport.liftTransfer)||(transport.passengerWalking&&!transport.passengerSeated))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!(portrait&&!orientationDismissed)&&<MobileControls commands={commands} autoRun={autoRun} boostRun={boostRun} boostDisabled={transport.zone==='lift'} disabled={!ready}/>}
+      {(!vehicleActive||beach.regionalFoot||(transport.zone==='lift'&&!transport.liftTransfer)||(transport.passengerWalking&&!transport.passengerSeated))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!beach.regionalMetro?.seated&&!settingsOpen&&!(mobile&&portrait&&!orientationDismissed)&&<MobileControls desktop={!mobile} commands={commands} autoRun={autoRun} boostRun={boostRun} boostDisabled={transport.zone==='lift'} disabled={!ready}/>}
       {ready&&!error&&!help&&!['intercity','intercityDriver'].includes(transport.zone)&&<CoastalMap regionalPosition={beach.regional?beach.regionalMap:null} travelMode={beach.helicopter?"air":transport.zone==="jet"?"air":transport.zone==="train"?"rail":"road"} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced} mobile={mobile} compact={transportArea||(!beach.outside&&!beach.helicopter)} stationId={transportArea?transport.stationId:null} currentPlace={beach.regional?beach.regionalDestination??'NH316':transportArea?room.name:!beach.outside&&!beach.helicopter?room.name+' · '+(journey.floor||'G'):null} location={transportArea?(transport.location??beach):beach} disabled={vehicleActive||transportArea||beach.regional} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
       {ready&&!error&&beach.regional&&!help&&<RegionalMap controlsOnly beach={beach} commands={commands} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced}/>}
       {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}

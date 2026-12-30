@@ -47,7 +47,7 @@ export default function PrivateRailDriverHud({transport:t,commands,mobile}){
    {arrived&&<button type="button" className={button} aria-label="Turn around" onClick={()=>commands.current?.privateRailTurn()}><RotateCw size={20} aria-hidden="true"/></button>}
    {t.privateRailCanExit&&<button type="button" className={button} aria-label="Exit at Puri" onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={20} aria-hidden="true"/></button>}
   </div>
-  {mobile&&<div className="absolute right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2">
+  {<div className={"absolute top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 "+(mobile?"right-3":"right-5")}>
    <DriverPedal commands={commands} input="s" label="Brake" active={t.privateRailBraking}/>
    <div className="rail-driver-accelerator relative flex h-[clamp(100px,30vh,190px)] w-[clamp(42px,10vh,56px)] items-center justify-center overflow-hidden">
     <div aria-hidden="true" className="absolute inset-y-3 left-2 flex w-1.5 flex-col justify-between">{Array.from({length:8},(_,i)=><span key={i} className={'h-1.5 rounded-sm '+(i<2?'bg-red-400':i<4?'bg-amber-300':'bg-emerald-400')}/>)}</div>
