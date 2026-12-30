@@ -62,6 +62,39 @@ export function makeBbsStationExterior(){
   box('ochre','Deep plinth',x,.53,F.front+.30,w,.76,.14)
   box('pale','Projecting cornice',x,13.55,F.front+.14,w+.04,.40,1.1)
   box('pale','Side parapet cap',side*29.7,13.56,-18,.92,.40,27.8)
+  // Three shadow-banded levels articulated in locally inspired sandstone.
+  for(const y of [3.74,7.39,11.18]){
+   box('ochre','Continuous recessed stone shadow line',x,y,F.front+.28,w,.13,.13)
+   box('pale','Continuous moulded horizontal string course',x,y+.16,F.front+.34,w,.13,.34)
+  }
+  for(let i=0;i<5;i++){
+   const cx=side*(11.7+i*3.95)
+   box('pale','Sandstone pier and recessed relief bay',cx+side*1.78,6.95,F.front+.34,.28,12.9,.38)
+   // Dark recessed facade relief-panels with geometric stone carving.
+   // Each decorative bay is modeled as relief geometry and has its own
+   // frame and deeply shadowed joint; no heavy raster texture atlas.
+   for(const [cy,H] of [[2.02,2.9],[5.6,3.05],[9.35,3.16],[12.16,1.5]]){
+    box('inset','Recessed carved sandstone panel',cx,cy,F.front+.28,3.30,H,.08)
+    box('sandstone','Carved sandstone panel inset',cx,cy,F.front+.335,3.10,H-.14,.09)
+    for(const a of [-1,1]){
+     box('ochre','Carved panel shading frame',cx+a*1.51,cy,F.front+.405,.09,H-.1,.06)
+     box('pale','Carved panel sill',cx,cy+a*(H/2-.12),F.front+.43,3.18,.13,.11)
+    }
+    // Original repeating diamond/star and lotus-like relief, scalable
+    // decorative art only; not copied from a protected temple sculpture.
+    const r=Math.min(.50,H*.23),z=F.front+.414
+    for(const offset of [-.82,.82]){
+     const px=cx+offset
+     for(let k=0;k<8;k++){
+      const a=k*Math.PI/4,b=a+Math.PI/4,ring=(t,h)=>[px+Math.sin(t)*h,cy+Math.cos(t)*h,z]
+      beam('pale','Raised diamond petal carving',ring(a,r),ring(b,r),.085,.075)
+      beam('ochre','Beaded interior petal carving',ring(a,r*.70),ring(b,r*.70),.048,.058)
+      beam('pale','Raised radial stone carving',ring(a,r*.12),ring(a,r*.43),.063,.065)
+     }
+     box('ochre','Carved floral medallion centre',px,cy,z+.015,.16,.16,.09)
+    }
+   }
+  }
   // Tall strip windows at the outward ends give the upper wings depth.
   for(const y of [5.55,9.32,12.04]){
    const xx=side*29.92
@@ -132,6 +165,15 @@ export function makeBbsStationExterior(){
    for(let i=1;i<p.length;i++)beam('steel','Branching structural column · continuous steel branch',p[i-1],p[i],.17,.17,true)
    box('dark','Branch to lattice mechanical bearing',end[0],end[1]+.06,end[2],.51,.18,.51)
   }
+ }
+ // A large public-facing bilingual name fascia, independent of the old
+ // navigation markers inside the concourse. A small real canvas sign is
+ // efficient on mobile; fallback keeps headless geometry tests usable.
+ box('dark','Station sign solid architectural fascia',0,10.96,front+.27,18.8,2.30,.37)
+ if(typeof document!=='undefined'){
+  const c=document.createElement('canvas');c.width=2048;c.height=256;const ctx=c.getContext('2d')
+  if(ctx){ctx.fillStyle='#263941';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#fff6de';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 106px sans-serif';ctx.fillText('ଭୁବନେଶ୍ୱର ରେଳ ଷ୍ଟେସନ',1024,70,1950);ctx.font='bold 92px sans-serif';ctx.fillText('BHUBANESWAR RAILWAY STATION',1024,186,1980)
+   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const g=new THREE.PlaneGeometry(18.55,2.13);geos.push(g);const m=new THREE.MeshBasicMaterial({map:t});materials.set('identity-sign',m);const o=new THREE.Mesh(g,m);o.name='Bhubaneswar Railway Station · bilingual departure facade';o.position.set(0,10.96,front+.47);root.add(o)}
  }
  for(const {geo,part,mat,items} of bins.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=part;items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingBox();mesh.computeBoundingSphere();root.add(mesh)}
  return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();for(const t of textures)t.dispose()}}
