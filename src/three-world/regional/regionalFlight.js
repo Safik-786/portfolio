@@ -20,6 +20,10 @@ export const BBI_GAME_AIRFIELD=Object.freeze({
  // A fenced pedestrian connection skirts the mapped terminal footprint.
  walkPath:Object.freeze([{x:-3790,z:-12537},{x:-3748,z:-12537},{x:-3748,z:-12640},{x:-3490,z:-12640},{x:-3490,z:-12528.424316425167},BBI_AIRPORT_T1.publicApproach])
 })
+// Fictional public airside hall: tall roof and independently supported
+// walking floor, with open west and north portals aligned to the old route.
+export const BBI_ARRIVAL_HALL=Object.freeze({x:BBI_GAME_AIRFIELD.home.x+47,z:BBI_GAME_AIRFIELD.home.z-12,w:44,d:52,height:22,doorWestZ:BBI_GAME_AIRFIELD.walkPath[0].z,doorNorthX:BBI_GAME_AIRFIELD.walkPath[1].x})
+export const BBI_ARRIVAL_SEATING=Object.freeze([-1,1].flatMap(side=>[-9,0,9].map(dz=>Object.freeze({x:BBI_ARRIVAL_HALL.x+side*14,z:BBI_ARRIVAL_HALL.z+dz,w:5.5,d:1.55}))))
 export const PURI_GAME_AIRFIELD=Object.freeze({id:'PURI',name:'Puri Executive Airport',ground:AIRPORT_Y,runwayX:north.x,minZ:north.z,maxZ:south.z,halfWidth:RUNWAY.halfWidth,home:{...home,heading:AIRPORT_HOME.heading}})
 export const REGIONAL_AIRFIELDS=Object.freeze({PURI:PURI_GAME_AIRFIELD,BBS:BBI_GAME_AIRFIELD})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -36,6 +40,12 @@ export function regionalTaxiAt(x,z,margin=0){
 const lineDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 export function bbiFlightWalkSurface(x,z,r=.25){
  const path=BBI_GAME_AIRFIELD.walkPath
+ const h=BBI_ARRIVAL_HALL,inside=Math.abs(x-h.x)<h.w/2-r&&Math.abs(z-h.z)<h.d/2-r
+ const seat=BBI_ARRIVAL_SEATING.some(s=>Math.abs(x-s.x)<s.w/2+r&&Math.abs(z-s.z)<s.d/2+r)
+ if(seat)return null
+ if(inside)return BBI_GAME_AIRFIELD.ground
+ // Doorway corners share the existing walk corridor. No new opening on
+ // the closed east/south facade.
  return path.slice(1).some((b,i)=>lineDistance(x,z,path[i],b)<3.4-r)?BBI_GAME_AIRFIELD.ground:null
 }
 export function regionalSafeHeight(x,z){

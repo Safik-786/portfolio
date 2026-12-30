@@ -16,8 +16,11 @@ function lobby(t,id,name){
  const edges=ring.map((a,i)=>({a,b:ring[(i+1)%ring.length],i,...projection(p.x,p.z,a,ring[(i+1)%ring.length])})).filter(e=>e.l>7).sort((a,b)=>a.d-b.d)
  const e=edges[0],f={x:(e.b.x-e.a.x)/e.l,z:(e.b.z-e.a.z)/e.l},u=Math.max(3.2/e.l,Math.min(1-3.2/e.l,e.u)),door={x:e.a.x+(e.b.x-e.a.x)*u,z:e.a.z+(e.b.z-e.a.z)*u},side=pointInRing(door.x-f.z*2,door.z+f.x*2,ring)?1:-1,n={x:-f.z*side,z:f.x*side}
  const world=(x,z)=>({x:door.x+f.x*x+n.x*z,z:door.z+f.z*x+n.z*z}),local=(x,z)=>({x:(x-door.x)*f.x+(z-door.z)*f.z,z:(x-door.x)*n.x+(z-door.z)*n.z})
- let depth=9;while(depth>3&&![-2.4,2.4].every(x=>pointInRing(world(x,depth).x,world(x,depth).z,ring)))depth-=.5
- const width=6.2;const inside=world(0,depth/2),path=[p,door,inside],amenities=[{x:-2,z:depth*.55},{x:2,z:depth*.55}]
+ let width=id==='biju-patnaik-airport'?22:16,depth=id==='biju-patnaik-airport'?27:20
+ const fits=()=>[1,depth/2,depth].every(z=>[-width/2+.45,0,width/2-.45].every(x=>{const q=world(x,z);return pointInRing(q.x,q.z,ring)}))
+ while(!fits()&&depth>7.5){depth-=.5}
+ while(!fits()&&width>6.2){width=Math.max(6.2,width-.5)}
+ const inside=world(0,depth/2),path=[p,door,inside],amenities=[{x:-width*.32,z:depth*.55},{x:width*.32,z:depth*.55}]
  const walkable=(x,z,r=.28)=>{const l=local(x,z);if(l.z>=0&&pointInRing(x,z,ring))return Math.abs(l.x)<width/2-r&&l.z<depth-r&&!amenities.some(q=>Math.abs(l.x-q.x)<.45+r&&Math.abs(l.z-q.z)<.7+r);return pathDistance(x,z,path)<3.5-r||dist({x,z},p)<5-r}
  return {id,name,terminal:t,ring,e,u,door,f,n,depth,width,inside,path,world,local,amenities,walkable,walkHeight:()=>.08,insidePublic:(x,z)=>{const l=local(x,z);return l.z>0&&l.z<depth&&Math.abs(l.x)<width/2}}
 }
@@ -38,33 +41,40 @@ export function makeBbiAirportScene(parent){
  surface([{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}],-.04,leaf,'City district ground')
  for(const p of PARKING)surface(p.footprint,-.008,asphalt,'Mapped surface parking')
  for(const l of BBI_PUBLIC_LOBBIES){
-  const {ring,e,u,f,n,door,world,terminal:t,depth,width}=l,dom=l.id==='biju-patnaik-airport',h=dom?14.5:10.5,angle=Math.atan2(-f.z,f.x),face=Math.atan2(-n.x,-n.z)
+  const {ring,e,u,f,n,door,world,terminal:t,depth,width}=l,dom=l.id==='biju-patnaik-airport',h=dom?23:18,angle=Math.atan2(-f.z,f.x),face=Math.atan2(-n.x,-n.z)
   surface(ring,.08,tile,l.name+' floor');surface(ring,h,roof,l.name+' airport roof')
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,ll=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx)
    const wall=(p,q,m,y,hh)=>{if(q<=p)return;box(m,a.x+dx*(p+q)/2,y,a.z+dz*(p+q)/2,ll*(q-p),hh,.23,ang)}
    if(i===e.i){wall(0,u-2.7/ll,glass,2.8,5.6);wall(u+2.7/ll,1,glass,2.8,5.6)}else wall(0,1,glass,2.8,5.6)
-   wall(0,1,white,h/2+2.8,h-5.6)
-   wall(0,1,steel,h-.17,.34)
-   for(let d=1.4;d<ll;d+=2.8){if(i===e.i&&Math.abs(d-u*ll)<2.8)continue;const k=d/ll;box(steel,a.x+dx*k,2.8,a.z+dz*k,.14,5.6,.32,ang)}
+   wall(0,1,glass,h/2+2.8,h-5.6)
+   wall(0,1,white,h-1.15,2.3)
+   for(let d=1.4;d<ll;d+=2.8){if(i===e.i&&Math.abs(d-u*ll)<2.8)continue;const k=d/ll;box(steel,a.x+dx*k,h/2,a.z+dz*k,.14,h-.6,.32,ang)}
   }
   // Actual frontage-inspired modular glass and white steel canopy. The
   // cultural display, seating and visitor foyer are entirely game-authored.
-  const frontSpan=Math.min(26,Math.max(12,e.l-1))
-  for(let k=-frontSpan/2;k<frontSpan/2;k+=.65){
-   const q=world(k,-2.4),s=k/(frontSpan/2);box(roof,q.x,6.3+.48*(1-s*s),q.z,.68,.18,5.1,angle)
+  const frontSpan=Math.min(dom?64:36,Math.max(12,e.l-1)),rise=dom?16.8:13.6
+  // The real terminal outline is retained; this large wave canopy and
+  // swept white paired ribs are original visual interpretations.
+  const canopyY=(x,z)=>rise+1.65*Math.cos(x/frontSpan*Math.PI*2)+1.7*Math.cos((z+2.4)/6.6*Math.PI/2)
+  const v=[],ix=[],nx=Math.ceil(frontSpan/2),nz=8
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const x=-frontSpan/2+i*frontSpan/nx,z=-9+j*9/nz,q=world(x,z);v.push(q.x-origin.x,canopyY(x,z),q.z-origin.z);if(i<nx&&j<nz){const k=i*(nz+1)+j;ix.push(k,k+nz+1,k+1,k+1,k+nz+1,k+nz+2)}}
+  const canopy=new THREE.BufferGeometry();canopy.setAttribute('position',new THREE.Float32BufferAttribute(v,3));canopy.setIndex(ix);canopy.computeVertexNormals();const canopyMesh=new THREE.Mesh(canopy,roof);canopyMesh.name='Departure terminal sweeping silver canopy';root.add(canopyMesh);roof.side=THREE.DoubleSide
+  function rib(m,a,ay,b,by,t){const A=new THREE.Vector3(a.x-origin.x,ay,a.z-origin.z),B=new THREE.Vector3(b.x-origin.x,by,b.z-origin.z),g=cube.clone(),d=B.clone().sub(A);g.scale(t,d.length(),t);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g)}
+  for(let k=-frontSpan/2+2;k<frontSpan/2;k+=7.2){
+   if(Math.abs(k)<3.2)continue
+   for(const side of [-.40,.40]){
+    for(let i=0;i<14;i++){const t=i/14,u=(i+1)/14,px=k+side,toZ=a=>-6.3-2.4*Math.sin(a*Math.PI*.7),toY=a=>a*canopyY(px,-8.1);rib(white,world(px,toZ(t)),toY(t),world(px,toZ(u)),toY(u),.23)}
+   }
+   for(let i=1;i<=6;i++){const t=i/7,z=-6.3-2.4*Math.sin(t*Math.PI*.7),y=t*canopyY(k,-8.1);rib(steel,world(k-.4,z),y,world(k+.4,z),y,.12)}
   }
-  for(const k of [-frontSpan*.38,frontSpan*.38]){
-   const a=world(k,-4.3),b=world(k-1.2,-2.2),c=world(k+1.2,-2.2);box(white,a.x,2.2,a.z,.38,4.4,.38)
-   for(const p of [b,c]){const A=new THREE.Vector3(a.x-origin.x,4.4,a.z-origin.z),B=new THREE.Vector3(p.x-origin.x,6.45,p.z-origin.z),g=cube.clone(),v=B.clone().sub(A);g.scale(.32,v.length(),.32);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);if(!batches.has(white))batches.set(white,[]);batches.get(white).push(g)}
-  }
-  sign(dom?'BIJU PATNAIK INTERNATIONAL AIRPORT · T1':'INTERNATIONAL TERMINAL · T2',world(0,-.19),7.3,Math.min(frontSpan,23),1.25,face)
-  const rearA=world(-width/2,depth),rearB=world(width/2,depth);segment(wood,rearA,rearB,2.55,5.1,.20)
-  for(const x of [-width/2,width/2])segment(white,world(x,0),world(x,depth),2.55,5.1,.16)
+  sign(dom?'BIJU PATNAIK INTERNATIONAL AIRPORT · T1':'INTERNATIONAL TERMINAL · T2',world(0,-.19),9.3,Math.min(frontSpan,30),1.55,face)
+  const rearA=world(-width/2,depth),rearB=world(width/2,depth);segment(wood,rearA,rearB,(h-1)/2,h-1,.20)
+  for(const x of [-width/2,width/2])segment(white,world(x,0),world(x,depth),(h-1)/2,h-1,.16)
   sign('EXPLORE ODISHA · Visitor gallery',world(0,depth-.12),3.3,5.8,.76,face)
   for(const q of l.amenities){const p=world(q.x,q.z);box(gold,p.x,.46,p.z,.87,.18,1.38,angle);box(steel,p.x,.2,p.z,.75,.4,1.24,angle)}
   for(let i=1;i<l.path.length;i++)segment(tile,l.path[i-1],l.path[i],.025,.11,6.8)
-  for(let x=-2.2;x<=2.2;x+=.85){const p=world(x,depth-.5);box(dark,p.x,1.55,p.z,.55,.95,.10,angle)} // simple Odisha-style geometric exhibition panels
-  const p=world(0,depth*.50);box(light,p.x,4.8,p.z,5.6,.065,.15,angle)
+  for(let x=-width/2+.7;x<=width/2-.7;x+=1.4){const p=world(x,depth-.5);box(dark,p.x,1.55,p.z,.55,.95,.10,angle)} // simple Odisha-style geometric exhibition panels
+  const p=world(0,depth*.50);box(light,p.x,h-2,p.z,width-.65,.12,.25,angle)
  }
  surface(LINK.footprint,12,roof,'Mapped link building roof')
  for(let i=1;i<LINK.footprint.length;i++)segment(glass,LINK.footprint[i-1],LINK.footprint[i],6,12,.26)
