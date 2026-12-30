@@ -12,14 +12,29 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function cell(x,z){const k=key(x,z);if(!tiles.has(k))tiles.set(k,{edges:[],joints:[],finishJoints:[],crossings:[]});return tiles.get(k)}
 let indexed=false
 function indexTiles(){if(indexed)return;indexed=true;
+ // Color potentially overlapping, same-height road strips into separate
+ // millimetre levels. This avoids exact coplanar intersections even when
+ // multiple OSM ways begin at the same node. Use a bounded spatial index.
+ const occupied=new Map(),CELL=32
+ function colored(s){
+  const w=s.half+(s.fallback?2.8:1.65),bounds={x0:Math.min(s.a.x,s.b.x)-w,x1:Math.max(s.a.x,s.b.x)+w,z0:Math.min(s.a.z,s.b.z)-w,z1:Math.max(s.a.z,s.b.z)+w,y0:Math.min(s.a.y??0,s.b.y??0),y1:Math.max(s.a.y??0,s.b.y??0)},keys=[],used=new Set()
+  for(let i=Math.floor(bounds.x0/CELL);i<=Math.floor(bounds.x1/CELL);i++)for(let j=Math.floor(bounds.z0/CELL);j<=Math.floor(bounds.z1/CELL);j++){
+   const k=key(i,j);keys.push(k)
+   for(const o of occupied.get(k)??[])if(o.fallback===!!s.fallback&&bounds.x0<=o.x1&&bounds.x1>=o.x0&&bounds.z0<=o.z1&&bounds.z1>=o.z0&&bounds.y0<=o.y1+.035&&bounds.y1>=o.y0-.035)used.add(o.slot)
+  }
+  let slot=0;while(used.has(slot))slot++
+  const row={...bounds,slot,fallback:!!s.fallback};for(const k of keys){if(!occupied.has(k))occupied.set(k,[]);occupied.get(k).push(row)}
+  return {...s,finishBias:slot*.0015}
+ }
+
 for(const {a,b} of BBS_CITY_ROAD_EDGES){
  const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/18))
  for(let i=0;i<n;i++){
   const p={x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n},q={x:a.x+(b.x-a.x)*(i+1)/n,z:a.z+(b.z-a.z)*(i+1)/n},x=Math.floor((p.x+q.x)/2/TILE),z=Math.floor((p.z+q.z)/2/TILE)
-  if(![p,{x:(p.x+q.x)/2,z:(p.z+q.z)/2},q].every(v=>mappedRoadAt(v.x,v.z,null,-1))) {cell(x,z).edges.push({a:p,b:q,half:4.8,fallback:true});cell(x,z).joints.push(p,q)}
+  if(![p,{x:(p.x+q.x)/2,z:(p.z+q.z)/2},q].every(v=>mappedRoadAt(v.x,v.z,null,-1))) {cell(x,z).edges.push(colored({a:p,b:q,half:4.8,fallback:true}));cell(x,z).joints.push(p,q)}
  }
 }
-for(const s of bbsMappedRoadSegments()){const i=Math.floor((s.a.x+s.b.x)/2/TILE),j=Math.floor((s.a.z+s.b.z)/2/TILE);cell(i,j).edges.push(s)}
+for(const s of bbsMappedRoadSegments()){const i=Math.floor((s.a.x+s.b.x)/2/TILE),j=Math.floor((s.a.z+s.b.z)/2/TILE);cell(i,j).edges.push(colored(s))}
 for(const j of bbsRoadJointFinishes())cell(Math.floor(j.p.x/TILE),Math.floor(j.p.z/TILE)).finishJoints.push(j)
 for(const c of bbsJunctionFinishes())cell(Math.floor(c.p.x/TILE),Math.floor(c.p.z/TILE)).crossings.push(c)
 }
@@ -49,7 +64,18 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
    const k=geo.id+':'+m.id+':'+detail;let b=batches.get(k);if(!b)batches.set(k,b={geo,m,items:[],detail});tmp.position.set(x-i*TILE,y,z-j*TILE);tmp.rotation.set(-pitch,angle,0,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix();b.items.push(tmp.matrix.clone())
   }
   const patches=new Map()
-  function triangle(m,a,b,c){let arr=patches.get(m);if(!arr)patches.set(m,arr=[]);arr.push(...a,...b,...c)}
+  function triangle(m,a,b,c){
+   // Test after Float32 quantization too: tile-local boundary rays can
+   // collapse to the same GPU vertex even when double coordinates differ.
+   a=a.map(Math.fround);b=b.map(Math.fround);c=c.map(Math.fround)
+   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
+   // A boundary ray can coincide with the outer radius. Do not emit
+   // zero-area triangles or undefined normal vectors at those joins.
+   if(Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)<1e-6)return
+   let arr=patches.get(m);if(!arr)patches.set(m,arr=[]);arr.push(...a,...b,...c)
+  }
+  function subMillimeterKey(x,z,salt=0){let h=Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663)^Math.imul(salt+1,83492791);h^=h>>>13;return (h>>>0)%251/250}
+
   for(const s of data.edges){
    const {a,b,half}=s,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.02)continue
    const x=(a.x+b.x)/2,z=(a.z+b.z)/2,ang=Math.atan2(dx,dz),nx=dz/len,nz=-dx/len,y0=a.y??0,y1=b.y??0,y=(y0+y1)/2,pitch=Math.atan2(y1-y0,len),h=Math.hypot(len,y1-y0),main=s.kind==='trunk'||s.kind==='primary'||s.kind==='motorway',raised=mappedSegmentRaised(s)
@@ -66,7 +92,11 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
    // patches. This removes six hidden box faces per strip and avoids a new
    // draw batch for the seam geometry.
    function groundStrip(m,width,top,thickness){
-    const p=(d,side,down=0)=>[a.x+dx*d/len+nx*side*width-i*TILE,y0+(y1-y0)*d/len+base+top-down,a.z+dz*d/len+nz*side*width-j*TILE]
+    // Connected strips can overlap at a shared node or intersection.
+    // Offset each entire layer by a stable 0–4mm to avoid coplanar
+    // ray/shadow/depth fighting, still below the walking tolerance.
+    const bias=s.finishBias??0
+    const p=(d,side,down=0)=>[a.x+dx*d/len+nx*side*width-i*TILE,y0+(y1-y0)*d/len+base+top+bias-down,a.z+dz*d/len+nz*side*width-j*TILE]
     const A=p(-.045,-1),B=p(-.045,1),C=p(len+.045,1),D=p(len+.045,-1),a0=p(-.045,-1,thickness),b0=p(-.045,1,thickness),c0=p(len+.045,1,thickness),d0=p(len+.045,-1,thickness)
     // With the road's right-hand normal, this winding points upward.
     triangle(m,A,C,B);triangle(m,A,D,C)
@@ -121,7 +151,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
   // True round caps only fill wedges left between connected segment strips.
   // Grade-aware vertex heights prevent horizontal disks clipping a ramp.
   for(const join of data.finishJoints){
-   const point=(v,h)=>[join.p.x+v.x-i*TILE,jointSurfaceY(join,v.x,v.z,h),join.p.z+v.z-j*TILE]
+   const bias=-.002*subMillimeterKey(join.p.x,join.p.z,91),point=(v,h)=>[join.p.x+v.x-i*TILE,jointSurfaceY(join,v.x,v.z,h+bias),join.p.z+v.z-j*TILE]
    function fill(w,m,h,slab=false){
     const a=point(w.innerA,h),b=point(w.outerA,h),c=point(w.outerB,h),d=point(w.innerB,h)
     triangle(m,a,c,b);triangle(m,a,d,c)
@@ -154,7 +184,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
     if(mappedRoadClearance(q.x,q.z,0)<-.15)add(box,yellow,q.x,.062,q.z,.88,.009,2.45,ang,0,true)
    }
   }
-  const seen=new Set();for(const p of data.joints){const k=p.x+':'+p.z;if(seen.has(k))continue;seen.add(k);const h=p.half??4.8,base=p.mapped ? .072 : 0;add(disk,pavement,p.x,base-.032,p.z,h+1.6,.034,h+1.6);add(disk,asphalt,p.x,base-.0145,p.z,h,.041,h)}
+  const seen=new Set();for(const p of data.joints){const k=p.x+':'+p.z;if(seen.has(k))continue;seen.add(k);const h=p.half??4.8,base=p.mapped ? .072 : 0;add(disk,pavement,p.x,base-.037,p.z,h+1.6,.034,h+1.6);add(disk,asphalt,p.x,base-.0195,p.z,h,.041,h)}
   for(const {geo,m,items,detail} of batches.values()){
    const mesh=new THREE.InstancedMesh(geo,m,items.length);mesh.name=m===asphalt?'Connected mapped transit carriageway':m===pavement?'Walkable transit pavement':m===concrete?'Mapped flyover deck supports and parapets':m===steel||m===lamp?'Street lighting and parapet trim':'Road lane markings';items.forEach((a,k)=>mesh.setMatrixAt(k,a));mesh.computeBoundingSphere();mesh.userData.nearDetail=detail;group.add(mesh)
   }

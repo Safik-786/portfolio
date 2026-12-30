@@ -24,7 +24,7 @@ for(const j of joints){
 const ground=candidates.filter(c=>!c.j.raised),raised=candidates.filter(c=>c.j.raised)
 assert(ground.length>500&&raised.length>15,'real missing corner wedge samples exist')
 const scene=new THREE.Group(),roads=createBbsCityRoadScene(scene,{includeHighway:false}),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0)
-let tests=0,peak=0,physicalGuard=0
+let tests=0,peak=0,physicalGuard=0,normalChecks=0;const inspected=new WeakSet()
 // Distribute samples across the full set, including real turns and merge
 // nodes. Each is a road-collision-supported position outside all incident
 // old rectangular strips, so a centerline-only test could never find it.
@@ -35,6 +35,10 @@ for(const group of [ground,raised]){
   roads.update(origin,p);scene.updateMatrixWorld(true)
   const carriageway=[],guards=[];scene.traverseVisible(o=>{if(o.name==='Connected mapped transit carriageway')carriageway.push(o);if(o.name==='Mapped flyover deck supports and parapets')guards.push(o)})
   ray.set(new THREE.Vector3(0,c.y+3,0),down);ray.far=6
+  for(const mesh of carriageway)if(mesh.userData.roadJointFinish&&!inspected.has(mesh.geometry)){
+   inspected.add(mesh.geometry);const n=mesh.geometry.attributes.normal
+   for(let k=0;k<n.count;k++){const len=Math.hypot(n.getX(k),n.getY(k),n.getZ(k));assert(Number.isFinite(len)&&len>.99&&len<1.01,'no degenerate road-triangle normal');normalChecks++}
+  }
   const hits=ray.intersectObjects(carriageway)
   assert(hits.some(h=>Math.abs(h.point.y-c.y)<.20),'physical corner surface '+JSON.stringify(c))
   if(c.j.raised){
@@ -48,6 +52,6 @@ for(const group of [ground,raised]){
   tests++
  }
 }
-assert(peak>5&&physicalGuard>3,'multiple real raised corners have solid guard closure')
+assert(normalChecks>1000,'checked merged surface normals');assert(peak>5&&physicalGuard>3,'multiple real raised corners have solid guard closure')
 roads.release();assert.equal(scene.children.length,0)
 console.log('PASS '+joints.length+' connection nodes, '+junctionKeys.size+' junctions, '+trim+' marking trims, '+tests+' distributed actual corner raycasts, '+physicalGuard+' elevated guard closures')
