@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {makeAirportSurfaceMaterials,airportPavedUV} from './airportSurfaceMaterials.js'
 import {AIRPORT_CAMPUS,AIRPORT_FLIGHT_TERRAIN,AIRPORT_Y,AIRPORT_TAXIWAYS,AIRPORT_WEST_SERVICE,AIRPORT_WEST_PLAZA} from './airportLayout.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 // Geometry stays in the existing Puri coordinate frame. This layer is
@@ -12,11 +14,12 @@ const extent=t=>[(t.minX+t.maxX)/2,(t.minZ+t.maxZ)/2,t.maxX-t.minX,t.maxZ-t.minZ
 const distance=(p,t)=>Math.hypot(Math.max(t.minX-p.x,p.x-t.maxX,0),Math.max(t.minZ-p.z,p.z-t.maxZ,0))
 const colorAt=(x,z)=>.96+.035*Math.sin(x*.012+z*.015)+.015*Math.sin(x*.037-z*.029)
 const top=AIRPORT_Y-.012
-export function makeAirportCampus(parent,{heightAt=worldGroundHeight}={}){
+export function makeAirportCampus(parent,{heightAt=worldGroundHeight,paving:sharedPaving}={}){
  const root=new THREE.Group();root.name='Streamed 999 acre airport airfield and west apron';parent.add(root)
  const box=new THREE.BoxGeometry(),dummy=new THREE.Object3D(),mats=[],geos=new Set([box]),batches=[],obstacles=[],surfaces=[]
  const mat=(color,props={})=>{const m=new THREE.MeshStandardMaterial({color,roughness:.9,...props});mats.push(m);return m}
- const grass=mat(0x71845c,{polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3}),terrain=mat(0xffffff,{vertexColors:true}),paving=mat(0x76817b,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),trim=mat(0x40535c),cladding=mat(0xc9d0ca),glazing=mat(0x6d8a9a,{roughness:.28,metalness:.25}),roof=mat(0x344646),paint=mat(0xf2d37a,{emissive:0x7a571a,emissiveIntensity:.13,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})
+ const surfaceLease=sharedPaving??makeAirportSurfaceMaterials()
+ const grass=mat(0x71845c,{polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3}),terrain=mat(0xffffff,{vertexColors:true}),paving=surfaceLease.concrete,trim=mat(0x40535c),cladding=mat(0xc9d0ca),glazing=mat(0x6d8a9a,{roughness:.28,metalness:.25}),roof=mat(0x344646),paint=mat(0xf2d37a,{emissive:0x7a571a,emissiveIntensity:.13,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})
  const ground=new THREE.InstancedMesh(box,grass,AIRPORT_GROUND_TILES.length);ground.name='Streamed solid airfield ground tiles';ground.instanceMatrix.setUsage(THREE.DynamicDrawUsage);ground.frustumCulled=false;root.add(ground)
  // Low-poly surrounding terrain extends the old coastal edge; only the
  // current camera neighbourhood is merged into this single mesh. The
@@ -46,9 +49,12 @@ export function makeAirportCampus(parent,{heightAt=worldGroundHeight}={}){
   return true
  }
  const add=(name,material,items)=>{if(!items.length)return;const mesh=new THREE.InstancedMesh(box,material,items.length);mesh.name=name;for(const [i,v] of items.entries()){dummy.position.set(v.x,v.y,v.z);dummy.scale.set(v.w,v.h,v.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.computeBoundingSphere();root.add(mesh);batches.push(mesh);return mesh}
+ // One merged static geometry per original paving batch. The actual bounds
+ // and draw count remain unchanged; each slab retains world-scale UVs.
+ const addPaving=(name,material,items)=>{const parts=items.map(v=>{const geo=airportPavedUV(box.clone(),material,v);geo.scale(v.w,v.h,v.d);geo.translate(v.x,v.y,v.z);return geo});const geo=mergeGeometries(parts);parts.forEach(g=>g.dispose());geos.add(geo);const mesh=new THREE.Mesh(geo,material);mesh.name=name;root.add(mesh);batches.push(mesh);return mesh}
  const slab=(b,y=AIRPORT_Y+.011)=>{const [x,z,w,d]=extent(b);surfaces.push({x,z,w,d,y});return {x,z,w,d,y:y-.045,h:.09}}
- add('Connected western apron and parallel taxiway · paved surfaces',paving,AIRPORT_TAXIWAYS.map(b=>slab(b)))
- add('Western service forecourt · solid paving',paving,[slab(AIRPORT_WEST_PLAZA,AIRPORT_Y+.014)])
+ addPaving('Connected western apron and parallel taxiway · paved surfaces',paving,AIRPORT_TAXIWAYS.map(b=>slab(b)))
+ addPaving('Western service forecourt · solid paving',paving,[slab(AIRPORT_WEST_PLAZA,AIRPORT_Y+.014)])
  // Geometry and collision share the actual service-building bounds. These
  // low, non-operational scenic facilities lie well west of all taxi paths.
  const walls=[],roofs=[],glass=[],frames=[],mark=[]
@@ -68,5 +74,5 @@ export function makeAirportCampus(parent,{heightAt=worldGroundHeight}={}){
  for(let z=-750;z<=-588;z+=40){mark.push(line(-1091,z,.22,22));mark.push(line(-1070,z+11,42,.22));mark.push(line(-1070,z-11,42,.22))}
  add('West service building walls and observation tower',cladding,walls);add('West service buildings roof bands',roof,roofs);add('West service glazed facade',glazing,glass);add('West service door frames',trim,frames);add('Batched western taxi and apron guidance',paint,mark)
  update()
- return {root,ground,skirt,surfaces,obstacles,update,get stats(){return {groundTiles:active.length,totalGroundTiles:AIRPORT_GROUND_TILES.length,terrainTiles:activeSkirt,updates,staticDraws:batches.length+2}},release(){if(released)return;released=true;root.removeFromParent();ground.dispose();batches.forEach(m=>m.dispose());skirt.geometry.dispose();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose())}}
+ return {root,ground,skirt,surfaces,obstacles,update,get stats(){return {groundTiles:active.length,totalGroundTiles:AIRPORT_GROUND_TILES.length,terrainTiles:activeSkirt,updates,staticDraws:batches.length+2}},release(){if(released)return;released=true;root.removeFromParent();ground.dispose();batches.forEach(m=>m.isInstancedMesh&&m.dispose());skirt.geometry.dispose();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());if(!sharedPaving)surfaceLease.release()}}
 }

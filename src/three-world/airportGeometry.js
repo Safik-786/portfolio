@@ -4,6 +4,7 @@ import {AIRPORT_CAMPUS,AIRPORT_APPROACH,airportApproachSurfaceY,AIRPORT_Y,AIRPOR
 import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBlocks,makeAirportShuttle,createShuttleState,stepShuttle,SHUTTLE_ROUTE,PILOT_GATE} from './puriPassengerFlight.js'
 import {pilotStairSurface} from './privateJetBoarding.js'
 import {makeCounterStaff} from './counterStaff.js'
+import {makeAirportSurfaceMaterials,airportPavedUV} from './airportSurfaceMaterials.js'
 import {makeAirportCampus} from './airportCampusGeometry.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {makeAirportTerminalArchitecture,terminalCeilingHeight} from './airportTerminalArchitecture.js'
@@ -16,21 +17,22 @@ export function makeAirport(parent,options={}){
  const root=new THREE.Group();root.name='Castack Executive Airport';parent.add(root)
  const obstacles=[],surfaces=[]
  const mat=(color,props={})=>new THREE.MeshStandardMaterial({color,roughness:.78,...props})
- const asphalt=mat(0x323a3b,{roughness:.94}),apron=mat(0x76817b,{roughness:.89}),slate=mat(0x344844),porcelain=mat(0xe8e5d7,{roughness:.57}),bronze=mat(0xb48e60,{roughness:.29,metalness:.72}),ink=mat(0x12392f,{roughness:.52}),steel=mat(0xb5c4c3,{roughness:.33,metalness:.72})
+ const paving=makeAirportSurfaceMaterials(),pavedGeos=[]
+ const asphalt=paving.asphalt,apron=paving.concrete,slate=mat(0x344844),porcelain=mat(0xe8e5d7,{roughness:.57}),bronze=mat(0xb48e60,{roughness:.29,metalness:.72}),ink=mat(0x12392f,{roughness:.52}),steel=mat(0xb5c4c3,{roughness:.33,metalness:.72})
  const roof=mat(0x283633,{metalness:.29,roughness:.46}),white=new THREE.MeshBasicMaterial({color:0xf8f1d9}),yellow=new THREE.MeshBasicMaterial({color:0xe5b959}),blue=new THREE.MeshBasicMaterial({color:0x5b9dff}),green=new THREE.MeshBasicMaterial({color:0x5fe5a0}),red=new THREE.MeshBasicMaterial({color:0xf04236})
   // Mobile depth resolution is low when viewing the long runway from the
  // metro/air. Order paved overlays explicitly to avoid shimmering surfaces.
  const offset=(m,f,u=f)=>{m.polygonOffset=true;m.polygonOffsetFactor=f;m.polygonOffsetUnits=u}
- offset(slate,-1);offset(apron,-2);offset(asphalt,-3);offset(porcelain,-3);offset(white,-6);offset(yellow,-6)
+ offset(slate,-1);offset(paving.shoulder,-1);offset(apron,-2);offset(asphalt,-3);offset(paving.walkway,-3);offset(paving.floor,-3);offset(porcelain,-3);offset(white,-6);offset(yellow,-6)
  const towerGlass=mat(0x427f95,{metalness:.28,roughness:.21}),towerWhite=mat(0xe1e7e5,{roughness:.62})
  const vehicleGlass=mat(0x456575,{roughness:.27,metalness:.25}),vehicleWhite=mat(0xdfe6e2,{roughness:.48,metalness:.17}),rubber=mat(0x171d1d,{roughness:.95})
  const wood=mat(0x997451,{roughness:.7}),cream=mat(0xe3d9bf,{roughness:.79}),leather=mat(0x36574d,{roughness:.78}),dark=mat(0x252d29)
  const cube=new THREE.BoxGeometry(),round=new RoundedBoxGeometry(1,1,1,3,.1)
- const box=(g,m,x,y,z,w,h,d,name='',rounded=false)=>{const o=new THREE.Mesh(rounded?round:cube,m);o.scale.set(w,h,d);o.position.set(x,y,z);o.name=name;g.add(o);return o}
+ const box=(g,m,x,y,z,w,h,d,name='',rounded=false)=>{const o=new THREE.Mesh(rounded?round:cube,m);o.scale.set(w,h,d);o.position.set(x,y,z);o.name=name;g.add(o);if(m.userData.airportTileMeters){o.geometry=airportPavedUV(cube.clone(),m,{x:x+g.position.x,y:y+g.position.y,z:z+g.position.z,w,h,d});pavedGeos.push(o.geometry)}return o}
  const surface=(x,z,w,d,y=AIRPORT_Y)=>surfaces.push({x,z,w,d,y})
  const obstacle=(x,z,w,d)=>obstacles.push([x-w/2,x+w/2,z-d/2,z+d/2])
  const slab=(name,m,x,z,w,d,y=AIRPORT_Y)=>{
-  const o=box(root,m,x,y-.045,z,w,.09,d,name);surface(x,z,w,d,y);return o
+  const o=box(root,m===porcelain?paving.walkway:m,x,y-.045,z,w,.09,d,name);surface(x,z,w,d,y);return o
  }
  const mark=(m,x,z,w,d,y=AIRPORT_Y+.024)=>box(root,m,x,y,z,w,.012,d)
  function sign(g,text,w,h,x,y,z,rotation=0,bg='#12392f',fg='#f4d6a9'){
@@ -46,7 +48,7 @@ export function makeAirport(parent,options={}){
  // uninterrupted, exactly aligned with the existing southern taxi/stands.
  const runwayGroup=new THREE.Group();runwayGroup.name='Extended northbound 2030m runway';root.add(runwayGroup)
  for(const p of AIRPORT_CAMPUS)surface((p.minX+p.maxX)/2,(p.minZ+p.maxZ)/2,p.maxX-p.minX,p.maxZ-p.minZ,AIRPORT_Y-.012)
- runwayGroup.add(slab('Long uninterrupted airstrip shoulders',slate,RUNWAY.x,(RUNWAY.minZ+RUNWAY.maxZ)/2,RUNWAY.width+6,RUNWAY.length+12,AIRPORT_Y+.003))
+ runwayGroup.add(slab('Long uninterrupted airstrip shoulders',paving.shoulder,RUNWAY.x,(RUNWAY.minZ+RUNWAY.maxZ)/2,RUNWAY.width+6,RUNWAY.length+12,AIRPORT_Y+.003))
  runwayGroup.add(slab('Executive runway • 2030m virtual strip',asphalt,RUNWAY.x,(RUNWAY.minZ+RUNWAY.maxZ)/2,RUNWAY.width,RUNWAY.length,AIRPORT_Y+.008))
  const runwayPaint=[]
  for(const side of [-1,1])runwayPaint.push([RUNWAY.x+side*(RUNWAY.halfWidth-.58),(RUNWAY.minZ+RUNWAY.maxZ)/2,.23,RUNWAY.length-4])
@@ -83,7 +85,7 @@ export function makeAirport(parent,options={}){
  // Continuous stone side faces meet the underlying terrain to eliminate
  // the floating-slab appearance even at the raised airport boundary.
  for(const side of [-1,1]){const z=ramp.z+side*ramp.halfWidth,offset=rampVerts.length/3;for(let i=0;i<=rampN;i++){const x=ramp.minX+(ramp.maxX-ramp.minX)*i/rampN;rampVerts.push(x,rampY(x,z),z,x,heightAt(x,z)-.12,z)}for(let i=0;i<rampN;i++){const a=offset+i*2;rampIndex.push(a,a+1,a+2,a+1,a+3,a+2)}}
- const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVerts,3));rampGeo.setIndex(rampIndex);rampGeo.computeVertexNormals();const rampMat=porcelain.clone();rampMat.side=THREE.DoubleSide;rampMat.polygonOffset=true;rampMat.polygonOffsetFactor=-4;rampMat.polygonOffsetUnits=-4;const rampMesh=new THREE.Mesh(rampGeo,rampMat);rampMesh.name='Solid graded airport public road pedestrian ramp';root.add(rampMesh)
+ const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVerts,3));rampGeo.setIndex(rampIndex);rampGeo.computeVertexNormals();const rampMat=paving.walkway.clone();airportPavedUV(rampGeo,rampMat);rampMat.side=THREE.DoubleSide;rampMat.polygonOffset=true;rampMat.polygonOffsetFactor=-4;rampMat.polygonOffsetUnits=-4;const rampMesh=new THREE.Mesh(rampGeo,rampMat);rampMesh.name='Solid graded airport public road pedestrian ramp';root.add(rampMesh)
  const rampRail=new THREE.Group();rampRail.name='Physical side guardrails on airport access incline';root.add(rampRail)
  for(const side of [-1,1]){const z=ramp.z+side*ramp.halfWidth;for(let i=0;i<=8;i++){const x=ramp.minX+(ramp.railEnd-ramp.minX)*i/8,y=rampY(x,z);box(rampRail,steel,x,y+.47,z,.13,.94,.13,'Anchored airport ramp rail post');if(i<8){const x2=ramp.minX+(ramp.railEnd-ramp.minX)*(i+1)/8,y2=rampY(x2,z),v=new THREE.Vector3(x2-x,y2-y,0),o=box(rampRail,steel,(x+x2)/2,(y+y2)/2+.88,z,.105,v.length()+.025,.105,'Continuous ramp side rail');o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())}}}
  // Walkway connects the real metro elevator street exit directly to an
@@ -99,7 +101,7 @@ export function makeAirport(parent,options={}){
  // wave canopy and glazed facade enclosing all three contiguous halls.
  const t=new THREE.Group();t.name='VIP departure terminal';t.position.set(AIRPORT_TERMINAL.x,AIRPORT_Y,AIRPORT_TERMINAL.z);root.add(t)
  const tw=AIRPORT_TERMINAL.w,td=AIRPORT_TERMINAL.d,hw=tw/2,hd=td/2
- box(t,porcelain,0,-.04,0,tw,.08,td,'Premium terminal porcelain floor');surface(t.position.x,t.position.z,tw,td)
+ box(t,paving.floor,0,-.04,0,tw,.08,td,'Premium terminal porcelain floor');surface(t.position.x,t.position.z,tw,td)
  for(let x=-hw+1;x<hw;x+=3)box(t,steel,x,.013,0,.018,.011,td-.25)
  for(let z=-hd+1;z<hd;z+=3)box(t,steel,0,.013,z,tw-.25,.011,.018)
  function beam(g,m,p,q,thickness=.12,name='Structural beam'){
@@ -141,7 +143,7 @@ export function makeAirport(parent,options={}){
  // low ceiling at its internal boundaries. The new structural hall spans
  // through it to the fully walkable 44m northern visitor gallery.
  const concourse=new THREE.Group();concourse.name='Spacious public arrivals and departure lounge';concourse.position.set(-796,AIRPORT_Y,-567);root.add(concourse)
- box(concourse,porcelain,0,-.04,0,44,.08,26,'Solid polished concourse flooring');surface(-796,-567,44,26)
+ box(concourse,paving.floor,0,-.04,0,44,.08,26,'Solid polished concourse flooring');surface(-796,-567,44,26)
  for(const x of [-19,19])for(const z of [-10,10]){box(concourse,bronze,x,.39,z,.8,.78,.8,'Decorative indoor planter',true);vegetation?.add(concourse,'small',x,.79,z,1.5,x+z,true);obstacle(-796+x,-567+z,.86,.86)}
  for(let x=-20;x<=20;x+=4)box(concourse,steel,x,.014,0,.025,.012,25.8)
  for(let z=-12;z<=12;z+=4)box(concourse,steel,0,.014,z,43.8,.012,.025)
@@ -325,12 +327,12 @@ export function makeAirport(parent,options={}){
  const laneMarks=[]
  for(let i=1;i<SHUTTLE_ROUTE.length;i++){const a=SHUTTLE_ROUTE[i-1],b=SHUTTLE_ROUTE[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=2;n<d;n+=3){const f=n/d,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;if(Math.abs(x-RUNWAY.x)>RUNWAY.halfWidth+1)laneMarks.push([x,z,Math.atan2(b[0]-a[0],b[1]-a[1])])}}
  const laneBatch=new THREE.InstancedMesh(cube,yellow,laneMarks.length);laneBatch.name='Batched airport shuttle service lane marks';for(let i=0;i<laneMarks.length;i++){const [x,z,h]=laneMarks[i],d=new THREE.Object3D();d.position.set(x,AIRPORT_Y+.04,z);d.rotation.y=h;d.scale.set(.22,.012,.65);d.updateMatrix();laneBatch.setMatrixAt(i,d.matrix)}root.add(laneBatch)
- const campus=makeAirportCampus(root,{heightAt:options?.terrainHeight});obstacles.push(...campus.obstacles);surfaces.push(...campus.surfaces)
+ const campus=makeAirportCampus(root,{heightAt:options?.terrainHeight,paving});obstacles.push(...campus.obstacles);surfaces.push(...campus.surfaces)
  const detail=new THREE.Group();detail.name='Near airport terminal and staffed arrival details';root.add(detail)
  const keep=new Set([runwayGroup,campus.root,jet.rig,charter.root,shuttle.root,detail]);for(const o of [...root.children])if(!keep.has(o))detail.add(o)
  function updateCampusVisibility(camera,range=1100){parkedCoach.root.visible=Math.hypot(camera.x+807.5,camera.z+635)<190;campus.update(camera,Math.max(900,range+320));detail.visible=Math.hypot(camera.x-AIRPORT_TERMINAL.x,camera.z-AIRPORT_TERMINAL.z)<Math.max(820,range+120)}
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;readerRed.visible=!pilotAccess.verified;readerGreen.visible=pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());paving.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }
