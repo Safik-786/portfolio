@@ -1,13 +1,12 @@
 import data from './regional/data/bbs-road-corridors.json' with {type:'json'}
 import {HIGHWAY_LENGTH,highwayAt,HIGHWAY_CROSS_SECTION,toRegionalMeters} from './regional/regionalRoute.js'
 import {REGIONAL_DESTINATIONS} from './regional/regionalDestinations.js'
-import {REGIONAL_MAP_ENTRIES} from './regional/mapDestinations.js'
 import {FLYOVER_JUNCTIONS,FLYOVER_SERVICE_PATHS,highwayElevation} from './regional/highwayFlyovers.js'
 import {SAKHI_STATION_SPURS} from './regional/sakhigopalStationLayout.js'
 import {BBS_STATION_CONNECTOR_POINTS} from './intercity/bbsStationRoad.js'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {BYPASS_SLIP_POINTS} from './highwayJunctionLayout.js'
-import {ROAD_DESTINATIONS} from './cityDirections.js'
+import {DRIVING_LANDMARKS,shortLandmarkLabel} from './landmarkMapData.js'
 import {puriToOdisha,odishaToPuri} from './odishaMapCoordinates.js'
 
 // The visible driving map is generated from the same road geometry used by
@@ -85,7 +84,7 @@ function createIndex(){
  for(let i=1;i<boulevard.length;i++){const a=boulevard[i-1],b=boulevard[i],name=a.z>45&&b.z>45?'Puri Beach Boulevard':'City Boulevard';insert(puriToOdisha(a),puriToOdisha(b),{source:'authored-puri',kind:'arterial',name,width:ROAD_HALF*2,bridge:false})}
  for(const s of CITY_STREETS)path([puriToOdisha({x:s.x0,z:s.z0}),puriToOdisha({x:s.x1,z:s.z1})],{source:'authored-puri',kind:s.access==='regional'?'highway':s.access?'service':'street',name:streetIds[s.access]??'',width:(s.half??STREET_HALF)*2,bridge:false})
  path(BYPASS_SLIP_POINTS.map(puriToOdisha),{source:'authored-puri',kind:'street',name:'Puri bypass',width:10,bridge:false})
- const poi=[...ROAD_DESTINATIONS.map(d=>({...puriToOdisha(d),kind:d.id==='fuel'?'fuel':d.id==='railway'?'rail':d.id==='airport'?'airport':d.id==='nh316'?'highway':'place'})),...REGIONAL_MAP_ENTRIES.map(d=>({...d,...(d.park??d.center),kind:d.id.includes('airport')?'airport':d.id.includes('station')?'rail':d.id==='baramunda'?'bus':'place'}))]
+ const poi=DRIVING_LANDMARKS
  index={near,segments,poi};return index
 }
 export function prewarmDrivingMap(){createIndex()}
@@ -131,20 +130,36 @@ export function drivingRoadPaths(segments,width){
  return [...groups.values()].sort((a,b)=>Number(a.bridge)-Number(b.bridge)||rank[b.kind]-rank[a.kind]).map(g=>({...g,path:g.path.join(' ')}))
 }
 function inside(p,m=9){return p.x>m&&p.x<DRIVING_MAP_W-m&&p.y>m&&p.y<DRIVING_MAP_H-m}
-export function drivingLabels(window,center,width,bearing,car){
- const labels=[],used=new Set(),reserved=[{x:car.x,y:car.y,w:26,h:26}],ranked=[]
- for(const s of window.segments){if(!s.name)continue;const q=drivingProject(s.mid,center,width,bearing);if(!inside(q,15))continue;ranked.push({s,q,score:Math.hypot(q.x-DRIVING_MAP_CX,q.y-DRIVING_MAP_CY)-s.length*.05+rank[s.kind]*7})}
- const reserve=(q,w,h)=>{const b={x:q.x,y:q.y,w,h};if(q.x-w/2<3||q.x+w/2>DRIVING_MAP_W-3||reserved.some(a=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2))return false;reserved.push(b);return true}
- for(const {s,q} of ranked.sort((a,b)=>a.score-b.score)){
-  if(used.has(s.name))continue;const text=s.name.length>22?s.name.slice(0,20)+'…':s.name,box={x:q.x,y:q.y-5}
-  if(reserve(box,text.length*6.2+7,15)){labels.push({id:'road:'+s.name,text,...box,kind:'road'});used.add(s.name)}
-  if(labels.length>=4)break
+export function drivingLabels(window,center,width,bearing,car,{goal=null,selectedId=null}={}){
+ const labels=[],used=new Set(),reserved=[
+  {x:car.x,y:car.y,w:29,h:29},{x:16,y:17,w:29,h:35}, // fixed car and compass
+  {x:224,y:139,w:32,h:82},{x:30,y:171,w:64,h:17} // zoom controls and scale
+ ],ranked=[]
+ if(goal)reserved.push({x:goal.x,y:goal.y,w:20,h:20})
+ const reserve=(q,w,h)=>{
+  const b={x:q.x,y:q.y,w,h}
+  if(q.x-w/2<3||q.x+w/2>DRIVING_MAP_W-3||q.y-h/2<3||q.y+h/2>DRIVING_MAP_H-3||reserved.some(a=>Math.abs(a.x-b.x)<(a.w+b.w)/2+2&&Math.abs(a.y-b.y)<(a.h+b.h)/2+2))return false
+  reserved.push(b);return true
  }
- for(const p of window.poi.slice().sort((a,b)=>dist(a,center)-dist(b,center))){
-  const q=drivingProject(p,center,width,bearing);if(!inside(q,13))continue
-  const text=p.name.length>22?p.name.slice(0,20)+'…':p.name
-  if(reserve({x:q.x,y:q.y+9},Math.max(20,text.length*5.8+4),23))labels.push({id:'poi:'+p.id,text,x:q.x,y:q.y,kind:p.kind})
-  if(labels.length>=7)break
+ // Miniatures take visual precedence over secondary road labels. At
+ // wider zooms, major sites outrank nearby minor junctions; on close
+ // zoom use the same actual geographic coordinates and smaller detail.
+ const poi=window.poi.slice().sort((a,b)=>(a.id===selectedId?-1000:dist(a,center)+a.priority*20)-(b.id===selectedId?-1000:dist(b,center)+b.priority*20)||a.id.localeCompare(b.id))
+ for(const p of poi){
+  if(labels.length>=4)break
+  if(width>=420&&p.priority>=4&&p.id!==selectedId)continue
+  const q=drivingProject(p,center,width,bearing),small=p.kind==='metro'||p.kind==='junction'||p.kind==='view'||p.kind==='highway',size=small?18:width>=420?22:25
+  if(!inside(q,size*.52)||!reserve(q,size,size*1.04))continue
+  const text=shortLandmarkLabel(p.label??p.name,19),labelY=size*.50+8
+  const showLabel=reserve({x:q.x,y:q.y+labelY},text.length*5.5+5,12)
+  labels.push({id:'poi:'+p.id,text,x:q.x,y:q.y,kind:p.kind,size,showLabel,labelY,name:p.name})
+ }
+ for(const s of window.segments){if(!s.name)continue;const q=drivingProject(s.mid,center,width,bearing);if(!inside(q,15))continue;ranked.push({s,q,score:Math.hypot(q.x-DRIVING_MAP_CX,q.y-DRIVING_MAP_CY)-s.length*.05+rank[s.kind]*7})}
+ let roads=0
+ for(const {s,q} of ranked.sort((a,b)=>a.score-b.score)){
+  if(labels.length>=7||roads>=4)break
+  if(used.has(s.name))continue;const text=shortLandmarkLabel(s.name,22),box={x:q.x,y:q.y-5}
+  if(reserve(box,text.length*6.2+7,15)){labels.push({id:'road:'+s.name,text,...box,kind:'road'});used.add(s.name);roads++}
  }
  return labels
 }
