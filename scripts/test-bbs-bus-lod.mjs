@@ -6,7 +6,7 @@ const scene=new THREE.Group(),options={floor:BBS_BUS_FLOOR,upper:BBS_BUS_UPPER,s
 const full=buildBbsDoubleDecker(scene,options),ambient=buildBbsDoubleDecker(scene,{...options,traffic:true})
 function counts(bus){let meshes=0,triangles=0;bus.root.traverse(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)}});return {meshes,triangles}}
 const f=counts(full),a=counts(ambient)
-assert.deepEqual(f,{meshes:67,triangles:95484},'player-boardable coach untouched')
+assert.deepEqual(f,{meshes:68,triangles:97884},'player-boardable coach includes one bounded 20-grip batch; ambient remains unchanged')
 assert.equal(a.meshes,43,'20 fewer geometry submissions per ambient bus')
 assert(a.triangles<=21500&&a.triangles<51312*.45,'ambient bevel triangle budget')
 const wheels=b=>b.root.children.filter(o=>o.name==='Rolling wheel'),fw=wheels(full),aw=wheels(ambient)

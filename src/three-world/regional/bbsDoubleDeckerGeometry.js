@@ -7,7 +7,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairEnd,traffic=false}){
  const root=new THREE.Group();root.name='Odisha heritage electric double-decker';parent.add(root);root.visible=false
  const cube=new THREE.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,traffic?1:2,.08),wheel=new THREE.CylinderGeometry(1,1,1,20),ring=new THREE.TorusGeometry(1,.09,6,20)
- const geometries=[cube,rounded,wheel,ring],materials=[],textures=[],batches=new Map(),tmp=new THREE.Object3D()
+ const grabLoop=traffic?null:new THREE.TorusGeometry(1,.115,5,12)
+ const geometries=[cube,rounded,wheel,ring,...(grabLoop?[grabLoop]:[])],materials=[],textures=[],batches=new Map(),tmp=new THREE.Object3D()
  function mat(color,opts={}){const m=new THREE.MeshStandardMaterial({color,roughness:.63,...opts});materials.push(m);return m}
  const orange=mat(0xcd4b13,{roughness:.38,metalness:.15}),amber=mat(0xf07d25,{roughness:.4,metalness:.13}),cream=mat(0xece4d2,{roughness:.72}),dark=mat(0x171f24,{roughness:.48}),rubber=mat(0x181818,{roughness:.96}),silver=mat(0xc2c5c6,{metalness:.8,roughness:.32}),floorMat=mat(0x565a5c,{roughness:.94}),blue=mat(0x315777,{roughness:.85}),blueEdge=mat(0x1e3649),rail=mat(0xdba932,{metalness:.2,roughness:.4}),glass=mat(0x426779,{transparent:true,opacity:traffic?.58:.31,roughness:.19,metalness:.25,depthWrite:false,side:THREE.DoubleSide}),windshield=mat(0x4f7886,{transparent:true,opacity:traffic?.65:.37,roughness:.12,depthWrite:false,side:THREE.DoubleSide}),light=mat(0xe8f1f3,{emissive:0xe2e9ef,emissiveIntensity:.35}),red=mat(0xd42823,{emissive:0x801811,emissiveIntensity:.55}),trim=mat(0x493a32)
  function instance(m,x,y,z,w,h,d,name='',geo=cube,rx=0,ry=0,rz=0){
@@ -66,7 +67,12 @@ export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairE
    for(const base of [floor,upper]){
     for(const z of [-2.9,.1,3.1])p(rail,side*.90,base+1.37,z,.065,2.34,.065,'Vertical grab pole',rounded)
     p(rail,side*.90,base+2.24,.1,.066,.065,8.0,'Continuous overhead grab rail',rounded)
-    for(const z of [-2,-.55,.9,2.35,3.8])p(rail,side*.90,base+2.02,z,.07,.20,.07,'Overhead grab loop support')
+    for(const z of [-2,-.55,.9,2.35,3.8]){
+     // Closed hand grip, supported all the way to the existing rail. The
+     // shared low-poly ring lives outside the walkable central aisle.
+     p(rail,side*.90,base+2.145,z,.045,.19,.045,'Attached overhead hand strap')
+     p(dark,side*.90,base+1.945,z,.12,.105,.12,'Closed overhead passenger grip',grabLoop,0,Math.PI/2)
+    }
    }
    p(rail,side*.76,upper+.49,-5.55,.065,.98,.065,'Upper stairwell baluster')
    p(rail,side*.76,upper+.99,-5.55,.07,.07,3.25,'Upper stairwell safety rail',rounded)
