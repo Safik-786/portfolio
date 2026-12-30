@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading,bbsBusVehiclePose,bbsBusDispatchPose,bbsTransitWalkable} from '../src/three-world/regional/bbsCityTransitLayout.js'
 import {createBbsCityTransit,makeBbsBusTimetable,bbsServiceBusAt,BBS_BUS_FLOOR,BBS_BUS_UPPER} from '../src/three-world/regional/bbsCityTransit.js'
+import {BBI_PUBLIC_LOBBIES} from '../src/three-world/regional/bbiAirportVisit.js'
 import {openRoadClearance} from '../src/three-world/regional/openRoadLayout.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 for(const s of BBS_BUS_STOPS)for(const b of s.bays){
@@ -16,6 +17,16 @@ for(const stop of route.stops){const p=bbsBusVehiclePose(route,stop.distance),b=
 for(const l of makeBbsBusTimetable()){assert.equal(l.period%60,0);for(const p of l.trips)assert(bbsServiceBusAt(l,p.t1+1).doors)}
 const entering=bbsBusDispatchPose(route,0),aligned=bbsBusDispatchPose(route,1);assert(entering.approachLength>1);assert(dist(entering,aligned)>5);assert(dist(aligned,bay.center)<.001)
 const scene=new THREE.Group(),t=createBbsCityTransit(scene)
+// Existing terminal access paths must remain clear at their full walkable
+// width, not merely at one sampled centerline or after disabling collisions.
+for(const l of BBI_PUBLIC_LOBBIES)for(let i=1;i<l.path.length;i++){
+ const a=l.path[i-1],b=l.path[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),n=Math.ceil(len/.25)
+ for(let k=0;k<=n;k++)for(const side of [-2.8,0,2.8]){
+  const x=a.x+dx*k/n-dz/len*side,z=a.z+dz*k/n+dx/len*side
+  assert(!t.blocksFoot(x,z,.25),l.id+' visitor access preserved')
+ }
+}
+
 const o={x:pickup.x,z:pickup.z};t.update(.15,o,pickup)
 assert(t.buy('bus','nandankanan',pickup));assert(t.scan(pickup))
 const coachBefore=scene.getObjectByName('Odisha heritage electric double-decker')
