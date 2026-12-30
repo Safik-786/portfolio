@@ -14,13 +14,13 @@ export function createPassengerJourney(service=FLEET_SERVICES[1],controller=null
  const currentStation=()=>train()?.station??-1
  function update(elapsed){clock=elapsed;const t=train();if(ride&&!ride.seat&&t&&t.doors<.999)ride.local=recoverPassengerPosition(ride.local,{doorOpen:false});return t}
  function next(station){return controller?controller.next(station):fleetArrival(service,station,clock)}
- function board(station,destination,trainId,local,{ticketScanned=false}={}){
-  if(ride||!ticketScanned||station===destination||!service.track.stations.some(s=>s.index===destination))return false
+ function board(station,destination,trainId,local,{ticketScanned=false,ticketPlan=null}={}){
+  if(ride||!ticketScanned||ticketPlan&&(ticketPlan.trackNumber!==service.track.number||ticketPlan.origin!==station||ticketPlan.destination!==destination)||station===destination||!service.track.stations.some(s=>s.index===destination))return false
   const t=snapshot().find(t=>t.id===trainId&&t.station===station&&t.speed===0&&t.doors>=.999)
   if(!t||!passengerContains(local.x,local.z,.25,{doorOpen:true})||Math.abs(Math.abs(local.x)-1.2*METRO_COACH_X_SCALE)>.42)return false
   // Only a real door vestibule can board; no arbitrary entry through a window.
   if(!PASSENGER_CAR_OFFSETS.some(z=>Math.abs(z-local.z)<.75))return false
-  ride={id:t.id,station,destination,local:{x:Math.sign(local.x||1)*PASSENGER_ENTRY_X,z:local.z},seat:null,facing:0};return true
+  ride={id:t.id,station,destination,ticketPlan,local:{x:Math.sign(local.x||1)*PASSENGER_ENTRY_X,z:local.z},seat:null,facing:0};return true
  }
  function walk(dx,dz){if(!ride||ride.seat)return false;const t=train(),old=ride.local;ride.local=movePassenger(old,dx,dz,{doorOpen:t.station>=0&&t.doors>=.999,doorSide:1});if(Math.hypot(ride.local.x-old.x,ride.local.z-old.z)>.001)ride.facing=Math.atan2(ride.local.x-old.x,ride.local.z-old.z);return true}
  function nearbySeat(){if(!ride)return null;if(ride.seat)return findSeat(ride.seat);let best=null,distance=.80;for(const s of seats){const d=Math.hypot(s.approach.x-ride.local.x,s.approach.z-ride.local.z);if(d<distance){best=s;distance=d}}return best}
@@ -29,7 +29,7 @@ export function createPassengerJourney(service=FLEET_SERVICES[1],controller=null
   ride.local={x:s.x,z:s.z};ride.seat=id;return true
  }
  function canExit(){const t=train();return !!(ride&&!ride.seat&&t.station>=0&&t.speed===0&&t.doors>=.999&&ride.local.x>METRO_CABIN_THRESHOLD-.42&&PASSENGER_CAR_OFFSETS.some(z=>Math.abs(z-ride.local.z)<.75))}
- function exit(){if(!canExit())return null;const result={station:currentStation(),local:{...ride.local},destination:ride.destination};ride=null;return result}
+ function exit(){if(!canExit())return null;const result={station:currentStation(),local:{...ride.local},destination:ride.destination,ticketPlan:ride.ticketPlan};ride=null;return result}
  function localWorld(x,z){const t=train();return t?worldAt(service.track,t.distance,x,z):null}
  function position(){const t=train();if(!t)return null;const p=localWorld(ride.local.x-(ride.seat?Math.sign(ride.local.x)*.21:0),ride.local.z);if(ride.seat){const s=findSeat(ride.seat);p.y+=s.level;p.heading+=s.heading;p.avatarHeading=p.heading}else p.avatarHeading=p.heading+(ride.facing??0);return p}
  return {update,next,board,walk,nearbySeat,toggleSeat,canExit,exit,position,localWorld,snapshot,get ride(){return ride},get train(){return train()},get currentStation(){return currentStation()}}
