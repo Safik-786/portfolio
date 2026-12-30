@@ -6,7 +6,7 @@ import {createRegionalRailStreamer} from './regionalRailGeometry.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
 import {INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_FLOOR,INTERCITY_PLATFORM_EDGE,trainAisleCenter,trainCarAt,recoverTrainPosition,trainWalkable} from './intercityTrainLayout.js'
-import {intercityYardHeight,intercityYardWalkable,INTERCITY_PLATFORM_HEIGHT} from './intercityStationLayout.js'
+import {intercityYardHeight,intercityYardSurface,INTERCITY_PLATFORM_HEIGHT} from './intercityStationLayout.js'
 import {SAKHI_STATION_FRAME,SAKHI_PLATFORM_HEIGHT,sakhiStationWorld,sakhiStationLocal,sakhiStationSurface,sakhiStationGuide,sakhiVisitorInsideTemple} from '../regional/sakhigopalStationLayout.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -43,7 +43,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  }
  function getPosition(){
   if(foot?.code==='SIL'){const p=sakhiStationWorld(foot.x,foot.z);return {x:p.x-origin.x,y:foot.y,z:p.z-origin.z,heading:foot.heading??SAKHI_STATION_FRAME.heading,controlHeading:SAKHI_STATION_FRAME.heading}}
-  if(foot){const y=intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0,controlHeading:terminalPose(foot.code).rotation}}
+  if(foot){const y=foot.y??intercityYardHeight(foot.x,foot.z)??.24,p=(foot.code==='BBS'?arrivalYard:puriYard).root.localToWorld(new THREE.Vector3(foot.x,y,foot.z));return {x:p.x,y:p.y,z:p.z,heading:foot.heading??0,controlHeading:terminalPose(foot.code).rotation}}
   const p=journey.position();return {...p,x:p.x-origin.x,z:p.z-origin.z}
  }
  function leaveTrain(){
@@ -60,8 +60,9 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   const code=journey.state.station.code,terminal=code==='BBS'?arrivalYard:puriYard,p=journey.position(),out=new THREE.Vector3(p.x-origin.x,p.y,p.z-origin.z)
   // Step from the actual train doorway onto the adjacent island.
   out.x-=Math.cos(p.controlHeading??p.heading)*.95;out.z+=Math.sin(p.controlHeading??p.heading)*.95
-  const q=terminal.root.worldToLocal(out);foot={code,x:q.x,z:q.z,heading:p.heading}
-  if(!intercityYardWalkable(foot.x,foot.z)){foot.x=clamp(foot.x,-55,55);foot.z=journey.state.trip.direction===1?-63:-51}
+  const q=terminal.root.worldToLocal(out);foot={code,x:q.x,z:q.z,y:INTERCITY_PLATFORM_HEIGHT,heading:p.heading}
+  if(intercityYardSurface(foot.x,foot.z,INTERCITY_PLATFORM_HEIGHT)===null){foot.x=clamp(foot.x,-55,55);foot.z=journey.state.trip.direction===1?-63:-51}
+  foot.y=intercityYardHeight(foot.x,foot.z)??INTERCITY_PLATFORM_HEIGHT
   exitRequested=false
   if(code==='BBS'){returnTrain=makeIntercityTrain(type);root.add(returnTrain.root)}
   render();return true
@@ -102,7 +103,9 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   }else{
    const p=terminalPose(foot.code),heading=p.rotation+orbit,wx=(Math.sin(heading)*forward+Math.cos(heading)*side)*2.3*dt,wz=(Math.cos(heading)*forward-Math.sin(heading)*side)*2.3*dt
    const c=Math.cos(p.rotation),s=Math.sin(p.rotation),dx=wx*c-wz*s,dz=wx*s+wz*c
-   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05));for(let i=0;i<n;i++){let x=foot.x+dx/n,z=foot.z+dz/n;if(intercityYardWalkable(x,z)){foot.x=x;foot.z=z}else if(intercityYardWalkable(x,foot.z))foot.x=x;else if(intercityYardWalkable(foot.x,z))foot.z=z}
+   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05))
+   const move=(x,z)=>{const y=intercityYardSurface(x,z,foot.y,.24);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;return true}
+   for(let i=0;i<n;i++){const x=foot.x+dx/n,z=foot.z+dz/n;if(!move(x,z)&&!move(x,foot.z))move(foot.x,z)}
    if(Math.hypot(dx,dz)>.001)foot.heading=Math.atan2(wx,wz)
   }
   // The train and floating origin stay fixed during the village visit.

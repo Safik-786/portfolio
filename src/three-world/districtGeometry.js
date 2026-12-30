@@ -1,5 +1,6 @@
+import {GRAND_CENTRAL_CIVIC,civicFootprints} from './intercity/railwayCivicLayout.js'
 import {makeIntercityRailYard} from './intercity/intercityStationGeometry.js'
-import {INTERCITY_YARD,INTERCITY_PLATFORMS} from './intercity/intercityStationLayout.js'
+import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_HALL_SEATS} from './intercity/intercityStationLayout.js'
 import * as THREE from 'three'
 import {heightAt as terrainHeight} from './coastalLandscape.js'
 import {metroStreetPoint} from './metroLayout.js'
@@ -635,7 +636,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // is distinct from the elevated metro platform and its street lift.
  // Procedural masonry tile is generated here, never copied from a photo.
  const brickMat=new THREE.MeshStandardMaterial({color:0xa45642,roughness:.96}),brickSmall=brickMat.clone(),mortar=new THREE.MeshStandardMaterial({color:0xd8b695,roughness:.93})
- materials.railBrick=brickMat;materials.railBrickSmall=brickSmall;materials.railStone=mortar;materials.railSlate=new THREE.MeshStandardMaterial({color:0x414c59,roughness:.71,metalness:.12});materials.railSlateRim=new THREE.MeshStandardMaterial({color:0x68737a,roughness:.73});materials.railClock=new THREE.MeshStandardMaterial({color:0xf2e6d0,roughness:.64});materials.railGlass=new THREE.MeshStandardMaterial({color:0x263d48,roughness:.26,metalness:.30});materials.railDark=new THREE.MeshStandardMaterial({color:0x252b2d,roughness:.60,metalness:.40})
+ materials.railBrick=brickMat;materials.railBrickSmall=brickSmall;materials.railStone=mortar;materials.railSlate=new THREE.MeshStandardMaterial({color:0x414c59,roughness:.71,metalness:.12});materials.railSlateRim=new THREE.MeshStandardMaterial({color:0x68737a,roughness:.73});materials.railClock=new THREE.MeshStandardMaterial({color:0xf2e6d0,roughness:.64});materials.railGlass=new THREE.MeshStandardMaterial({color:0x263d48,roughness:.26,metalness:.30});materials.railDark=new THREE.MeshStandardMaterial({color:0x252b2d,roughness:.60,metalness:.40});materials.railIvory=new THREE.MeshStandardMaterial({color:0xeee8da,roughness:.66});materials.railGreen=new THREE.MeshStandardMaterial({color:0x315b50,roughness:.76});materials.railGold=new THREE.MeshStandardMaterial({color:0xb79857,roughness:.55,metalness:.30});materials.railLuminaire=new THREE.MeshStandardMaterial({color:0xfff4dc,emissive:0xffe3a8,emissiveIntensity:.85,roughness:.65})
  for(const side of [-1,1])for(const z of [-30,-10,10,30]){pillar(g,'railDark',side*58,2.2,z,.095,4.4);box(g,'amber',side*58,4.5,z,.29,.34,.29);block(g,side*58,z,.4,.4)}
  if(typeof document!=='undefined'){
   const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#a99a87';ctx.fillRect(0,0,256,256);for(let row=-1;row<16;row++)for(let col=-1;col<8;col++){
@@ -686,7 +687,17 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const x of [-10.8,-3.6,3.6,10.8]){box(g,'railDark',x,p+3.75,front+.7,.18,1.1,1.3);box(g,'amber',x,p+3.34,front+1.26,.40,.62,.38);box(g,'railDark',x,p+3.74,front+1.26,.48,.12,.48)}
  // A well-lit concourse inside, with ticket desks set against the rear
  // and unobstructed approach aisle from the main doors.
- box(g,'railStone',0,p-.03,zc,w,.06,d);for(let x=-28;x<29;x+=2)box(g,'railDark',x,p+.001,zc,.013,.002,d-.15);for(let z=back+1;z<front;z+=2)box(g,'railDark',0,p+.001,z,w-.15,.002,.013);for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);// Two independent, walkable railway annexes flank the public forecourt.
+ box(g,'railIvory',0,p-.03,zc,w,.06,d);for(let x=-28;x<29;x+=2)box(g,'railStone',x,p+.001,zc,.013,.002,d-.15);for(let z=back+1;z<front;z+=2)box(g,'railStone',0,p+.001,z,w-.15,.002,.013);
+ // Premium heritage concourse: clear central walking lanes, distinct green
+ // inlay, coffered plaster ceiling and warm suspended luminaires. Furniture
+ // is confined to side bays and its collision bounds match the seat layout.
+ for(const x of [-10.7,10.7]){box(g,'railGreen',x,p+.004,zc,.17,.007,d-.35);box(g,'railGold',x+.18,p+.005,zc,.045,.006,d-.35)}
+ for(const side of [-1,1])for(let z=back+3;z<front-1;z+=5){box(g,'railIvory',side*(w/2-.40),p+2.3,z,.08,4.0,4.76);box(g,'railGold',side*(w/2-.32),p+.45,z,.08,.16,4.8);box(g,'railGreen',side*(w/2-.31),p+4.25,z,.095,.16,4.8)}
+ for(let z=back+3;z<front;z+=5.5){box(g,'railIvory',0,p+11.68,z,w-1.1,.18,5.42);box(g,'railDark',0,p+11.49,z-2.7,w-1,.18,.15);for(const x of [-21,-7,7,21]){box(g,'railGold',x,p+11.39,z,8.1,.09,.25);box(g,'railLuminaire',x,p+11.31,z,7.7,.08,.15)}}
+ for(const x of [-17,0,17]){pillar(g,'railGold',x,p+9.1,zc,.08,4.5);box(g,'railDark',x,p+6.85,zc,2.6,.13,1.1);box(g,'railLuminaire',x,p+6.76,zc,2.45,.11,.95)}
+ for(const o of INTERCITY_HALL_SEATS){box(g,'railGreen',o.x,p+.47,o.z,o.w,.16,o.d);box(g,'railGreen',o.x,p+.79,o.z+.31,o.w,.52,.12);for(const dx of [-1.85,0,1.85]){pillar(g,'railDark',o.x+dx,p+.20,o.z,.075,.4);box(g,'railGold',o.x+dx,p+.11,o.z,.23,.12,.56)}block(g,o.x,o.z,o.w,o.d,1.1)}
+ sign(g,'DEPARTURES · PLATFORMS 1–4',0,p+5.95,zc-4,11,.72);sign(g,'EXIT · CITY FORECOURT',0,p+4.95,front-.60,8.7,.62);
+ for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);// Two independent, walkable railway annexes flank the public forecourt.
  // Doorways are real openings and all walls have matching obstruction bounds.
  for(const side of [-1,1]){
   const ax=side*47,az=13,aw=22,ad=17,ah=7.6,af=az+ad/2,ab=az-ad/2
@@ -715,6 +726,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-(yardDepth+.12)/2,INTERCITY_YARD.center,120,Math.max(.03,yardDepth-.12),50)
  const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})
  yard.root.position.x=g.position.x;yard.root.position.z=g.position.z;yard.root.rotation.y=g.rotation.y;yard.root.userData.districtId='central';districtRoot.add(yard.root);intercityYards.push(yard)
+ for(const o of civicFootprints(GRAND_CENTRAL_CIVIC))block(g,o.x,o.z,o.w,o.d)
  for(const p of INTERCITY_PLATFORMS)surface(g,0,p.z,p.halfLength*2,p.width,p.height)
  surface(g,0,INTERCITY_YARD.center,INTERCITY_YARD.halfLength*2,INTERCITY_YARD.front-INTERCITY_YARD.back,0)
 

@@ -1,11 +1,13 @@
 import {makeBallastTexture} from './ballastTexture.js'
 import {RAIL_GATE_Z,RAIL_GATE_LANES,RAIL_GATE_HALF} from './intercityFareAccess.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
+import {makeRailwayCivicLandmark} from './railwayCivicLandmark.js'
+import {GRAND_CENTRAL_CIVIC,TERMINAL_CIVIC} from './railwayCivicLayout.js'
 import * as THREE from 'three'
-import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,intercityYardHeight} from './intercityStationLayout.js'
+import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,INTERCITY_HALL_SEATS,INTERCITY_TERMINAL_FORECOURT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
-const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4}
-const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:.8,metalness:name.toLowerCase().includes('steel')?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
+const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
+const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:name==='brass'?.44:.8,metalness:name.toLowerCase().includes('steel')||name==='brass'?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[]
@@ -41,6 +43,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   const slab=.18
   box('brick',0,(p.height-slab)/2,p.z,112,p.height-slab,p.width)
   box('stone',0,p.height-slab/2,p.z,112,slab,p.width)
+  for(const side of [-1,1])box('granite',0,p.height+.001,p.z+side*1.05,111.8,.002,.07)
   for(let x=-54;x<=54;x+=2)box('joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
   for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box('joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
   for(const side of [-1,1])box('edge',0,p.height-.15,p.z+side*(p.width/2-.025),112,.30,.05)
@@ -53,9 +56,15 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    pole('steel',x,p.height+1.9,p.z,.13,3.8);box('roofTrim',x,p.height+.12,p.z,.46,.24,.46)
    if(x%24===0){box('edge',x,p.height+.20,p.z,.80,.40,.80);box('soil',x,p.height+.407,p.z,.69,.025,.69);for(let k=0;k<8;k++){const a=k*Math.PI/4,dx=Math.cos(a)*.28,dz=Math.sin(a)*.28;add(plantGeo,'leaf',x+dx,p.height+.51,p.z+dz,.13,.16,.13);add(plantGeo,k%3?'flower':'flowerWhite',x+dx,p.height+.65,p.z+dz,.064,.065,.064)}}
    box('roof',x,p.height+3.78,p.z,12.04,.16,p.width-.24)
-   box('lamp',x,p.height+3.66,p.z,.08,.06,3.2)
+   box('ceiling',x,p.height+3.65,p.z,11.92,.09,p.width-.3)
+   box('roofTrim',x,p.height+3.55,p.z,.16,.11,p.width-.32)
+   for(const side of [-1,1]){
+    box('accent',x,p.height+3.67,p.z+side*(p.width/2-.24),12.01,.28,.15)
+    box('lamp',x,p.height+3.55,p.z+side*2.12,10.45,.075,.12)
+   }
+   box('lamp',x,p.height+3.5,p.z,.10,.08,3.2)
    box('wood',x+3,p.height+.44,p.z+.38,2.65,.18,.73)
-   box('wood',x+3,p.height+.84,p.z+.70,2.65,.63,.16)
+   box('seat',x+3,p.height+.48,p.z+.38,2.64,.09,.63);box('wood',x+3,p.height+.84,p.z+.70,2.65,.63,.16);box('seat',x+3,p.height+.85,p.z+.60,2.58,.56,.08)
    for(const xx of [-.93,.93])box('steel',x+3+xx,p.height+.22,p.z+.38,.11,.44,.56)
   }
   for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI)}
@@ -111,7 +120,20 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  for(const tr of INTERCITY_TRACKS)box('steel',0,5.55,tr.z,120,.025,.028)
  if(terminal){
   const modern=name.includes('Bhubaneswar'),facade=modern?'white':'brick',h=10.5
+  const f=INTERCITY_TERMINAL_FORECOURT
   box('stone',0,.12,-18,60,.24,28)
+  box('granite',0,f.height/2,(f.front+f.back)/2,60,f.height,f.front-f.back)
+  for(let x=-28;x<30;x+=3)box('joint',x,.241,-18,.018,.002,27.7)
+  for(let z=-30;z<-4;z+=3)box('joint',0,.241,z,59.7,.002,.018)
+  for(const x of [-10.5,10.5])box('accent',x,.243,-18,.11,.005,27.6)
+  for(const side of [-1,1])box('accent',side*28.6,.243,-18,.5,.005,27.6)
+  // Light stone dado, polished bronze trim and layered acoustic ceiling.
+  for(const side of [-1,1])for(let z=-28;z<=-8;z+=5){box('ceiling',side*29.01,2.2,z,.08,3.8,4.82);box('brass',side*28.94,.62,z,.065,.10,4.83);box('accent',side*28.94,3.95,z,.07,.15,4.83)}
+  for(let z=-29;z<-4;z+=6){box('ceiling',0,9.45,z,57.8,.20,5.92);box('roofTrim',0,9.29,z-3,.18,.18,5.85);box('accent',0,9.31,z,58,.14,.15);for(const x of [-18,0,18])box('lamp',x,9.18,z,6.5,.12,.23)}
+  for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.72,o.z,o.w,.14,o.d);box('seat',o.x,1.05,o.z+.31,o.w,.55,.12);for(const dx of [-1.85,0,1.85]){pole('steel',o.x+dx,.46,o.z,.075,.45);box('lightSteel',o.x+dx,.32,o.z,.20,.12,.50)}}
+  for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
+  sign('INFORMATION · DEPARTURES',0,5.7,-19,10,.65)
+  sign('EXIT · CITY FORECOURT',0,4.75,-4.5,8.5,.65,Math.PI)
   for(const side of [-1,1]){
    box(facade,side*29.4,h/2,-18,.7,h,28)
    box(facade,side*19.7,h/2,-4,20.0,h,.8)
@@ -131,15 +153,23 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // treads and rail posts are separate solid pieces, not painted steps.
  const b=INTERCITY_BRIDGE
  box('stone',b.x,b.height-.16,(b.front+b.back)/2,b.halfWidth*2,.32,b.front-b.back)
- for(const side of [-1,1]){const x=b.x+side*b.halfWidth;const spans=side>0?[[b.back,b.front]]:[...INTERCITY_PLATFORMS.slice().reverse().flatMap((p,i,all)=>i===0?[[b.back,p.z-1.32],[p.z+1.32,all[i+1].z-1.32]]:i===all.length-1?[[p.z+1.32,b.front]]:[[p.z+1.32,all[i+1].z-1.32]])];for(const [z0,z1] of spans){if(z1-z0<.05)continue;box('steel',x,b.height+.98,(z0+z1)/2,.09,.08,z1-z0);for(let z=z0;z<=z1;z+=2.3)pole('steel',x,b.height+.48,z,.07,.96)}}
+ // Tall, continuous safety barriers close the ends. West-side gaps align
+ // only with stairs; the roof clears every guard and landing entrance.
+ for(const z of [b.back,b.front])for(const y of [.52,1.08])box('steel',b.x,b.height+y,z,b.halfWidth*2,.09,.09)
+ for(const z of [b.back,b.front])for(const x of [b.x-b.halfWidth,b.x,b.x+b.halfWidth])pole('steel',x,b.height+.54,z,.065,1.08)
+ box('roof',b.x,b.height+3.26,(b.back+b.front)/2,3.12,.16,b.front-b.back+.35)
+ box('ceiling',b.x,b.height+3.11,(b.back+b.front)/2,3.04,.10,b.front-b.back+.15)
+ for(let z=b.back+3;z<b.front;z+=5){box('lamp',b.x,b.height+3.02,z,.16,.10,3.6);pole('steel',b.x+b.halfWidth,b.height+1.6,z,.07,3.2)}
+ for(const side of [-1,1]){const x=b.x+side*b.halfWidth;const spans=side>0?[[b.back,b.front]]:[...INTERCITY_PLATFORMS.slice().reverse().flatMap((p,i,all)=>i===0?[[b.back,p.z-1.32],[p.z+1.32,all[i+1].z-1.32]]:i===all.length-1?[[p.z+1.32,b.front]]:[[p.z+1.32,all[i+1].z-1.32]])];for(const [z0,z1] of spans){if(z1-z0<.05)continue;for(const y of [.52,1.08])box('steel',x,b.height+y,(z0+z1)/2,.09,.08,z1-z0);for(let z=z0;z<=z1;z+=2.3)pole('steel',x,b.height+.48,z,.07,.96)}}
  for(const p of INTERCITY_PLATFORMS){
   const n=34,dx=(b.stairEnd-b.stairStart)/n,dy=(b.height-p.height)/n
   for(let i=0;i<n;i++){const h=p.height+(i+1)*dy;box('stone',b.stairStart+(i+.5)*dx,h-.10,p.z,dx+.014,.2,2.64)}
-  for(const side of [-1,1]){const z=p.z+side*1.32;beam('steel',[b.stairStart,p.height+1.02,z],[b.stairEnd,b.height+1.02,z],.07,.07);for(let i=0;i<=8;i++){const f=i/8;pole('steel',b.stairStart+(b.stairEnd-b.stairStart)*f,p.height+(b.height-p.height)*f+.51,z,.045,1.02)}}
+  for(const side of [-1,1]){const z=p.z+side*1.32;for(const y of [.50,1.08])beam('steel',[b.stairStart,p.height+y,z],[b.stairEnd,b.height+y,z],.07,.07);for(let i=0;i<=8;i++){const f=i/8;pole('steel',b.stairStart+(b.stairEnd-b.stairStart)*f,p.height+(b.height-p.height)*f+.51,z,.045,1.02)}}
  }
  sign('FOOTBRIDGE · PLATFORMS 1–4',b.x,b.height+1.8,b.front-.25,5.7,.66)
  for(const {geo,mat,items,n} of batches.values()){const m=new THREE.InstancedMesh(geo,mat,items.length);m.name=n==='steel'?'Steel rail / grounded structure':n;items.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
  const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1],['private',2]]){const model=makeIntercityTrain(type==='private'?'blue':type,{driverCab:type==='private'});if(type==='private')model.root.name='Private Blue Sleeper · Platform 3';model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(type==='private'?0:1,-1);root.add(model.root);trains.push({type,track,model})}}
+ const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
- return {root,trains,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,release(){for(const t of trains)t.model.release();root.removeFromParent();for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,civic,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,release(){for(const t of trains)t.model.release();civic.release();root.removeFromParent();for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }

@@ -573,7 +573,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const p=intercity.update(dt,{throttle,brake,inside:!intercityExterior}),u=intercity.status()
           if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=false;const view=intercity.cameraView(rideOrbit,ridePitch,intercityExterior);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus)}
           const ds=intercity.drive.state
-          worldAudio.updateIntercity({type:'blue',speed:ds.physicalSpeed,phase:ds.phase,doors:0,stationStops:ds.stationStops,direction:ds.direction,station:ds.station})
+          worldAudio.updateIntercity({privateDriver:true,type:'blue',speed:ds.physicalSpeed,phase:ds.phase,doors:0,stationStops:ds.stationStops,direction:ds.direction,station:ds.station})
           sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           if(intercityGate.due(time)){const data={...u,intercityExterior,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
@@ -693,7 +693,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             }
           }
         }else velocity.set(approachVelocity(velocity.x,0,footDt),approachVelocity(velocity.y,0,footDt))
-        sweepFootMovement(player,velocity.x*footDt,velocity.y*footDt,walkable)
+        // Keep each 16cm railway movement substep on solid supported floor;
+        // a boosted walk cannot drop through its bridge or stair guardrails.
+        if(transport.railwayVisit)sweepFootMovement(player,velocity.x*footDt,velocity.y*footDt,transport.walkableRailMovement,()=>{player.y=transport.onFootHeight(player.x,player.z)})
+        else sweepFootMovement(player,velocity.x*footDt,velocity.y*footDt,walkable)
                 if((autoRunning||touchSprint)&&dt>0){
           blockedTime=Math.hypot(player.x-oldX,player.z-oldZ)<.001?blockedTime+dt:0
           if(blockedTime>.4){setAutoRun(false);setBoostRun(false);velocity.set(0,0);callbacks.current.onStatus?.('Auto run stopped at an obstacle.')}

@@ -1,3 +1,4 @@
+import {SAKHI_CIVIC,civicFootprints} from '../intercity/railwayCivicLayout.js'
 import {REGIONAL_RAIL_STATIONS,regionalRailwayAt,regionalRailwayNearest} from './regionalRailwayRoute.js'
 import {SAKHIGOPAL_LENGTH,SAKHIGOPAL_ROUTE_POINTS,SAKHIGOPAL_GATE,SAKHIGOPAL_PARK,SAKHIGOPAL_CENTER,SAKHIGOPAL_COMPOUND,sakhigopalAt,sakhigopalFootWalkable,sakhigopalInside} from './sakhigopalRoute.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -36,7 +37,7 @@ export const SAKHI_TEMPLE_HOUSES=Object.freeze([
  ...[-1,1].flatMap(s=>[44,56].map((x,i)=>({x:SAKHIGOPAL_CENTER.x+x,z:SAKHIGOPAL_CENTER.z+s*(24+10*i),w:9,d:7,h:4.1,color:'cream'})))
 ].filter(p=>pathDistance(p.x,p.z,SAKHIGOPAL_ROUTE_POINTS)>12))
 export const SAKHI_TEMPLE_STALLS=Object.freeze([-1,1].flatMap(s=>[43,49,55].map((x,i)=>({x:SAKHIGOPAL_CENTER.x+x,z:SAKHIGOPAL_CENTER.z+s*15,w:3.4,d:3.1,kind:i%2?'puja':'flower'}))).filter(p=>pathDistance(p.x,p.z,SAKHIGOPAL_ROUTE_POINTS)>7))
-const fixedObstacles=[]
+const fixedObstacles=[...civicFootprints(SAKHI_CIVIC)]
 for(const s of [-1,1]){
  for(let z=-38;z<=38;z+=12)fixedObstacles.push({x:s*6.83,z,w:.24,d:.24})
  for(let z=-45;z<=40;z+=17)fixedObstacles.push({x:s*3.04,z,w:.72,d:2.2})
@@ -49,6 +50,11 @@ function rampHeight(z,base){return base+(SAKHI_BRIDGE_HEIGHT-base)*clamp((z-SAKH
 export function sakhiStationSurface(x,z,previousY=.92,r=.25){
  const a=Math.abs(x),p=SAKHI_PLATFORM,b=SAKHI_BRIDGE
  if(obstacle(x,z,r))return null
+ // A ramp's side rail is a real boundary at its walking level, not merely
+ // a visible mesh. Protect the full rising part; the first short open
+ // landing and upper bridge apertures preserve the existing guide paths.
+ if(z>b.startZ+1.35&&z<b.z-b.half+.08){for(const [axis,base] of [[p.rampX,SAKHI_PLATFORM_HEIGHT],[b.outerX,.08]]){const side=Math.abs(a-axis);if(side>p.rampHalf-r-.035&&side<p.rampHalf+r+.08&&Math.abs(previousY-rampHeight(z,base))<.45)return null}}
+
  // Bridge and ramp surfaces are not ground-level shortcuts: match the
  // previous foot height, so a player cannot step across a live rail below.
  const candidates=[]

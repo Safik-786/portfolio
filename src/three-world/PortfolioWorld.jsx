@@ -296,7 +296,7 @@ export default function PortfolioWorld() {
         {(topFloor||error)&&<button className={button} onClick={()=>visit('entrance')}>Entrance</button>}
       </footer>}
       {ready&&!error&&<TransportHud transport={transport} seatInfo={seatInfo} commands={commands} mobile={mobile} hidden={help||(mobile&&portrait&&!orientationDismissed)}/>}
-      {notice&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute left-1/2 top-14 z-30 flex max-w-[min(75vw,280px)] -translate-x-1/2 items-center gap-2 rounded-lg border border-white/15 bg-[#122a24]/90 px-2.5 py-2 text-xs text-white shadow-md sm:top-[72px]"><span className="shrink-0 text-[#e9c78b]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
+      {notice&&transport.zone!=='intercityDriver'&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute left-1/2 top-14 z-30 flex max-w-[min(75vw,280px)] -translate-x-1/2 items-center gap-2 rounded-lg border border-white/15 bg-[#122a24]/90 px-2.5 py-2 text-xs text-white shadow-md sm:top-[72px]"><span className="shrink-0 text-[#e9c78b]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
 
     </div>
   )

@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import {makeSakhigopalScene} from './sakhigopalGeometry.js'
+import {makeRailwayCivicLandmark} from '../intercity/railwayCivicLandmark.js'
+import {SAKHI_CIVIC} from '../intercity/railwayCivicLayout.js'
 import {SAKHIGOPAL_CENTER} from './sakhigopalRoute.js'
 import {SAKHI_STATION_FRAME as F,SAKHI_PLATFORM as P,SAKHI_PLATFORM_HEIGHT as H,SAKHI_BRIDGE as B,SAKHI_BRIDGE_HEIGHT as BH,SAKHI_STATION_SPURS,SAKHI_STATION_ROAD_HALF,SAKHI_ROAD_WALK_HALF,SAKHI_STATION_HOUSES,SAKHI_STATION_STALLS,SAKHI_TEMPLE_HOUSES,SAKHI_TEMPLE_STALLS,sakhiStationLocal} from './sakhigopalStationLayout.js'
-const colors={tile:0xded7c8,stone:0xb1a697,road:0x54595b,shoulder:0xb6aa94,paint:0xfdf7e8,warning:0xc69431,brick:0x9b563d,cream:0xf0dfbc,rose:0xc78d80,blue:0x8da8b7,roof:0x8b493b,steel:0x6e7b81,metal:0xcbd2d0,glass:0x59777d,dark:0x294a3d,grass:0x809952,wood:0x8b633e,leaf:0x568549,flower:0xd97b25,magenta:0xb64c72,brass:0xb99544,white:0xf4ecd5}
+const colors={tile:0xded7c8,stone:0xb1a697,road:0x54595b,shoulder:0xb6aa94,paint:0xfdf7e8,warning:0xc69431,brick:0x9b563d,cream:0xf0dfbc,rose:0xc78d80,blue:0x8da8b7,roof:0x8b493b,steel:0x6e7b81,metal:0xcbd2d0,glass:0x59777d,dark:0x294a3d,grass:0x809952,wood:0x8b633e,leaf:0x568549,flower:0xd97b25,magenta:0xb64c72,brass:0xb99544,white:0xf4ecd5,light:0xfff1d6,accent:0x365b4b}
 export function makeSakhigopalStationScene(parent){
  const root=new THREE.Group();root.name='Sakhigopal Railway Station · Temple Road Interchange';root.rotation.y=F.heading;parent.add(root)
- const mats=Object.fromEntries(Object.entries(colors).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='metal'?.38:.88,metalness:['steel','metal','brass'].includes(n)?.35:0,side:n==='road'||n==='shoulder'?THREE.DoubleSide:THREE.FrontSide})]))
+ const mats=Object.fromEntries(Object.entries(colors).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='metal'?.38:.88,metalness:['steel','metal','brass'].includes(n)?.35:0,emissive:n==='light'?0xffdb9e:0,emissiveIntensity:n==='light'?.72:0,side:n==='road'||n==='shoulder'?THREE.DoubleSide:THREE.FrontSide})]))
  const cube=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),cone=new THREE.ConeGeometry(1,1,4),ball=new THREE.IcosahedronGeometry(1,1),leaf=new THREE.ConeGeometry(1,1,4)
  const batches=new Map(),geometries=new Set([cube,cyl,cone,ball,leaf]),textures=[],signMats=[]
  const q=new THREE.Quaternion(),o=new THREE.Object3D()
@@ -61,27 +63,38 @@ export function makeSakhigopalStationScene(parent){
   const canopyX=s*8.25
   box('cream',canopyX,4.55,0,3.35,.13,80)
   box('roof',canopyX,4.66,0,3.6,.15,81)
+  for(const side of [-1,1])box('accent',canopyX+side*1.73,4.55,0,.12,.22,80.8)
+  for(let z=-33;z<=33;z+=6){box('metal',canopyX,4.4,z,3.19,.09,.12);box('light',canopyX,4.35,z+2.8,.12,.08,4.8)}
   for(let z=-38;z<=38;z+=12){const x=s*6.83;pole('steel',x,H+1.78,z,.12,3.56);box('metal',x,4.46,z,3.4,.14,.12);box('white',canopyX,4.44,z+3,.12,.11,2.9)}
   // Seating is kept in the broad strip on the ramp-side of the station.
-  for(let z=-45;z<=40;z+=17){const x=s*3.04;box('wood',x,H+.47,z,.72,.13,2.2);box('wood',x-s*.31,H+.84,z,.12,.64,2.2);for(const dz of [-.78,.78])pole('metal',x,H+.2,z+dz,.07,.40)}
+  for(let z=-45;z<=40;z+=17){const x=s*3.04;box('wood',x,H+.45,z,.72,.13,2.2);box('accent',x,H+.53,z,.66,.07,2.15);box('wood',x-s*.31,H+.84,z,.12,.64,2.2);for(const dz of [-.78,.78])pole('metal',x,H+.2,z+dz,.07,.40)}
   sign('SAKHIGOPAL · PLATFORM '+(s>0?1:2),s*8.15,3.8,-16,8.5,.78,Math.PI/2)
   sign('TEMPLE ROAD ↔ NH316',s*8.15,3.72,20,7,.68,Math.PI/2)
  }
  // Footbridge clear above all 5.55m catenary wires and 7.05m gantries.
  // Four gentle ramps afford a physical grade-separated path to both exits.
  box('stone',0,BH-.14,B.z,2*(B.outerX+P.rampHalf),.28,2*B.half)
- for(const z of [B.z-B.half+.06,B.z+B.half-.06]){
-  beam('metal',[-B.outerX-1.2,BH+1.03,z],[B.outerX+1.2,BH+1.03,z],.10,.10)
-  for(let x=-B.outerX;x<=B.outerX;x+=2.3)pole('steel',x,BH+.52,z,.063,1.04)
+ // Open only the four ramp entrances on the approach side. The opposite
+ // edge and both ends are fully guarded. This matches the collision union.
+ const extent=B.outerX+P.rampHalf-.04
+ for(const side of [-1,1]){
+  const z=B.z+side*(B.half-.06),spans=[]
+  if(side>0)spans.push([-extent,extent]);else{let left=-extent;for(const x of [-B.outerX,-P.rampX,P.rampX,B.outerX]){const a=x-P.rampHalf,c=x+P.rampHalf;if(a>left)spans.push([left,a]);left=c}if(left<extent)spans.push([left,extent])}
+  for(const [a,b] of spans){for(const y of [.51,1.03])beam('metal',[a,BH+y,z],[b,BH+y,z],.10,.10);for(let x=a;x<=b+.01;x+=Math.max(.22,Math.min(2.3,b-a)))pole('steel',x,BH+.52,z,.063,1.04)}
  }
+ for(const x of [-extent,extent])for(const y of [.51,1.03])beam('metal',[x,BH+y,B.z-B.half+.06],[x,BH+y,B.z+B.half-.06],.10,.10)
+ for(const x of [-extent,extent])for(const z of [B.z-B.half+.06,B.z+B.half-.06])pole('steel',x,BH+.52,z,.063,1.04)
+ box('roof',0,BH+3.05,B.z,2*(extent+.18),.15,2*B.half+.40);box('cream',0,BH+2.9,B.z,2*extent,.10,2*B.half)
+ for(let x=-extent+2;x<extent;x+=5){box('light',x,BH+2.81,B.z,3.8,.09,.16);pole('steel',x,BH+1.45,B.z+B.half-.06,.07,2.9)}
  for(const s of [-1,1])for(const [x,base] of [[s*P.rampX,H],[s*B.outerX,.08]]){
   const rampY=z=>base+(BH-base)*(z-B.startZ)/(B.endZ-B.startZ)
   const rampW=2*P.rampHalf
   beam('stone',[x,base-.11,B.startZ],[x,BH-.11,B.endZ],rampW,.22)
   for(const side of [-1,1]){
    const edge=x+side*(P.rampHalf-.035)
-   beam('metal',[edge,base+1.05,B.startZ],[edge,BH+1.05,B.endZ],.09,.09)
-   for(let z=B.startZ;z<=B.endZ;z+=3.5)pole('steel',edge,rampY(z)+.50,z,.065,1.0)
+   const start=B.startZ+1.35,end=B.z-B.half+.08
+   for(const y of [.51,1.05])beam('metal',[edge,rampY(start)+y,start],[edge,rampY(end)+y,end],.09,.09)
+   for(let z=start;z<=end;z+=3.5)pole('steel',edge,rampY(z)+.50,z,.065,1.0)
   }
   for(let z=B.startZ+7;z<B.endZ;z+=11){const height=rampY(z)-.2;if(height>1.2){pole('steel',x,height/2,z,.22,height);box('stone',x,.13,z,.75,.26,.75)}}
  }
@@ -90,10 +103,13 @@ export function makeSakhigopalStationScene(parent){
   // Main entrance hall and mirrored public shelter; open aisle through
   // the building, actual connected roofs with grounded steel columns.
   const x=s*35,z=13,w=14,d=26
-  box('stone',x,.06,z,w,.08,d)
+  // Existing full forecourt slab is already flush at y=.08. No duplicate
+  // coplanar floor: apply only narrow, non-obstructing decorative joints.
+  for(let zz=-11;zz<=11;zz+=2.5)box('stone',x,.081,z+zz,w-.25,.002,.018);for(const dx of [-5,5])box('accent',x+dx,.083,z,.12,.005,d-.24)
   box('brick',x+s*6.65,2.55,z,.55,5.1,d)
   box('cream',x,5.09,z,w+.4,.40,d+.4)
   box('roof',x,5.39,z,w+1.1,.22,d+1)
+  for(let zz=-10;zz<=10;zz+=5){box('metal',x,4.84,z+zz,w-.3,.15,.12);for(const dx of [-3,3])box('light',x+dx,4.74,z+zz+1.2,4.4,.09,.15)}
   for(const zz of [-12,12]){
    box('brick',x+s*4.5,2.2,z+zz,4.1,4.4,.55)
    for(const dx of [-5.9,-1.7]){const px=x+s*dx;pole('steel',px,2.45,z+zz,.18,4.9)}
@@ -140,9 +156,10 @@ export function makeSakhigopalStationScene(parent){
   const mesh=new THREE.InstancedMesh(g,mats[n],matrices.length);mesh.name='Sakhigopal station/detail '+n
   matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh)
  }
+ const civic=makeRailwayCivicLandmark(SAKHI_CIVIC);civic.root.position.y=.08;root.add(civic.root)
  const setOrigin=origin=>root.position.set(F.x-origin.x,0,F.z-origin.z)
  setOrigin({x:0,z:0})
- return {root,setOrigin,release(){root.removeFromParent();geometries.forEach(g=>g.dispose());Object.values(mats).forEach(m=>m.dispose());signMats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
+ return {root,setOrigin,civic,release(){civic.release();root.removeFromParent();geometries.forEach(g=>g.dispose());Object.values(mats).forEach(m=>m.dispose());signMats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}}
 }
 export function makeSakhigopalVisitScene(parent){
  const root=new THREE.Group();root.name='Sakhigopal temple, station and road district';parent.add(root)

@@ -29,11 +29,11 @@ export function movementInput(keys,stick,autoRun,sprinting){
 
 // Sweep at most 16 cm per step, even at boosted speed or a slow frame.
 // Check both axes independently so normal wall sliding still works.
-export function sweepFootMovement(position,dx,dz,walkable){
+export function sweepFootMovement(position,dx,dz,walkable,onStep=null){
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16))
  for(let i=0;i<steps;i++){
   const x=position.x+dx/steps,z=position.z+dz/steps
-  if(walkable(x,position.z))position.x=x
-  if(walkable(position.x,z))position.z=z
+  if(walkable(x,position.z)){position.x=x;onStep?.()}
+  if(walkable(position.x,z)){position.z=z;onStep?.()}
  }
 }

@@ -63,7 +63,7 @@ export function createWorldAudio(){
  // playback and the global sound toggle behave just like the other SFX.
  const announcements=createMetroAnnouncements({play:playStationAnnouncement}),recordedRail=createRecordedIntercityAudio()
  const railPA=createRailAnnouncements({play:(notice,signal)=>playAnnouncement(notice.url,signal,1.10),chime:()=>bell([[0,880,.19],[.19,660,.17],[.37,495,.13]])})
- let railBoardingType=null,railSession=0,railDirection=null,railPlatformVisit=null;const railPlatformPlayed=new Set()
+ let railBoardingType=null,railSession=0,railDirection=null,railPlatformVisit=null,privateRailMode=false;const railPlatformPlayed=new Set()
  function playStationAnnouncement(stationId,signal){return playAnnouncement(metroAnnouncementUrl(stationId),signal)}
  async function playAnnouncement(url,signal,rate=1){
   if(signal.aborted||!ctx||!parts||!url)return false
@@ -130,6 +130,7 @@ export function createWorldAudio(){
   if(arrivalEvent)bell([[0,820,.16]])
  }
  function queueRailPlatform(type=null,{station='PURI',direction=1}={}){
+  if(privateRailMode)return
   const visit=station+':'+direction
   if(railPlatformVisit!==visit){railPlatformVisit=visit;railPlatformPlayed.clear();railSession++}
   if(type)railBoardingType=type
@@ -141,13 +142,15 @@ export function createWorldAudio(){
  }
  function clearRailPlatform(){railBoardingType=null;railDirection=null;railPlatformVisit=null;railPlatformPlayed.clear();railPA.reset()}
  function updateIntercity(train){
-  if(!train){if(active==='intercity')stop();lastRailPhase=null;lastRailStop=null;clearRailPlatform();return}
+  if(!train){if(active==='intercity')stop();lastRailPhase=null;lastRailStop=null;privateRailMode=false;clearRailPlatform();return}
+  const driving=train.privateDriver===true
+  if(driving!==privateRailMode){privateRailMode=driving;clearRailPlatform();cancelChimes();announcements.cancel()}
   if(active!=='intercity'){start('intercity');lastRailPhase=null;lastRailStop=train.stationStops}
-  if(railDirection!==train.direction){railDirection=train.direction;railSession++;lastRailStop=train.stationStops;if(train.station&&(!railBoardingType||train.direction===-1))railPA.enqueue('board:'+railSession,railAnnouncement(train.type,train.direction,train.station,true))}
+  if(railDirection!==train.direction){railDirection=train.direction;railSession++;lastRailStop=train.stationStops;if(!driving&&train.station&&(!railBoardingType||train.direction===-1))railPA.enqueue('board:'+railSession,railAnnouncement(train.type,train.direction,train.station,true))}
   const prev=lastRailPhase,arrived=lastRailStop!==null&&train.stationStops>lastRailStop;lastRailPhase=train.phase;lastRailStop=train.stationStops
   if(!parts||muted||paused)return
   recordedRail.attach(ctx,parts.master);const actual=recordedRail.update(train),s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,actual.wheels||actual.rolling?0:s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,actual.electric?0:s.traction);gain(parts.metroDoor.volume,s.door)
-  if(arrived){railPA.enqueue(railSession+':'+train.stationStops,railAnnouncement(train.type,train.direction,train.station));bell([[0,820,.14],[.18,620,.10]])}
+  if(arrived&&!driving){railPA.enqueue(railSession+':'+train.stationStops,railAnnouncement(train.type,train.direction,train.station));bell([[0,820,.14],[.18,620,.10]])}
   if(prev==='closing'&&train.phase==='moving'&&!recordedRail.playHorn())railwayHorn(train.type)
  }
  function railwayHorn(type){if(!parts||muted||paused||ctx.state!=='running')return;const t=ctx.currentTime;for(const hz of type==='blue'?[275,345,415]:[330,415,495]){const osc=ctx.createOscillator(),env=ctx.createGain();osc.type='triangle';osc.frequency.value=hz;env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(.045,t+.10);env.gain.exponentialRampToValueAtTime(.0001,t+.9);osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+.92)}}

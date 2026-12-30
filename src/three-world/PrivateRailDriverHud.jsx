@@ -22,7 +22,7 @@ export default function PrivateRailDriverHud({transport:t,commands,mobile}){
   </button>
   <div className={panel+' pointer-events-none absolute left-1/2 top-2 z-30 w-[min(62vw,340px)] -translate-x-1/2 p-2.5 text-xs'}>
    <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-[#f8e7c9]"><TrainFront size={16}/> Private Blue Sleeper</span><b className="text-base tabular-nums">{speed}<span className="ml-1 text-[10px] font-medium">km/h</span></b></div>
-   <div className="mt-1 flex items-center justify-between gap-1"><span className="truncate">{terminal??t.intercityNext??'Private route'}</span><span className="tabular-nums">{(distance/1000).toFixed(1)} / {(total/1000).toFixed(1)} km</span></div>
+   <div className="mt-1 flex items-center justify-between gap-1"><span className="truncate">{arrived?terminal??'Terminal':(t.privateRailDirection===-1?'Bhubaneswar → Puri':'Puri → Bhubaneswar')}</span><span className="tabular-nums">{(distance/1000).toFixed(1)} / {(total/1000).toFixed(1)} km</span></div>
    <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/15"><div className="h-full rounded bg-[#e9c78b]" style={{width:Math.min(100,distance/total*100)+'%'}}/></div>
    <div className="mt-1 text-[10px] text-white/65">{arrived?'Terminal reached · turn the consist around':'Manual power and braking · exclusive private track'}</div>
   </div>
