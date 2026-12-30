@@ -68,6 +68,7 @@ try{
  assert(drivingRegional.includes('live-driving-minimap')&&drivingRegional.includes('data-flyover="true"'))
  const withRoute=renderToStaticMarkup(createElement(CoastalMap,{...props,selectedDestination:ROAD_DESTINATIONS.find(s=>s.id==='beach')}))
  assert(withRoute.includes('live-driving-route')&&!withRoute.includes('driving-map-directions')&&withRoute.includes('Puri Golden Beach'))
+ assert(withRoute.includes('data-testid="driving-navigation-cue"'),'selected route renders separate top instruction')
  const walking=renderToStaticMarkup(createElement(CoastalMap,{...props,location:{...props.location,driving:false}}))
  assert(walking.includes('following-city-map')&&!walking.includes('live-driving-minimap'))
  const rail=renderToStaticMarkup(createElement(CoastalMap,{...props,travelMode:'rail'}))
