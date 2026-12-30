@@ -22,14 +22,14 @@ for(const r of [...P.stalls,...P.dropoffs,P.accessible]){
 }
 assert.equal(P.stalls.length,9);assert.equal(P.dropoffs.length,3)
 function sweep(points,mode){for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.2);for(let j=0;j<=n;j++){const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n,p=bbsTerminalWorld(x,z)
- assert(bbsNorthBridgeGround(p.x,p.z,.24)===BBS_ACCESS_Y,'continuous grounded route '+x+','+z)
+ const floor=bbsNorthBridgeGround(p.x,p.z,.24);assert(floor!==null&&floor>=BBS_ACCESS_Y&&floor<=BBS_ACCESS_Y+.061,'continuous grounded route '+x+','+z)
  if(mode==='car')assert(openRoadClearance(p.x,p.z,.155)>1.0,'vehicle clearance through curb and aisle')
- assert(actual(road.root,x,z),'real geometry under route')
+ assert(actual(road.root,x,z,floor),'real geometry under route')
 }}}
 sweep([[43.25,31],[43.25,15.6],[52,15.6],[82.75,15.6],[82.75,31]],'car')
 sweep([[52,20.7],[52,23.4],[29,23.4],[22,23.4],[6,23.4]],'foot')
 sweep([[55,9],[55,5.3],[38.4,5.3],[38.4,23.4],[29,23.4]],'foot')
-for(const [x,z] of [[38.4,12.5],[60,5.3],[32,23.4]]){const p=bbsTerminalWorld(x,z);assert(actual(walk,x,z)&&bbsStationParkingClearance(p.x,p.z)<0&&openRoadClearance(p.x,p.z,.155)<0,'protected footway is not drivable asphalt')}
+for(const [x,z] of [[38.4,12.5],[60,5.3],[32,23.4]]){const p=bbsTerminalWorld(x,z);assert(actual(walk,x,z,bbsStationParkingSurface(p.x,p.z))&&bbsStationParkingClearance(p.x,p.z)<0&&openRoadClearance(p.x,p.z,.155)<0,'protected footway is not drivable asphalt')}
 // Actual car dynamics through the inbound throat into the parking court.
 const a=bbsTerminalWorld(43.25,31),b=bbsTerminalWorld(43.25,15.6),car=newCar({...a,heading:Math.atan2(b.x-a.x,b.z-a.z)});car.index=0;car.roadClearance=(x,z)=>openRoadClearance(x,z,.155)
 for(let i=0;i<300&&bbsTerminalLocal(car.x,car.z).z>15.6;i++)stepCar(car,.36,0,1/60)

@@ -1,5 +1,5 @@
 import {fleetRoadAt,fleetClearance} from './fleetHubLayout.js'
-import {bbsStationConnectorAt} from '../intercity/bbsStationRoad.js'
+import {bbsStationConnectorAt,bbsStationBarrierClearance} from '../intercity/bbsStationRoad.js'
 import {SAKHI_STATION_SPURS,SAKHI_STATION_ROAD_HALF} from './sakhigopalStationLayout.js'
 import {medianOpenings} from './medianLayout.js'
 // A single freely drivable road network in the same metric coordinate
@@ -64,7 +64,7 @@ export function openRoadClearance(x,z,height=null){
  }
  // Visitor bays provide room to turn around at the end of each public road.
  for(const p of parks){const d=Math.hypot(x-p.x,z-p.z);if(d<9&&!p.stop.inside?.(x,z))best=Math.max(best,5.5-d)}
- return best
+ return height===null||height<.8?Math.min(best,bbsStationBarrierClearance(x,z)):best
 }
 export function locateOpenRoad(x,z,preferred=null,height=null){
  const hub=fleetRoadAt(x,z,height);if(hub)return hub
@@ -94,7 +94,7 @@ export function openFootClearance(x,z,height=null){
   const extra=y>.4?0:s.id==='highway'?5:2.8
   best=Math.max(best,s.half+extra-p.distance)
  }
- return Math.max(best,openRoadClearance(x,z,height))
+ const c=Math.max(best,openRoadClearance(x,z,height));return height===null||height<.8?Math.min(c,bbsStationBarrierClearance(x,z)):c
 }
 export function closestVisitorStop(id,x,z){let best=null,distance=Infinity;for(const p of parks)if(p.id===id){const d=Math.hypot(x-p.x,z-p.z);if(d<distance){distance=d;best={...p,distance}}}return best}
 export function freeRoadInitialPose(vehicle){

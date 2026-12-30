@@ -41,9 +41,41 @@ export function bbsStationParkingClearance(x,z,foot=false){
  const p=bbsTerminalLocal(x,z);if(p.x<25||p.x>93||p.z<0||p.z>37)return -Infinity
  const a=BBS_STATION_PARKING;return Math.max(...[a.lot,...a.mouths,...(foot?a.walks:[])].map(q=>rectClearance(p,q)))
 }
-export const bbsStationParkingSurface=(x,z,r=.24)=>bbsStationParkingClearance(x,z,true)>=r?BBS_ACCESS_Y:null
+// Low rails terminate before both real driveway crossing openings. The
+// narrow raised separator/refuge median is between the parking promenade
+// and boulevard, not in the existing bus or car through lane.
+export const BBS_STATION_PROTECTION=Object.freeze({
+ medians:[{a:[52,24.52],b:[60,24.78],radius:.22},{a:[60,24.78],b:[68,25.06],radius:.22},{a:[68,25.06],b:[75,25.62],radius:.22}],
+ rails:[
+  {a:[39,4.28],b:[87.9,4.28],radius:.10},
+  {a:[88.33,4.53],b:[88.33,23.55],radius:.10},
+  {a:[37.02,7.35],b:[37.02,20.65],radius:.10},
+  {a:[52.22,24.53],b:[60,24.78],radius:.10,median:true},
+  {a:[60,24.78],b:[68,25.06],radius:.10,median:true},
+  {a:[68,25.06],b:[74.78,25.60],radius:.10,median:true},
+  // At the actual outer eastern station corner, before the promenade
+  // connection at z=22.4–24.8. No rail across the entrance or bus path.
+  {a:[29.85,17.55],b:[29.85,20.3],radius:.10}
+ ]
+})
+function segmentError(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a[0]-dx*t,p.z-a[1]-dz*t)}
+export function bbsStationBarrierClearance(x,z){
+ const p=bbsTerminalLocal(x,z);if(p.x<27||p.x>92||p.z<1||p.z>28)return Infinity
+ const f=BBS_STATION_PROTECTION;return Math.min(...[...f.medians,...f.rails].map(r=>segmentError(p,r.a,r.b)-r.radius))
+}
+export const bbsStationBarrierAt=(x,z,r=.24)=>bbsStationBarrierClearance(x,z)<r
+// The protected raised walkway is only 6cm above the road (a gentle
+// 1:13 maximum ramp over 1.2m). It lowers to the original public datum across each
+// driveway, every stall threshold and the station forecourt. The geometry
+// renderer samples this same grade function, never a floating plane.
+export function bbsStationParkingGrade(x,z){
+ const p=bbsTerminalLocal(x,z),a=BBS_STATION_PARKING,road=Math.max(...[a.lot,...a.mouths].map(q=>rectClearance(p,q)))
+ const ramp=t=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u)}
+ return BBS_ACCESS_Y+.06*ramp(-road/1.2)*ramp((p.x-30)/1.2)
+}
+export const bbsStationParkingSurface=(x,z,r=.24)=>bbsStationParkingClearance(x,z,true)>=r&&!bbsStationBarrierAt(x,z,r)?bbsStationParkingGrade(x,z):null
 export function bbsForecourtContains(x,z,r=.24){const p=bbsTerminalLocal(x,z),a=BBS_PUBLIC_FORECOURT;return Math.abs(p.x)<=a.halfWidth-r&&p.z>=a.near-r&&p.z<=a.far-r}
-export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(p.x,p.z,r))return null;if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
+export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(p.x,p.z,r)||bbsStationBarrierAt(x,z,r))return null;if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
 // This connector originally curved past the BBS rail buffer. The optional
 // northward railway passes beneath it, so preserve the road's x/z shape but
 // add a smooth grade-separated crossing in the extension-enabled scene.
@@ -68,6 +100,7 @@ function connectorNearest(x,z){
  return best
 }
 export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
+ if(bbsStationBarrierAt(x,z,r))return null
  if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y
  const parking=bbsStationParkingSurface(x,z,r);if(parking!==null)return parking
  const p=connectorNearest(x,z),len=connectorChain.at(-1),rise=northExtension?bridgeRise(p.distance):0
@@ -79,8 +112,8 @@ export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
  if(flat&&p.distance<len-14&&p.error<18-r&&regionalRailwayNearest(x,z).error>=16)return .12
  return null
 }
-export function bbsNorthBridgeGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,true)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
-export function bbsFlatPublicGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,false)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
+export function bbsNorthBridgeGround(x,z,r=.24){if(bbsStationBarrierAt(x,z,r))return null;return bbsPublicConnectorGround(x,z,r,true)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
+export function bbsFlatPublicGround(x,z,r=.24){if(bbsStationBarrierAt(x,z,r))return null;return bbsPublicConnectorGround(x,z,r,false)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
 export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<bbsStationFootHalf(p.distance)?bridgeRise(p.distance):0}
 
 // Physical road projection shared by the new regional vehicle transfer and
@@ -97,11 +130,13 @@ export function bbsStationConnectorAt(x,z,height=null,foot=false){
  const parking=bbsStationParkingClearance(x,z,foot)
  if(parking>=0&&(height==null||Math.abs(height-(BBS_ACCESS_Y-.085))<=.95)&&(!best||parking>best.clearance)){
   const t=bbsTerminalLocal(x,z),alongMouth=t.z>22.4||t.x<46.5||t.x>79.5
-  return {id:'old-town',distance:0,along:0,heading:heading+(alongMouth?0:Math.PI/2),x,z,y:BBS_ACCESS_Y-.085,surfaceY:BBS_ACCESS_Y,grade:0,mapped:true,returnPath:false,clearance:parking,half:foot?3.5:3.25,parking:true}
+  const surfaceY=foot?bbsStationParkingGrade(x,z):BBS_ACCESS_Y;return {id:'old-town',distance:0,along:0,heading:heading+(alongMouth?0:Math.PI/2),x,z,y:surfaceY-.085,surfaceY,grade:0,mapped:true,returnPath:false,clearance:Math.min(parking,bbsStationBarrierClearance(x,z)),half:foot?3.5:3.25,parking:true}
  }
+ if(best&&(height===null||height<.8))best.clearance=Math.min(best.clearance,bbsStationBarrierClearance(x,z))
  return best
 }
 export function bbsStationRoadContains(x,z,r=.24){
+ if(bbsStationBarrierAt(x,z,r))return false
  if(bbsStationParkingClearance(x,z,true)>=r)return true
  const nearest=connectorNearest(x,z);if(nearest.error<bbsStationFootHalf(nearest.distance)-r)return true
  const radius=5.4-r
@@ -155,14 +190,14 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  mesh('Continuous BBS station public forecourt extension',pverts,[0,2,1,1,2,3],0xd6cfb9,{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2})
  ribbon('landscaped access road verge',18,.12,0x81936b,true)
  ribbon('pedestrian pavement · Connected broad public promenade and flush pavements',bbsStationFootHalf,BBS_ACCESS_Y,0xbfbab0)
- ribbon('continuous connected public road',bbsStationRoadHalf,BBS_ACCESS_Y+.003,0x42484d)
+ ribbon('continuous connected public road',bbsStationRoadHalf,BBS_ACCESS_Y+.015,0x42484d)
  // Continuous narrow edge lines, dashed two-way central separation and a
  // visible pedestrian crossing at the forecourt. All are one static mesh.
  const mv=[],mi=[]
  function crossSection(d,off){
   let i=1;while(i<chain.length-1&&chain[i]<d)i++
   const a=path[i-1],b=path[i],l=chain[i]-chain[i-1],u=Math.max(0,Math.min(1,(d-chain[i-1])/(l||1))),dx=(b.x-a.x)/(l||1),dz=(b.z-a.z)/(l||1),p={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u}
-  return vertex(mv,p,BBS_ACCESS_Y+.013+rise(p),-dz*off,dx*off)
+  return vertex(mv,p,BBS_ACCESS_Y+.027+rise(p),-dz*off,dx*off)
  }
  function stripe(a,b,left,right){if(b<=a)return;const n=Math.ceil((b-a)/1.5);for(let k=0;k<n;k++){const p=a+(b-a)*k/n,q=a+(b-a)*(k+1)/n;quad(mi,crossSection(p,left(p)),crossSection(q,left(q)),crossSection(p,right(p)),crossSection(q,right(q)))}}
  const length=chain.at(-1)
@@ -184,8 +219,23 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
   }
   const m=mesh(name,v,idx,color);parkingGroup.add(m);return m
  }
- parkingRects('pedestrian pavement · protected station parking promenade',pk.walks,BBS_ACCESS_Y,0xcac6b8,true)
- parkingRects('continuous connected public road · off-street pickup and parking court',[pk.lot,...pk.mouths],BBS_ACCESS_Y+.004,0x444a4e,true)
+ // Subdivide the walk surface at each ramp. Top and side faces are solid,
+ // matching the actual elevation sampled by the pedestrian controller.
+ const wv=[],wi=[]
+ for(const r of pk.walks){
+  const nx=Math.ceil((r.x1-r.x0)/.25),nz=Math.ceil((r.z1-r.z0)/.25),base=wv.length/3
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const p=bbsTerminalWorld(r.x0+(r.x1-r.x0)*i/nx,r.z0+(r.z1-r.z0)*j/nz);vertex(wv,p,bbsStationParkingGrade(p.x,p.z))
+   if(i<nx&&j<nz){const k=base+i*(nz+1)+j;quad(wi,k,k+nz+1,k+1,k+nz+2)}
+  }
+  const outline=[[r.x0,r.z0,r.x1,r.z0],[r.x1,r.z0,r.x1,r.z1],[r.x1,r.z1,r.x0,r.z1],[r.x0,r.z1,r.x0,r.z0]]
+  for(const [x0,z0,x1,z1] of outline){const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/.25);for(let j=0;j<n;j++){
+   const u=j/n,t=(j+1)/n,p=bbsTerminalWorld(x0+(x1-x0)*u,z0+(z1-z0)*u),q=bbsTerminalWorld(x0+(x1-x0)*t,z0+(z1-z0)*t)
+   quad(wi,vertex(wv,p,bbsStationParkingGrade(p.x,p.z)),vertex(wv,p,.015),vertex(wv,q,bbsStationParkingGrade(q.x,q.z)),vertex(wv,q,.015))
+  }}
+ }
+ parkingGroup.add(mesh('pedestrian pavement · protected station parking promenade',wv,wi,0xcac6b8))
+ parkingRects('continuous connected public road · off-street pickup and parking court',[pk.lot,...pk.mouths],BBS_ACCESS_Y+.016,0x444a4e,true)
  const white=[],yellow=[],line=(a,x0,x1,z0,z1)=>a.push({x0,x1,z0,z1})
  for(const s of pk.stalls){line(white,s.x0-.055,s.x0+.055,s.z0,s.z1);line(white,s.x0,s.x1,s.z1-.06,s.z1+.06)}
  const edge=pk.stalls.at(-1);line(white,edge.x1-.055,edge.x1+.055,edge.z0,edge.z1)
@@ -195,10 +245,10 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  // mouths. No raised barrier in a designated crossing or on a bus route.
  for(const m of pk.mouths)for(let x=m.x0+.3;x<m.x1-.2;x+=.6)line(white,x,x+.31,22.65,24.55)
  for(const x of [40.1,85.9])line(yellow,x-.05,x+.05,6.65,20.4)
- const markingY=BBS_ACCESS_Y+.016
+ const markingY=BBS_ACCESS_Y+.027
  parkingRects('Parking stall markings and pedestrian driveway crossings',white,markingY,0xf0ede4)
  parkingRects('Short-stay pickup bay markings and curb edge',yellow,markingY,0xe5b74a)
- parkingRects('Accessible parking blue bay',[{x0:q.x0+.13,x1:q.x1-.13,z0:q.z0+.13,z1:q.z1-.13}],BBS_ACCESS_Y+.011,0x386b93)
+ parkingRects('Accessible parking blue bay',[{x0:q.x0+.13,x1:q.x1-.13,z0:q.z0+.13,z1:q.z1-.13}],BBS_ACCESS_Y+.023,0x386b93)
  // Accessible transfer aisle: diagonal hatch is real geometry, not text.
  const hv=[],hi=[],a=pk.accessAisle
  for(let z=a.z0+.15;z<a.z1-.75;z+=.65){
@@ -209,6 +259,38 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  function arrow(x,z,dx,dz){const coords=[[-1.5,-.20],[.25,-.20],[.25,-.65],[1.45,0],[.25,.65],[.25,.20],[-1.5,.20]],v=coords.map(([a,b])=>vertex(av,bbsTerminalWorld(x+a*dx-b*dz,z+a*dz+b*dx),markingY));ai.push(v[0],v[1],v[6],v[1],v[5],v[6],v[2],v[3],v[4])}
  arrow(43.25,27,0,-1);arrow(57.5,15.7,1,0);arrow(72,15.7,1,0);arrow(82.75,27,0,1)
  parkingGroup.add(mesh('Pickup court painted circulation arrows',av,ai,0xf0ede4))
+ const protection=BBS_STATION_PROTECTION,cv=[],ci=[]
+ // Curved separator follows the boulevard width taper rather than eating
+ // into either through lane or the adjacent accessible promenade. Each
+ // physical curb capsule is the exact collision segment with round ends.
+ for(const r of protection.medians){
+  const [a,b]=[r.a,r.b],angle=Math.atan2(b[1]-a[1],b[0]-a[0]),points=[]
+  for(let i=0;i<=12;i++){const t=angle-Math.PI/2+i*Math.PI/12;points.push([b[0]+Math.cos(t)*r.radius,b[1]+Math.sin(t)*r.radius])}
+  for(let i=0;i<=12;i++){const t=angle+Math.PI/2+i*Math.PI/12;points.push([a[0]+Math.cos(t)*r.radius,a[1]+Math.sin(t)*r.radius])}
+  const top=points.map(([x,z])=>vertex(cv,bbsTerminalWorld(x,z),BBS_ACCESS_Y+.14)),bottom=points.map(([x,z])=>vertex(cv,bbsTerminalWorld(x,z),.015))
+  for(let i=1;i<top.length-1;i++)ci.push(top[0],top[i],top[i+1])
+  for(let i=0;i<top.length;i++){const j=(i+1)%top.length;quad(ci,top[i],bottom[i],top[j],bottom[j])}
+ }
+ parkingGroup.add(mesh('Raised pedestrian refuge median · solid round curb',cv,ci,0xcfbea0))
+ const postGeo=new THREE.CylinderGeometry(1,1,1,10),barGeo=new THREE.BoxGeometry(),railM=material(0x879799,{metalness:.55,roughness:.44}),posts=[],bars=[],bases=[]
+ const o=new THREE.Object3D(),put=(list,x,y,z,w,h,d,yaw=0)=>{const p=bbsTerminalWorld(x,z);o.position.set(p.x-origin.x,y,p.z-origin.z);o.rotation.set(0,yaw,0);o.scale.set(w,h,d);o.updateMatrix();list.push(o.matrix.clone())}
+ for(const r of protection.rails){
+  const [a,b]=[r.a,r.b],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(l/2.0),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l
+  const p=bbsTerminalWorld(...a),q=bbsTerminalWorld(...b),yaw=Math.atan2(q.x-p.x,q.z-p.z),median=r.median,baseAt=(x,z)=>{const p=bbsTerminalWorld(x,z);return median?BBS_ACCESS_Y+.14:bbsForecourtContains(p.x,p.z,0)?BBS_ACCESS_Y:bbsStationParkingGrade(p.x,p.z)}
+  for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n,base=baseAt(x,z);put(posts,x,base+.48,z,.065,.96,.065);put(bases,x,base+.017,z,.10,.034,.10);if(i<n){const mx=x+dx*l/n/2,mz=z+dz*l/n/2;for(const y of [.43,.91])put(bars,mx,baseAt(mx,mz)+y,mz,.065,.055,l/n+.018,yaw)}}
+ }
+ const railBatch=(name,geometry,items,mat)=>{const m=new THREE.InstancedMesh(geometry,mat,items.length);m.name=name;items.forEach((q,i)=>m.setMatrixAt(i,q));m.computeBoundingSphere();parkingGroup.add(m)}
+ railBatch('Anchored low stainless pedestrian railing posts',postGeo,posts,railM);railBatch('Connected continuous low pedestrian guard rails',barGeo,bars,railM);railBatch('Physical grounded railing footings',postGeo,bases,material(0x7b837f))
+ // Tactile guidance is geometric raised studs, only ~5mm high. Discontinuous
+ // warning mats terminate before drive throats and remain completely flush
+ // in the actual pedestrian travel direction through designated crossings.
+ const dots=[],tactileGeo=new THREE.CylinderGeometry(.034,.039,.006,7),tactileMat=material(0xd6ad57)
+ const addStud=(x,z)=>{const p=bbsTerminalWorld(x,z);if(bbsStationBarrierAt(p.x,p.z,.04))return;put(dots,x,bbsStationParkingGrade(p.x,p.z)+.005,z,1,1,1)}
+ for(let x=29.1;x<86.5;x+=.29)for(const z of [23.08,23.34])if(!pk.mouths.some(m=>x>m.x0-.6&&x<m.x1+.6))addStud(x,z)
+ for(let x=38.1;x<86.2;x+=.39)for(const z of [5.35,5.6])addStud(x,z)
+ for(const m of pk.mouths)for(const x of [m.x0-.65,m.x0-.38,m.x1+.38,m.x1+.65])for(let z=22.8;z<24.2;z+=.24)addStud(x,z)
+ railBatch('Raised tactile guide and curb crossing warning studs',tactileGeo,dots,tactileMat)
+
 
  if(northExtension){
   const bridgeMat=new THREE.MeshStandardMaterial({color:0x858d89,roughness:.85})
