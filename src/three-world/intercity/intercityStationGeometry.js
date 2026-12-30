@@ -1,3 +1,4 @@
+import {makeBbsRailLiftGeometry} from './bbsRailLiftGeometry.js'
 import {addBbsBridgeFinish} from './bbsBridgeFinish.js'
 import {addBbsWaitingHall} from './bbsWaitingHall.js'
 import {addBbsTicketHall} from './bbsTicketHall.js'
@@ -257,7 +258,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  for(const z of [b.back,b.front])for(const y of [.52,1.08])box('steel',b.x,b.height+y,z,b.halfWidth*2,.09,.09)
  for(const z of [b.back,b.front])for(const x of [b.x-b.halfWidth,b.x,b.x+b.halfWidth])pole('steel',x,b.height+.54,z,.065,1.08)
  addFootbridgeStructure({box,beam,rotBox,pole})
- for(const side of [-1,1]){const x=b.x+side*b.halfWidth;const spans=side>0?[[b.back,b.front]]:[...INTERCITY_PLATFORMS.slice().reverse().flatMap((p,i,all)=>i===0?[[b.back,p.z-1.32],[p.z+1.32,all[i+1].z-1.32]]:i===all.length-1?[[p.z+1.32,b.front]]:[[p.z+1.32,all[i+1].z-1.32]])];for(const [z0,z1] of spans){if(z1-z0<.05)continue;for(const y of [.52,1.08])box('steel',x,b.height+y,(z0+z1)/2,.09,.08,z1-z0);for(let z=z0;z<=z1;z+=2.3)pole('steel',x,b.height+.48,z,.07,.96)}}
+ for(const side of [-1,1]){const x=b.x+side*b.halfWidth;const spans=side>0&&!bbsExterior?[[b.back,b.front]]:[...INTERCITY_PLATFORMS.slice().reverse().flatMap((p,i,all)=>i===0?[[b.back,p.z-1.32],[p.z+1.32,all[i+1].z-1.32]]:i===all.length-1?[[p.z+1.32,b.front]]:[[p.z+1.32,all[i+1].z-1.32]])];for(const [z0,z1] of spans){if(z1-z0<.05)continue;for(const y of [.52,1.08])box('steel',x,b.height+y,(z0+z1)/2,.09,.08,z1-z0);for(let z=z0;z<=z1;z+=2.3)pole('steel',x,b.height+.48,z,.07,.96)}}
  for(const p of INTERCITY_PLATFORMS){
   const n=34,dx=(b.stairEnd-b.stairStart)/n,dy=(b.height-p.height)/n
   for(let i=0;i<n;i++){const h=p.height+(i+1)*dy,x=b.stairStart+(i+.5)*dx;box(bbsExterior?'bridgeDeck':'stone',x,h-.10,p.z,dx+.014,.2,2.64,'Footbridge · solid contiguous stair treads');box('roofTrim',x-dx/2+.038,h+.002,p.z,.075,.004,2.59,'Footbridge · flush non-slip stair nosings')}
@@ -266,10 +267,11 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(bbsExterior)addBbsBridgeFinish({box,beam,pole,sign})
  sign('FOOTBRIDGE · PLATFORMS 1–4',b.x,b.height+1.8,b.front-.25,5.7,.66)
  for(const {geo,mat,items,n,part} of batches.values()){const m=new THREE.InstancedMesh(geo,mat,items.length);m.name=part||(n==='steel'?'Steel rail / grounded structure':n);items.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
+ const railLifts=bbsExterior?makeBbsRailLiftGeometry({sign}):null;if(railLifts)root.add(railLifts.root)
  const counterStaff=terminal?makeCounterStaff(root,TERMINAL_RAIL_COUNTER_STAFF,{uniform:'rail',name:'Concourse ticket and waiting hall staff'}):null
  const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1],['private',2]]){const model=makeIntercityTrain(type==='private'?'blue':type,{driverCab:type==='private'});if(type==='private')model.root.name='Private Blue Sleeper · Platform 3';model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(type==='private'?0:1,-1);root.add(model.root);trains.push({type,track,model})}}
  if(parked)for(const [type,track] of [['blue',1],['vande',2],['blue',3]])setCoachService(track,type,1)
  const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
- return {root,trains,civic,counterStaff,exterior,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }

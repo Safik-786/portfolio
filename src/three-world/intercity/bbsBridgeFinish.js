@@ -35,7 +35,7 @@ export function addBbsBridgeFinish({box,beam,pole,sign}){
  for(const side of [-1,1]){
   const x=B.x+side*B.halfWidth
   for(let z=B.back+.22;z<B.front-.14;z+=.24){
-   if(side<0&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<B.stairHalf+.075))continue
+   if(INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<B.stairHalf+.075))continue
    pole('lightSteel',x,B.height+.56,z,.019,1.05,'BBS bridge · deck baluster infill')
   }
  }

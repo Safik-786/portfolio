@@ -1,3 +1,4 @@
+import {createBbsRailLifts,bbsRailLiftSurface} from './bbsRailLifts.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {INTERCITY_BRIDGE as BRIDGE,INTERCITY_PLATFORMS,INTERCITY_PLATFORM_HEIGHT,INTERCITY_YARD,intercityYardSurface,platformAt,intercityTicketNearby,intercityWaitingSeats} from './intercityStationLayout.js'
 import {createRailAccess,buyRailAccess,railGateNearby,requestRailGate,stepRailAccess,railAccessWalkable,completeRailCrossing,RAIL_GATE_INNER_Z,RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
@@ -10,13 +11,15 @@ const RADIUS=.24
 // The raised bridge deck and the low platform are separate physical levels.
 // Allow the public ground-level passage under its high slab, beside the stair
 // flights, without weakening the guardrails for anyone standing upstairs.
-export function privateTerminalSurface(x,z,y,r=RADIUS,code='BBS'){return code==='BBS'&&bbsStationExteriorBlocks(x,z,r)?null:intercityYardSurface(x,z,y,r)}
+export function privateTerminalSurface(x,z,y,r=RADIUS,code='BBS'){if(code==='BBS'){const lift=bbsRailLiftSurface(x,z,y,r);if(lift!==undefined)return lift;if(bbsStationExteriorBlocks(x,z,r))return null}return intercityYardSurface(x,z,y,r)}
 export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,externalBlocked=null,vehicleBlocked=null,code='BBS',boardingDoor=null,worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
  const access=createRailAccess();access.ticket={type:'private',destination:code};access.paid=true
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT},doorState=createRailBoarding()
  if(boardingDoor)Object.assign(doorState,{door:boardingDoor,amount:1,target:1})
+ const lifts=code==='BBS'?createBbsRailLifts():null
  const foot={code,...boarding,heading};let guide=[],boardRequested=false,seated=null
  const support=(x,z,y=foot.y)=>{
+  const lift=lifts?.surface(x,z,y,RADIUS);if(lift!==undefined)return access.paid?lift:null
   if(code==='BBS'&&bbsStationExteriorBlocks(x,z,RADIUS))return null
   const mapped=worldPoint(x,z);if(!access.paid&&vehicleBlocked?.(mapped.x,mapped.z,RADIUS))return null
   if(boardingDoor&&Math.abs(y-INTERCITY_PLATFORM_HEIGHT)<.245&&railDoorPassage(doorState,x,z,RADIUS,access.paid,true))return INTERCITY_PLATFORM_HEIGHT
@@ -51,7 +54,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
  function guideThroughGate(){if(access.phase!=='open')return false;guide=[[access.lane,access.mode==='exit'?RAIL_GATE_OUTER_Z:RAIL_GATE_INNER_Z]];return true}
  function update(dt,{forward=0,side=0,orbit=0,pace=2.7}={}){
   if(seated)return foot
-  dt=Math.min(.1,Math.max(0,dt||0));if(boardingDoor)stepRailBoarding(doorState,dt,{doors:[boardingDoor],point:foot,authorized:access.paid,stopped:true});const opened=stepRailAccess(access,dt);if(opened)guideThroughGate()
+  dt=Math.min(.1,Math.max(0,dt||0));if(lifts?.step(dt,foot)){guide=[];return foot}if(boardingDoor)stepRailBoarding(doorState,dt,{doors:[boardingDoor],point:foot,authorized:access.paid,stopped:true});const opened=stepRailAccess(access,dt);if(opened)guideThroughGate()
   const n=Math.max(1,Math.hypot(forward,side)),manual=Math.abs(forward)+Math.abs(side)>.04
   let dx=(Math.sin(orbit)*forward+Math.cos(orbit)*side)*pace*dt/n,dz=(Math.cos(orbit)*forward-Math.sin(orbit)*side)*pace*dt/n
   if(manual)guide=[]
@@ -97,5 +100,5 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   guide=[[boardingDoor.approach.x,boardingDoor.approach.z],[boardingDoor.inside.x,boardingDoor.inside.z]]
   return true
  }
- return {foot,access,get seated(){return !!seated},toggleSeat,buyPlatformTicket,doorState,nearEngine,requestBoard,boarded:()=>boardRequested&&railDoorCrossed(doorState,foot,access.paid,true),guideToTrain,guideWaypoints(points){if(seated||access.paid||!points.length)return false;const first=points.reduce((best,p,i)=>Math.hypot(p.x-foot.x,p.z-foot.z)<Math.hypot(points[best].x-foot.x,points[best].z-foot.z)?i:best,0);guide=points.slice(first).map(p=>[p.x,p.z]);return true},relocate(x,z,y,heading){if(seated||access.paid||support(x,z,y)===null)return false;foot.x=x;foot.z=z;foot.y=y;foot.heading=heading;guide=[];return true},update,guideToExit,guideToCity,scan,guideThroughGate,canWalk:(x,z,y=foot.y)=>support(x,z,y)!==null,canBoard:()=>nearEngine()&&(!boardingDoor||doorState.amount>=.999),stopGuide:()=>{guide=[]},status:()=>({intercityWaitingSeat:!!nearSeat(),intercityNearTicket:nearTicket(),intercityTerminalTicket:access.ticket?.type??null,intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearConsist:boardingDoor?access.paid&&nearRailConsist([boardingDoor],foot):false,privateRailNearEngine:nearEngine(),privateRailDoorOpening:!!boardingDoor&&!!doorState.door&&doorState.amount<.999,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
+ return {foot,access,lifts,railLiftAction(){if(seated||!access.paid)return false;const ok=lifts?.action(foot);if(ok)guide=[];return !!ok},get seated(){return !!seated},toggleSeat,buyPlatformTicket,doorState,nearEngine,requestBoard,boarded:()=>boardRequested&&railDoorCrossed(doorState,foot,access.paid,true),guideToTrain,guideWaypoints(points){if(seated||access.paid||!points.length)return false;const first=points.reduce((best,p,i)=>Math.hypot(p.x-foot.x,p.z-foot.z)<Math.hypot(points[best].x-foot.x,points[best].z-foot.z)?i:best,0);guide=points.slice(first).map(p=>[p.x,p.z]);return true},relocate(x,z,y,heading){if(seated||access.paid||support(x,z,y)===null)return false;foot.x=x;foot.z=z;foot.y=y;foot.heading=heading;guide=[];return true},update,guideToExit,guideToCity,scan,guideThroughGate,canWalk:(x,z,y=foot.y)=>support(x,z,y)!==null,canBoard:()=>nearEngine()&&(!boardingDoor||doorState.amount>=.999),stopGuide:()=>{guide=[]},status:()=>({railLift:access.paid&&!seated?lifts?.status(foot)??null:null,intercityWaitingSeat:!!nearSeat(),intercityNearTicket:nearTicket(),intercityTerminalTicket:access.ticket?.type??null,intercityTerminalGateNearby:railGateNearby(access,foot.x,foot.z),intercityTerminalGateMoving:access.phase==='opening'||access.phase==='closing',intercityTerminalGateOpen:access.phase==='open',intercityTerminalGatePaid:access.paid,privateRailGuiding:guide.length>0,privateRailNearConsist:boardingDoor?access.paid&&nearRailConsist([boardingDoor],foot):false,privateRailNearEngine:nearEngine(),privateRailDoorOpening:!!boardingDoor&&!!doorState.door&&doorState.amount<.999,privateRailNearCity:foot.z>=15,intercityTerminalCanLeave:!access.paid&&foot.z>=RAIL_GATE_OUTER_Z-.25})}
 }
