@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {createPrivateRailRide} from '../src/three-world/intercity/privateRailRide.js'
+import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayRoute.js'
+import {BBS_METRO_STATIONS, BBS_BUS_STOPS} from '../src/three-world/regional/bbsCityTransitLayout.js'
+globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
+const scene=new THREE.Group(),ride=createPrivateRailRide(scene)
+Object.assign(ride.drive.state,{distance:REGIONAL_RAIL_LENGTH,phase:'arrived',station:'BBS',speed:0,physicalSpeed:0});ride.update(0)
+assert(ride.disembark());assert(ride.guideExit())
+for(let i=0;i<2000&&!ride.status().intercityTerminalGateNearby;i++)ride.update(.1)
+assert(ride.scanTerminalGate());for(let i=0;i<150;i++)ride.update(.1)
+assert(ride.guideExit());for(let i=0;i<1000&&ride.status().privateRailGuiding;i++)ride.update(.1)
+const hub=BBS_METRO_STATIONS.find(s=>s.id==='bhubaneswar-station'),to=BBS_METRO_STATIONS[hub.index+1]
+assert.equal(ride.cityTransitStatus()?.metro,hub.id)
+assert(ride.cityTransitBuy('metro',to.id));assert(!ride.cityTransitBoard());assert(ride.cityTransitScan());assert(ride.cityTransitBoard())
+const old=ride.status().intercityMap;let i=0
+for(;i<3000&&!ride.cityTransitStatus()?.canExit;i++)ride.update(.15)
+assert(ride.cityTransitStatus()?.canExit,'metro arrival '+i)
+const last=ride.status().intercityMap;assert(Math.hypot(last.x-old.x,last.z-old.z)>100)
+assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
+const at=ride.status().intercityMap;assert(Math.hypot(at.x-to.center.x,at.z-to.center.z)<.1,'real destination: '+JSON.stringify(at))
+assert.equal(ride.cityTransitStatus()?.metro,to.id);assert(!ride.cityTransitStatus()?.riding)
+assert(ride.cityTransitBuy('metro',hub.id));assert(ride.cityTransitScan());assert(ride.cityTransitBoard())
+for(let n=0;n<3000&&!ride.cityTransitStatus()?.canExit;n++)ride.update(.15)
+assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
+assert.equal(ride.cityTransitStatus()?.metro,hub.id)
+ride.release();assert.equal(scene.children.length,0)
+console.log('PASS private rail arrival to connected city metro, fare controls, live coordinates, physical destination, return service and cleanup')
