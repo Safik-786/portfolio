@@ -5,6 +5,7 @@ import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBl
 import {pilotStairSurface} from './privateJetBoarding.js'
 import {makeCounterStaff} from './counterStaff.js'
 import {makeAirportSurfaceMaterials,airportPavedUV} from './airportSurfaceMaterials.js'
+import {makeRunwayPaint} from './runwayPaint.js'
 import {makeAirportCampus} from './airportCampusGeometry.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {makeAirportTerminalArchitecture,terminalCeilingHeight} from './airportTerminalArchitecture.js'
@@ -54,8 +55,8 @@ export function makeAirport(parent,options={}){
  for(const side of [-1,1])runwayPaint.push([RUNWAY.x+side*(RUNWAY.halfWidth-.58),(RUNWAY.minZ+RUNWAY.maxZ)/2,.23,RUNWAY.length-4])
  for(let z=RUNWAY.minZ+37;z<RUNWAY.maxZ-22;z+=30)runwayPaint.push([RUNWAY.x,z,.28,15])
  for(const end of [RUNWAY.minZ+9,RUNWAY.maxZ-9])for(let j=0;j<12;j++)runwayPaint.push([RUNWAY.x+(j-5.5)*2.65,end,1.18,7.4])
- const runwayPaintBatch=new THREE.InstancedMesh(cube,white,runwayPaint.length);runwayPaintBatch.name='Continuous runway centerline, edge and threshold markings';const runwayDummy=new THREE.Object3D()
- runwayPaint.forEach(([x,z,w,d],i)=>{runwayDummy.position.set(x,AIRPORT_Y+.024,z);runwayDummy.scale.set(w,.012,d);runwayDummy.updateMatrix();runwayPaintBatch.setMatrixAt(i,runwayDummy.matrix)});runwayPaintBatch.computeBoundingSphere();runwayGroup.add(runwayPaintBatch)
+ const runwayPaintSurface=makeRunwayPaint(runwayPaint,AIRPORT_Y+.030)
+ runwayGroup.add(runwayPaintSurface.mesh)
  // Broad taxi/parking apron contiguous with south end, yellow taxi line.
  slab('Western executive taxi shoulder',apron,-874,-558.5,12,123,AIRPORT_Y+.011)
  slab('Eastern executive taxi apron',apron,-825.5,-558.5,13,123,AIRPORT_Y+.011)
@@ -334,5 +335,5 @@ export function makeAirport(parent,options={}){
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;readerRed.visible=!pilotAccess.verified;readerGreen.visible=pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());paving.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());runwayPaintSurface.release();paving.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }
