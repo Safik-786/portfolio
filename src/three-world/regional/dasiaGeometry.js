@@ -75,6 +75,8 @@ export function makeDasiaScene(parent){
  ball(group,m.gold,main,DASIA_HEIGHT-.26,0,.26,.26,.26,'Main tower finial')
  // Canopied front hall exterior with detailed sandstone pillars. Public
  // courtyard can be explored; door and shrine stair are not pass-through.
+ // Fill the original 20cm unsupported gap beneath the raised floor.
+ box(group,m.stone,-2,.18,0,20.5,.20,15.8,'Grounded pavilion masonry foundation')
  ground(group,m.marble,-2,0,20.5,15.8,.43,'Raised pavilion floor')
  box(group,m.pink,-2,4.8,0,22,.4,17.0,'Low rose flat pavilion roof')
  for(let i=0;i<3;i++)box(group,m.pink,-2,5.10+i*.17,0,21.1-i*1.6,.18,16.2-i*1.5,'Pavilion roof tier')
@@ -87,8 +89,18 @@ export function makeDasiaScene(parent){
  for(let i=0;i<22;i++)box(group,m.stone,-5.5+i*.238,.8-(i+.5)*.033,0,.25,Math.max(.09,.8-i*.033),3.3,'Ceremonial stone staircase')
  // Tulsi beds and the documented lotus-pond tradition are interpreted
  // landscape elements in the public garden, not exact private layouts.
- ground(group,m.dark,-11,16,14,12,.11,'Lotus pond stone retaining rim')
- ground(group,m.water,-11,16,12.6,10.6,.13,'Gotha Gadia inspired lotus pond')
+ ground(group,m.dark,-11,16,14,12,.11,'Grounded lotus pond bed')
+ // Four joined masonry sides, with a dressed cap above the actual water.
+ // Keep the interpreted garden feature inside its existing exclusion bounds.
+ for(const z of [10.35,21.65]){
+  box(group,m.stone,-11,.215,z,14,.21,.7,'Lotus pond retaining wall')
+  box(group,m.trim,-11,.355,z,14,.07,.7,'Lotus pond dressed cap')
+ }
+ for(const x of [-17.65,-4.35]){
+  box(group,m.stone,x,.215,16,.7,.21,10.6,'Lotus pond retaining wall')
+  box(group,m.trim,x,.355,16,.7,.07,10.6,'Lotus pond dressed cap')
+ }
+ box(group,m.water,-11,.12,16,12.6,.02,10.6,'Gotha Gadia inspired recessed lotus pond')
  for(let i=0;i<25;i++){
   const x=-16.7+(i%5)*2.45,z=11.8+Math.floor(i/5)*2.13;ball(group,m.leaf,x,.165,z,.38,.025,.36,'Lotus leaf')
   if(i%3===0)for(let j=0;j<6;j++){const a=j*Math.PI/3;ball(group,m.lotus,x+Math.cos(a)*.1,.23,z+Math.sin(a)*.1,.09,.075,.09,'Lotus bloom')}
