@@ -58,7 +58,7 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
   for(const o of group.children.slice())if(o.isMesh&&(o.geometry===geo||o.geometry===round)){
    const key=o.geometry.id+':'+o.material.id;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(o)
   }
-  for(const pieces of sets.values()){if(pieces.length<2)continue;const o=pieces[0],mesh=new THREE.InstancedMesh(o.geometry,o.material,pieces.length);mesh.name='Batched curb shelter · '+o.name
+  for(const pieces of sets.values()){if(pieces.length<2)continue;const o=pieces[0],mesh=new THREE.InstancedMesh(o.geometry,o.material,pieces.length);mesh.name='Batched curb shelter · '+[...new Set(pieces.map(v=>v.name))].join(' / ')
    pieces.forEach((v,i)=>{v.updateMatrix();mesh.setMatrixAt(i,v.matrix);group.remove(v)});mesh.computeBoundingSphere();group.add(mesh)
   }
  }
@@ -96,30 +96,33 @@ function makeInfrastructure(parent,{heightAt=()=>.16,busGround}={}){
    // Dark pull-off, border, tactile boarding strip and a separate pavement.
    box(curb,geo,dark,0,-.13,0,4.15,.36,24,0,'Solid grounded bus pull-off asphalt')
    box(curb,geo,shelterGrey,-3.60,-.04,0,3.05,.38,24,0,'Solid continuous passenger pavement')
+   const ext=bay.pavementExtension
+   if(ext)box(curb,geo,shelterGrey,(ext.minX+ext.maxX)/2,-.04,(ext.minZ+ext.maxZ)/2,ext.maxX-ext.minX,.38,ext.maxZ-ext.minZ,0,'Solid connected relocated shelter pavement extension')
    for(let z=-11;z<12;z+=2)box(curb,geo,(Math.floor((z+11)/2)%2)?dark:stone,-2.13,.10,z,.15,.20,2,0,'Black and white curb blocks')
    box(curb,geo,shelterRed,-2.43,.16,0,.38,.035,18,0,'Tactile stop edge')
-   box(curb,geo,shelterGrey,-4.9,-.05,0,2.1,.42,13,0,'Grounded shelter plinth')
-   box(curb,geo,shelterSilver,-4.86,2.7,0,2.35,.17,10.5,0,'Weatherproof shelter roof')
-   for(const z of [-4.7,4.7])for(const x of [-5.8,-3.9])box(curb,geo,shelterSilver,x,1.35,z,.12,2.7,.12,0,'Shelter columns')
-   box(curb,geo,shelterGreen,-5.82,1.55,0,.08,2.05,9.4,0,'Green heritage shelter backdrop')
+   const frame=new THREE.Group();frame.name='Grounded bus shelter superstructure';frame.position.set(bay.shelterShift.x,0,bay.shelterShift.z);curb.add(frame)
+   box(frame,geo,shelterGrey,-4.9,-.05,0,2.1,.42,13,0,'Grounded shelter plinth')
+   box(frame,geo,shelterSilver,-4.86,2.7,0,2.35,.17,10.5,0,'Weatherproof shelter roof')
+   for(const z of [-4.7,4.7])for(const x of [-5.8,-3.9])box(frame,geo,shelterSilver,x,1.35,z,.12,2.7,.12,0,'Shelter columns')
+   box(frame,geo,shelterGreen,-5.82,1.55,0,.08,2.05,9.4,0,'Green heritage shelter backdrop')
    // Original medallions use concentric rings and spokes; no image copied.
    for(const z of [-3.5,0,3.5]){
-    const emblem=box(curb,round,gold,-5.75,1.62,z,.60,.045,.60,0,'Round heritage medallion');emblem.rotation.z=Math.PI/2
-    const inside=box(curb,round,shelterGreen,-5.718,1.62,z,.48,.045,.48,0,'Heritage wheel center');inside.rotation.z=Math.PI/2
-    for(let i=0;i<8;i++){const a=i*Math.PI/4,o=box(curb,geo,gold,-5.68,1.62+Math.sin(a)*.26,z+Math.cos(a)*.26,.055,.075,.075,0,'Heritage wheel detail');o.rotation.x=a}
+    const emblem=box(frame,round,gold,-5.75,1.62,z,.60,.045,.60,0,'Round heritage medallion');emblem.rotation.z=Math.PI/2
+    const inside=box(frame,round,shelterGreen,-5.718,1.62,z,.48,.045,.48,0,'Heritage wheel center');inside.rotation.z=Math.PI/2
+    for(let i=0;i<8;i++){const a=i*Math.PI/4,o=box(frame,geo,gold,-5.68,1.62+Math.sin(a)*.26,z+Math.cos(a)*.26,.055,.075,.075,0,'Heritage wheel detail');o.rotation.x=a}
    }
    for(const z of [-3.8,-2.45,-1.1,.25,1.6]){
-    box(curb,geo,shelterSilver,-5.25,.52,z,.72,.10,.97,0,'Individual metal waiting seat')
-    box(curb,geo,shelterSilver,-5.57,.83,z,.10,.58,.97,0,'Individual metal seat back')
-    box(curb,geo,rail,-5.25,.30,z,.11,.46,.11,0,'Seat pedestal')
+    box(frame,geo,shelterSilver,-5.25,.52,z,.72,.10,.97,0,'Individual metal waiting seat')
+    box(frame,geo,shelterSilver,-5.57,.83,z,.10,.58,.97,0,'Individual metal seat back')
+    box(frame,geo,rail,-5.25,.30,z,.11,.46,.11,0,'Seat pedestal')
    }
-   box(curb,geo,shelterGreen,-5.28,.57,4.0,.68,.87,.66,0,'Waste bin')
-   box(curb,geo,shelterSilver,-5.28,1.05,4,.72,.13,.70,0,'Waste bin lid')
-   if(portraitMat){const picture=new THREE.Mesh(portraitGeo,portraitMat);picture.name='Naveen Patnaik historical portrait, 2019 • CC BY 4.0';picture.position.set(-5.65,1.78,-2.05);picture.rotation.y=Math.PI/2;curb.add(picture)}
-   const routePanel=box(curb,geo,stone,-5.63,1.7,2.9,.09,.82,.95,0,'Route map information panel')
-   for(let j=0;j<4;j++)box(curb,geo,shelterRed,-5.57,1.42+j*.15,2.9,.018,.035,.69-j*.09,0,'Route diagram detail')
-   for(const z of [-4.75,4.75]){const emblem=box(curb,round,shelterRed,-3.75,2.44,z,.28,.05,.28,0,'Red city service roundel');emblem.rotation.z=Math.PI/2}
-   const label=new THREE.Group();label.position.set(-3.8,2.4,0);label.rotation.y=Math.PI/2;curb.add(label);sign(label,geo,green,{name:'ମୋ ବସ · MO BUS · '+s.name},0,0,0,6.4);batchShelter(curb)
+   box(frame,geo,shelterGreen,-5.28,.57,4.0,.68,.87,.66,0,'Waste bin')
+   box(frame,geo,shelterSilver,-5.28,1.05,4,.72,.13,.70,0,'Waste bin lid')
+   if(portraitMat){const picture=new THREE.Mesh(portraitGeo,portraitMat);picture.name='Naveen Patnaik historical portrait, 2019 • CC BY 4.0';picture.position.set(-5.65,1.78,-2.05);picture.rotation.y=Math.PI/2;frame.add(picture)}
+   const routePanel=box(frame,geo,stone,-5.63,1.7,2.9,.09,.82,.95,0,'Route map information panel')
+   for(let j=0;j<4;j++)box(frame,geo,shelterRed,-5.57,1.42+j*.15,2.9,.018,.035,.69-j*.09,0,'Route diagram detail')
+   for(const z of [-4.75,4.75]){const emblem=box(frame,round,shelterRed,-3.75,2.44,z,.28,.05,.28,0,'Red city service roundel');emblem.rotation.z=Math.PI/2}
+   const label=new THREE.Group();label.position.set(-3.8,2.4,0);label.rotation.y=Math.PI/2;frame.add(label);sign(label,geo,green,{name:'ମୋ ବସ · MO BUS · '+s.name},0,0,0,6.4);batchShelter(frame);batchShelter(curb)
   }
   const row={s,bg};stations.set(s.id,row);return row
  }
@@ -310,7 +313,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if((y===null||y<.8)&&(bbsStationBarrierAt(x,z,r)||infra.groundBlocked(x,z,r)))return true
   if(fleet.blocksFoot(x,z,r,y))return true
   if(!ride&&reservedPose){const h=groundContact(reservedPose).y;if((y===null||y>=h-.30&&y<h+5.9)&&footInBus(reservedPose,x,z,r))return true}
-  return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{if(y!==null&&(y<busGround.bayTop(b)-.35||y>busGround.bayTop(b)+2.7))return false;const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-4.88+r&&l>-5.94-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
+  return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{if(y!==null&&(y<busGround.bayTop(b)-.35||y>busGround.bayTop(b)+2.7))return false;const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading)-b.shelterShift.x,a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading)-b.shelterShift.z;return (l<-4.88+r&&l>-5.94-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
  }
  function surface(x,z,r=.25,previousY=null){
   if(previousY===null||previousY<.8){const q=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(q.x,q.z,r))return null}

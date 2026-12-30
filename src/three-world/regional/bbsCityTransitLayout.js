@@ -70,9 +70,13 @@ export const BBS_BUS_STOPS=BBS_METRO_STATIONS.map((s,i)=>{
  // edges and rejecting shelter/boarding areas that intersect public roads.
  // Precomputed once rather than expensive searches at mobile startup.
  const defs=curbBays[s.id]??[{centerline:roadPoint,heading:fallbackHeading}]
- const bays=defs.map(({centerline,heading})=>{
-  const center=left(centerline,heading,BBS_BUS_BAY_OFFSET),shelter=left(centerline,heading,BBS_BUS_SHELTER_OFFSET),door=forward(center,heading,5.57),waiting=left(door,heading,3.85)
-  return {heading,center,shelter,waiting,door,centerline}
+ const bays=defs.map(({centerline,heading},bayIndex)=>{
+  // Only two measured conflicts: keep the exact traffic/door/waiting
+  // bay positions and move the physical shelter off the lift corridor.
+  const shelterShift=bayIndex===0&&s.id==='kalpana'?{x:-3.5,z:0}:bayIndex===0&&s.id==='bhubaneswar-station'?{x:0,z:2.2}:{x:0,z:0}
+  const pavementExtension=shelterShift.x<0?{minX:-9.8,maxX:-5.125,minZ:-6.7,maxZ:6.7}:null
+  const center=left(centerline,heading,BBS_BUS_BAY_OFFSET),shelter=forward(left(centerline,heading,BBS_BUS_SHELTER_OFFSET-shelterShift.x),heading,shelterShift.z),door=forward(center,heading,5.57),waiting=left(door,heading,3.85)
+  return {heading,center,shelter,waiting,door,centerline,shelterShift,pavementExtension}
  })
  return {...s,roadPoint,bays,point:bays[0].waiting}
 })
@@ -263,4 +267,4 @@ export function bbsBusTurnaroundRoute(previous,next){
  return makeBusRoute(previous.to,next.from,{bays:[a,b],legs:[leg]},[previous.to,next.from])
 }
 export function nearestBbsBus(p,range=Infinity){let best=null;for(const s of BBS_BUS_STOPS){const d=Math.min(dist(p,s.roadPoint),...s.bays.map(b=>dist(p,b.waiting)));if(d<=range&&(!best||d<best.distance))best={station:s,distance:d}}return best}
-export function bbsTransitWalkable(x,z,r=.25){const p={x,z};return BBS_METRO_STATIONS.some(s=>{const dx=s.center.x-s.anchor.x,dz=s.center.z-s.anchor.z,l=dx*dx+dz*dz,t=clamp(((x-s.anchor.x)*dx+(z-s.anchor.z)*dz)/(l||1),0,1);return Math.hypot(x-s.anchor.x-dx*t,z-s.anchor.z-dz*t)<3-r||dist(p,s.center)<6-r})||BBS_BUS_STOPS.some(s=>s.bays.some(b=>{const dx=x-b.center.x,dz=z-b.center.z,c=Math.cos(b.heading),si=Math.sin(b.heading),lateral=dx*c-dz*si,along=dx*si+dz*c;return lateral>=-7+r&&lateral<=3-r&&Math.abs(along)<13-r}))}
+export function bbsTransitWalkable(x,z,r=.25){const p={x,z};return BBS_METRO_STATIONS.some(s=>{const dx=s.center.x-s.anchor.x,dz=s.center.z-s.anchor.z,l=dx*dx+dz*dz,t=clamp(((x-s.anchor.x)*dx+(z-s.anchor.z)*dz)/(l||1),0,1);return Math.hypot(x-s.anchor.x-dx*t,z-s.anchor.z-dz*t)<3-r||dist(p,s.center)<6-r})||BBS_BUS_STOPS.some(s=>s.bays.some(b=>{const dx=x-b.center.x,dz=z-b.center.z,c=Math.cos(b.heading),si=Math.sin(b.heading),lateral=dx*c-dz*si,along=dx*si+dz*c;const ext=b.pavementExtension;return lateral>=-7+r&&lateral<=3-r&&Math.abs(along)<13-r||!!ext&&lateral>=ext.minX+r&&lateral<=ext.maxX+r&&along>=ext.minZ+r&&along<=ext.maxZ-r}))}

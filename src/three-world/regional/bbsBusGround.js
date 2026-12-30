@@ -37,7 +37,9 @@ export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0,legacy
  }
  for(const bay of all){
   let highest=.12
-  for(const x of [-5.9,-3.6,-1.8,0,1.8,2.08])for(const z of [-11,-4.6,0,4.6,11]){
+  const extension=bay.pavementExtension
+  for(const x of [-5.9,-3.6,-1.8,0,1.8,2.08,...(extension?[extension.minX,(extension.minX+extension.maxX)/2]:[])])for(const z of [-11,-4.6,0,4.6,11]){
+   if(extension&&x<extension.maxX&&(z<extension.minZ||z>extension.maxZ))continue
    const q=world({...bay.center,heading:bay.heading},x,z),h=bareHeight(q.x,q.z,0)
    if(finite(h)&&h<.50)highest=Math.max(highest,h)
   }
@@ -51,7 +53,10 @@ export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0,legacy
    if(Math.abs(x-bay.center.x)>18||Math.abs(z-bay.center.z)>18)continue
    const p=local(bay,x,z),top=bayTops.get(bay)
    if(p.x>=-2.075+r&&p.x<=2.075-r&&Math.abs(p.z)<=12-r)best=Math.max(best??-Infinity,top)
-   if(p.x>=-5.96+r&&p.x<=-2.075-r&&Math.abs(p.z)<=12-r)best=Math.max(best??-Infinity,top+.10)
+   const moved=bay.shelterShift.x!==0||bay.shelterShift.z!==0,ext=bay.pavementExtension
+   if(p.x>=(moved?-5.125:-5.96)+r&&p.x<=-2.075-r&&Math.abs(p.z)<=12-r)best=Math.max(best??-Infinity,top+.10)
+   if(ext&&p.x>=ext.minX+r&&p.x<=ext.maxX+r&&p.z>=ext.minZ+r&&p.z<=ext.maxZ-r)best=Math.max(best??-Infinity,top+.10)
+   if(moved&&Math.abs(p.x-bay.shelterShift.x+4.9)<=1.05-r&&Math.abs(p.z-bay.shelterShift.z)<=6.5-r)best=Math.max(best??-Infinity,top+.11)
    if(p.x>=-2.205+r&&p.x<=-2.055-r&&Math.abs(p.z)<=12-r)best=Math.max(best??-Infinity,top+.15)
    if(p.x>=-2.62+r&&p.x<=-2.24-r&&Math.abs(p.z)<=9-r)best=Math.max(best??-Infinity,top+.1275)
   }
