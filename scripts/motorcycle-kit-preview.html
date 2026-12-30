@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Motorcycle body kit visual audit</title>
+<style>html,body{margin:0;background:#dfe5e8;font:14px system-ui}canvas{display:block}#labels{position:absolute;top:12px;left:0;right:0;display:flex;pointer-events:none}#labels span{flex:1;text-align:center;font-weight:600;color:#19252c;text-shadow:0 1px white}</style>
+<div id="labels"><span>BMW S1000 RR</span><span>Royal Enfield Classic 350</span><span>Kawasaki Z900</span></div>
+<script type="module">
+import * as THREE from 'three'
+import {makeMotorcycles,updateMotorcyclePose} from '../src/three-world/motorcycleGeometry.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdfe5e8);scene.add(new THREE.HemisphereLight(0xfff2db,0x8c7662,1.65));const fill=new THREE.DirectionalLight(0xfff0d6,1.05);fill.position.set(-3,3,4);scene.add(fill)
+const key=new THREE.DirectionalLight(0xfff4e5,2.15);key.position.set(3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=4;key.shadow.camera.bottom=-4;key.shadow.normalBias=.015;scene.add(key)
+const pavement=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x858991,roughness:.88}));pavement.rotation.x=-Math.PI/2;pavement.position.y=-.012;pavement.receiveShadow=true;scene.add(pavement)
+const bikes=makeMotorcycles(scene,[0,0,0].map((_,i)=>({x:(i-1)*5,z:0,heading:0})))
+for(const b of bikes){updateMotorcyclePose(b,0,0,0);b.rig.traverse(o=>{if(o.isMesh&&!o.material?.transparent)o.castShadow=true})}
+const camera=new THREE.PerspectiveCamera(36,innerWidth/3/innerHeight,.04,100);renderer.setScissorTest(true)
+const stats=[]
+for(let i=0;i<3;i++){const b=bikes[i];for(const o of bikes)o.rig.visible=o===b;camera.position.set(b.x+3.2,1.65,2.85);camera.lookAt(b.x,.62,0);const w=Math.floor(innerWidth/3);renderer.setViewport(i*w,0,w,innerHeight);renderer.setScissor(i*w,0,w,innerHeight);renderer.render(scene,camera);stats.push({name:b.label,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,kitDraws:b.customBodyKit.drawCalls})}
+window.ready=true;window.stats=stats;document.body.dataset.ready='true'
+</script>

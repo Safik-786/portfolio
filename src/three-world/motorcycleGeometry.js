@@ -4,6 +4,7 @@ import {rodBetween,sweepTrim} from './vehicleSurfaces.js'
 import data from './assets/motorcycleMeshes.js'
 import {newCar} from './roadLayout.js'
 import {driveProfile} from './drivetrain.js'
+import {makeMotorcycleBodyKit} from './motorcycleBodyKit.js'
 
 const RADIUS=.333, WHEELBASE=1.465
 const rgb=(color,metalness=.12,roughness=.42,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra})
@@ -168,7 +169,7 @@ function buildBike(group,home,index,style){
    const fairing=loft(body,[[-.49,.53,.035,.055,.67],[-.28,.59,.18,.235,.68],[-.02,.62,.275,.29,.69],[.22,.66,.305,.31,.7],[.43,.70,.25,.22,.78],[.64,.76,.16,.07,.78],[.72,.79,.025,.025,.8]],[color,stripe,accent,dark],'White blue red BMW sculpted full fairing',(t,a)=>{const s=Math.sin(a);return s<-.55?3:s<-.15&&t<.7?1:s>.24&&s<.48&&t>.27&&t<.80?2:0})
    fairing.name='Sport full fairing';for(const s of [-1,1])badge(body,'S 1000 RR',s*.306,.77,.19,.22,.070,s*Math.PI/2,'#172943')
   }else{
-   for(const s of [-1,1]){const points=[[s*.20,.99,.36],[s*.29,.84,.32],[s*.275,.73,.17],[s*.18,.68,-.035],[s*.14,.84,.12]];patch(body,points,color,'Angular Z900 green radiator shroud');patch(body,[[s*.284,.842,.315],[s*.276,.753,.18],[s*.21,.73,.05],[s*.23,.81,.21]],dark,'Naked radiator trim')}
+   // The solid Z900 radiator shroud and recessed trim are supplied by its model-specific kit.
    for(const s of [-1,1])badge(body,'Z900',s*.225,1.01,.035,.13,.047,s*Math.PI/2,'#edf5e9')
   }
   const nose=loft(body,sport?[[.24,.97,.12,.06,.64],[.48,.97,.23,.10,.63],[.73,.93,.245,.11,.58],[.89,.875,.20,.08,.50],[.96,.85,.13,.04,.50],[1.0,.845,.02,.014,.58]]:[[.22,1.00,.095,.05,.60],[.35,.97,.14,.10,.52],[.47,.91,.17,.096,.48],[.57,.86,.12,.075,.48],[.61,.83,.025,.043,.5]],color,sport?'BMW sharp shark nose':'Z900 angular headlight surround')
@@ -198,9 +199,10 @@ function buildBike(group,home,index,style){
  if(classic){lamps.push(cyl(body,lampMat,[0,tailY-.040,-.986],.062,.062,.022,'Round rear brake light','z'));for(const side of [-1,1])ellipsoid(body,amber,[side*.17,tailY-.055,-.95],[.032,.028,.025],'Rear indicator')}
  else {patch(body,[[-.041,tailY-.018,-1.019],[.041,tailY-.018,-1.019],[.052,tailY+.012,-1.009],[-.052,tailY+.012,-1.009]],lampMat,'Integrated angular rear brake light');lamps.push(body.children.at(-1));for(const side of [-1,1])ellipsoid(body,amber,[side*.17,tailY-.055,-.95],[.028,.014,.022],'Rear indicator')}
  box(body,black,[0,.67,-1.012],[.17,.075,.022],'Rear number plate mount');badge(body,classic?'CLASSIC':sport?'S1000RR':'Z900',0,.67,-1.026,.15,.060,Math.PI,'#17212a','#f8f7f0')
+ const customBodyKit=makeMotorcycleBodyKit(body,{style,color,stripe,accent,dark})
  const riderAnchor=new THREE.Object3D();riderAnchor.name='Motorcycle rider ground frame';body.add(riderAnchor)
  const pelvisAnchor=new THREE.Object3D();pelvisAnchor.name='Physical rider saddle anchor';pelvisAnchor.position.set(0,saddleY+.12,-.37);body.add(pelvisAnchor)
- const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,rpm:driveProfile(index).idle,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.54,coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
+ const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,rpm:driveProfile(index).idle,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.54,customBodyKit,coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
  batchStatic(body,[...lamps,...car.coachwork.contactMeshes,car.coachwork.contactMesh]);batchStatic(steering);for(const w of wheel)batchStatic(w.spin)
  return car
 }
