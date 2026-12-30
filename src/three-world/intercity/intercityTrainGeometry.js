@@ -1,3 +1,4 @@
+import {makeVandeNoseGeometry} from './vandeNoseGeometry.js'
 import {buildModernLocomotiveFace} from './locomotiveExterior.js'
 import {RAIL_CROWN_Y} from './railTrackProfile.js'
 import * as THREE from 'three'
@@ -242,20 +243,22 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
 
   for(const side of [-1,1]){
    const end=side*(H-.08)
-   box(body,'black',0,.61,end,1.05,.22,.38,true,'Connected coach coupler');box(body,'steel',0,.64,end,.60,.17,.49,true,'Coupler steel head')
+   const expressTip=!classic&&((i===0&&side<0)||(i===4&&side>0))
+   // An end nose extends past the coach bulkhead; carry the exposed
+   // coupler head beneath it, within the original nose envelope.
+   box(body,'black',0,.61,end+side*(expressTip?.55:0),1.05,.22,expressTip?1.30:.38,true,'Connected coach coupler')
+   box(body,'steel',0,.64,end+side*(expressTip?1.20:0),.60,.17,.49,true,'Coupler steel head')
    if(i===0&&side<0||i===4&&side>0||classic&&i===3&&side>0){
     // Distinct front/rear express nose or blue conventional end face with
     // open cab glazing, not an opaque box placed across the passenger aisle.
     box(body,classic?'body':'accent',0,2.06,end,W-.06,2.4,.12,true,'Train end bulkhead')
-    box(body,'black',0,2.59,end+side*.07,2.24,1.04,.12,true,'Dark front windscreen')
+    if(classic)box(body,'black',0,2.59,end+side*.07,2.24,1.04,.12,true,'Dark front windscreen')
     for(const x of [-.98,.98])box(body,side<0?'tail':'lamp',x,1.47,end+side*.13,.32,.28,.08,true,side<0?'Tail marker':'Headlamp')
     if(!classic){
-     const shell=new THREE.BufferGeometry(),v=[],idx=[],profiles=[[0,1.5,3.45],[.35,1.47,3.12],[.82,1.28,2.65],[1.25,.91,1.95],[1.48,.55,1.42]]
-     for(const [length,w,h] of profiles)for(const [x,y] of [[-w,.85],[w,.85],[w,h-.22],[.72*w,h],[-.72*w,h],[-w,h-.22]])v.push(x,y,end+side*length)
-     for(let j=0;j<profiles.length-1;j++)for(let i=0;i<6;i++){const a=j*6+i,b=j*6+(i+1)%6,c=a+6,d=b+6;if(side>0)idx.push(a,c,b,b,c,d);else idx.push(a,b,c,b,d,c)}
-     const last=(profiles.length-1)*6;for(let i=1;i<5;i++)idx.push(last,last+i,last+i+1)
-     shell.setAttribute('position',new THREE.Float32BufferAttribute(v,3));shell.setIndex(idx);shell.computeVertexNormals();const nose=new THREE.Mesh(shell,m.body);nose.name='Aerodynamic Vande Bharat tapered nose';body.add(nose)
-     const wind=box(body,'black',0,2.77,end+side*.46,2.41,1.02,.10,true,'Sloping panoramic black windshield');wind.rotation.x=side*-.55
+     const nose=makeVandeNoseGeometry(end,side)
+     for(const [key,mat,name] of [['body','body','Aerodynamic Vande Bharat tapered nose'],['seal','black','Conformal Vande windscreen gasket'],['glass','darkGlass','Conformal Vande panoramic windscreen']]){
+      const mesh=new THREE.Mesh(nose[key],m[mat]);mesh.name=name;body.add(mesh)
+     }
      box(body,'accent',0,1.19,end+side*1.12,2.12,.29,.15,true,'Orange nose accent')
      for(const xx of [-.55,.55])box(body,side<0?'tail':'lamp',xx,1.42,end+side*1.43,.42,.16,.075,true,side<0?'Express red tail marker':'Express headlamp')
     }
