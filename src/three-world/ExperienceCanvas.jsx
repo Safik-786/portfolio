@@ -1,3 +1,4 @@
+import {railBridgeMix} from './intercity/railBridgeLayout.js'
 import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalRailRide} from './intercity/regionalRailRide.js'
@@ -627,7 +628,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const p=intercity.update(dt,{throttle,brake,inside:!intercityExterior}),u=intercity.status()
           if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=false;const view=intercity.cameraView(rideOrbit,ridePitch,intercityExterior);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus)}
           const ds=intercity.drive.state
-          worldAudio.updateIntercity({privateDriver:true,type:'blue',speed:ds.physicalSpeed,phase:ds.phase,doors:0,stationStops:ds.stationStops,direction:ds.direction,station:ds.station})
+          worldAudio.updateIntercity({privateDriver:true,type:'blue',speed:ds.physicalSpeed,bridge:railBridgeMix(ds.distance),phase:ds.phase,doors:0,stationStops:ds.stationStops,direction:ds.direction,station:ds.station})
           sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           if(intercityGate.due(time)){const data={...u,intercityExterior,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
@@ -644,7 +645,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
            else {const h=(p.controlHeading??p.heading)+rideOrbit,a=clamp(-ridePitch,-1.05,.85),origin=player.clone();origin.y+=asleep?.20:sitting?1.12:1.55;camera.position.copy(origin);focus.copy(origin).add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(8));camera.lookAt(focus);avatar.root.visible=false}
           }
           if(u.intercityFoot&&u.intercityTerminal==='BBS'&&u.intercityTerminalGatePaid)worldAudio.queueRailPlatform(u.intercityType,{station:'BBS',direction:-1})
-          if(u.intercityVisitAvailable||u.intercityTerminal==='BBS'&&!u.intercityTerminalGatePaid)worldAudio.updateIntercity(null);else worldAudio.updateIntercity({type:u.intercityType,speed:intercity.journey.state.physicalSpeed,phase:u.intercityPhase,doors:intercity.journey.state.doors,stationStops:intercity.journey.state.stationStops,direction:intercity.journey.state.trip.direction,station:intercity.journey.state.station?.code})
+          if(u.intercityVisitAvailable||u.intercityTerminal==='BBS'&&!u.intercityTerminalGatePaid)worldAudio.updateIntercity(null);else worldAudio.updateIntercity({type:u.intercityType,speed:intercity.journey.state.physicalSpeed,bridge:railBridgeMix(intercity.journey.state.distance),phase:u.intercityPhase,doors:intercity.journey.state.doors,stationStops:intercity.journey.state.stationStops,direction:intercity.journey.state.trip.direction,station:intercity.journey.state.station?.code})
           sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           if(intercityGate.due(time)){const data={...u,intercityViewMode,zone:'intercity',stationName:u.intercityStation??'Puri–Bhubaneswar Railway',passengerWalking:true,passengerSeated:u.intercitySitting||u.intercitySleeping,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100)};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return

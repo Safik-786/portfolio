@@ -14,8 +14,8 @@ export function skiSoundState(ski,throttle=0){
  return {rate:.65+1.78*rpm,engine:.18+.22*rpm,hiss:.025+.23*speed**1.3,cutoff:500+2200*rpm}
 }
 export function intercitySoundState(train){
- const speed=clamp(Math.abs(train.speed||0)/70),running=speed>.002,blue=train.type==='blue'
- return {tractionRate:(blue?.62:.8)+speed*(blue?1.1:1.8),traction:running?(blue?.12:.06)+(blue?.14:.11)*speed:0,railRate:.55+speed*2.3,rail:running?(blue?.30:.20)*speed**.55:0,door:(train.phase==='opening'||train.phase==='closing')?.12:0}
+ const speed=clamp(Math.abs(train.speed||0)/70),running=speed>.002,blue=train.type==='blue',bridge=clamp(train.bridge||0)
+ return {tractionRate:(blue?.62:.8)+speed*(blue?1.1:1.8),traction:running?(blue?.12:.06)+(blue?.14:.11)*speed:0,railRate:.55+speed*2.3,rail:running?(blue?.30:.20)*speed**.55:0,bridgeRate:.65+speed*1.85,bridge:running?bridge*(.12+.2*speed**.65):0,door:(train.phase==='opening'||train.phase==='closing')?.12:0}
 }
 export function metroSoundState(train){
  const speed=clamp(Math.abs(train.speed||0)/25),load=clamp(Math.abs(train.acceleration||0)/1.35)
@@ -47,6 +47,8 @@ export function makeSoundBuffer(kind,sampleRate=24000){
    buffer[i]=.45*slow+.33*fast+.16*hit*(Math.sin(t*tau*140)+fast)
   }else if(kind==='railClick'){
    const hit=Math.exp(-((t*4)%1)*40),hit2=Math.exp(-((t*4+.42)%1)*42);buffer[i]=.5*slow+.48*fast*(.3+hit+hit2)+.14*(hit+hit2)*Math.sin(t*tau*95)
+  }else if(kind==='railBridge'){
+   const hit=Math.exp(-((t*4)%1)*29),pair=Math.exp(-((t*4+.35)%1)*32);buffer[i]=.36*slow+.24*fast+(.24*Math.sin(t*tau*64)+.16*Math.sin(t*tau*136)+.25*fast)*(hit+pair)
   }else if(kind==='railTraction'){
    buffer[i]=.28*Math.sin(t*tau*48)+.17*Math.sin(t*tau*96)+.10*Math.sin(t*tau*144)+.30*slow+.08*fast
   }else if(kind==='metroDoor'){
@@ -100,11 +102,11 @@ export function createWorldAudio(){
     buffer.getChannelData(0).set(data);source.buffer=buffer;source.loop=true;filter.type=type;filter.frequency.value=frequency;filter.Q.value=.65;volume.gain.value=0
     source.connect(filter);filter.connect(volume);volume.connect(master);source.start();return {source,filter,volume}
    }
-   parts={master,blades:layer('blades','lowpass',650),turbine:layer('turbine','lowpass',2200),wind:layer('spray','bandpass',1000),marine:layer('marine','lowpass',1200),water:layer('spray','highpass',640),metroMotor:layer('metroMotor','lowpass',1100),metroRail:layer('metroRail','lowpass',1050),metroDoor:layer('metroDoor','lowpass',1400),railClick:layer('railClick','lowpass',1800),railTraction:layer('railTraction','lowpass',950)}
+   parts={master,blades:layer('blades','lowpass',650),turbine:layer('turbine','lowpass',2200),wind:layer('spray','bandpass',1000),marine:layer('marine','lowpass',1200),water:layer('spray','highpass',640),metroMotor:layer('metroMotor','lowpass',1100),metroRail:layer('metroRail','lowpass',1050),metroDoor:layer('metroDoor','lowpass',1400),railClick:layer('railClick','lowpass',1800),railTraction:layer('railTraction','lowpass',950),railBridge:layer('railBridge','lowpass',1000)}
    ctx.resume().catch(()=>{})
   }catch{ctx?.close().catch(()=>{});ctx=null;parts=null}
  }
- function quiet(){recordedRail.stop();if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction'])gain(parts[key].volume,0)}
+ function quiet(){recordedRail.stop();if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction','railBridge'])gain(parts[key].volume,0)}
  function cancelChimes(){for(const voice of chimes){try{voice.stop()}catch{/* already ended */}}chimes.clear()}
  function start(kind){active=kind;unlock();quiet()}
  function stop(){active=null;lastMetroStop=null;quiet()}
@@ -149,7 +151,7 @@ export function createWorldAudio(){
   if(railDirection!==train.direction){railDirection=train.direction;railSession++;lastRailStop=train.stationStops;if(!driving&&train.station&&(!railBoardingType||train.direction===-1))railPA.enqueue('board:'+railSession,railAnnouncement(train.type,train.direction,train.station,true))}
   const prev=lastRailPhase,arrived=lastRailStop!==null&&train.stationStops>lastRailStop;lastRailPhase=train.phase;lastRailStop=train.stationStops
   if(!parts||muted||paused)return
-  recordedRail.attach(ctx,parts.master);const actual=recordedRail.update(train),s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,actual.wheels||actual.rolling?0:s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,actual.electric?0:s.traction);gain(parts.metroDoor.volume,s.door)
+  recordedRail.attach(ctx,parts.master);const actual=recordedRail.update(train),s=intercitySoundState(train);ramp(parts.railClick.source.playbackRate,s.railRate,.12);gain(parts.railClick.volume,actual.wheels||actual.rolling?0:s.rail);ramp(parts.railTraction.source.playbackRate,s.tractionRate,.15);gain(parts.railTraction.volume,actual.electric?0:s.traction);gain(parts.metroDoor.volume,s.door);ramp(parts.railBridge.source.playbackRate,s.bridgeRate,.2);gain(parts.railBridge.volume,s.bridge)
   if(arrived&&!driving){railPA.enqueue(railSession+':'+train.stationStops,railAnnouncement(train.type,train.direction,train.station));bell([[0,820,.14],[.18,620,.10]])}
   if(prev==='closing'&&train.phase==='moving'&&!recordedRail.playHorn())railwayHorn(train.type)
  }

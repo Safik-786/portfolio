@@ -1,3 +1,4 @@
+import {railBridgeAt,railBridgeSegments} from './railBridgeLayout.js'
 import {makeBallastTexture} from './ballastTexture.js'
 import * as THREE from 'three'
 import {REGIONAL_RAIL_TILE_COUNT,REGIONAL_RAIL_LENGTH,regionalRailwayTileRange,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles,regionalRailwayAt,REGIONAL_RAIL_STATIONS} from '../regional/regionalRailwayRoute.js'
@@ -6,7 +7,7 @@ import {makeSakhigopalVisitScene} from '../regional/sakhigopalStationGeometry.js
 import {extendedRailPose} from './intercityJourney.js'
 import {makeRailwayCivicLandmark} from './railwayCivicLandmark.js'
 const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
-const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445,cropGreen:0x577a34,cropGold:0xb6a14c,cropSoil:0x795a3d,parkLawn:0x6a944f,parkPath:0xd9cabc,flowering:0xdb9769}
+const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445,cropGreen:0x577a34,cropGold:0xb6a14c,cropSoil:0x795a3d,parkLawn:0x6a944f,parkPath:0xd9cabc,flowering:0xdb9769,river:0x397c88,riverDeep:0x2c6875,concrete:0xc2bbb0,bridgeSteel:0x526770,riverBank:0x9a8669}
 function makeMaterials(){const m=Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]));const texture=makeBallastTexture();if(texture){m.ballast.map=texture;m.ballast.color.set(0xffffff)}return m}
 const point=(d,t,off,y,origin)=>{const p=extendedRailPose(d,t);return new THREE.Vector3(p.x+p.nx*off-origin.x,y,p.z+p.nz*off-origin.z)}
 export function makeRailwayTile(index,materials=makeMaterials()){
@@ -18,17 +19,47 @@ export function makeRailwayTile(index,materials=makeMaterials()){
   const k=name+geo.uuid;if(!batches.has(k))batches.set(k,{name,geo,list:[]})
   batches.get(k).list.push(new THREE.Matrix4().compose(pos,quaternion,scale))
  }
- function strip(name,track,left,right,y0,y1=null,step=4){
-  const n=Math.ceil((b-a)/step),vertices=[],indices=[],uv=[]
-  for(let i=0;i<=n;i++){const d=a+(b-a)*i/n;for(const [offset,y] of [[left,y0],[right,y1??y0]]){vertices.push(...point(d,track,offset,y,origin).toArray());uv.push(offset/1.8,d/1.8)}if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}}
+ function strip(name,track,left,right,y0,y1=null,step=4,from=a,to=b){
+  const n=Math.ceil((to-from)/step),vertices=[],indices=[],uv=[]
+  for(let i=0;i<=n;i++){const d=from+(to-from)*i/n;for(const [offset,y] of [[left,y0],[right,y1??y0]]){vertices.push(...point(d,track,offset,y,origin).toArray());uv.push(offset/1.8,d/1.8)}if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2)}}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,materials[name]);mesh.name=name;root.add(mesh)
  }
  function line(name,track,offset,y,w,h){
   for(let d=a;d<b;d+=4){const u=point(d,track,offset,y,origin),v=point(Math.min(b,d+4),track,offset,y,origin),dir=v.clone().sub(u);append(name,box,u.clone().addScaledVector(dir,.5),new THREE.Vector3(w,h,dir.length()+.035),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().normalize()))}
  }
  // Expansive agricultural setting, ballast bed and each rail head.
- strip('soil',1,-25,25,-.12)
- for(const side of [-1,1])for(let off=25;off<220;off+=35)strip(['field','green','brown'][Math.floor(seed(index*97+off+side*17)*3)],1,Math.min(side*off,side*(off+35)),Math.max(side*off,side*(off+35)),-.15,null,24)
+ for(const section of railBridgeSegments(a,b)){
+  const {start:from,end:to,bridge}=section
+  if(!bridge){
+   strip('soil',1,-25,25,-.12,null,4,from,to)
+   for(const side of [-1,1])for(let off=25;off<220;off+=35)strip(['field','green','brown'][Math.floor(seed(index*97+off+side*17)*3)],1,Math.min(side*off,side*(off+35)),Math.max(side*off,side*(off+35)),-.15,null,24,from,to)
+   continue
+  }
+  // Water surface spans the whole visible valley below three separate
+  // running tracks. The deck stays on the exact existing rail elevation.
+  strip('river',1,-220,220,bridge.waterY,null,12,from,to)
+  strip('riverDeep',1,-160,-125,bridge.waterY+.003,null,12,from,to)
+  strip('riverDeep',1,110,140,bridge.waterY+.003,null,12,from,to)
+  strip('concrete',1,-10.3,10.3,.02,null,4,from,to)
+  for(const side of [-1,1]){
+   strip('bridgeSteel',1,side*9.98-.18,side*9.98+.18,.62,null,4,from,to)
+   strip('concrete',1,side*10.24-.12,side*10.24+.12,-.75,.08,4,from,to)
+   for(let d=Math.ceil(from/8)*8;d<to;d+=8){
+    const p=extendedRailPose(d,1),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading)
+    append('bridgeSteel',box,point(d,1,side*9.98,.34,origin),new THREE.Vector3(.16,.75,.16),q)
+   }
+  }
+  for(let d=Math.ceil(from/32)*32;d<to;d+=32){
+   const p=extendedRailPose(d,1),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading)
+   for(const off of [-6.1,6.1])append('concrete',box,point(d,1,off,-2.25,origin),new THREE.Vector3(2.2,4.6,2.7),q)
+   append('concrete',box,point(d,1,0,-.42,origin),new THREE.Vector3(20.6,.72,2.1),q)
+  }
+  for(const edge of [bridge.start,bridge.end])if(edge>=from&&edge<=to){
+   const p=extendedRailPose(edge,1),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading)
+   append('riverBank',box,point(edge,1,0,-1.65,origin),new THREE.Vector3(440,3.1,2.6),q)
+  }
+ }
+
  for(const tr of [0,1,2]){
   strip('ballast',tr,-1.80,1.80,.195)
   strip('ballast',tr,-2.45,-1.80,-.12,.195);strip('ballast',tr,1.80,2.45,.195,-.12)
@@ -41,7 +72,7 @@ export function makeRailwayTile(index,materials=makeMaterials()){
   const vec=r.clone().sub(l);append('rail',box,l.clone().addScaledVector(vec,.5).add(new THREE.Vector3(0,7.05,0)),new THREE.Vector3(.12,.13,vec.length()),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),vec.normalize()))
   for(const tr of [0,1,2])append('rail',box,point(d,tr,0,6.3,origin),new THREE.Vector3(.035,1.5,.035))
  }
- for(let d=a+12;d<b;d+=25)for(const side of [-1,1])if(seed(Math.round(d)*31+side)>.2){
+ for(let d=a+12;d<b;d+=25)if(!railBridgeAt(d))for(const side of [-1,1])if(seed(Math.round(d)*31+side)>.2){
   const p=point(d,1,side*(22+16*seed(Math.round(d)*13+side)),0,origin),s=.8+seed(Math.round(d)*41)*.6
   append('trunk',cyl,p.clone().add(new THREE.Vector3(0,1.8*s,0)),new THREE.Vector3(.13*s,3.6*s,.13*s));append('leaf',leaf,p.clone().add(new THREE.Vector3(0,4.4*s,0)),new THREE.Vector3(2*s,3*s,2*s))
  }
@@ -49,7 +80,7 @@ export function makeRailwayTile(index,materials=makeMaterials()){
  // built with the tile's instanced primitives. Keep the actual rail/road
  // clearance and every station's walkable approaches unobstructed.
  for(let d=Math.ceil((a+36)/72)*72;d+28<b;d+=72){
-  if(REGIONAL_RAIL_STATIONS.some(st=>Math.abs(st.distance-d)<220))continue
+  if(REGIONAL_RAIL_STATIONS.some(st=>Math.abs(st.distance-d)<220)||railBridgeAt(d-30)||railBridgeAt(d)||railBridgeAt(d+30))continue
   const yaw=extendedRailPose(d,1).heading,q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw)
   for(const side of [-1,1]){
    const off=side*78,p=point(d,1,off,-.105,origin)
