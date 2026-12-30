@@ -16,6 +16,8 @@ try{
  assert(!foot.includes('Puri ↔ BBS'));assert(!foot.includes('regional-status-pill'));assert(!foot.includes('#142c26]/95'));assert(!foot.includes('driving-map-credit-disclosure'))
  const driver=render({zone:'intercityDriver',intercityStation:'BBS',intercityMap:position,intercityDistance:600,intercityTotal:1200,intercityNextCode:'NAND',intercityNext:'Nandankanan',privateRailCanExit:true,privateRailExitStation:'BBS',privateRailStationPrompt:{code:'NAND',name:'Nandankanan'}})
  for(const id of ['regional-transit-minimap','odisha-connected-map','Current railway location','Regional railway map','Exit at Bhubaneswar','private-rail-station-prompt','>Stop<','>Skip<','Choose railway route','Distance remaining'])assert(driver.includes(id),id)
+ const [left,top,width,height]=driver.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number)
+ assert(position.x>left&&position.x<left+width&&position.z>top&&position.z<top+height,'driver map keeps live player visible even when next station is over 12km away')
  assert(!driver.includes('#314f46'));assert(!driver.includes('regional-transit-map-detail'))
  const bus=render({zone:'intercity',intercityFoot:true,intercityTerminal:'BBS',intercityMap:position,cityTransit:{bus:'bhubaneswar-station',busName:'Bhubaneswar Railway Station'}})
  assert(bus.includes('Bhubaneswar Railway Station'));assert(!bus.includes('regional-status-pill'),'static station title is not duplicated at top')

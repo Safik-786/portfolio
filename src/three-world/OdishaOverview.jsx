@@ -118,7 +118,11 @@ export default function OdishaOverview({position,city=false,cityRoute,guide,sele
  const defaultInitial=extent(fitBounds([player,...(target?[target]:[])]))
  const initial=driver&&next?[mappedMinX,minZ,mappedMaxX-mappedMinX,maxZ-minZ]:defaultInitial
  const span=mode==='rail'?2400:3600
- const focusSpan=next?Math.max(span,Math.min(12000,Math.hypot(player.x-next.x,player.z-next.z)*1.45+700)):span
+  // Fit the live train and the next stop together even on the long route.
+ // A fixed 12km cap centered between cities could hide the actual train at
+ // the start of the 14.4km Nandankanan extension.
+ const separation=next?Math.hypot(player.x-next.x,player.z-next.z):0
+ const focusSpan=next?Math.max(span,separation*1.45+700):span
  const focusX=next?(player.x+next.x)/2:player.x,focusZ=next?(player.z+next.z)/2:player.z
  const cameraBounds=compact||follow?[focusX-focusSpan/2,focusZ-focusSpan/2,focusSpan,focusSpan]:(viewport??initial)
  const camera=cameraBounds.join(' ')
