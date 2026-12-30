@@ -149,10 +149,16 @@ export function drivingLabels(window,center,width,bearing,car,{goal=null,selecte
   if(labels.length>=4)break
   if(width>=420&&p.priority>=4&&p.id!==selectedId)continue
   const q=drivingProject(p,center,width,bearing),small=p.kind==='metro'||p.kind==='junction'||p.kind==='view'||p.kind==='highway',size=small?18:width>=420?22:25
-  if(!inside(q,size*.52)||!reserve(q,size,size*1.04))continue
+  if(!inside(q,5))continue
+  // The nearest major landmark deserves a miniature even when its real
+  // centre almost touches the car arrow. A short leader retains accuracy.
+  const d=size*.74,offsets=p.priority<=1?[[0,0],[-d,0],[d,0],[0,-d],[0,d]]:[[0,0]]
+  let at=null
+  for(const [dx,dy] of offsets){const box={x:q.x+dx,y:q.y+dy};if(inside(box,size*.52)&&reserve(box,size,size*1.04)){at=box;break}}
+  if(!at)continue
   const text=shortLandmarkLabel(p.label??p.name,19),labelY=size*.50+8
-  const showLabel=reserve({x:q.x,y:q.y+labelY},text.length*5.5+5,12)
-  labels.push({id:'poi:'+p.id,text,x:q.x,y:q.y,kind:p.kind,size,showLabel,labelY,name:p.name})
+  const showLabel=reserve({x:at.x,y:at.y+labelY},text.length*5.5+5,12)
+  labels.push({id:'poi:'+p.id,text,x:at.x,y:at.y,anchorX:q.x,anchorY:q.y,kind:p.kind,size,showLabel,labelY,name:p.name})
  }
  for(const s of window.segments){if(!s.name)continue;const q=drivingProject(s.mid,center,width,bearing);if(!inside(q,15))continue;ranked.push({s,q,score:Math.hypot(q.x-DRIVING_MAP_CX,q.y-DRIVING_MAP_CY)-s.length*.05+rank[s.kind]*7})}
  let roads=0
