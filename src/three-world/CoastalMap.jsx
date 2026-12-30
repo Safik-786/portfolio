@@ -9,11 +9,11 @@ import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import CityMap from './CityMap.jsx'
 import DrivingMinimap from './DrivingMinimap.jsx'
 import {puriToOdisha} from './odishaMapCoordinates.js'
-import {prewarmDrivingMap,followDrivingMapGuide,drivingTurnCue} from './drivingMapData.js'
+import {prewarmDrivingMap,followDrivingMapGuide,drivingTurnCue,drivingCueText} from './drivingMapData.js'
 import {TEMPLE_SITE} from './templeSiteLayout.js'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLayout.js'
 import {METRO_ROUTE_SAMPLES} from './metroLayout.js'
-import {Navigation,Building2,LocateFixed,Maximize2} from 'lucide-react'
+import {Navigation,Building2,LocateFixed,Maximize2,CornerUpLeft,CornerUpRight,ArrowUp} from 'lucide-react'
 import LandmarkGlyph from './LandmarkGlyph.jsx'
 import {walkingMiniatures,walkingRouteDistance} from './walkingMapLayout.js'
 import './walkingMinimap.css'
@@ -56,7 +56,8 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
  if(driving){
   const worldPosition=regionalPosition??puriToOdisha({x,z,heading})
   const destinationPoint=destination?.regionalId?regionalMapPoint(destination.regionalId):destination
-  return <><DrivingMinimap position={worldPosition} paths={drivingPaths} destination={destination} target={destinationPoint?puriToOdisha(destinationPoint):null} mobile={mobile} reducedMotion={reducedMotion} onExpand={()=>setExpanded(true)}/><CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} turnCue={expanded&&destination?drivingTurnCue(drivingPaths,worldPosition):null} onDestination={setDestination}/></>
+  const turnCue=destination?drivingTurnCue(drivingPaths,worldPosition):null
+  return <><DrivingMinimap position={worldPosition} paths={drivingPaths} destination={destination} target={destinationPoint?puriToOdisha(destinationPoint):null} mobile={mobile} reducedMotion={reducedMotion} onExpand={()=>setExpanded(true)}/>{!expanded&&turnCue&&<div className="driving-navigation-cue" role="status" data-testid="driving-navigation-cue">{turnCue.kind==='left'?<CornerUpLeft size={18}/>:turnCue.kind==='right'?<CornerUpRight size={18}/>:<ArrowUp size={18}/>}<span>{drivingCueText(turnCue)}</span></div>}<CityMap travelMode={travelMode} stationId={stationId} currentPlace={currentPlace} open={expanded} onClose={()=>setExpanded(false)} location={{x,z,heading}} regionalPosition={regionalPosition} destination={destination} route={route} regionalGuide={regionalGuide} turnCue={expanded?turnCue:null} onDestination={setDestination}/></>
  }
 
 

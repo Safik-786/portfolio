@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createServer} from 'vite'
-import {DRIVING_MAP_W,DRIVING_MAP_H,DRIVING_MAP_CX,DRIVING_MAP_CY,DRIVING_MAP_SEGMENT_LIMIT,DRIVING_MAP_ZOOMS,drivingRoadWindow,drivingRoadPaths,drivingProject,drivingPan,drivingCurrentRoad,drivingLabels,drivingTurnCue,headingUpBearing,unwrapBearing,followDrivingMapGuide} from '../src/three-world/drivingMapData.js'
+import {DRIVING_MAP_W,DRIVING_MAP_H,DRIVING_MAP_CX,DRIVING_MAP_CY,DRIVING_MAP_SEGMENT_LIMIT,DRIVING_MAP_ZOOMS,drivingRoadWindow,drivingRoadPaths,drivingProject,drivingPan,drivingCurrentRoad,drivingLabels,drivingTurnCue,drivingCueText,headingUpBearing,unwrapBearing,followDrivingMapGuide} from '../src/three-world/drivingMapData.js'
 import {puriToOdisha,odishaToPuri} from '../src/three-world/odishaMapCoordinates.js'
 import {highwayAt,HIGHWAY_LENGTH,toRegionalMeters} from '../src/three-world/regional/regionalRoute.js'
 import {REGIONAL_MAP_ENTRIES} from '../src/three-world/regional/mapDestinations.js'
@@ -24,6 +24,8 @@ close(unwrapBearing(.02,Math.PI*2-.02),-.02)
 assert(drivingTurnCue([[{x:0,z:0},{x:0,z:-70},{x:80,z:-70}]],{x:0,z:0})?.kind==='right')
 assert(drivingTurnCue([[{x:0,z:0},{x:0,z:-70},{x:-80,z:-70}]],{x:0,z:0})?.kind==='left')
 assert.equal(drivingTurnCue([],{x:0,z:0}),null)
+assert.equal(drivingCueText({kind:'right',text:'Turn right',distance:40.2}),'Turn right after 40m')
+assert.equal(drivingCueText({kind:'arrive',text:'Arriving',distance:4}),'Arriving')
 assert.equal(drivingTurnCue([[{x:0,z:0},{x:0,z:-70}]],{x:500,z:500}),null)
 const rem=followDrivingMapGuide({x:0,z:-40},{segments:[{id:'a',points:[{x:0,z:0},{x:0,z:-100}]}],length:100});close(rem.length,60)
 assert.equal(followDrivingMapGuide({x:70,z:-40},{segments:[{points:[{x:0,z:0},{x:0,z:-100}]}]}),null)
@@ -61,7 +63,7 @@ try{
  assert(local.includes('OpenStreetMap contributors')&&local.includes('Puri Beach Boulevard'))
  assert(!local.includes('driving-map-heading')&&!local.includes('driving-map-credit-disclosure'),'map only; credit accessible on demand')
  assert(!local.includes('following-city-map'),'driving uses the new map, not duplicate minimap')
- assert(!local.includes('live-driving-route')&&!local.includes('driving-map-directions'),'no route guidance fabricated')
+ assert(!local.includes('live-driving-route')&&!local.includes('driving-navigation-cue'),'no route guidance fabricated')
  const drivingRegional=renderToStaticMarkup(createElement(CoastalMap,{...props,regionalPosition:{...rasul,heading:Math.PI/2},location:{...props.location,regional:true}}))
  assert(drivingRegional.includes('live-driving-minimap')&&drivingRegional.includes('data-flyover="true"'))
  const withRoute=renderToStaticMarkup(createElement(CoastalMap,{...props,selectedDestination:ROAD_DESTINATIONS.find(s=>s.id==='beach')}))

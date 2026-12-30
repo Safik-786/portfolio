@@ -188,6 +188,7 @@ export function drivingTurnCue(paths,p){
  }
  return {kind:'straight',distance:remaining<270?remaining:null,text:'Continue'}
 }
+export const drivingCueText=cue=>cue?cue.text+(Number.isFinite(cue.distance)&&cue.kind!=='arrive'?' after '+Math.round(cue.distance)+'m':''):''
 export function drivingRoutePath(paths,center,width){
  const r=width*.85+DRIVING_MAP_CELL+40,out=[]
  for(const pts of paths??[])for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(projection(center,a,b).distance<=r){out.push('M'+fmt(a.x)+' '+fmt(a.z)+'L'+fmt(b.x)+' '+fmt(b.z));if(out.length>=450)return out.join(' ')}}

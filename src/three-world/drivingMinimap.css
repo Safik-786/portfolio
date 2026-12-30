@@ -13,3 +13,7 @@
 .driving-map-credit-disclosure a{color:#35485d;text-decoration:underline}
 @media(max-height:400px) and (orientation:landscape){.driving-minimap-mobile{width:clamp(145px,20vw,169px)}}
 @media(prefers-reduced-motion:reduce){.driving-map-view g{transition:none!important}}
+/* One separate, compact gameplay instruction; no text card on the map itself. */
+.driving-navigation-cue{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:21;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 20px;border-radius:8px;background:#fffffff0;color:#263746;box-shadow:0 2px 10px #17283b36;font-size:14px;font-weight:650;line-height:20px;white-space:nowrap;pointer-events:none;max-width:calc(100% - 40px)}
+.driving-navigation-cue svg{flex:none;color:#2166b5}
+@media(max-width:600px){.driving-navigation-cue{font-size:12px;padding:7px 20px;gap:5px}.driving-minimap:has(+.driving-navigation-cue){top:max(64px,calc(env(safe-area-inset-top) + 44px))}}
