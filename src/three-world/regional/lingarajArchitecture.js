@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {createLingarajStoneFinish} from './lingarajStoneFinish.js'
 
 // Original, exterior-only interpretation of the Kalinga monument.
 // Reference: Odisha Tourism Lingaraj Temple and Odisha Annual Reference 2014,
@@ -14,6 +15,11 @@ export function buildLingarajArchitecture(parent,{center={x:0,z:0},bounds,mainCe
  const palette=stonePalette.map(c=>mat(c))
  const [deep,stone,mid,light,edge]=palette
  const laterite=mat(0x755541),coping=mat(0x937459),paving=mat(0xbcb09d),shadow=mat(0x34291f),gold=mat(0x9e8149,{metalness:.35,roughness:.6}),iron=mat(0x556060,{metalness:.55})
+ const finish=createLingarajStoneFinish()
+ for(const m of palette)finish.apply(m,'dressed',{u:1.8,v:1.45,normal:.28})
+ finish.apply(laterite,'ashlar',{u:2.1,v:1.7,normal:.56})
+ finish.apply(coping,'dressed',{u:1.7,v:1.1,normal:.30})
+ finish.apply(paving,'paver',{normal:.44,metric:false})
  const cube=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,48),bead=new THREE.SphereGeometry(1,12,8),pill=new THREE.CylinderGeometry(1,1,1,10),instances=new Map()
  const matrix=new THREE.Matrix4(),xyz=new THREE.Vector3(),scale=new THREE.Vector3(),rot=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0)
  function put(geometry,material,x,y,z,w,h,d,heading=0,name='Stone detail'){
@@ -94,7 +100,7 @@ export function buildLingarajArchitecture(parent,{center={x:0,z:0},bounds,mainCe
  const extentX=b.maxX-b.minX,extentZ=b.maxZ-b.minZ
  const outline=precinctPolygon??[{x:b.minX,z:b.minZ},{x:b.maxX,z:b.minZ},{x:b.maxX,z:b.maxZ},{x:b.minX,z:b.maxZ}]
  const shape=new THREE.Shape(outline.map(p=>new THREE.Vector2(p.x,-p.z)))
- const pavingGeo=new THREE.ShapeGeometry(shape),floor=new THREE.Mesh(pavingGeo,paving);floor.rotation.x=-Math.PI/2;floor.position.y=.05;floor.name='Mapped precinct courtyard surface';root.add(floor)
+ const pavingGeo=new THREE.ShapeGeometry(shape),uv=pavingGeo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/3.2,uv.getY(i)/3.2);uv.needsUpdate=true;const floor=new THREE.Mesh(pavingGeo,paving);floor.rotation.x=-Math.PI/2;floor.position.y=.05;floor.name='Mapped precinct courtyard surface';root.add(floor)
  // Use the actual mapped enclosure outline rather than a rectangular
  // substitute. The east entry remains a barrier in this public simulation.
  const gate=gatePoint??{x:b.maxX,z}
@@ -134,5 +140,5 @@ export function buildLingarajArchitecture(parent,{center={x:0,z:0},bounds,mainCe
   const inst=new THREE.InstancedMesh(batch.geometry,batch.material,batch.matrices.length);inst.name=batch.name
   batch.matrices.forEach((g,i)=>inst.setMatrixAt(i,g));inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();root.add(inst)
  }
- return {root,bounds:b,release(){root.removeFromParent();for(const g of [cube,round,bead,pill,pavingGeo])g.dispose();for(const m of [...palette,laterite,coping,paving,shadow,gold,iron])m.dispose()}}
+ return {root,bounds:b,release(){root.removeFromParent();finish.release();for(const g of [cube,round,bead,pill,pavingGeo])g.dispose();for(const m of [...palette,laterite,coping,paving,shadow,gold,iron])m.dispose()}}
 }
