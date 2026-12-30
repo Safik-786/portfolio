@@ -237,7 +237,7 @@ export function makeAirport(parent,options={}){
   }
  }
  const parkedCoach=makeAirportShuttle(root)
- parkedCoach.root.name='Parked detailed airport shuttle coach'
+ parkedCoach.root.name='Airport passenger shuttle bus'
  parkedCoach.update({x:-807.5,z:-635,heading:0,phase:'parked'})
  obstacle(-807.5,-635,2.75,6.7)
  const tug=parked('Airport baggage and service tug',-792,-632.7,2.25,4.15)
