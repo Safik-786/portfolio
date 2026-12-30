@@ -4,6 +4,7 @@ import {createVegetation} from '../vegetation.js'
 import {fleetReserved} from './fleetHubLayout.js'
 import {mappedBridgeAt,nearBbsMappedRoads} from './bbsRoadCorridors.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {pavedUnion,pavedRect,pavedDisk,pavedPrism} from './oldTownPavedUnion.js'
 const m=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...opts})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,nearRoad,network,amenities=[]}){
@@ -20,21 +21,27 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
  // Draw each mapped road edge only once (the scenic route includes
  // legitimate U-turns and overlapping return segments).
  if(network?.length){
-  const joints=new Map()
+  const joints=new Map(),verges=[],asphalt=[],paint=[]
+  const local=p=>({x:p.x-origin.x,z:p.z-origin.z})
   for(const e of network){
    for(let j=1;j<e.points.length;j++){
     const a=e.points[j-1],b=e.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.01)continue
     const bridge=mappedBridgeAt((a.x+b.x)/2,(a.z+b.z)/2);if(bridge?.y>.25)continue
-    const cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,ang=Math.atan2(-dz,dx),nx=-dz/len,nz=dx/len
-    box(side,cx,.010,cz,len+.05,.028,11.4,'Mapped pavement verge',ang)
-    box(road,cx,.031,cz,len+.08,.028,7.6,'Mapped asphalt road',ang)
-    for(const off of [-3.35,3.35])box(line,cx+nx*off,.055,cz+nz*off,len,.014,.075,'Road edge marking',ang)
-    for(let d=3;d<len-4;d+=13)box(line,a.x+dx*d/len,.059,a.z+dz*d/len,Math.min(3,len-d),.012,.09,'Dashed center lane marking',ang)
+    const nx=-dz/len,nz=dx/len
+    verges.push(pavedRect(local(a),local(b),11.4,.05))
+    asphalt.push(pavedRect(local(a),local(b),7.6,.08))
+    for(const off of [-3.35,3.35])paint.push(pavedRect(local({x:a.x+nx*off,z:a.z+nz*off}),local({x:b.x+nx*off,z:b.z+nz*off}),.075))
+    for(let d=3;d<len-4;d+=13){
+     const w=Math.min(3,len-d),from=d-w/2,to=d+w/2
+     paint.push(pavedRect(local({x:a.x+dx*from/len,z:a.z+dz*from/len}),local({x:a.x+dx*to/len,z:a.z+dz*to/len}),.09))
+    }
     for(const p of [a,b])joints.set(p.x+':'+p.z,p)
    }
   }
-  const disk=new THREE.CylinderGeometry(3.8,3.8,.025,12)
-  for(const p of joints.values()){const geom=disk.clone();geom.translate(p.x-origin.x,.043,p.z-origin.z);let a=geos.get(road)||[];a.push(geom);geos.set(road,a)}disk.dispose()
+  for(const p of joints.values())asphalt.push(pavedDisk(local(p),3.8))
+  for(const [mat,footprints,top,bottom] of [[side,verges,.024,-.004],[road,asphalt,.045,.017],[line,paint,.050,.046]]){
+   geos.set(mat,pavedUnion(footprints).map(p=>pavedPrism(p,top,bottom)).filter(g=>{if(g.index.count)return true;g.dispose();return false}))
+  }
  }else{
   ribbon(-5.7,5.7,.015,side,0,length,2);ribbon(-3.8,3.8,.035,road,0,length,2)
   for(let s of [-1,1])ribbon(s*3.4-.04,s*3.4+.04,.047,line,0,length,3)
