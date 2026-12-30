@@ -23,7 +23,7 @@ function batchBuilder(root){
  function release(){root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});root.removeFromParent();geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())}
  return {cube,round,tapered,oval,steel,bronze,dark,stone,lens,put,beam,flush,release}
 }
-const lightPower=(night,kind)=>night?(kind==='bollard'?22:kind==='lantern'?65:115):(kind==='bollard'?2:kind==='lantern'?6:10)
+const lightPower=(night,kind)=>night?(kind==='bollard'?22:kind==='lantern'?180:550):(kind==='bollard'?2:kind==='lantern'?6:10)
 export function makeBbsCanopyLighting(parent,canopyPoint){
  const root=new THREE.Group();root.name='BBS warm architectural canopy and facade luminaires';parent.add(root)
  const b=batchBuilder(root),{put,beam,cube,round,dark,bronze,lens,steel}=b
@@ -55,11 +55,13 @@ export function makeBbsCanopyLighting(parent,canopyPoint){
  put(cube,lens,'Warm continuous name fascia light',[0,12.09,-2.84],[18.25,.029,.055])
  b.flush()
  // Four actual light sources only, independent of the number of fixtures.
- // Two under-canopy pools illuminate the public entry, and two controlled
- // warm spotlights graze the extensive stone facade, never using shadows.
+ // Two under-canopy pools approximate the combined optical power of the
+ // repeated high-bay fixtures; two controlled warm spotlights graze the
+ // extensive stone facade. Night power is calibrated for the tall 15m
+ // soffit, while daytime values remain subtle. No fixture uses shadows.
  const lights=[]
- for(const u of [-.25,.25]){const p=C(u,.68,-.56),l=new THREE.PointLight(0xffdbad,45,27,2);l.name='Bounded warm canopy entry light';l.position.set(...p);l.castShadow=false;root.add(l);lights.push({light:l,day:45,night:220})}
- for(const side of [-1,1]){const l=new THREE.SpotLight(0xffca8d,10,21,.54,.75,2);l.name='Bounded architectural sandstone wash';l.position.set(side*19.6,1.49,-3.075);l.target.position.set(side*19.6,9.2,-3.6);l.castShadow=false;root.add(l,l.target);lights.push({light:l,day:10,night:125})}
+ for(const u of [-.25,.25]){const p=C(u,.68,-.56),l=new THREE.PointLight(0xffdbad,45,27,2);l.name='Bounded warm canopy entry light';l.position.set(...p);l.castShadow=false;root.add(l);lights.push({light:l,day:45,night:1200})}
+ for(const side of [-1,1]){const l=new THREE.SpotLight(0xffca8d,10,21,.54,.75,2);l.name='Bounded architectural sandstone wash';l.position.set(side*19.6,1.49,-3.075);l.target.position.set(side*19.6,9.2,-3.6);l.castShadow=false;root.add(l,l.target);lights.push({light:l,day:10,night:750})}
  let night=false
  function setNight(on){night=!!on;lens.emissiveIntensity=night?2.3:.68;for(const l of lights)l.light.intensity=night?l.night:l.day}
  return {root,lights:lights.map(l=>l.light),setNight,release(){b.release()}}
