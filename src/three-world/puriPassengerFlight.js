@@ -1,5 +1,6 @@
 import {addCharterNacelles} from './charterNacelles.js'
 import {addCharterSeats} from './charterSeats.js'
+import {addCharterCabinFinish} from './charterCabinFinish.js'
 // Fictional game-scale Puri sightseeing charter. A separate aircraft from the
 // user's manually piloted executive jet; no claim of real airline service.
 import * as THREE from 'three'
@@ -68,6 +69,13 @@ export function makeCharterPlane(parent){
  const rings=[[-17.5,.15],[-16.3,.85],[-14,1.37]];for(let j=0;j<13;j++){const z=-13.6+j*1.34;rings.push([z-.33,1.37],[z+.33,1.37])}rings.push([3.95,1.37],[5.65,1.37],[7,1.1],[8.5,.1])
  const v=[],idx=[],windowIdx=[];for(let j=0;j<rings.length;j++)for(let i=0;i<24;i++){const t=i*Math.PI/12;v.push(Math.cos(t)*rings[j][1],2.25+Math.sin(t)*rings[j][1],rings[j][0])}
  for(let j=0;j<rings.length-1;j++)for(let i=0;i<24;i++){if(rings[j][0]===3.95&&i>=7&&i<=16)continue;const a=j*24+i,b=j*24+(i+1)%24;const isWindow=(j>=3&&j<=27&&j%2===1&&[0,1,10,11].includes(i))||(rings[j][0]===5.65&&[1,2,3,8,9,10].includes(i));(isWindow?windowIdx:idx).push(a,b,b+24,a,b+24,a+24)}
+ // Seal the two exact existing end rings without altering the hull silhouette,
+ // expanding the footprint, or touching the boarding doorway/window groups.
+ for(const end of [0,rings.length-1]){
+  const [z,r]=rings[end],center=v.length/3;v.push(0,2.25,z)
+  const first=v.length/3;for(let i=0;i<24;i++){const t=i*Math.PI/12;v.push(Math.cos(t)*r,2.25+Math.sin(t)*r,z)}
+  for(let i=0;i<24;i++){const a=first+i,b=first+(i+1)%24;idx.push(center,...(end===0?[b,a]:[a,b]))}
+ }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex([...idx,...windowIdx]);geo.addGroup(0,idx.length,0);geo.addGroup(idx.length,windowIdx.length,1);geo.computeVertexNormals()
  const hullMat=white.clone();hullMat.side=THREE.DoubleSide;const cabinGlass=new THREE.MeshPhysicalMaterial({color:0x8db8c9,transparent:true,opacity:.29,depthWrite:false,roughness:.1,metalness:.1,side:THREE.DoubleSide});const hull=new THREE.Mesh(geo,[hullMat,cabinGlass]);hull.name='Passenger fuselage with physical open boarding doorway';body.add(hull)
  box(body,floor,0,CHARTER.floor-.08,-3.85,2.25,.16,21.4,'Solid continuous cabin deck')
@@ -92,6 +100,7 @@ export function makeCharterPlane(parent){
   for(const list of groups.values())if(list.length>=5){const batch=new THREE.InstancedMesh(list[0].geometry,list[0].material,list.length);batch.name=list[0].name;for(let i=0;i<list.length;i++){list[i].updateMatrix();batch.setMatrixAt(i,list[i].matrix);list[i].removeFromParent()}batch.computeBoundingSphere();g.add(batch)}
  }
  addCharterSeats(body,CHARTER.floor)
+ addCharterCabinFinish(body,CHARTER.floor)
  function update(s){root.position.set(s.x,s.y,s.z);root.rotation.y=s.heading;steps.visible=s.phase!=='flying';door.visible=s.phase==='flying';root.updateMatrixWorld(true)}
  return {root,anchor,update}
 }
