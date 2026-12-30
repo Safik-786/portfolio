@@ -15,6 +15,37 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
  const allDoors=[],cabDoors=[],cars=[],furniture=trainFurniture(type),berths=classic?sleeperBerths():[],H=INTERCITY_CAR_HALF,W=INTERCITY_BODY_HALF*2
  const box=(g,mat,x,y,z,w,h,d,round=false,name='')=>{const geo=round?(Math.max(w,h,d)>5?rounded:/upholstered seat|seat back|mattress|pillow|headrest/i.test(name)?furnitureRound:detailRound):cube;const o=new THREE.Mesh(geo,m[mat]);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;g.add(o);return o}
  function batch(g){const groups=new Map();for(const o of g.children.slice()){if(!o.isMesh)continue;const k=o.geometry.uuid+o.material.uuid;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}for(const a of groups.values()){if(a.length<3)continue;const p=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);p.name=a[0].name;for(let i=0;i<a.length;i++){a[i].updateMatrix();p.setMatrixAt(i,a[i].matrix);a[i].removeFromParent()}p.computeBoundingSphere();g.add(p)}}
+ // Keep logical leaf pivots and their independent door API, but render
+ // repeating components in coach-local instance batches. Each physical
+ // skin, glass pane, gasket and handle retains its original geometry and
+ // material; updating one door modifies only its own instance matrices.
+ const doorMatrix=new THREE.Matrix4()
+ function batchPassengerDoors(body){
+  const buckets=new Map(),leaves=allDoors.filter(d=>d.panel.parent===body)
+  for(const d of leaves){
+   d.panel.updateMatrix();d.instances=[]
+   for(const part of d.panel.children.slice()){
+    if(!part.isMesh)continue
+    part.updateMatrix()
+    const key=part.geometry.uuid+part.material.uuid
+    if(!buckets.has(key))buckets.set(key,{geometry:part.geometry,material:part.material,name:part.name,items:[]})
+    buckets.get(key).items.push({door:d,local:part.matrix.clone()});part.removeFromParent()
+   }
+  }
+  for(const {geometry,material,name,items} of buckets.values()){
+   const batchMesh=new THREE.InstancedMesh(geometry,material,items.length);batchMesh.name='Sliding passenger doors · '+(name||Object.keys(m).find(k=>m[k]===material))
+   batchMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+   items.forEach(({door:d,local},index)=>{
+    d.instances.push({mesh:batchMesh,index,local})
+    batchMesh.setMatrixAt(index,doorMatrix.multiplyMatrices(d.panel.matrix,local))
+   })
+   // Conservative motion bound: every instance retains identical size and
+   // can slide at most 0.98 m longitudinally inside its coach.
+   batchMesh.computeBoundingSphere();batchMesh.boundingSphere.radius+=1
+   batchMesh.computeBoundingBox();batchMesh.boundingBox.min.z-=1;batchMesh.boundingBox.max.z+=1
+   body.add(batchMesh)
+  }
+ }
  // Wheel tread contacts the shared running rail crown; the thin inner
  // flange extends below it without penetrating the passenger floor.
  function wheelset(g,side,z){
@@ -234,7 +265,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
     // The articulated bridge is positioned between actual coach poses below.
    }
   }
-  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);carriageSigns(body,i);for(const d of allDoors)if(d.panel.parent===body)batch(d.panel);batch(body)
+  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);carriageSigns(body,i);batch(body);batchPassengerDoors(body)
  }
  // Each door-to-door vestibule has one moving connector, rather than
  // two overlapping independently rotating plates. Its floor stays flush
@@ -263,11 +294,16 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
   amount=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0))
   for(const d of cabDoors){const f=d.side===side?amount:0;d.amount=f;d.panel.position.z=d.base-1.04*f;d.step.scale.x=.10+f*.28;d.step.position.x=d.side*(INTERCITY_BODY_HALF-.02+f*.13)}
  }
- function setDoorLeaf(d,amount){d.amount=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0));d.panel.position.z=d.base+d.dir*.98*d.amount}
+ function setDoorLeaf(d,amount){
+  const next=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0))
+  if(next===d.amount)return
+  d.amount=next;d.panel.position.z=d.base+d.dir*.98*d.amount;d.panel.updateMatrix()
+  for(const {mesh,index,local} of d.instances??[]){mesh.setMatrixAt(index,doorMatrix.multiplyMatrices(d.panel.matrix,local));mesh.instanceMatrix.needsUpdate=true}
+ }
  function setDoors(amount,side=1){for(const d of allDoors)setDoorLeaf(d,d.side===side?amount:0)}
  function doorAt(side,trainLocalZ){const matches=allDoors.filter(d=>d.side===side&&Math.abs(d.trainLocalZ-trainLocalZ)<.15);return matches}
  function setPassengerDoor(amount,side,trainLocalZ){const leaves=doorAt(side,trainLocalZ);for(const d of leaves)setDoorLeaf(d,amount);return leaves.length===2}
  function passengerDoorAmount(side,trainLocalZ){const leaves=doorAt(side,trainLocalZ);return leaves.length===2?Math.min(...leaves.map(d=>d.amount)):0}
  setDoors(0);setCabDoors(0)
- return {root,cars,driverCab:privateCab?{car:4,x:0,y:2.86,z:8.65}:null,cockpit,furniture,gangways,couplings,updateGangways,doors:allDoors,cabDoors,setDoors,setCabDoors,setPassengerDoor,passengerDoorAmount,release(){cockpit?.release();root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel,carriageSignGeo].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose();for(const t of labelTextures)t.dispose();for(const mat of labelMaterials)mat.dispose()}}
+ return {root,cars,driverCab:privateCab?{car:4,x:0,y:2.86,z:8.65}:null,cockpit,furniture,gangways,couplings,updateGangways,doors:allDoors,cabDoors,setDoors,setCabDoors,setPassengerDoor,passengerDoorAmount,release(){cockpit?.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel,carriageSignGeo].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose();for(const t of labelTextures)t.dispose();for(const mat of labelMaterials)mat.dispose()}}
 }
