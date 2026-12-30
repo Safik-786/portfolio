@@ -19,7 +19,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  const root=new THREE.Group();root.name='Explore Odisha intercity rail journey';scene.add(root)
  const preserve=new Set([root,...keepVisible]),hidden=[]
  for(const o of scene.children)if(!preserve.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
- const streamer=createRegionalRailStreamer(root),arrivalYard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true}),puriYard=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true})
+ const streamer=createRegionalRailStreamer(root),arrivalYard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true,runningRails:false}),puriYard=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true,runningRails:false})
  root.add(puriYard.root,arrivalYard.root)
  const bbsAccessRoad=makeBbsStationRoad(root,{fleetReserved})
  const roadPreview=createCorridorSidePreview(root,'road');let lastRoadPreview=-Infinity,lastPreviewOrigin=null

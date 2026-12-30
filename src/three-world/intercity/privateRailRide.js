@@ -24,7 +24,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
  for(const o of scene.children)if(!keep.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
  let streamer=createRegionalRailStreamer(root),activeRoute='compact'
  const switchPreview=makeRailSwitchPreview(root),northStreamer=createNandRailStreamer(root),roadGroup=new THREE.Group(),road=createCorridorSidePreview(roadGroup,'road'),train=makeIntercityTrain('blue',{driverCab:true})
- const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
+ const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true,runningRails:false}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true,runningRails:false})
  root.add(train.root,puri.root,bbs.root,roadGroup)
  const bbsAccessRoad=makeBbsStationRoad(root,{northExtension:true,fleetReserved})
  const drive=createPrivateRailDrive()

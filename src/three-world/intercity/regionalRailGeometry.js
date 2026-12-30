@@ -1,3 +1,4 @@
+import {addRailSet,makeSleeperGeometry,makeRailFastenerGeometry,RAIL_SLEEPER_SPACING,RAIL_SLEEPER_Y} from './railTrackProfile.js'
 import {railBridgeAt,railBridgeSegments} from './railBridgeLayout.js'
 import {makeBallastTexture} from './ballastTexture.js'
 import * as THREE from 'three'
@@ -7,7 +8,7 @@ import {makeSakhigopalVisitScene} from '../regional/sakhigopalStationGeometry.js
 import {extendedRailPose} from './intercityJourney.js'
 import {makeRailwayCivicLandmark} from './railwayCivicLandmark.js'
 const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
-const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445,cropGreen:0x577a34,cropGold:0xb6a14c,cropSoil:0x795a3d,parkLawn:0x6a944f,parkPath:0xd9cabc,flowering:0xdb9769,river:0x397c88,riverDeep:0x2c6875,concrete:0xc2bbb0,bridgeSteel:0x526770,riverBank:0x9a8669}
+const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445,cropGreen:0x577a34,cropGold:0xb6a14c,cropSoil:0x795a3d,parkLawn:0x6a944f,parkPath:0xd9cabc,flowering:0xdb9769,river:0x397c88,riverDeep:0x2c6875,concrete:0xc2bbb0,bridgeSteel:0x526770,riverBank:0x9a8669,fastener:0x525554,insulator:0xdfd4bd}
 function makeMaterials(){const m=Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]));const texture=makeBallastTexture();if(texture){m.ballast.map=texture;m.ballast.color.set(0xffffff)}return m}
 export const DEFAULT_RAIL_GEOMETRY=Object.freeze({pose:extendedRailPose,at:regionalRailwayAt,range:regionalRailwayTileRange,count:REGIONAL_RAIL_TILE_COUNT,origin:regionalRailwayFloatingOrigin,desired:desiredRegionalRailwayTiles,stations:REGIONAL_RAIL_STATIONS,bridgeAt:railBridgeAt,bridgeSegments:railBridgeSegments,authoredSakhi:true})
 export function makeRailwayTile(index,materials=makeMaterials(),profile=DEFAULT_RAIL_GEOMETRY){
@@ -15,7 +16,7 @@ export function makeRailwayTile(index,materials=makeMaterials(),profile=DEFAULT_
  const {start,end}=profile.range(index),origin=profile.at(start),root=new THREE.Group();root.name='Three track intercity corridor tile '+index;root.userData={index,origin:{x:origin.x,z:origin.z}}
  // terminal extension of straight rolling-stock length and scenery.
  const a=index===0?-120:start,b=index===profile.count-1?end+120:end
- const box=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),leaf=new THREE.IcosahedronGeometry(1,0),batches=new Map()
+ const box=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,9),leaf=new THREE.IcosahedronGeometry(1,0),sleeper=makeSleeperGeometry(),fastener=makeRailFastenerGeometry(),batches=new Map()
  function append(name,geo,pos,scale,quaternion=new THREE.Quaternion()){
   const k=name+geo.uuid;if(!batches.has(k))batches.set(k,{name,geo,list:[]})
   batches.get(k).list.push(new THREE.Matrix4().compose(pos,quaternion,scale))
@@ -52,6 +53,7 @@ export function makeRailwayTile(index,materials=makeMaterials(),profile=DEFAULT_
   }
   for(let d=Math.ceil(from/32)*32;d<to;d+=32){
    const p=pose(d,1),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading)
+   append('bridgeSteel',box,point(d,1,0,.035,origin),new THREE.Vector3(20.25,.041,.09),q)
    for(const off of [-6.1,6.1])append('concrete',box,point(d,1,off,-2.25,origin),new THREE.Vector3(2.2,4.6,2.7),q)
    append('concrete',box,point(d,1,0,-.42,origin),new THREE.Vector3(20.6,.72,2.1),q)
   }
@@ -61,17 +63,24 @@ export function makeRailwayTile(index,materials=makeMaterials(),profile=DEFAULT_
   }
  }
 
+ addRailSet(root,pose,[0,1,2],a,b,origin,materials.rail,materials.shine)
  for(const tr of [0,1,2]){
   strip('ballast',tr,-1.80,1.80,.195)
   strip('ballast',tr,-2.45,-1.80,-.12,.195);strip('ballast',tr,1.80,2.45,.195,-.12)
-  for(const side of [-1,1]){line('rail',tr,side*.838,.36,.075,.15);line('shine',tr,side*.838,.449,.087,.027)}
-  for(let d=Math.ceil(a/.72)*.72;d<=b;d+=.72){const p=pose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading);append('tie',box,new THREE.Vector3(p.x-origin.x,.265,p.z-origin.z),new THREE.Vector3(2.65,.16,.24),q)}
-  line('rail',tr,0,5.55,.025,.025)
+  for(let d=Math.ceil(a/RAIL_SLEEPER_SPACING)*RAIL_SLEEPER_SPACING;d<b;d+=RAIL_SLEEPER_SPACING){const p=pose(d,tr),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.heading);append('tie',sleeper,new THREE.Vector3(p.x-origin.x,RAIL_SLEEPER_Y,p.z-origin.z),new THREE.Vector3(1,1,1),q);append('fastener',fastener,new THREE.Vector3(p.x-origin.x,0,p.z-origin.z),new THREE.Vector3(1,1,1),q)}
+  // Staggered contact wire and sagging messenger with repeatable chainage.
+  // Pantograph crown remains at 5.53, just beneath the contact wire.
+  const stagger=d=>.12*(1-2*(((Math.floor(d/48)%2+2)%2)))*(1-2*((d%48+48)%48)/48)
+  for(let d=a;d<b;d+=8){const e=Math.min(b,d+8),w1=point(d,tr,stagger(d),5.55,origin),w2=point(e,tr,stagger(e),5.55,origin),sag=v=>6.18+.82*Math.pow(2*((v%48+48)%48)/48-1,2)
+   const u=point(d,tr,stagger(d),sag(d),origin),v=point(e,tr,stagger(e),sag(e),origin)
+   for(const [p1,p2,w] of [[w1,w2,.035],[u,v,.024]]){const dv=p2.clone().sub(p1);append('rail',box,p1.clone().addScaledVector(dv,.5),new THREE.Vector3(w,w,dv.length()+.008),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),dv.clone().normalize()))}
+   const h=sag(d)-5.56;append('rail',box,point(d,tr,stagger(d),5.56+h/2,origin),new THREE.Vector3(.024,h,.024))
+  }
  }
  for(let d=Math.ceil(a/48)*48;d<=b;d+=48){const l=point(d,0,-3.8,0,origin),r=point(d,2,3.8,0,origin)
-  for(const p of [l,r])append('rail',cyl,p.clone().add(new THREE.Vector3(0,3.8,0)),new THREE.Vector3(.14,7.6,.14))
+  for(const p of [l,r]){append('rail',cyl,p.clone().add(new THREE.Vector3(0,3.8,0)),new THREE.Vector3(.14,7.6,.14));append('concrete',box,p.clone().add(new THREE.Vector3(0,.16,0)),new THREE.Vector3(.62,.32,.62));append('rail',box,p.clone().add(new THREE.Vector3(0,6.9,0)),new THREE.Vector3(.31,.23,.31))}
   const vec=r.clone().sub(l);append('rail',box,l.clone().addScaledVector(vec,.5).add(new THREE.Vector3(0,7.05,0)),new THREE.Vector3(.12,.13,vec.length()),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),vec.normalize()))
-  for(const tr of [0,1,2])append('rail',box,point(d,tr,0,6.3,origin),new THREE.Vector3(.035,1.5,.035))
+  for(const tr of [0,1,2]){append('rail',box,point(d,tr,0,6.3,origin),new THREE.Vector3(.035,1.5,.035));append('insulator',cyl,point(d,tr,0,6.85,origin),new THREE.Vector3(.105,.20,.105))}
  }
  for(let d=a+12;d<b;d+=25)if(!bridgeAt(d))for(const side of [-1,1])if(seed(Math.round(d)*31+side)>.2){
   const p=point(d,1,side*(22+16*seed(Math.round(d)*13+side)),0,origin),s=.8+seed(Math.round(d)*41)*.6
@@ -118,7 +127,7 @@ export function makeRailwayTile(index,materials=makeMaterials(),profile=DEFAULT_
   civic.root.position.y=p.y;civic.root.rotation.y=pose(station.distance,1).heading-Math.PI/2;civic.root.name=station.name+' railway national flag plaza';root.add(civic.root);civicPlaces.push(civic)
  }
  root.userData.civicPlaces=civicPlaces
- for(const {name,geo,list} of batches.values()){const m=new THREE.InstancedMesh(geo,materials[name],list.length);m.name=name;list.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
+ for(const {name,geo,list} of batches.values()){const m=new THREE.InstancedMesh(geo,materials[name],list.length);m.name=name;list.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();if(name==='fastener')m.userData.nearRailDetail=true;root.add(m)}
  const sil=stations.find(s=>s.code==='SIL')
  if(profile.authoredSakhi&&sil&&sil.distance>=start&&sil.distance<end){const site=makeSakhigopalVisitScene(root);site.setOrigin(origin);root.userData.sakhigopalSite=site}
  return root
@@ -135,7 +144,7 @@ export function createRegionalRailStreamer(scene,profile=DEFAULT_RAIL_GEOMETRY){
   // when the express crosses a 512m streaming boundary on mobile.
   const current=Math.min(profile.count-1,Math.floor(distance/512)),missing=wanted.filter(i=>!tiles.has(i)).sort((a,b)=>Math.abs(a-current)-Math.abs(b-current));const limit=tiles.size===0?Math.min(3,missing.length):1
   for(const i of missing.slice(0,limit)){const t=makeRailwayTile(i,mats,profile);group.add(t);tiles.set(i,t)}
-  for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z)}
+  for(const t of tiles.values()){const p=t.userData.origin;t.position.set(p.x-origin.x,0,p.z-origin.z);for(const o of t.children)if(o.userData.nearRailDetail)o.visible=Math.abs(distance-(t.userData.index+.5)*512)<350}
   return origin
  },release(){group.removeFromParent();for(const t of tiles.values()){t.userData.sakhigopalSite?.release();for(const civic of t.userData.civicPlaces??[])civic.release();t.traverse(o=>{o.geometry?.dispose();if(o.userData.ownedMaterial){o.material.map?.dispose();o.material.dispose()}})};for(const m of Object.values(mats)){m.map?.dispose();m.dispose()};tiles.clear()}}
 }

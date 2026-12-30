@@ -20,10 +20,11 @@ export function makePrivateRailCockpit(body){
   box('charcoal',side*1.37,2.78,10.84,.16,1.80,.17,0,0,true)
   box('graphite',side*1.74,2.75,10.65,.15,1.83,.32,0,side*.18,true)
   box('dark',side*1.81,2.75,8.70,.12,1.53,.17,0,0,true)
-  box('graphite',side*1.77,1.88,8.95,.16,.15,3.32,0,0,true)
+  box('graphite',side*1.77,1.88,9.55,.16,.15,2.12,0,0,true)
   box('graphite',side*1.77,3.61,8.95,.16,.14,3.32,0,0,true)
  }
  box('charcoal',0,3.66,10.76,2.88,.25,.20,0,0,true)
+ box('edge',0,3.57,10.66,2.78,.036,.036,0,0,true)
  box('charcoal',0,1.91,10.76,2.88,.19,.20,0,0,true)
  // Wiper at the glass edge; never across the central sightline.
  part('dark',new THREE.BoxGeometry(.035,.85,.025),1.10,3.16,10.82,0,0,-.34)
@@ -34,6 +35,7 @@ export function makePrivateRailCockpit(body){
  box('charcoal',0,1.43,10.03,3.50,.97,1.46,0,0,true)
  box('graphite',0,1.96,9.99,3.62,.10,1.39,-.14,0,true)
  box('edge',0,1.89,9.30,3.50,.09,.10,0,0,true)
+ box('dark',0,1.94,9.25,3.44,.038,.038,0,0,true)
  box('dark',0,1.57,9.28,1.18,.48,.07,0,0,true)
  // Recessed leg room and two equipment side cabinets.
  for(const side of [-1,1]){
@@ -87,6 +89,7 @@ export function makePrivateRailCockpit(body){
  }
  const power=lever('power',-.68,mats.dark),brake=lever('brake',.68,mats.red)
  // A few clear tactile indicators across the physical deck.
+ for(const z of [9.53,9.70,9.87])for(const x of [-1.48,1.48])box('steel',x,1.43,z,.24,.035,.075,0,0,true)
  for(const x of [-1.25,1.25]){box('dark',x,2.09,9.95,.33,.045,.22,-.14,0,true);box('amber',x,2.12,9.95,.13,.032,.11,-.14,0,true)}
  // A light under the visor gives depth without another real-time light.
  solid(root,new THREE.BoxGeometry(1.65,.045,.10),lamp,0,3.58,10.58,'Cab map light')

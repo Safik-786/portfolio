@@ -1,3 +1,4 @@
+import {addRailSet,makeSleeperGeometry,makeRailFastenerGeometry,RAIL_SLEEPER_SPACING,RAIL_SLEEPER_Y} from './railTrackProfile.js'
 import {STATION_SEAT as SEAT} from '../stationSeatPose.js'
 import {makeBallastTexture} from './ballastTexture.js'
 import {RAIL_GATE_Z,RAIL_GATE_LANES,RAIL_GATE_HALF} from './intercityFareAccess.js'
@@ -8,8 +9,8 @@ import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,INTERCITY_HALL_SEATS,INTERCITY_TERMINAL_FORECOURT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
 const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
-const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:name==='brass'?.44:.8,metalness:name.toLowerCase().includes('steel')||name==='brass'?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
-export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null}={}){
+const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='lightSteel'?.27:name==='steel'?.37:name==='brass'?.44:.8,metalness:name.toLowerCase().includes('steel')||name==='brass'?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
+export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[]
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
@@ -27,13 +28,22 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // Grounded ballast beds, standard broad-gauge rail, polished rail head and
  // concrete sleepers. Three genuine full-length parallel track pairs.
  box('ballast',0,-.25,INTERCITY_YARD.center,120,.5,50)
- for(const tr of INTERCITY_TRACKS){
-  box('ballast',0,.12,tr.z,120,.24,3.58)
-  for(let x=-59.5;x<60;x+=.73)box('tie',x,.265,tr.z,.24,.16,2.65)
-  for(const side of [-1,1]){
-   const z=tr.z+side*tr.gauge/2
-   box('steel',0,.36,z,120,.15,.075);box('lightSteel',0,.449,z,120,.027,.087)
-   box('steel',0,.30,z,120,.036,.16)
+ if(runningRails){
+  const sleeper=makeSleeperGeometry(),fastener=makeRailFastenerGeometry();geos.push(sleeper,fastener)
+  const pose=(x,track)=>({x,z:INTERCITY_TRACKS[track].z,nx:0,nz:1,heading:Math.PI/2})
+  addRailSet(root,pose,[0,1,2],-60,60,{x:0,z:0},mat('steel'),mat('lightSteel'));geos.push(root.children.at(-1).geometry)
+  for(const tr of INTERCITY_TRACKS){
+   box('ballast',0,.105,tr.z,120,.19,3.58)
+   for(let x=Math.ceil(-60/RAIL_SLEEPER_SPACING)*RAIL_SLEEPER_SPACING;x<60;x+=RAIL_SLEEPER_SPACING){add(sleeper,'tie',x,RAIL_SLEEPER_Y,tr.z,1,1,1,0,Math.PI/2);add(fastener,'steel',x,0,tr.z,1,1,1,0,Math.PI/2)}
+   // Station contact wire uses the same pantograph datum as the main line.
+   beam('steel',[-60,5.55,tr.z],[60,5.55,tr.z],.035,.035)
+   for(let x=-60;x<60;x+=10){const b=Math.min(60,x+10),s=v=>6.18+.82*Math.pow(2*((v+60)%48)/48-1,2);beam('steel',[x,s(x),tr.z],[b,s(b),tr.z],.025,.025);box('steel',x,(5.55+s(x))/2,tr.z,.025,s(x)-5.55,.025)}
+  }
+  // The portal supports stand outside all passenger platforms and the
+  // protected hall entrances; no new obstacle is placed on a walking lane.
+  for(const x of [-54,54]){
+   for(const z of [-84,-30]){pole('steel',x,3.8,z,.14,7.6);box('stone',x,.16,z,.58,.32,.58)}
+   beam('steel',[x,7.04,-84],[x,7.04,-30],.14,.18)
   }
  }
  // Each platform is independent, numbered, barrier protected and has

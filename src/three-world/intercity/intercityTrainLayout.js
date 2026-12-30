@@ -6,6 +6,9 @@ export const INTERCITY_CAR_LENGTH=22
 export const INTERCITY_CAR_HALF=INTERCITY_CAR_LENGTH/2
 export const INTERCITY_CAR_OFFSETS=Array.from({length:5},(_,i)=>(i-2)*INTERCITY_CAR_LENGTH)
 export const INTERCITY_DOORS=[-9.15,9.15]
+export const PRIVATE_CAB_DOOR_Z=7.9
+export const PRIVATE_CAB_DOOR_HALF=.54
+export const PRIVATE_CAB_CAR=4
 export const INTERCITY_PLATFORM_EDGE=2.05
 export const INTERCITY_BAY_CENTERS=[-6.5,-3.9,-1.3,1.3,3.9,6.5]
 export const INTERCITY_VANDE_ROWS=Array.from({length:10},(_,i)=>(i-4.5)*1.55)
