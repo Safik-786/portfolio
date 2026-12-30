@@ -5,25 +5,24 @@ import {enterGameFullscreen,unlockGameOrientation} from './nativeFullscreen.js'
 import LocationPicker from './LocationPicker.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, ArrowUp, Armchair, DoorOpen, MousePointer2, PanelRight, RefreshCw, Waves, LogOut, CarFront, Bike, Volume2, VolumeX, ArrowUpDown, AlertCircle, Navigation, Settings, Smartphone } from 'lucide-react'
+import { ArrowLeft, Compass, Maximize, Minimize, Map, X, ChevronDown, ChevronUp, HelpCircle, ArrowRight, MousePointer2, PanelRight, RefreshCw, CarFront, Bike, Volume2, VolumeX, AlertCircle, Navigation, Settings, Smartphone } from 'lucide-react'
 import ExperienceCanvas from './ExperienceCanvas.jsx'
 import MobileControls from './MobileControls.jsx'
 import JetSkiControls from './JetSkiControls.jsx'
 import CoastalMap from './CoastalMap.jsx'
+import WorldActionBar,{WorldActionButton} from './WorldActionBar.jsx'
 import HelicopterControls from './HelicopterControls.jsx'
 import TransportHud from './TransportHud.jsx'
 import VehicleHud from './VehicleHud.jsx'
 import { rooms, roomById, roomItems } from './worldData.js'
-import { ROOF_HEIGHT, newJourney, liftLabel } from './towerJourney.js'
+import { newJourney, liftLabel } from './towerJourney.js'
 
 const isTouchDevice=()=>window.matchMedia('(pointer: coarse)').matches||window.innerWidth<768
 const isPortrait=()=>window.matchMedia('(orientation: portrait)').matches
 const button='rounded-lg border border-white/15 bg-[#122a24]/95 px-3 py-2 text-xs font-semibold text-white hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9] disabled:opacity-50'
 const card='rounded-xl border border-white/15 bg-[#122a24]/95 shadow-xl backdrop-blur-sm'
-const topMenuRow='flex h-[clamp(32px,9dvh,42px)] w-full items-center gap-2 rounded-md px-2.5 text-left text-xs text-[#f8e7c9] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f8e7c9] disabled:opacity-40 [&>svg]:size-[18px] [&>svg]:shrink-0'
+const topMenuRow='flex h-[clamp(32px,9dvh,42px)] w-full items-center gap-2 rounded-md px-2.5 text-left text-xs text-white hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-[#70b9ff] disabled:opacity-40 [&>svg]:size-[18px] [&>svg]:shrink-0'
 const accent='rounded-lg bg-[#e9c78b] px-4 py-2 text-sm font-semibold text-[#122a24] hover:bg-[#f8e7c9] focus-visible:outline-2 focus-visible:outline-white'
-const actionSize=' flex items-center justify-center gap-1.5 !h-11 !w-[clamp(94px,15vw,145px)] !px-2 !py-1 !text-xs leading-tight disabled:opacity-50'
-const actionPrimary=accent+actionSize,actionSecondary=button+actionSize
 
 export default function PortfolioWorld() {
   const location=useLocation(),navigate=useNavigate(),fromUrl=location.pathname.split('/')[2]
@@ -155,7 +154,7 @@ export default function PortfolioWorld() {
   }
   const toggleLandscape=()=>{
     const next=!landscapeLocked;lockPreference.current=next;setLandscapeLocked(next)
-    try{localStorage.setItem('odisha-landscape-lock',next?'on':'off')}catch{}
+    try{localStorage.setItem('odisha-landscape-lock',next?'on':'off')}catch{/* unavailable device/storage preference */}
     if(next){autoFullscreen.current.pending=true;autoFullscreen.current.attempted=false;landscape()}
     else{autoFullscreen.current.pending=false;unlockGameOrientation()}
   }
@@ -186,8 +185,8 @@ export default function PortfolioWorld() {
       <header className={(mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5")+(ready&&mobile&&portrait&&landscapeLocked?" z-[110]":"")}>
 
         <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
-          <button type="button" className="grid size-10 place-items-center rounded-lg border border-white/20 bg-[#122a24]/95 text-[#f8e7c9] shadow-md hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
-          {settingsOpen&&<nav id="game-settings-menu" aria-label="Game settings menu" className="absolute right-0 top-full mt-1.5 flex w-[132px] flex-col gap-0.5 rounded-xl border border-white/20 bg-[#122a24]/98 p-1.5 shadow-xl">
+          <button type="button" className="grid size-10 place-items-center rounded-lg border border-white/40 bg-[#202833]/90 text-white shadow-md backdrop-blur-sm hover:bg-[#354252] focus-visible:outline-2 focus-visible:outline-[#70b9ff]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
+          {settingsOpen&&<nav id="game-settings-menu" aria-label="Game settings menu" className="absolute right-0 top-full mt-1.5 flex w-[132px] flex-col gap-0.5 rounded-xl border border-white/30 bg-[#202833]/95 p-1.5 shadow-xl backdrop-blur-sm">
             <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.regional||beach.vehicleBusy||journey.moving} menuRow={topMenuRow}/>
             <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
             <button type="button" className={topMenuRow} onClick={reload} aria-label="Reload 3D"><RefreshCw/><span>Reload</span></button>
@@ -263,28 +262,12 @@ export default function PortfolioWorld() {
       {ready&&!error&&!help&&!['intercity','intercityDriver'].includes(transport.zone)&&<CoastalMap regionalPosition={beach.regional?beach.regionalMap:null} travelMode={beach.helicopter?"air":transport.zone==="jet"?"air":transport.zone==="train"?"rail":"road"} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced} mobile={mobile} compact={transportArea||(!beach.outside&&!beach.helicopter)} stationId={transportArea?transport.stationId:null} currentPlace={beach.regional?beach.regionalDestination??'NH316':transportArea?room.name:!beach.outside&&!beach.helicopter?room.name+' · '+(journey.floor||'G'):null} location={transportArea?(transport.location??beach):beach} disabled={vehicleActive||transportArea||beach.regional} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
       {ready&&!error&&beach.regional&&!help&&<RegionalMap controlsOnly beach={beach} commands={commands} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced}/>}
       {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
-      {ready&&!error&&transportArea&&["street","airport"].includes(transport.zone)&&(beach.outside||beach.localFleetAvailable)&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<button type="button" onClick={()=>commands.current?.mountCar()} className={accent+' absolute bottom-[4.5rem] right-3 z-30 flex items-center justify-center gap-1.5 !h-11 !w-[clamp(94px,15vw,145px)] !px-2 !py-1 text-xs'}>{beach.availableMotorcycle?<Bike size={16}/>:<CarFront size={16}/>} {beach.availableMotorcycle?'Ride motorcycle':'Drive car'}</button>}
+      {ready&&!error&&transportArea&&["street","airport"].includes(transport.zone)&&(beach.outside||beach.localFleetAvailable)&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<WorldActionButton primary mobile={mobile} icon={beach.availableMotorcycle?Bike:CarFront} label={beach.availableMotorcycle?'Ride motorcycle':'Drive car'} short={beach.availableMotorcycle?'Ride':'Drive'} className="world-action-standalone" onClick={()=>commands.current?.mountCar()}/>}
       {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.exitCarPending&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.motorcycle?'motorcycle':beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
 
-      {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&!beach.regional&&<footer data-testid="world-action-bar" className="absolute bottom-3 right-3 z-30 flex max-w-[min(75vw,620px)] flex-wrap items-center justify-end gap-2 sm:bottom-4 sm:right-4" aria-label="World actions">
-        {ready&&!error&&!topFloor&&!beach.outside&&!beach.helicopter&&journey.moving&&<div role="status" aria-live="polite" aria-label={journey.title+' — '+journey.instruction} data-testid="lift-status" className={actionSecondary+' pointer-events-none'}><ArrowUpDown size={15}/><span className="tabular-nums">{journey.target||journey.floor}</span><div className="h-1 w-9 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#e9c78b]" style={{width:Math.max(0,Math.min(100,Math.round(journey.height/ROOF_HEIGHT*100)))+'%'}}/></div></div>}
-        {ready&&!error&&!beach.outside&&!beach.helicopter&&journey.action&&(journey.action==='choose'?journey.destinations.map(f=><button key={f.id} type="button" className={actionPrimary} aria-label={'Lift to '+f.short} onClick={()=>commands.current?.liftAction(f.id)}><ArrowUp size={15} className={f.id==='G'?'rotate-180':''}/>{f.short}</button>):<button type="button" className={actionPrimary} onClick={()=>commands.current?.liftAction()}><ArrowUp size={16}/>Call lift</button>)}
-        {ready&&!error&&doorInfo&&!journey.action&&!seatInfo?.seated&&<button type="button" disabled={doorInfo.busy||doorInfo.blocked} className={actionPrimary} aria-label={doorInfo.blocked?'Step clear of the doorway':doorInfo.open?'Close glass door':'Open glass door'} onClick={()=>commands.current?.doorAction()}><DoorOpen size={16}/>{doorInfo.blocked?'Step clear':doorInfo.busy?(doorInfo.open?'Opening…':'Closing…'):doorInfo.open?'Close door':'Open door'}</button>}
-        {ready&&!error&&seatInfo&&!doorInfo&&!journey.action&&<button type="button" className={actionPrimary} onClick={()=>commands.current?.seatAction()}><Armchair size={16}/>{seatInfo.seated?'Stand up':seatInfo.work?'Sit and work':'Sit down'}</button>}
-        {ready&&!error&&roofFloor&&beach.flightAvailable&&!beach.helicopter&&<button type="button" className={actionPrimary} onClick={()=>commands.current?.mountHeli()}>Board helicopter</button>}
-        {ready&&!error&&beach.outside&&beach.available&&!beach.availableCar&&<button type="button" className={actionPrimary} onClick={()=>commands.current?.mountSki()}><Waves size={15}/>Ride jet ski</button>}
-        {ready&&!error&&(beach.outside||beach.localFleetAvailable)&&beach.availableCar&&<button type="button" className={actionPrimary} onClick={()=>commands.current?.mountCar()}>{beach.availableMotorcycle?<Bike size={15}/>:<CarFront size={15}/>} {beach.availableMotorcycle?'Ride motorcycle':'Drive car'}</button>}
-        {ready&&!error&&beach.nearExit&&current==='reception'&&!journey.action&&!seatInfo?.seated&&<button type="button" className={actionSecondary} onClick={()=>commands.current?.toggleBeachDoor()}><DoorOpen size={16}/>{beach.doorOpen?'Close door':'Open door'}</button>}
-        {ready&&!error&&current==='reception'&&<button type="button" className={actionPrimary} onClick={()=>commands.current?.exitBeach()}><LogOut size={15}/>Exit to beach</button>}
-        {ready&&!error&&beach.outside&&<><button type="button" className={actionSecondary} onClick={()=>commands.current?.goPier()}><Waves size={14}/>Jet skis</button><button type="button" className={actionSecondary} onClick={()=>commands.current?.goGarage()}><CarFront size={14}/>Supercars</button><button type="button" className={actionSecondary} onClick={()=>commands.current?.goMotorcycles()}><Bike size={14}/>Motorcycles</button><button type="button" className={actionSecondary} onClick={()=>commands.current?.returnBeach()}>Reception</button></>}
-        {topFloor&&!error&&<button className={actionSecondary} onClick={()=>commands.current?.interact()}>Interact</button>}
-        {(topFloor||roofFloor||current==='reception')&&!error&&<button className={actionSecondary} onClick={returnToLift}>Lift</button>}
-        {roofFloor&&!error&&<button className={actionSecondary} onClick={()=>commands.current?.goMetro()}>Metro</button>}
-        {roofFloor&&!error&&<button className={actionPrimary} onClick={()=>commands.current?.goHelipad()}>Helicopter</button>}
-        {(topFloor||error)&&<button className={actionSecondary} onClick={()=>visit('entrance')}>Entrance</button>}
-      </footer>}
+      {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&!beach.regional&&<WorldActionBar ready={ready} error={error} beach={beach} journey={journey} topFloor={topFloor} roofFloor={roofFloor} current={current} doorInfo={doorInfo} seatInfo={seatInfo} commands={commands} returnToLift={returnToLift} visit={visit} mobile={mobile}/>}
       {ready&&!error&&<TransportHud transport={transport} seatInfo={seatInfo} commands={commands} mobile={mobile} hidden={help||(mobile&&portrait&&!orientationDismissed)}/>}
-      {notice&&transport.zone!=='intercityDriver'&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute bottom-[5rem] right-3 z-30 flex max-w-[min(65vw,280px)] items-center gap-2 rounded-lg border border-white/15 bg-[#122a24]/90 px-2.5 py-2 text-xs text-white shadow-md"><span className="shrink-0 text-[#e9c78b]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
+      {notice&&transport.zone!=='intercityDriver'&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute bottom-[5rem] right-3 z-30 flex max-w-[min(65vw,280px)] items-center gap-2 rounded-lg border border-white/30 bg-[#202833]/90 px-2.5 py-2 text-xs text-white shadow-md"><span className="shrink-0 text-[#c5dcf7]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
 
     </div>
   )

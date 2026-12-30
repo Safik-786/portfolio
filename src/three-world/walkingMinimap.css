@@ -1,0 +1,14 @@
+/* Small north-up walking HUD. Match the light expanded road map, not
+   the old large green information card. */
+.walking-minimap{position:absolute;pointer-events:auto;left:max(.65rem,env(safe-area-inset-left));top:max(.55rem,env(safe-area-inset-top));z-index:20;width:clamp(124px,14vw,168px);border:1px solid #d2dae3;border-radius:12px;overflow:hidden;background:#f9fbfdf5;color:#33475c;box-shadow:0 3px 12px #17283b43;font-size:10px;line-height:1;backdrop-filter:blur(3px)}
+.walking-minimap-mobile{width:clamp(108px,13.25vw,132px)}
+.walking-map-canvas{position:relative;display:block;width:100%;padding:0;border:0;background:#f0f2ef;cursor:pointer;touch-action:manipulation}
+.walking-map-canvas svg.walking-map-svg{width:100%;height:auto;display:block;overflow:hidden;pointer-events:none}
+.walking-map-expand{position:absolute;top:4px;right:4px;display:grid;width:21px;height:21px;place-items:center;border:1px solid #cbd5df;border-radius:5px;background:#ffffffee;color:#40556b;box-shadow:0 1px 4px #17283b22;pointer-events:none}
+.walking-map-strip{height:33px;display:flex;align-items:center;justify-content:space-between;gap:1px;padding:1px 3px;border-top:1px solid #e0e6eb;background:#fff6}
+.walking-map-strip button{width:33px;height:30px;display:grid;place-items:center;border:0;border-radius:6px;color:#43566d;background:transparent;cursor:pointer;touch-action:manipulation}
+.walking-map-strip button:hover{background:#e6edf6}
+.walking-map-strip button:disabled{opacity:.4;cursor:default}
+.walking-map-strip button:focus-visible,.walking-map-canvas:focus-visible{outline:2px solid #287ae9;outline-offset:-2px}
+.walking-map-distance{display:flex;align-items:center;justify-content:center;gap:2px;flex:1;min-width:0;padding:3px 0;white-space:nowrap;overflow:hidden;color:#2563a9;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums}
+.walking-map-compact-distance{display:flex;align-items:center;justify-content:center;gap:3px;padding:4px;border-top:1px solid #e0e6eb;color:#2563a9;font-size:9px;font-weight:700}
