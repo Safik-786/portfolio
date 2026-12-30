@@ -4,11 +4,12 @@ import {createHighwayStreamer} from './regionalHighwayGeometry.js'
 import {nearestHighway} from './regionalRoute.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {bbsMappedRoadSegments,bbsJunctionFinishes,mappedRoadAt,mappedRoadClearance,mappedFootSurface,mappedSegmentRaised} from './bbsRoadCorridors.js'
+import {bbsRoadJointFinishes,bbsRoadMarkingBounds,jointWedges,jointSurfaceY,ROAD_JOINT_TOP,PAVEMENT_JOINT_TOP,ROAD_JOINT_SHOULDER} from './bbsRoadFinishing.js'
 import {bbsStationRoadContains,BBS_ACCESS_Y} from '../intercity/bbsStationRoad.js'
 
 const TILE=384,tiles=new Map(),radius=7.6,key=(x,z)=>x+':'+z
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-function cell(x,z){const k=key(x,z);if(!tiles.has(k))tiles.set(k,{edges:[],joints:[],crossings:[]});return tiles.get(k)}
+function cell(x,z){const k=key(x,z);if(!tiles.has(k))tiles.set(k,{edges:[],joints:[],finishJoints:[],crossings:[]});return tiles.get(k)}
 let indexed=false
 function indexTiles(){if(indexed)return;indexed=true;
 for(const {a,b} of BBS_CITY_ROAD_EDGES){
@@ -18,7 +19,8 @@ for(const {a,b} of BBS_CITY_ROAD_EDGES){
   if(![p,{x:(p.x+q.x)/2,z:(p.z+q.z)/2},q].every(v=>mappedRoadAt(v.x,v.z,null,-1))) {cell(x,z).edges.push({a:p,b:q,half:4.8,fallback:true});cell(x,z).joints.push(p,q)}
  }
 }
-for(const s of bbsMappedRoadSegments()){const i=Math.floor((s.a.x+s.b.x)/2/TILE),j=Math.floor((s.a.z+s.b.z)/2/TILE);cell(i,j).edges.push(s);if(!s.bridge&&s.along===0)cell(i,j).joints.push({...s.a,half:s.half,mapped:true})}
+for(const s of bbsMappedRoadSegments()){const i=Math.floor((s.a.x+s.b.x)/2/TILE),j=Math.floor((s.a.z+s.b.z)/2/TILE);cell(i,j).edges.push(s)}
+for(const j of bbsRoadJointFinishes())cell(Math.floor(j.p.x/TILE),Math.floor(j.p.z/TILE)).finishJoints.push(j)
 for(const c of bbsJunctionFinishes())cell(Math.floor(c.p.x/TILE),Math.floor(c.p.z/TILE)).crossings.push(c)
 }
 const nearestSegment=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)}
@@ -46,15 +48,45 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
   function add(geo,m,x,y,z,w,h,d,angle=0,pitch=0,detail=false){
    const k=geo.id+':'+m.id+':'+detail;let b=batches.get(k);if(!b)batches.set(k,b={geo,m,items:[],detail});tmp.position.set(x-i*TILE,y,z-j*TILE);tmp.rotation.set(-pitch,angle,0,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix();b.items.push(tmp.matrix.clone())
   }
+  const patches=new Map()
+  function triangle(m,a,b,c){let arr=patches.get(m);if(!arr)patches.set(m,arr=[]);arr.push(...a,...b,...c)}
   for(const s of data.edges){
    const {a,b,half}=s,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.02)continue
    const x=(a.x+b.x)/2,z=(a.z+b.z)/2,ang=Math.atan2(dx,dz),nx=dz/len,nz=-dx/len,y0=a.y??0,y1=b.y??0,y=(y0+y1)/2,pitch=Math.atan2(y1-y0,len),h=Math.hypot(len,y1-y0),main=s.kind==='trunk'||s.kind==='primary'||s.kind==='motorway',raised=mappedSegmentRaised(s)
    const base=s.fallback?0:.072
    const span=(m,off,dy,w,thick)=>add(box,m,x+nx*off,y+base+dy,z+nz*off,w,thick,h+.18,ang,pitch)
-   if(raised){span(concrete,0,-.36,half*2+.45,.68);for(const side of [-1,1]){span(concrete,side*(half+.18),.36,.23,.76);span(steel,side*(half+.19),.81,.11,.08)
+   const range=(m,off,dy,w,thick,start,end,pad=.04)=>{
+    if(end-start<.025)return
+    const t=(start+end)/(2*len)
+    add(box,m,a.x+dx*t+nx*off,y0+(y1-y0)*t+base+dy,a.z+dz*t+nz*off,w,thick,(end-start)*h/len+pad,ang,pitch)
+   }
+   const trim=bbsRoadMarkingBounds(s)
+   const marked=(m,off,dy,w,thick)=>range(m,off,dy,w,thick,trim.start,trim.end)
+   // Merge top and exposed outer faces of the road and pavement with corner
+   // patches. This removes six hidden box faces per strip and avoids a new
+   // draw batch for the seam geometry.
+   function groundStrip(m,width,top,thickness){
+    const p=(d,side,down=0)=>[a.x+dx*d/len+nx*side*width-i*TILE,y0+(y1-y0)*d/len+base+top-down,a.z+dz*d/len+nz*side*width-j*TILE]
+    const A=p(-.045,-1),B=p(-.045,1),C=p(len+.045,1),D=p(len+.045,-1),a0=p(-.045,-1,thickness),b0=p(-.045,1,thickness),c0=p(len+.045,1,thickness),d0=p(len+.045,-1,thickness)
+    // With the road's right-hand normal, this winding points upward.
+    triangle(m,A,C,B);triangle(m,A,D,C)
+    triangle(m,A,d0,D);triangle(m,A,a0,d0);triangle(m,B,C,c0);triangle(m,B,c0,b0)
+   }
+
+
+   if(raised){span(concrete,0,-.36,half*2+.45,.68);for(const side of [-1,1]){
+     // A merge/inside corner may put the old straight parapet across a
+     // connected lane. Retain only outside pieces and close outer corner
+     // gaps with the grade-aware joint arcs below.
+     const off=side*(half+.18),n=Math.max(1,Math.ceil(len/2)),safe=t=>mappedRoadClearance(a.x+dx*t+nx*off,a.z+dz*t+nz*off,y0+(y1-y0)*t)<.035
+     if(safe(.04)&&safe(.5)&&safe(.96)){span(concrete,off,.36,.23,.76);span(steel,side*(half+.19),.81,.11,.08)}
+     else for(let k=0;k<n;k++){
+      const a0=k*len/n,b0=(k+1)*len/n,t=(a0+b0)/(2*len),px=a.x+dx*t+nx*off,pz=a.z+dz*t+nz*off,py=y0+(y1-y0)*t
+      if(mappedRoadClearance(px,pz,py)<.035){range(concrete,off,.36,.23,.76,a0,b0,.08);range(steel,side*(half+.19),.81,.11,.08,a0,b0,.08)}
+     }
      // Short steel splice plates and optical reflectors on existing parapet;
      // do not add a new obstacle or narrow the roadway.
-     if(Math.floor(s.along/12)!==Math.floor((s.along+len)/12)){
+     if(Math.floor(s.along/12)!==Math.floor((s.along+len)/12)&&mappedRoadClearance(x+nx*side*(half+.18),z+nz*side*(half+.18),y)<.035){
       add(box,steel,x+nx*side*(half+.18),y+base+.72,z+nz*side*(half+.18),.27,.18,.13,ang,pitch,true)
       add(box,side===1?yellow:line,x+nx*side*(half+.045),y+base+.56,z+nz*side*(half+.045),.025,.11,.28,ang,pitch,true)
      }
@@ -62,9 +94,9 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
     // Avoid pillars in the lower carriageway; support at bounded intervals.
     if(y>1.4&&Math.floor(s.along/30)!==Math.floor((s.along+len)/30)&&mappedRoadClearance(x,z,0)<-.5){add(box,concrete,x,y/2-.18,z,1.7,y-.36,1.8,ang);add(box,concrete,x,y-.62,z,half*1.45,.38,1.3,ang)}
    }else{
-    span(pavement,0,-.035,half*2+(s.fallback?5.6:3.3),.045)
+    groundStrip(pavement,half+(s.fallback?2.8:1.65),-.0125,.045)
     if(!s.fallback&&main)for(const side of [-1,1]){
-     span(curb,side*(half+1.5),.003,.13,.09)
+     marked(curb,side*(half+1.5),.003,.13,.09)
      const k=s.along??0
      for(let q=(8-k%8)%8;q<len;q+=8){
       const t=q/len,px=a.x+dx*t+nx*side*(half+.82),pz=a.z+dz*t+nz*side*(half+.82)
@@ -72,20 +104,44 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
      }
     }
    }
-   span(asphalt,0,-.016,half*2,.046)
-   for(const side of [-1,1])span(line,side*(half-.29),.018,.075,.012)
+   groundStrip(asphalt,half,.007,.046)
+   for(const side of [-1,1])marked(line,side*(half-.29),.018,.075,.012)
    if(!s.oneway&&half>=3.4||s.oneway&&half>=4.2){
     const k=s.along??0
     for(let d=(12-k%12)%12;d<len;d+=12){
-     const dashLen=Math.min(3.5,len-d);if(dashLen<.35)continue
-     const t=(d+dashLen/2)/len
-     add(box,s.oneway?line:yellow,a.x+dx*t,y0+(y1-y0)*t+base+.019,a.z+dz*t,.10,.012,dashLen,ang,pitch)
+     const from=Math.max(d,trim.start),to=Math.min(d+3.5,len,trim.end);if(to-from<.35)continue
+     range(s.oneway?line:yellow,0,.019,.10,.012,from,to,0)
     }
    }
    if(main&&!raised&&!s.fallback&&Math.floor(s.along/42)!==Math.floor((s.along+len)/42)){
     const off=half+1.7,px=x+nx*off,pz=z+nz*off
     if(mappedRoadClearance(px,pz,0)<-.1){add(box,steel,px,3.35,pz,.105,6.7,.105);add(box,steel,px-nx*.65,6.65,pz-nz*.65,1.3,.10,.11,ang+Math.PI/2);add(box,lamp,px-nx*1.23,6.57,pz-nz*1.23,.49,.12,.21,ang+Math.PI/2)}
    }
+  }
+  // True round caps only fill wedges left between connected segment strips.
+  // Grade-aware vertex heights prevent horizontal disks clipping a ramp.
+  for(const join of data.finishJoints){
+   const point=(v,h)=>[join.p.x+v.x-i*TILE,jointSurfaceY(join,v.x,v.z,h),join.p.z+v.z-j*TILE]
+   function fill(w,m,h,slab=false){
+    const a=point(w.innerA,h),b=point(w.outerA,h),c=point(w.outerB,h),d=point(w.innerB,h)
+    triangle(m,a,c,b);triangle(m,a,d,c)
+    if(slab){const lo=-.63,A=point(w.innerA,lo),B=point(w.outerA,lo),C=point(w.outerB,lo),D=point(w.innerB,lo);triangle(m,A,C,B);triangle(m,A,D,C);triangle(m,b,c,C);triangle(m,b,C,B)}
+   }
+   for(const w of jointWedges(join)){
+    fill(w,asphalt,ROAD_JOINT_TOP)
+    if(join.raised){fill(w,concrete,ROAD_JOINT_TOP-.12,true)
+     // Add only an outward round closure, never a transverse rail across
+     // a same-layer merging carriageway.
+     const r=join.half+.18,a={x:Math.cos(w.angleA)*r,z:Math.sin(w.angleA)*r},b={x:Math.cos(w.angleB)*r,z:Math.sin(w.angleB)*r},dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),x=join.p.x+(a.x+b.x)/2,z=join.p.z+(a.z+b.z)/2,y0=jointSurfaceY(join,a.x,a.z),y1=jointSurfaceY(join,b.x,b.z),y=(y0+y1)/2
+     if(len>.04&&mappedRoadClearance(x,z,y)<.035){const angle=Math.atan2(dx,dz),pitch=Math.atan2(y1-y0,len);add(box,concrete,x,y+.432,z,.23,.76,Math.hypot(len,y1-y0)+.05,angle,pitch);add(box,steel,x,y+.882,z,.11,.08,Math.hypot(len,y1-y0)+.05,angle,pitch)}
+    }
+   }
+   if(!join.raised)for(const w of jointWedges(join,ROAD_JOINT_SHOULDER))fill(w,pavement,PAVEMENT_JOINT_TOP)
+  }
+  for(const [mat,positions] of patches){
+   if(!positions.length)continue
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();g.computeBoundingSphere()
+   const o=new THREE.Mesh(g,mat);o.name=mat===asphalt?'Connected mapped transit carriageway':mat===pavement?'Walkable transit pavement':'Mapped flyover deck supports and parapets';o.userData.roadJointFinish=true;group.add(o)
   }
   // Ground-level junction paint is rendered separately from ramps, not
   // across the flyover. All stripes share the instanced markings material.
@@ -110,7 +166,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
   const x=Math.floor(observer.x/TILE),z=Math.floor(observer.z/TILE),tile=key(x,z),changed=lastTile!==tile
   if(changed){const wanted=new Set()
    for(let i=x-2;i<=x+2;i++)for(let j=z-2;j<=z+2;j++){const k=key(i,j);wanted.add(k);if(!active.has(k))active.set(k,make(i,j))}
-   for(const [k,m] of active)if(!wanted.has(k)){m.removeFromParent();m.traverse(o=>{if(o.isInstancedMesh)o.dispose()});active.delete(k)}
+   for(const [k,m] of active)if(!wanted.has(k)){m.removeFromParent();m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});active.delete(k)}
    lastTile=tile
   }
   const detailCell=key(Math.floor(observer.x/48),Math.floor(observer.z/48));if(changed||detailCell!==lastDetailCell){lastDetailCell=detailCell;for(const m of active.values()){const dx=Math.max(m.userData.x-observer.x,0,observer.x-(m.userData.x+TILE)),dz=Math.max(m.userData.z-observer.z,0,observer.z-(m.userData.z+TILE)),near=Math.hypot(dx,dz)<105;for(const o of m.children)if(o.userData.nearDetail)o.visible=near}}
@@ -122,5 +178,5 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
    highwayRoot.position.set(lastHighway.origin.x-origin.x,0,lastHighway.origin.z-origin.z)
   }
  }
- return {root,update,get activeTiles(){return active.size},release(){highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
+ return {root,update,get activeTiles(){return active.size},release(){highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
 }
