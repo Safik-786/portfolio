@@ -1,7 +1,7 @@
 import {BBS_BUS_STOPS} from './bbsCityTransitLayout.js'
 import {bbsCityRoadGround} from './bbsCityRoadScene.js'
 import {mappedRoadAt,mappedFootSurface,BBS_ROAD_SURFACE_TOP} from './bbsRoadCorridors.js'
-import {bbsStationRoadContains,BBS_ACCESS_Y} from '../intercity/bbsStationRoad.js'
+import {bbsStationRoadContains,bbsForecourtContains,BBS_PUBLIC_FORECOURT,BBS_ACCESS_Y} from '../intercity/bbsStationRoad.js'
 const finite=h=>Number.isFinite(h)
 const local=(b,x,z)=>({x:(x-b.center.x)*Math.cos(b.heading)-(z-b.center.z)*Math.sin(b.heading),z:(x-b.center.x)*Math.sin(b.heading)+(z-b.center.z)*Math.cos(b.heading)})
 const world=(p,x,z)=>({x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*z,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*z})
@@ -17,19 +17,23 @@ export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0,legacy
   const bridge=busRise(x,z)
   if(bridge>.001)return BBS_ACCESS_Y+bridge
   const verge=legacyStationRoad&&expected<.35&&bbsStationRoadContains(x,z,-12.6)?.12:-Infinity
-  const onVerge=h=>Math.max(h,verge)
+  // The new visible station plaza is a raised paved slab, not the old
+  // landscaping below it. Respect its actual top in legacy station
+  // scenes even when no custom north-bridge ground callback is provided.
+  const forecourt=legacyStationRoad&&expected<.85&&bbsForecourtContains(x,z,0)?BBS_PUBLIC_FORECOURT.y-.002:-Infinity
+  const onVerge=h=>Math.max(h,verge,forecourt)
   const h=roadGroundOverride?.(x,z,0)
   if(finite(h)&&Math.abs(h-expected)<.9)return onVerge(h)
   const m=mappedRoadAt(x,z,expected,0)
   const foot=mappedFootSurface(x,z,0,expected+BBS_ROAD_SURFACE_TOP)
-  if(legacyStationRoad&&bbsStationRoadContains(x,z,0)&&expected<.85)return BBS_ACCESS_Y
+  if(legacyStationRoad&&bbsStationRoadContains(x,z,0)&&expected<.85)return onVerge(BBS_ACCESS_Y)
   if(m)return onVerge(m.y+BBS_ROAD_SURFACE_TOP)
   if(foot)return onVerge(foot.y)
   const old=bbsCityRoadGround(x,z,0,expected+.08,legacyStationRoad)
   // Fallback walking collision intentionally uses an .08m datum; its
   // actual streamed asphalt mesh has top .007m. Tyres use the mesh.
   if(finite(old))return onVerge(Math.abs(old-.08)<1e-5?.007:old)
-  return finite(verge)?verge:null
+  const ground=onVerge(-Infinity);return finite(ground)?ground:null
  }
  for(const bay of all){
   let highest=.12

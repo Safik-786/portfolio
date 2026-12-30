@@ -10,7 +10,8 @@ road.setOrigin(origin)
 const ground=createBbsBusGround({roadGroundOverride:bbsNorthBridgeGround,busRise:bbsNorthBridgeBusRise})
 assert(ground.bayTop(bay)>.24,'raised bay deck above actual station pavement')
 const ray=new THREE.Raycaster(),supportMeshes=[]
-function support(x,z,ceiling){ray.set(new THREE.Vector3(x-origin.x,ceiling,z-origin.z),new THREE.Vector3(0,-1,0));return ray.intersectObjects(supportMeshes,false)[0]?.point.y??null}
+let forecourtHits=0
+function support(x,z,ceiling){ray.set(new THREE.Vector3(x-origin.x,ceiling,z-origin.z),new THREE.Vector3(0,-1,0));const hit=ray.intersectObjects(supportMeshes,false)[0];if(hit?.object.name==='Continuous BBS station public forecourt extension')forecourtHits++;return hit?.point.y??null}
 function wheels(bus){const points=[];for(const w of bus.children.filter(o=>o.name==='Rolling wheel')){const tire=w.children.find(o=>o.name==='Tire');assert(tire);const bounds=new THREE.Box3().setFromObject(tire,true);const c=w.getWorldPosition(new THREE.Vector3());const h=support(c.x+origin.x,c.z+origin.z,c.y+.12);if(h!==null)points.push({error:bounds.min.y-h,height:h})}return points}
 let maxGap=0,lowest=Infinity,checked=0,stableSteps=0,old=new Map(),maxSpeed=0,maxVisible=0
 for(let i=0;i<800;i++){
@@ -19,10 +20,11 @@ for(let i=0;i<800;i++){
  for(const p of poses){assert(!poses.some(q=>q!==p&&bbsBusesOverlap(p,q)),'no actual shell overlap among autonomous buses');const before=old.get(p.id);if(before){const d=Math.hypot(before.x-p.x,before.z-p.z);maxSpeed=Math.max(maxSpeed,d/.15);assert(d<2.8,'persistent identity never teleports between adjacent bays');stableSteps++}}
  old=next;if(i%15||i<1)continue
  scene.updateMatrixWorld(true);supportMeshes.length=0
- scene.traverseVisible(o=>{if(o.isMesh&&/^(continuous connected public road|pedestrian pavement|landscaped access road verge|Connected mapped transit carriageway|Walkable transit pavement|Continuous streamed city terrain)|Solid grounded bus pull-off asphalt|Solid continuous passenger pavement/.test(o.name))supportMeshes.push(o)})
+ scene.traverseVisible(o=>{if(o.isMesh&&/^(continuous connected public road|Continuous BBS station public forecourt extension|pedestrian pavement|landscaped access road verge|Connected mapped transit carriageway|Walkable transit pavement|Continuous streamed city terrain)|Solid grounded bus pull-off asphalt|Solid continuous passenger pavement/.test(o.name))supportMeshes.push(o)})
  scene.traverseVisible(o=>{if(o.name.startsWith('Autonomous Mo Bus service '))for(const q of wheels(o)){checked++;maxGap=Math.max(maxGap,q.error);lowest=Math.min(lowest,q.error)}})
 }
-console.log({checked,maxGap,lowest,maxSpeed,maxVisible,stableSteps})
+console.log({checked,forecourtHits,maxGap,lowest,maxSpeed,maxVisible,stableSteps})
+assert(forecourtHits>0,'actual rendered raised station forecourt participates in tyre support raycasts')
 assert(maxVisible>=2&&stableSteps>400,'real scheduled vehicles remain visible across updates')
 assert(checked>100,'sample actual rendered wheel/ground pairs')
 assert(lowest>-.09,'no wheel sinks materially into rendered support')
