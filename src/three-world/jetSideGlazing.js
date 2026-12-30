@@ -39,7 +39,10 @@ export function cockpitSideGlazing(body,oldGlass){
   const fit=(x,y)=>basis(x,y).reduce((n,v,i)=>n+v*m[i][6],0),c=new THREE.Vector3(center.x,center.y,fit(center.x,center.y)),positions=[...c.toArray()],ix=[],rings=5,N=hull.length
   for(let j=1;j<=rings;j++)for(const p of hull){const t=j/rings,x=THREE.MathUtils.lerp(c.x,p.x,t),y=THREE.MathUtils.lerp(c.y,p.y,t),z=fit(x,y)+(p.z-fit(p.x,p.y))*t**3;positions.push(x,y,z)}
   for(let i=0;i<N;i++){const k=(i+1)%N;ix.push(0,1+i,1+k);for(let j=1;j<rings;j++){const a=1+(j-1)*N+i,b=1+(j-1)*N+k,c=1+j*N+i,d=1+j*N+k;ix.push(a,c,d,a,d,b)}rimSegments.push([hull[i],hull[k]])}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(ix);g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal;for(const i of ix){glass.p.push(p.getX(i),p.getY(i),p.getZ(i));glass.n.push(n.getX(i),n.getY(i),n.getZ(i))}g.dispose()
+  // Analytical smooth normals of the fitted glass surface eliminate
+  // radial triangle shading artifacts at the shallow edge corrections.
+  const normals=[];for(let i=0;i<positions.length;i+=3){const u=positions[i]-center.x,v=positions[i+1]-center.y,dx=m[1][6]+2*m[3][6]*u+m[4][6]*v,dy=m[2][6]+m[4][6]*u+2*m[5][6]*v;normals.push(...new THREE.Vector3(-dx,-dy,1).normalize().toArray())}
+  for(const i of ix){glass.p.push(...positions.slice(i*3,i*3+3));glass.n.push(...normals.slice(i*3,i*3+3))}
  }
 
  for(let i=0;i<index.count;i+=3){const tri=[];for(let j=0;j<3;j++){const k=index.getX(i+j);tri.push({p:new THREE.Vector3().fromBufferAttribute(pos,k),n:new THREE.Vector3().fromBufferAttribute(norm,k)})}
