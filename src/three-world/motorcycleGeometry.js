@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {rodBetween,sweepTrim} from './vehicleSurfaces.js'
 import data from './assets/motorcycleMeshes.js'
 import {newCar} from './roadLayout.js'
+import {driveProfile} from './drivetrain.js'
 
 const RADIUS=.333, WHEELBASE=1.465
 const rgb=(color,metalness=.12,roughness=.42,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra})
@@ -199,7 +200,7 @@ function buildBike(group,home,index,style){
  box(body,black,[0,.67,-1.012],[.17,.075,.022],'Rear number plate mount');badge(body,classic?'CLASSIC':sport?'S1000RR':'Z900',0,.67,-1.026,.15,.060,Math.PI,'#17212a','#f8f7f0')
  const riderAnchor=new THREE.Object3D();riderAnchor.name='Motorcycle rider ground frame';body.add(riderAnchor)
  const pelvisAnchor=new THREE.Object3D();pelvisAnchor.name='Physical rider saddle anchor';pelvisAnchor.position.set(0,saddleY+.12,-.37);body.add(pelvisAnchor)
- const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.47,coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
+ const car=Object.assign(newCar(home),{kind:'motorcycle',bikeStyle:style,index,rpm:driveProfile(index).idle,label:rig.name,rig,body,steering,wheels:wheel,lamps,flames:[],grips,feet,riderAnchor,pelvisAnchor,wheelRadius:RADIUS,halfLength:1.14,halfWidth:.54,coachwork:{contactMesh:sport?body.getObjectByName('Sport full fairing'):tank,contactMeshes:[tank,tail]},standFoot})
  batchStatic(body,[...lamps,...car.coachwork.contactMeshes,car.coachwork.contactMesh]);batchStatic(steering);for(const w of wheel)batchStatic(w.spin)
  return car
 }
