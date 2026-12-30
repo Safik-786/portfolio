@@ -43,9 +43,14 @@ export function buildStateMuseum(parent,{center,origin,heading=0,width=68,depth=
   shape(ball,m.gold,x,2.19,z+.48,.43,.48,.39,'Exterior sculptural head')
   for(let xx of [-.52,.52])for(let zz of [-.34,.34])box(m.gold,x+xx,1.15,z+zz,.3,.65,.3,'Sculpture grounded leg')
  }
- shape(cyl,m.stone,0,.23,D/2+20,4.0,.46,4.0,'Circular entry fountain basin')
- shape(cyl,m.water,0,.48,D/2+20,3.63,.11,3.63,'Fountain water')
- shape(cyl,m.stone,0,.81,D/2+20,.46,.65,.46,'Fountain centre')
+ // One continuous lathed masonry section: foundation, bevelled outer face,
+ // coping and recessed inner floor. The public obstacle stays radius 4 m.
+ const basinProfile=[[0,.08],[3.80,.08],[3.84,.12],[3.84,.50],
+  [3.96,.54],[4,.58],[4,.64],[3.96,.68],[3.58,.68],[3.54,.64],
+  [3.54,.25],[3.50,.22],[0,.22]].map(([r,y])=>new THREE.Vector2(r,y))
+ shape(new THREE.LatheGeometry(basinProfile,48),m.stone,0,0,D/2+20,1,1,1,'Circular entry fountain basin')
+ shape(new THREE.CylinderGeometry(3.545,3.545,.26,48),m.water,0,.35,D/2+20,1,1,1,'Fountain water')
+ shape(cyl,m.stone,0,.6775,D/2+20,.46,.915,.46,'Fountain centre')
  for(let s of [-1,1]){box(m.red,s*5.4,2.55,D/2+31,1.65,5.1,1.65,'Red gate masonry pillar');box(m.stone,s*5.4,5.19,D/2+31,2.0,.20,2.0,'Gate pillar stone cap')}
  box(m.red,0,5.17,D/2+31,12.5,.55,.85,'Public entrance sign lintel')
  label('ODISHA STATE MUSEUM',0,5.17,D/2+31.45,12.0,.49)
