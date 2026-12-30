@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {createBinduWaterFinish} from './binduWaterFinish.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export function pointInRing(x,z,ring){
  let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside}return inside
@@ -10,10 +11,11 @@ export function ringDistance(x,z,ring){
 // scenic interpretations, not a surveyed architectural drawing.
 export function buildBinduSagar(parent,{ring,island,origin,approach}){
  const root=new THREE.Group();root.name='Bindu Sagar sacred tank · mapped shoreline';parent.add(root)
- const water=new THREE.MeshStandardMaterial({color:0x467f82,roughness:.28,metalness:.19,side:THREE.DoubleSide}),stone=new THREE.MeshStandardMaterial({color:0xa39076,roughness:.86}),edge=new THREE.MeshStandardMaterial({color:0xc0b29a,roughness:.88}),dark=new THREE.MeshStandardMaterial({color:0x776852,roughness:.88}),grass=new THREE.MeshStandardMaterial({color:0x78895a,roughness:.9}),gold=new THREE.MeshStandardMaterial({color:0xa38c56,metalness:.3,roughness:.62})
+ const finish=createBinduWaterFinish()
+ const water=new THREE.MeshStandardMaterial({color:0x467f82,roughness:.34,metalness:.02,side:THREE.DoubleSide,map:finish.map,normalMap:finish.normalMap,normalScale:new THREE.Vector2(.65,.65),roughnessMap:finish.roughnessMap}),stone=new THREE.MeshStandardMaterial({color:0xa39076,roughness:.86}),edge=new THREE.MeshStandardMaterial({color:0xc0b29a,roughness:.88}),dark=new THREE.MeshStandardMaterial({color:0x776852,roughness:.88}),grass=new THREE.MeshStandardMaterial({color:0x78895a,roughness:.9}),gold=new THREE.MeshStandardMaterial({color:0xa38c56,metalness:.3,roughness:.62})
  const ringPath=p=>p.map(o=>new THREE.Vector2(o.x-origin.x,-(o.z-origin.z)))
  const shape=new THREE.Shape(ringPath(ring));if(island?.length)shape.holes.push(new THREE.Path(ringPath(island)))
- const waterGeo=new THREE.ShapeGeometry(shape),surface=new THREE.Mesh(waterGeo,water);surface.name='Actual mapped sacred water boundary';surface.rotation.x=-Math.PI/2;surface.position.y=-1.1;root.add(surface)
+ const waterGeo=new THREE.ShapeGeometry(shape),uv=waterGeo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/9.6,uv.getY(i)/9.6);uv.needsUpdate=true;const surface=new THREE.Mesh(waterGeo,water);surface.name='Actual mapped sacred water boundary';surface.rotation.x=-Math.PI/2;surface.position.y=-1.1;root.add(surface)
  const cube=new THREE.BoxGeometry(),batches=new Map()
  function box(m,x,y,z,w,h,d,heading=0){const g=cube.clone();g.scale(w,h,d);g.rotateY(heading);g.translate(x-origin.x,y,z-origin.z);let a=batches.get(m)||[];a.push(g);batches.set(m,a)}
  const N=ring.length
@@ -37,5 +39,5 @@ export function buildBinduSagar(parent,{ring,island,origin,approach}){
  }
  for(const [m,gs] of batches){const mesh=new THREE.Mesh(mergeGeometries(gs),m);mesh.name='Grounded tank masonry and ghats';root.add(mesh);gs.forEach(g=>g.dispose())}
  cube.dispose()
- return {root,release(){root.removeFromParent();root.traverse(o=>o.geometry?.dispose());for(const m of [water,stone,edge,dark,grass,gold])m.dispose()}}
+ return {root,release(){root.removeFromParent();finish.release();root.traverse(o=>o.geometry?.dispose());for(const m of [water,stone,edge,dark,grass,gold])m.dispose()}}
 }
