@@ -40,7 +40,8 @@ export function createPrivateRailDrive(){
   if(state.phase!=='arrived'||state.speed!==0||!atTerminal(state))return false
   state.direction*=-1;state.phase='ready';state.throttle=0;state.braking=false;return true
  }
- const canReturnToCity=()=>state.speed===0&&atTerminal(state)==='PURI'
+ const canDisembark=()=>state.speed===0&&state.physicalSpeed===0&&!!atTerminal(state)
+ const canReturnToCity=()=>canDisembark()&&atTerminal(state)==='PURI'
  const nextStation=()=>state.direction>0?REGIONAL_RAIL_STATIONS.find(s=>s.distance>state.distance+.1)??REGIONAL_RAIL_STATIONS.at(-1):[...REGIONAL_RAIL_STATIONS].reverse().find(s=>s.distance<state.distance-.1)??REGIONAL_RAIL_STATIONS[0]
- return {state,update,turnAround,canReturnToCity,nextStation,get destination(){return terminal(state.direction)},get atTerminal(){return atTerminal(state)}}
+ return {state,update,turnAround,canDisembark,canReturnToCity,nextStation,get destination(){return terminal(state.direction)},get atTerminal(){return atTerminal(state)}}
 }

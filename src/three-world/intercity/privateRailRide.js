@@ -1,4 +1,5 @@
-import {makeBbsStationRoad} from './bbsStationRoad.js'
+import {createPrivateTerminalVisit} from './privateTerminalVisit.js'
+import {makeBbsStationRoad,bbsTerminalWorld} from './bbsStationRoad.js'
 import * as THREE from 'three'
 import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
@@ -22,7 +23,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  // The Platform 3 alignment is reserved exclusively by this isolated driving
  // session. No public AI is spawned on it; AI visual service uses corridor index 2.
  const traffic=makeIntercityTrain('vande');root.add(traffic.root);traffic.setDoors(0)
- let origin={x:0,z:0},lastRoad=-Infinity,lastOrigin=null,elapsed=0,released=false
+ let origin={x:0,z:0},lastRoad=-Infinity,lastOrigin=null,elapsed=0,released=false,visit=null
  const q=new THREE.Quaternion(),inv=new THREE.Quaternion(),carQ=new THREE.Quaternion(),vec=new THREE.Vector3()
  function placeModel(model,track,direction,distance){
   const p=extendedRailPose(distance,track,direction)
@@ -47,11 +48,13 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   traffic.root.visible=Math.abs(s.distance-trafficDistance)<(inside?240:700)
   if(traffic.root.visible)placeModel(traffic,2,trafficDirection,trafficDistance)
  }
- function update(dt,{throttle=0,brake=0,inside=true}={}){
+ function update(dt,{throttle=0,brake=0,inside=true,forward=0,side=0,orbit=0,pace=2.7}={}){
   if(released)return null
+  if(visit){visit.update(dt,{forward,side,orbit,pace});bbs.setFareGate(visit.access.lane,visit.access.amount);return getPosition()}
   elapsed+=Math.max(0,Math.min(.15,dt||0));drive.update(dt,{throttle,brake});render(inside);return getPosition()
  }
  function getPosition(){
+  if(visit){const f=visit.foot,p=bbs.root.localToWorld(new THREE.Vector3(f.x,f.y,f.z));return {x:p.x,y:p.y,z:p.z,heading:f.heading,controlHeading:bbs.root.rotation.y}}
   const {car,x,y,z}=train.driverCab,cab=train.cars[car],v=cab.localToWorld(new THREE.Vector3(x,y,z)),s=drive.state
   const p=extendedRailPose(s.distance+s.direction*INTERCITY_CAR_OFFSETS[car],PRIVATE_RAIL_TRACK,s.direction)
   return {x:v.x,y:v.y,z:v.z,heading:p.heading,controlHeading:p.heading}
@@ -67,10 +70,20 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   const position=new THREE.Vector3(p.x,p.y,p.z),target=position.clone().add(new THREE.Vector3(Math.sin(h)*Math.cos(a),Math.sin(a),Math.cos(h)*Math.cos(a)).multiplyScalar(10))
   return {position,target}
  }
+ function disembark(){
+  if(visit||!drive.canDisembark()||drive.atTerminal!=='BBS')return false
+  render(false);root.updateMatrixWorld(true);const p=getPosition(),q=bbs.root.worldToLocal(new THREE.Vector3(p.x,p.y,p.z))
+  // Adjacent Platform 3, same cab longitude, away from the live rail.
+  visit=createPrivateTerminalVisit({x:Math.max(-54.8,Math.min(54.8,q.x)),z:-65.65,heading:bbs.root.rotation.y,rotation:bbs.root.rotation.y})
+  drive.state.throttle=0;drive.state.braking=false;traffic.root.visible=false;bbsAccessRoad.setOrigin(origin,true);return true
+ }
+ function boardReturn(){if(!visit?.canBoard())return false;visit=null;render();return true}
  function status(){
   const s=drive.state,p=extendedRailPose(s.distance,PRIVATE_RAIL_TRACK,s.direction)
-  return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(s.direction===1?s.distance:REGIONAL_RAIL_LENGTH-s.distance),intercityTotal:Math.round(REGIONAL_RAIL_LENGTH),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityNext:drive.nextStation()?.name,privateRailCanTurn:s.phase==='arrived',privateRailCanExit:drive.canReturnToCity(),privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
+  if(visit){const f=visit.foot,m=bbsTerminalWorld(f.x,f.z);return {zone:'intercity',intercity:true,privateRailFoot:true,intercityType:'blue',intercityFoot:true,intercityTerminal:'BBS',intercityStation:'Bhubaneswar Railway Station',stationName:'Bhubaneswar Railway Station',intercityPhase:'station',intercitySpeed:0,intercityDistance:REGIONAL_RAIL_LENGTH,intercityTotal:REGIONAL_RAIL_LENGTH,intercityMap:{...m,heading:f.heading,distance:s.distance},intercityCanReturn:visit.canBoard(),passengerWalking:true,passengerSeated:false,...visit.status()}}
+
+  return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(s.direction===1?s.distance:REGIONAL_RAIL_LENGTH-s.distance),intercityTotal:Math.round(REGIONAL_RAIL_LENGTH),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityNext:drive.nextStation()?.name,privateRailCanTurn:s.phase==='arrived',privateRailCanExit:drive.canDisembark(),privateRailExitStation:drive.atTerminal,privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
  }
  render()
- return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>drive.canReturnToCity(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();bbsAccessRoad.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,get foot(){return visit?.foot??null},disembark,boardReturn,scanTerminalGate:()=>visit?.scan()??false,guideExit:()=>visit?.access.paid?visit.guideToExit():visit?.guideToCity()??false,stopGuide:()=>visit?.stopGuide(),controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){if(visit)return false;const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>!visit&&drive.canDisembark(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();bbsAccessRoad.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

@@ -60,16 +60,17 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   </g>
   <text visibility={compact?"hidden":"visible"} x={highwayAt(800).x+150} y={highwayAt(800).z} fill="#f8e7c9" fontSize="280" stroke="#314f46" strokeWidth="31" paintOrder="stroke">NH316 · {(cityGateway.exit/1000).toFixed(1)} km to Bhubaneswar</text>
 </>})
-export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false, className='h-[49dvh] w-full'}){
+export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false,follow=false, className='h-[49dvh] w-full'}){
  const player=city?puriToOdisha(position):mode==='rail'?railToOdisha(position):position
  const target=selected?.regionalId?REGIONAL_MAP_ENTRIES.find(d=>d.id===selected.regionalId)?.center:city&&selected?puriToOdisha(selected):null
  const [viewport,setViewport]=useState(null),drag=useRef(new Map()),svg=useRef(null)
  const initial=extent(fitBounds([player,...(target?[target]:[])]))
- const camera=compact?[player.x-1800,player.z-1800,3600,3600].join(' '):(viewport??initial).join(' ')
+ const span=mode==='rail'?2400:3600
+ const camera=compact||follow?[player.x-span/2,player.z-span/2,span,span].join(' '):(viewport??initial).join(' ')
  const zoom=(factor,px=.5,py=.5)=>setViewport(v=>{const a=v??initial,w=Math.max(450,Math.min(fullBounds[2]*1.5,a[2]*factor)),h=w*a[3]/a[2];return [a[0]+(a[2]-w)*px,a[1]+(a[3]-h)*py,w,h]})
- const pointerDown=e=>{if(compact)return;e.currentTarget.setPointerCapture?.(e.pointerId);drag.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}
+ const pointerDown=e=>{if(compact||follow)return;e.currentTarget.setPointerCapture?.(e.pointerId);drag.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}
  const pointerMove=e=>{
-  if(compact||!drag.current.has(e.pointerId))return
+  if(compact||follow||!drag.current.has(e.pointerId))return
   const points=drag.current,old=points.get(e.pointerId),next={x:e.clientX,y:e.clientY},other=[...points.entries()].find(([id])=>id!==e.pointerId)?.[1]
   if(other){const d0=Math.hypot(old.x-other.x,old.y-other.y),d1=Math.hypot(next.x-other.x,next.y-other.y);if(d0>5&&d1>5)zoom(d0/d1)}
   else{const r=svg.current?.getBoundingClientRect();if(r?.width&&r.height)setViewport(v=>{const a=v??initial,scale=Math.max(a[2]/r.width,a[3]/r.height);return [a[0]-(next.x-old.x)*scale,a[1]-(next.y-old.y)*scale,a[2],a[3]]})}
@@ -77,11 +78,11 @@ export default function OdishaOverview({position,city=false,cityRoute,guide,sele
  }
  const pointerUp=e=>drag.current.delete(e.pointerId)
 
- return <svg ref={svg} viewBox={camera} style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&zoom(.55)} onWheel={e=>{if(!compact)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#314f46]'} aria-label="Connected Puri to Bhubaneswar road map" data-testid="odisha-connected-map">
+ return <svg ref={svg} viewBox={camera} style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&!follow&&zoom(.55)} onWheel={e=>{if(!compact&&!follow)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#314f46]'} aria-label={mode==='rail'?"Connected railway map":"Connected Puri to Bhubaneswar road map"} data-testid="odisha-connected-map">
   <StaticOdishaNetwork compact={compact}/>
   {cityRoute&&<polyline points={poly(cityRoute.points.map(puriToOdisha))} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-city-route"/>}
   {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-regional-route"/>)}
   {target&&<circle cx={target.x} cy={target.z} r="120" fill="#55c7ff" stroke="white" strokeWidth="25"/>}
-  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker"><g transform={compact?"scale(.42)":undefined}><circle r="160" fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g></g>
+  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker"><g transform={(compact||follow)?(mode==='rail'?"scale(.92)":"scale(.42)"):undefined}><circle r="160" fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g></g>
  </svg>
 }

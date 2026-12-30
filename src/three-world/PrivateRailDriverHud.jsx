@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Camera,RotateCw,LogOut} from 'lucide-react'
+import {Camera,RotateCw,LogOut,LocateFixed,X} from 'lucide-react'
 import './railDriverControls.css'
 import OdishaOverview from './OdishaOverview.jsx'
 
@@ -29,15 +29,18 @@ function DriverPedal({commands,input,label,active}){
  return <button type="button" aria-label={label} aria-pressed={!!active} onPointerDown={down} onPointerUp={disengage} onPointerCancel={disengage} onLostPointerCapture={disengage} onKeyDown={keyboard} onKeyUp={keyup} onBlur={disengage} className="rail-driver-brake"><BrakePedalIcon/></button>
 }
 export default function PrivateRailDriverHud({transport:t,commands,mobile}){
- const [expanded,setExpanded]=useState(false)
+ const [expanded,setExpanded]=useState(false),[follow,setFollow]=useState(false)
  useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false);commands.current?.privateRailPower?.(0)},[commands])
  const remaining=Math.max(0,(t.intercityTotal??0)-(t.intercityDistance??0))
  const arrived=t.intercityPhase==='arrived'
  const cameraLabel=t.intercityExterior?'Cockpit view':'Exterior view'
+ const exitLabel=t.privateRailExitStation==='BBS'?'Exit at Bhubaneswar':'Exit at Puri'
+ const mapLabel=t.intercityStation==='BBS'?'Bhubaneswar':t.intercityStation==='PURI'?'Puri':t.intercityNext?'Next · '+t.intercityNext:'Railway'
  return <>
-  <button type="button" aria-label={expanded?'Close railway map':'Expand railway map'} onClick={()=>setExpanded(v=>!v)} className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(expanded?'w-[min(86vw,370px)]':'w-[clamp(82px,18vw,125px)]')}>
-   <OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" compact={!expanded} className={expanded?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}/>
-  </button>
+  <div className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(expanded?'w-[min(86vw,370px)]':'w-[clamp(94px,20vw,150px)]')}>
+   {expanded?<><div className="flex justify-between gap-2 px-1 pb-1"><button type="button" onClick={()=>setFollow(v=>!v)} aria-label="Follow train on map" aria-pressed={follow} className="rounded border border-white/20 p-1 text-white"><LocateFixed size={16}/></button><button type="button" aria-label="Close railway map" onClick={()=>setExpanded(false)} className="rounded border border-white/20 p-1 text-white"><X size={16}/></button></div><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" follow={follow} compact={false} className="max-h-[56vh] w-full"/></>:<button type="button" aria-label="Expand railway map" className="block w-full" onClick={()=>{setFollow(false);setExpanded(true)}}><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" compact className="h-[clamp(72px,18vh,118px)] w-full"/></button>}
+   <div className="truncate px-1 py-0.5 text-center text-[10px] font-medium text-[#f8e7c9]" aria-label="Current railway location">{mapLabel}</div>
+  </div>
   <div className={panel+' pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-semibold tabular-nums'} aria-label="Distance remaining">
    {(remaining/1000).toFixed(1)} km left
   </div>
@@ -45,7 +48,7 @@ export default function PrivateRailDriverHud({transport:t,commands,mobile}){
   <div className="absolute bottom-3 right-3 z-30 flex max-w-[64vw] flex-wrap justify-end gap-2">
    <button type="button" className={button} aria-label={cameraLabel} onClick={()=>commands.current?.intercityCamera()}><Camera size={20} aria-hidden="true"/></button>
    {arrived&&<button type="button" className={button} aria-label="Turn around" onClick={()=>commands.current?.privateRailTurn()}><RotateCw size={20} aria-hidden="true"/></button>}
-   {t.privateRailCanExit&&<button type="button" className={button} aria-label="Exit at Puri" onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={20} aria-hidden="true"/></button>}
+   {t.privateRailCanExit&&<button type="button" className={button} aria-label={exitLabel} title={exitLabel} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={20} aria-hidden="true"/></button>}
   </div>
   {<div className={"absolute top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 "+(mobile?"right-3":"right-5")}>
    <DriverPedal commands={commands} input="s" label="Brake" active={t.privateRailBraking}/>

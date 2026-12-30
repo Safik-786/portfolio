@@ -24,7 +24,7 @@ export function keyAction(key,mode){
  }
 }
 export function keyboardMode({intercity,regionalFoot,car,ski,heli,zone,passengerWalking}){
- if(intercity)return intercity.isPrivate?'privateRail':intercity.foot?'intercityFoot':'intercityPassenger'
+ if(intercity)return intercity.foot?'intercityFoot':intercity.isPrivate?'privateRail':'intercityPassenger'
  if(regionalFoot)return 'regionalFoot'
  if(car)return 'car';if(ski)return 'ski';if(heli)return 'heli'
  if(zone==='train')return passengerWalking?'metroPassenger':'metroDriver'

@@ -1,3 +1,4 @@
+import {mapHudKey} from './railMapTracking.js'
 import {keyboardMode,createGameKeydown} from './keyboardControls.js'
 import {stationSeatAvailable} from './stationSeatPose.js'
 import {railBridgeMix} from './intercity/railBridgeLayout.js'
@@ -191,7 +192,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const setBoostRun=on=>{if(touchSprint===on)return;touchSprint=on;callbacks.current.onBoostRun?.(on)}
       const clearInput=()=>{keys.clear();stick.x=stick.y=0;if(drag?.cabControl)drag=null;setBoostRun(false);setAutoRun(false)}
       const stopPath=()=>{path=[];destination=null;lookAt=null;moving=false;pathRun=false;velocity.set(0,0);callbacks.current.onStatus?.('')}
-            const stop=()=>{clearInput();stopPath();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
+            const stop=()=>{clearInput();stopPath();intercity?.stopGuide?.();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
             const nearbySeat=()=>{
         if(seated)return seated
         if(ride||transport?.zone&&!transport.waitingSeats().length||outdoors&&!transport?.zone)return null
@@ -429,7 +430,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         path=route;moving=true;destination=null;lookAt=[v.x,v.z];callbacks.current.onStatus?.('Moving to exhibit')
       }
       const select=()=>{
-        if(intercity){if(intercity.isPrivate)return;const f=intercity.status();if(f.intercityCanExit)intercity.requestExit();else if(f.intercityCanReturn)intercity.boardReturn();else if(f.intercityFurniture)intercity.seat();return}
+        if(intercity){if(intercity.isPrivate){if(intercity.foot){const f=intercity.status();if(f.intercityTerminalGateNearby)commands.current.intercityTerminalScan();else if(f.intercityCanReturn)commands.current.intercityReturn()}return}const f=intercity.status();if(f.intercityCanExit)intercity.requestExit();else if(f.intercityCanReturn)intercity.boardReturn();else if(f.intercityFurniture)intercity.seat();return}
         if(region?.onFoot){if(region.board()){avatar.setReligiousAttire(null);engineAudio.start(car);clearInput();publishBeach()}return}
         if(vehicleDoor)return
         if(transport?.zone){if(seated||nearbySeat()){actSeat();return}transport.interact();return}
@@ -490,7 +491,15 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         player.set(position[0],height,position[1]);restoreWalking(heading);publishJourney();publishBeach();callbacks.current.onStatus?.('Arrived at your selected location.');return true
       }
       const goMetro=()=>{if(isRoofLanding(journey)&&!heli&&!transport.zone)transport.goMetro()}
-      commands.current={goMetro,teleportTo,goIntercityTickets:transport.goIntercityTickets,buyIntercityTicket:transport.buyIntercityTicket,goIntercityPlatform:transport.goIntercityPlatform,goIntercityGate:transport.goIntercityGate,scanIntercityTicket:transport.scanIntercityTicket,intercityBoard:transport.intercityBoard,intercityStart:()=>intercity?.start?.(),intercitySeat:(id)=>intercity?.seat?.(id),intercitySleep:(id)=>intercity?.sleep?.(id),intercityExit:()=>intercity?.requestExit?.(),intercityVisitTemple:()=>{clearInput();intercity?.visitTemple?.()},intercityVisitHighway:()=>{clearInput();intercity?.visitHighway?.()},intercityReturnToStation:()=>{clearInput();intercity?.returnToStation?.()},intercityReturn:()=>{intercity?.boardReturn?.();rideOrbit=0},intercityCamera:()=>{if(intercity?.isPrivate){intercityExterior=!intercityExterior;rideOrbit=0;ridePitch=intercityExterior?0:.22;return}intercityViewMode=(intercityViewMode+1)%3;intercityExterior=intercityViewMode===2},intercityTerminalScan:()=>intercity?.scanTerminalGate?.(),intercityBackToCity:()=>{if(!intercity||!(intercity.isPrivate?intercity.canExit():intercity.foot?.code==='PURI'&&intercity.canLeaveTerminal?.()))return;const wasPrivate=intercity.isPrivate;clearInput();intercity.release();intercity=null;worldAudio.updateIntercity(null);if(teleportTo('landmark:central')&&wasPrivate)transport.arrivePrivateRailPlatform?.()},
+      commands.current={goMetro,teleportTo,goIntercityTickets:transport.goIntercityTickets,buyIntercityTicket:transport.buyIntercityTicket,goIntercityPlatform:transport.goIntercityPlatform,goIntercityGate:transport.goIntercityGate,scanIntercityTicket:transport.scanIntercityTicket,intercityBoard:transport.intercityBoard,intercityStart:()=>intercity?.start?.(),intercitySeat:(id)=>intercity?.seat?.(id),intercitySleep:(id)=>intercity?.sleep?.(id),intercityExit:()=>intercity?.requestExit?.(),intercityVisitTemple:()=>{clearInput();intercity?.visitTemple?.()},intercityVisitHighway:()=>{clearInput();intercity?.visitHighway?.()},intercityReturnToStation:()=>{clearInput();intercity?.returnToStation?.()},intercityReturn:()=>{if(intercity?.boardReturn?.()){clearInput();rideOrbit=0;ridePitch=intercity.isPrivate ? .22 : 0;intercityExterior=false;intercityGate.reset();worldAudio.clearRailPlatform()}},intercityCamera:()=>{if(intercity?.isPrivate){intercityExterior=!intercityExterior;rideOrbit=0;ridePitch=intercityExterior?0:.22;return}intercityViewMode=(intercityViewMode+1)%3;intercityExterior=intercityViewMode===2},intercityTerminalScan:()=>intercity?.scanTerminalGate?.(),privateRailGuideExit:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();if(!intercity.guideExit())callbacks.current.onStatus?.('Walk toward the station exit.')}},intercityBackToCity:()=>{
+        if(!intercity)return
+        if(intercity.isPrivate&&intercity.drive.atTerminal==='BBS'){
+          if(intercity.disembark()){clearInput();rideOrbit=0;ridePitch=CHASE_PITCH;intercityExterior=false;intercityGate.reset();worldAudio.updateIntercity(null);avatar.resetLocomotion();const p=intercity.getPosition();player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;callbacks.current.onTransport?.({...intercity.status(),location:intercity.status().intercityMap})}
+          return
+        }
+        if(!(intercity.isPrivate?intercity.canExit():intercity.foot?.code==='PURI'&&intercity.canLeaveTerminal?.()))return
+        const wasPrivate=intercity.isPrivate;clearInput();intercity.release();intercity=null;worldAudio.updateIntercity(null);if(teleportTo('landmark:central')&&wasPrivate)transport.arrivePrivateRailPlatform?.()
+       },
        privateRailTurn:()=>{if(intercity?.isPrivate&&intercity.turnAround()){clearInput();rideOrbit=0;ridePitch=0}},
        privateRailPower:value=>{if(intercity?.isPrivate)stick.y=-clamp(Number.isFinite(value)?value:0,0,1)},privateRailHorn:()=>{if(intercity?.isPrivate)worldAudio.playPrivateRailHorn()},
        metroBackToRoof:transport.metroBackToRoof,goTicketMachine:transport.goTicketMachine,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
@@ -541,7 +550,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         // Hold the actual 3D power/brake handle to drive; releasing or
         // cancelling the pointer stops that control. Camera drags elsewhere
         // and existing keyboard/touch pedals remain fully independent.
-        if(intercity?.isPrivate&&!intercityExterior){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);drag.cabControl=intercity.controlAt(ray)}
+        if(intercity?.isPrivate&&!intercity.foot&&!intercityExterior){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);drag.cabControl=intercity.controlAt(ray)}
         try{renderer.domElement.setPointerCapture(e.pointerId)}catch{/* pointer already released */}
       })
       listen(renderer.domElement,'pointermove',e=>{
@@ -650,6 +659,14 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(lastQuality!==prefs.current.quality)size()
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
+        if(intercity?.isPrivate&&intercity.foot){
+          const m=movementInput(keys,stick,autoRunning,touchSprint),footDt=footSimulationDelta(elapsed,true),before=player.clone(),p=intercity.update(footDt,{forward:m.forward,side:m.side,orbit:rideOrbit,pace:m.speed,inside:false}),u=intercity.status()
+          if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.rotation.set(0,p.heading,0);avatar.root.visible=true;avatar.update(footDt,Math.hypot(player.x-before.x,player.z-before.z)/Math.max(footDt,.001),prefs.current.reducedMotion,false,null,()=>player.y);const view=outdoorChasePose(player,(p.controlHeading??p.heading)+Math.PI+rideOrbit,ridePitch,4.3,4.3);camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus)}
+          if(u.intercityTerminalGatePaid)worldAudio.queueRailPlatform('blue',{station:'BBS',direction:-1});else if(lastIntercityUi?.intercityTerminalGatePaid)worldAudio.clearRailPlatform()
+          sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
+          if(intercityGate.due(time)){const data={...u,location:u.intercityMap};const key={...data,intercityMap:mapHudKey(u.intercityMap),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
+          try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
+        }
         if(intercity?.isPrivate){
           const throttle=keys.has('w')||keys.has('arrowup')||drag?.cabControl==='power'?1:Math.max(0,-stick.y),brake=keys.has('s')||keys.has('arrowdown')||keys.has(' ')||drag?.cabControl==='brake'?1:Math.max(0,stick.y)
           const p=intercity.update(dt,{throttle,brake,inside:!intercityExterior}),u=intercity.status()
@@ -657,7 +674,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           const ds=intercity.drive.state
           worldAudio.updateIntercity({privateDriver:true,type:'blue',speed:ds.physicalSpeed,bridge:railBridgeMix(ds.distance),phase:ds.phase,doors:0,stationStops:ds.stationStops,direction:ds.direction,station:ds.station})
           sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
-          if(intercityGate.due(time)){const data={...u,intercityExterior,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
+          if(intercityGate.due(time)){const data={...u,intercityExterior,location:u.intercityMap};const key={...data,intercityMap:mapHudKey(data.intercityMap),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
         }
         if(intercity){
@@ -674,7 +691,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           if(u.intercityFoot&&u.intercityTerminal==='BBS'&&u.intercityTerminalGatePaid)worldAudio.queueRailPlatform(u.intercityType,{station:'BBS',direction:-1})
           if(u.intercityVisitAvailable||u.intercityTerminal==='BBS'&&!u.intercityTerminalGatePaid)worldAudio.updateIntercity(null);else worldAudio.updateIntercity({type:u.intercityType,speed:intercity.journey.state.physicalSpeed,bridge:railBridgeMix(intercity.journey.state.distance),phase:u.intercityPhase,doors:intercity.journey.state.doors,stationStops:intercity.journey.state.stationStops,direction:intercity.journey.state.trip.direction,station:intercity.journey.state.station?.code})
           sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=110;scene.fog.far=950;light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
-          if(intercityGate.due(time)){const data={...u,intercityViewMode,zone:'intercity',stationName:u.intercityStation??'Puri–Bhubaneswar Railway',passengerWalking:true,passengerSeated:u.intercitySitting||u.intercitySleeping,location:u.intercityMap};const key={...data,intercityMap:Math.round(data.intercityMap.distance/100)};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
+          if(intercityGate.due(time)){const data={...u,intercityViewMode,zone:'intercity',stationName:u.intercityStation??'Puri–Bhubaneswar Railway',passengerWalking:true,passengerSeated:u.intercitySitting||u.intercitySleeping,location:u.intercityMap};const key={...data,intercityMap:mapHudKey(data.intercityMap),location:null};if(!equalHudSnapshot(lastIntercityUi,key)){lastIntercityUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
         }
         if(region&&car){
