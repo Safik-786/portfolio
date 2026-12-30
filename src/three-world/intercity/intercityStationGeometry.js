@@ -1,3 +1,4 @@
+import {addBbsBridgeFinish} from './bbsBridgeFinish.js'
 import {addBbsWaitingHall} from './bbsWaitingHall.js'
 import {addBbsTicketHall} from './bbsTicketHall.js'
 import {makeBbsStationExterior,isBbsStationExterior} from './bbsStationExterior.js'
@@ -15,7 +16,7 @@ import {GRAND_CENTRAL_CIVIC,TERMINAL_CIVIC} from './railwayCivicLayout.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,INTERCITY_HALL_SEATS,INTERCITY_TERMINAL_FORECOURT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
-const colors={loungeSeat:0x263e50,loungeStitch:0x71828a,loungeInlay:0x6e7779,hallTile:0xe3ded3,hallJoint:0xb7b5ae,ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
+const colors={bridgeDeck:0xb0b9bc,loungeSeat:0x263e50,loungeStitch:0x71828a,loungeInlay:0x6e7779,hallTile:0xe3ded3,hallJoint:0xb7b5ae,ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='hallTile'?.38:name==='loungeSeat'?.63:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
@@ -250,7 +251,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // Grade-separated footbridge over all three running tracks. The stair
  // treads and rail posts are separate solid pieces, not painted steps.
  const b=INTERCITY_BRIDGE
- box('stone',b.x,b.height-.16,(b.front+b.back)/2,b.halfWidth*2,.32,b.front-b.back)
+ box(bbsExterior?'bridgeDeck':'stone',b.x,b.height-.16,(b.front+b.back)/2,b.halfWidth*2,.32,b.front-b.back)
  // Tall, continuous safety barriers close the ends. West-side gaps align
  // only with stairs; the roof clears every guard and landing entrance.
  for(const z of [b.back,b.front])for(const y of [.52,1.08])box('steel',b.x,b.height+y,z,b.halfWidth*2,.09,.09)
@@ -259,9 +260,10 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  for(const side of [-1,1]){const x=b.x+side*b.halfWidth;const spans=side>0?[[b.back,b.front]]:[...INTERCITY_PLATFORMS.slice().reverse().flatMap((p,i,all)=>i===0?[[b.back,p.z-1.32],[p.z+1.32,all[i+1].z-1.32]]:i===all.length-1?[[p.z+1.32,b.front]]:[[p.z+1.32,all[i+1].z-1.32]])];for(const [z0,z1] of spans){if(z1-z0<.05)continue;for(const y of [.52,1.08])box('steel',x,b.height+y,(z0+z1)/2,.09,.08,z1-z0);for(let z=z0;z<=z1;z+=2.3)pole('steel',x,b.height+.48,z,.07,.96)}}
  for(const p of INTERCITY_PLATFORMS){
   const n=34,dx=(b.stairEnd-b.stairStart)/n,dy=(b.height-p.height)/n
-  for(let i=0;i<n;i++){const h=p.height+(i+1)*dy,x=b.stairStart+(i+.5)*dx;box('stone',x,h-.10,p.z,dx+.014,.2,2.64,'Footbridge · solid contiguous stair treads');box('roofTrim',x-dx/2+.038,h+.002,p.z,.075,.004,2.59,'Footbridge · flush non-slip stair nosings')}
+  for(let i=0;i<n;i++){const h=p.height+(i+1)*dy,x=b.stairStart+(i+.5)*dx;box(bbsExterior?'bridgeDeck':'stone',x,h-.10,p.z,dx+.014,.2,2.64,'Footbridge · solid contiguous stair treads');box('roofTrim',x-dx/2+.038,h+.002,p.z,.075,.004,2.59,'Footbridge · flush non-slip stair nosings')}
   for(const side of [-1,1]){const z=p.z+side*1.32;for(const y of [.50,1.08])beam('steel',[b.stairStart,p.height+y,z],[b.stairEnd,b.height+y,z],.07,.07);for(let i=0;i<=8;i++){const f=i/8;pole('steel',b.stairStart+(b.stairEnd-b.stairStart)*f,p.height+(b.height-p.height)*f+.51,z,.045,1.02)}}
  }
+ if(bbsExterior)addBbsBridgeFinish({box,beam,pole,sign})
  sign('FOOTBRIDGE · PLATFORMS 1–4',b.x,b.height+1.8,b.front-.25,5.7,.66)
  for(const {geo,mat,items,n,part} of batches.values()){const m=new THREE.InstancedMesh(geo,mat,items.length);m.name=part||(n==='steel'?'Steel rail / grounded structure':n);items.forEach((v,i)=>m.setMatrixAt(i,v));m.computeBoundingSphere();root.add(m)}
  const counterStaff=terminal?makeCounterStaff(root,TERMINAL_RAIL_COUNTER_STAFF,{uniform:'rail',name:'Concourse ticket and waiting hall staff'}):null
