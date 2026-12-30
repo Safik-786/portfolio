@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {AIRPORT_CAMPUS,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
 import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBlocks,makeAirportShuttle,createShuttleState,stepShuttle,SHUTTLE_ROUTE,PILOT_GATE} from './puriPassengerFlight.js'
-import {attachPrivateJetBoarding,pilotStairSurface} from './privateJetBoarding.js'
+import {pilotStairSurface} from './privateJetBoarding.js'
 import {makeCounterStaff} from './counterStaff.js'
 import {makeAirportCampus} from './airportCampusGeometry.js'
 import {makeAirportTerminalArchitecture,terminalCeilingHeight} from './airportTerminalArchitecture.js'
-import {makePrivateJet} from './jetGeometry.js'
+import {makeSelectableAirportJet} from './selectableAirportJet.js'
 export {AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface}
 
 export function makeAirport(parent,options={}){
@@ -300,7 +300,7 @@ export function makeAirport(parent,options={}){
  const gateBar=box(pilotGate,steel,-824.4,AIRPORT_Y+1,-514,.12,.12,3.0,'Physical pilot gate arm')
  const pilotAccess={card:false,verified:false}
  const employees=makeCounterStaff(root,staffPlacements,{uniform:'airport',name:'Airport check-in, boarding and arrivals staff'})
- const jet=makePrivateJet(root),pilotBoarding=attachPrivateJetBoarding(jet),charter=makeCharterPlane(root),charterState=createCharterState(),shuttle=makeAirportShuttle(root),shuttleState=createShuttleState()
+ const jet=makeSelectableAirportJet(root,options.aircraftStyle),charter=makeCharterPlane(root),charterState=createCharterState(),shuttle=makeAirportShuttle(root),shuttleState=createShuttleState()
  const laneMarks=[]
  for(let i=1;i<SHUTTLE_ROUTE.length;i++){const a=SHUTTLE_ROUTE[i-1],b=SHUTTLE_ROUTE[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=2;n<d;n+=3){const f=n/d,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;if(Math.abs(x-RUNWAY.x)>RUNWAY.halfWidth+1)laneMarks.push([x,z,Math.atan2(b[0]-a[0],b[1]-a[1])])}}
  const laneBatch=new THREE.InstancedMesh(cube,yellow,laneMarks.length);laneBatch.name='Batched airport shuttle service lane marks';for(let i=0;i<laneMarks.length;i++){const [x,z,h]=laneMarks[i],d=new THREE.Object3D();d.position.set(x,AIRPORT_Y+.04,z);d.rotation.y=h;d.scale.set(.22,.012,.65);d.updateMatrix();laneBatch.setMatrixAt(i,d.matrix)}root.add(laneBatch)
@@ -309,7 +309,7 @@ export function makeAirport(parent,options={}){
  const keep=new Set([runwayGroup,campus.root,jet.rig,charter.root,shuttle.root,detail]);for(const o of [...root.children])if(!keep.has(o))detail.add(o)
  function updateCampusVisibility(camera,range=1100){parkedCoach.root.visible=Math.hypot(camera.x+807.5,camera.z+635)<190;campus.update(camera,Math.max(900,range+320));detail.visible=Math.hypot(camera.x-AIRPORT_TERMINAL.x,camera.z-AIRPORT_TERMINAL.z)<Math.max(820,range+120)}
  let lastCharter='',lastShuttle=''
- function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;jet.update(time);pilotBoarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
+ function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,pilotBoarding,pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }

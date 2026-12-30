@@ -164,7 +164,7 @@ export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborn
 }
 export function createRegionalFlightState({mode='private',from='PURI',localFlight=null,autopilot=true}={}){
  const a=REGIONAL_AIRFIELDS[from],raw=localFlight&&from==='PURI'?puriToOdisha(localFlight):{...a.home,y:a.ground}
- const s={mode:mode==='passenger'?'passenger':'private',from,to:from==='PURI'?'BBS':'PURI',x:raw.x,z:raw.z,y:raw.y??a.ground,heading:raw.heading??a.home.heading,
+ const s={mode:mode==='passenger'?'passenger':'private',aircraftStyle:localFlight?.aircraftStyle==='sport'?'sport':'executive',from,to:from==='PURI'?'BBS':'PURI',x:raw.x,z:raw.z,y:raw.y??a.ground,heading:raw.heading??a.home.heading,
   speed:Math.max(0,raw.speed??0),verticalSpeed:raw.verticalSpeed??0,landed:raw.landed??true,throttle:raw.throttle??0,bank:raw.bank??0,pitch:raw.pitch??0,gear:raw.gear??1,wheelSpin:raw.wheelSpin??0,noseSteer:0,
   stage:'taxi',autopilot:false,distance:0,total:0,route:null,trip:0,notice:'Ready at '+a.name}
  if(autopilot||s.mode==='passenger')engageRegionalAutopilot(s)

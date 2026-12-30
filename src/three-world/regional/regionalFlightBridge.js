@@ -8,7 +8,7 @@ export function regionalFlightInput(keys,stick,movement,orbit=0,walking=false){
   forward:walking?movement.forward:0,side:walking?movement.side:0,running:movement.speed>1.7,orbit}
 }
 export function regionalFlightHud(status,{seated=false,exterior=false}={}){
- return {...status,stationName:status.airFoot?'Bhubaneswar Airport':status.airRole==='private'?'Executive regional flight':'Regional passenger flight',
+ return {...status,stationName:status.airFoot?'Bhubaneswar Airport':status.airRole==='private'?(status.aircraftStyle==='sport'?'Asteria Sport Jet':'Executive regional flight'):'Regional passenger flight',
   passengerWalking:status.airFoot,passengerSeated:seated,airExterior:exterior}
 }
 export function regionalFlightSourceAllowed(mode,{zone,pilotVerified=false,passengerTicket=false,passengerScanned=false,nearBoard=false,passengerWaiting=false}){
