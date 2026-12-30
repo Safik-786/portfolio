@@ -7,6 +7,7 @@ const heading=terminal.heading-Math.PI/2
 const c=Math.cos(heading),s=Math.sin(heading)
 const cx=terminal.x+terminal.nx*57,cz=terminal.z+terminal.nz*57
 export const bbsTerminalWorld=(x,z)=>({x:cx+c*x+s*z,z:cz-s*x+c*z})
+export const bbsTerminalLocal=(x,z)=>({x:(x-cx)*c-(z-cz)*s,z:(x-cx)*s+(z-cz)*c})
 // Fictional terminal in this game's compact alignment has its concourse
 // east of track 3. Connect it around the north end of the modelled tracks
 // to the actual mapped west-forecourt road, without an at-grade crossing.

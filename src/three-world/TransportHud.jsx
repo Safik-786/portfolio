@@ -1,3 +1,4 @@
+import BbsCityTransitHud from './regional/BbsCityTransitHud.jsx'
 import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
 import OdishaOverview from './OdishaOverview.jsx'
 import {searchMetroDestinations} from './metroFareGate.js'
@@ -19,16 +20,16 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
  const liftAction=t.nearLift?t.liftCanEnter?<button className={primary} onClick={()=>commands.current?.metroEnterLift()}><DoorOpen size={16}/>Enter lift</button>:t.liftCalling?<div role="status" className={button+' tabular-nums text-[#e9c78b]'}><ArrowUpDown size={15}/>Lift arriving · {t.liftEta}s</div>:<button className={primary} onClick={()=>commands.current?.metroCallLift()}><ArrowUpDown size={16}/>Call lift</button>:null
  if(t.zone==='intercityDriver')return <PrivateRailDriverHud transport={t} commands={commands} mobile={mobile}/>
  if(t.zone==='intercity'){
-  const map=t.intercityMap??{x:0,z:0}
+  const map=t.intercityMap??{x:0,z:0},cityTransit=t.cityTransit
   return <>
   <button aria-label={railMapOpen?'Close railway map':'Expand railway map'} onClick={()=>setRailMapOpen(v=>!v)} className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(railMapOpen?'w-[min(86vw,370px)]':'w-[clamp(82px,18vw,125px)]')}>
-   <OdishaOverview position={map} mode="rail" compact={!railMapOpen} className={railMapOpen?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}/>
+   <OdishaOverview position={map} mode={cityTransit?.mode==='bus'?'road':'rail'} compact={!railMapOpen} className={railMapOpen?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}/>
    <div className="text-[10px] text-[#f8e7c9]">{t.intercityVisitAvailable?"Sakhigopal": "Puri ↔ BBS"}</div>{railMapOpen&&<div className="text-[9px] text-white/65">Road · Rail · Helipad<br/>© OpenStreetMap contributors</div>}
   </button>
-  <div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[75vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17}/><span>{t.intercityFoot&&t.intercityTerminal==='BBS'?'Bhubaneswar Railway Station':t.intercityType==='blue'?'Blue Sleeper Express':'Vande Bharat Express'}</span>{!t.intercityFoot&&<strong>{t.intercitySpeed} km/h</strong>}</div>
+  {!cityTransit&&<div className={panel+' absolute left-1/2 top-2 z-30 flex max-w-[75vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs'}><TrainFront size={17}/><span>{t.intercityFoot&&t.intercityTerminal==='BBS'?'Bhubaneswar Railway Station':t.intercityType==='blue'?'Blue Sleeper Express':'Vande Bharat Express'}</span>{!t.intercityFoot&&<strong>{t.intercitySpeed} km/h</strong>}</div>}
   {t.intercityVisitLabel&&<div role="status" className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 max-w-[65vw] -translate-x-1/2 px-3 py-2 text-xs text-[#e9c78b]'}>{t.intercityVisitLabel}</div>}
   {!t.intercityFoot&&<div className={panel+' pointer-events-none absolute left-1/2 top-12 z-30 w-[min(78vw,320px)] -translate-x-1/2 p-2 text-xs'}><div className="flex justify-between"><span>{t.intercityStation??t.intercityDestination}{t.intercityStation&&t.intercityService?' · Platform '+t.intercityService.platform:''}</span><strong>{(t.intercityDistance/1000).toFixed(1)} / {(t.intercityTotal/1000).toFixed(1)} km</strong></div><div className="mt-1 h-1.5 overflow-hidden rounded bg-white/15"><div className="h-full rounded bg-[#e9c78b]" style={{width:Math.min(100,t.intercityDistance/Math.max(1,t.intercityTotal)*100)+'%'}}/></div></div>}
-  <div className="absolute bottom-3 right-3 z-30 flex flex-wrap justify-end gap-2">
+  {!cityTransit&&<div className="absolute bottom-3 right-3 z-30 flex flex-wrap justify-end gap-2">
    {t.intercityPhase==='boarding'&&!t.intercityFoot&&<button className={primary} onClick={()=>commands.current?.intercityStart()}><TrainFront size={16}/>Start journey</button>}
    {t.intercityFurniture&&!t.intercityFoot&&<>{t.intercitySitting||t.intercitySleeping?<button className={button} onClick={()=>{commands.current?.intercitySeat();setRailSeatsOpen(false)}}><Armchair size={16}/>Stand up · {t.intercitySeatNumber}</button>:<button className={button} onClick={()=>setRailSeatsOpen(v=>!v)}><Armchair size={16}/>{railSeatsOpen?'Close seats':'Choose '+(t.intercityCanSleep?'berth':'seat')}</button>}</>}
    {railSeatsOpen&&t.intercityFurniture&&!t.intercityFoot&&!t.intercitySitting&&!t.intercitySleeping&&<div className={panel+' absolute bottom-12 right-0 w-[min(86vw,310px)] max-h-[42vh] overflow-auto p-3'}><div className="mb-2 flex justify-between text-xs font-semibold"><span>{t.intercityType==='blue'?'Sleeper coach S':'Coach C'}{t.intercityCoach} · Numbered berths/seats</span><button aria-label="Close seats" onClick={()=>setRailSeatsOpen(false)}>✕</button></div><div className="grid grid-cols-2 gap-1.5">{(t.intercityFurnitureOptions??[]).filter(o=>o.kind===(t.intercityCanSleep?'sleep':'seat')).map(o=><div key={o.id} className="rounded-md border border-white/15 p-1.5"><button className="w-full text-left text-xs" onClick={()=>{if(o.kind==='sleep')commands.current?.intercitySleep(o.id);else commands.current?.intercitySeat(o.id);setRailSeatsOpen(false)}}><strong className="text-[#e9c78b]">{o.number}</strong> · {o.label}</button>{(t.intercityFurnitureOptions??[]).some(p=>p.number===o.number&&p.kind===(t.intercityCanSleep?'seat':'recline'))&&<button className="mt-1 text-[10px] text-white/75" onClick={()=>{const p=t.intercityFurnitureOptions.find(p=>p.number===o.number&&p.kind===(t.intercityCanSleep?'seat':'recline'));if(p.kind==='seat')commands.current?.intercitySeat(p.id);else commands.current?.intercitySleep(p.id);setRailSeatsOpen(false)}}>{t.intercityCanSleep?'Sit':'Recline'}</button>}</div>)}</div></div>}
@@ -39,7 +40,8 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
    {t.privateRailFoot&&(!t.intercityTerminalGatePaid||!t.intercityTerminalGateNearby)&&!t.privateRailNearCity&&<button className={primary} disabled={t.privateRailGuiding} onClick={()=>commands.current?.privateRailGuideExit()}><Navigation size={16}/>{t.privateRailGuiding?"Walking…":t.intercityTerminalGatePaid?"Go to station exit":"Walk to city"}</button>}
    {t.intercityTerminalGateNearby&&<button className={primary} disabled={t.intercityTerminalGateMoving} aria-label={t.intercityTerminalGatePaid?'Scan ticket to exit':'Scan ticket to enter'} onClick={()=>commands.current?.intercityTerminalScan?.()}><Ticket size={18}/></button>}
    {t.intercityFoot&&t.intercityTerminal==='PURI'&&t.intercityTerminalCanLeave&&<button className={primary} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Puri city</button>}
-  </div>
+  </div>}
+  {cityTransit&&<BbsCityTransitHud state={cityTransit} commands={commands}/>}
  </>}
  if(t.zone==='jet'){
   return <>
