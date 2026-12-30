@@ -166,7 +166,10 @@ export function bbsBusesOverlap(a,b,margin=0){
  }
  return true
 }
-function footInBus(p,x,z,r=.25){const dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading);return Math.abs(dx*c-dz*si)<2.12+r&&Math.abs(dx*si+dz*c)<7.46+r}
+function footInBus(p,x,z,r=.25){const dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading);// The wide camera mirrors are at head/roof height and do not create an
+ // invisible full-length wall along the real body. Foot collision follows
+ // the 3.55m coach shell, with a small skin tolerance.
+ return Math.abs(dx*c-dz*si)<1.90+r&&Math.abs(dx*si+dz*c)<7.40+r}
 function createAmbientBusFleet(root,busGround){
  const lines=makeBbsBusTimetable(),pool=[],slots=[],cooldowns=new Map();let lastScan=-Infinity,lastObserver=null,lastTime=null
  const schedules=lines.flatMap((line,i)=>Array.from({length:line.period/60},(_,j)=>({id:i+':'+j,line,phase:j*60+i*3.7})))
