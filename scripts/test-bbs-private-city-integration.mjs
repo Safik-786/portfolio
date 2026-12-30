@@ -13,17 +13,18 @@ assert(ride.scanTerminalGate());for(let i=0;i<150;i++)ride.update(.1)
 assert(ride.guideExit());for(let i=0;i<1000&&ride.status().privateRailGuiding;i++)ride.update(.1)
 const hub=BBS_METRO_STATIONS.find(s=>s.id==='bhubaneswar-station'),to=BBS_METRO_STATIONS[hub.index+1]
 assert.equal(ride.cityTransitStatus()?.metro,hub.id)
-assert(ride.cityTransitBuy('metro',to.id));assert(!ride.cityTransitBoard());assert(ride.cityTransitScan());assert(ride.cityTransitBoard())
-const old=ride.status().intercityMap;let i=0
-for(;i<3000&&!ride.cityTransitStatus()?.canExit;i++)ride.update(.15)
-assert(ride.cityTransitStatus()?.canExit,'metro arrival '+i)
-const last=ride.status().intercityMap;assert(Math.hypot(last.x-old.x,last.z-old.z)>100)
-assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
-const at=ride.status().intercityMap;assert(Math.hypot(at.x-to.center.x,at.z-to.center.z)<.1,'real destination: '+JSON.stringify(at))
+function waitCity(check,max=7000){for(let i=0;i<max;i++){ride.update(.15);if(check(ride.cityTransitStatus()))return}throw Error('city transit timeout '+JSON.stringify(ride.cityTransitStatus()))}
+function metroJourney(target){
+ assert(ride.cityTransitBoard());waitCity(s=>s?.platformReady)
+ assert(ride.cityTransitBuy('metro',target.id));waitCity(s=>s?.canScan);assert(!ride.cityTransitBoard());assert(ride.cityTransitScan());waitCity(s=>s?.canBoard);assert(ride.cityTransitBoard())
+ waitCity(s=>s?.canExit&&s.phase==='arrived');assert(ride.cityTransitExit());waitCity(s=>!s?.riding)
+}
+const old=ride.status().intercityMap
+metroJourney(to)
+const at=ride.status().intercityMap;assert(Math.hypot(at.x-to.anchor.x,at.z-to.anchor.z)<.1,'real street approach: '+JSON.stringify(at))
+assert(Math.hypot(at.x-old.x,at.z-old.z)>100)
 assert.equal(ride.cityTransitStatus()?.metro,to.id);assert(!ride.cityTransitStatus()?.riding)
-assert(ride.cityTransitBuy('metro',hub.id));assert(ride.cityTransitScan());assert(ride.cityTransitBoard())
-for(let n=0;n<3000&&!ride.cityTransitStatus()?.canExit;n++)ride.update(.15)
-assert(ride.cityTransitExit());for(let n=0;n<25;n++)ride.update(.15)
+metroJourney(hub)
 assert.equal(ride.cityTransitStatus()?.metro,hub.id)
 // Transfer into the bus using the same real hub stop; do not substitute a new scene.
 const busStop=BBS_BUS_STOPS.find(s=>s.id==='baramunda')

@@ -2,6 +2,7 @@
 // station catchments and the bus itineraries use the existing Odisha
 // metric coordinate system and the already mapped city-road graph.
 import curbBays from './data/bbs-bus-curb-bays.json' with {type:'json'}
+import {METRO_TRACK_SEPARATION} from '../metroLayout.js'
 import {mappedRouteElevation} from './bbsRoadCorridors.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {BBS_STATION_ACCESS_POINTS,bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
@@ -41,7 +42,7 @@ export const BBS_METRO_POINTS=Object.freeze(points)
 export const BBS_METRO_LENGTH=chain.at(-1)
 export function bbsMetroPoint(d,track=0){
  function sample(v){if(v<=0)return offset(points[0],directions[0],v);if(v>=BBS_METRO_LENGTH)return offset(points.at(-1),directions.at(-1),v-BBS_METRO_LENGTH);let lo=0,hi=chain.length-1;while(hi-lo>1){const m=(hi+lo)>>1;if(chain[m]<=v)lo=m;else hi=m}const a=points[lo],b=points[hi],t=clamp((v-chain[lo])/(chain[hi]-chain[lo]),0,1);return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}}
- const p=sample(d),a=sample(d-.8),b=sample(d+.8),heading=Math.atan2(b.x-a.x,b.z-a.z),off=track===0?-5.05:track===1?5.05:0
+ const p=sample(d),a=sample(d-.8),b=sample(d+.8),heading=Math.atan2(b.x-a.x,b.z-a.z),off=track===0?-METRO_TRACK_SEPARATION/2:track===1?METRO_TRACK_SEPARATION/2:0
  return{x:p.x+Math.cos(heading)*off,z:p.z-Math.sin(heading)*off,y:BBS_METRO_RAIL_Y,heading,pitch:0}
 }
 export function nearestBbsMetro(p,range=Infinity){let best=null;for(const s of BBS_METRO_STATIONS){const d=dist(p,s.anchor),c=dist(p,s.center),value=Math.min(d,c);if(value<=range&&(!best||value<best.distance))best={station:s,distance:value}}return best}

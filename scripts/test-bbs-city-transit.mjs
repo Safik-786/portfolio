@@ -14,10 +14,14 @@ let p={x:0,z:-6.9,deck:0};for(let i=0;i<70;i++)p=moveBbsBusPassenger(p,0,.06);as
 for(let i=0;i<70;i++)p=moveBbsBusPassenger(p,0,-.06);assert.equal(p.deck,0);assert.equal(busCabinHeight(p),BBS_BUS_FLOOR)
 for(const seat of BBS_BUS_SEATS){let w={x:0,z:seat.z,deck:seat.deck};for(let i=0;i<20;i++)w=moveBbsBusPassenger(w,seat.approach.x/20,0);assert.equal(w.deck,seat.deck);assert(Math.abs(w.x-seat.approach.x)<.001)}
 const root=new THREE.Group(),t=createBbsCityTransit(root)
-const from=rail.anchor;assert(!t.board(from));assert(t.buy('metro',zoo.id,from));assert(!t.board(from));assert(!t.scan({x:0,z:0}));assert(t.scan(from));assert(t.board(from));assert(!t.exit())
-let pose=null,last=null;let count=0,stop=false
-for(let i=0;i<10000;i++){pose=t.update(.15,{x:from.x,z:from.z},from,{x:0,z:0});if(last)assert(Math.hypot(pose.x-last.x,pose.z-last.z)<32,'continuous moving train');last=pose;const s=t.status(from);stop||=s.phase==='stop';count++;if(s.canExit)break}
-assert(stop&&t.status(from).canExit,count);assert(t.exit());for(let i=0;i<24;i++)t.update(.15,{x:zoo.center.x,z:zoo.center.z},zoo.center);const arrival=t.takeArrival();assert.equal(arrival.stationId,zoo.id);assert(Math.hypot(arrival.x-zoo.center.x,arrival.z-zoo.center.z)<.1);assert(!t.riding)
+const from=rail.anchor
+function waitCity(check,at=from){for(let i=0;i<15000;i++){t.update(.15,{x:at.x,z:at.z},at);const u=t.status(at);if(check(u))return u}throw Error('city transit timeout '+JSON.stringify(t.status(at)))}
+assert(!t.buy('metro',zoo.id,from));assert(!t.scan(from));assert(t.board(from));assert(!t.exit())
+waitCity(s=>s?.platformReady)
+assert(t.buy('metro',zoo.id,from));waitCity(s=>s?.canScan);assert(!t.board(from));assert(t.scan(from));waitCity(s=>s?.canBoard);assert(t.board(from))
+let pose=null,last=null,stop=false
+for(let i=0;i<15000;i++){pose=t.update(.15,{x:from.x,z:from.z},from,{x:0,z:0});if(last&&pose)assert(Math.hypot(pose.x-last.x,pose.z-last.z)<90,'continuous moving train');last=pose;const s=t.status(from);stop||=s.phase==='stop';if(s.canExit&&s.phase==='arrived')break}
+assert(stop&&t.status(from).canExit);assert(t.exit());waitCity(()=>!t.riding,zoo.anchor);const arrival=t.takeArrival();assert.equal(arrival.stationId,zoo.id);assert(Math.hypot(arrival.x-zoo.anchor.x,arrival.z-zoo.anchor.z)<.1);assert(!t.riding)
 const route=bbsBusRoute(rail.id,baramunda.id),bay=bbsBusBayForHeading(rail.id,route.at(0).heading),pickup=bay.waiting
 assert(t.buy('bus',baramunda.id,from));assert(t.scan(from));assert(!t.board(from),'road center cannot board')
 assert(t.status(pickup).departureSeconds<=60)

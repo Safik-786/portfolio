@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import {buildBbsDoubleDecker} from './bbsDoubleDeckerGeometry.js'
+import {makeBbsMetroFleet,bbsMetroArrival,bbsMetroServiceAt} from './bbsMetroFleet.js'
+import {makeBbsMetroStations,createBbsStationVisit,bbsStationStreetHeight,bbsStationStreetBlocked,bbsStationRamp,bbsStationBoard} from './bbsMetroStation.js'
 import {makeTrain,METRO_TRAIN_FLOOR} from '../metroGeometry.js'
 import {PASSENGER_CAR_OFFSETS,passengerCarAt,movePassenger,passengerSeatLocations,recoverPassengerPosition} from '../metroPassengerSpace.js'
 import {stationSeatRoot} from '../stationSeatPose.js'
@@ -13,7 +15,7 @@ const busById=id=>BBS_BUS_STOPS.find(s=>s.id===id)
 const C=220
 function box(parent,geo,mat,x,y,z,w,h,d,angle=0,name=''){const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.rotation.y=angle;parent.add(mesh);return mesh}
 function sign(parent,geo,mat,station,x,y,z,w=8){const o=box(parent,geo,mat,x,y,z,w,1.25,.12,0,station.name+' sign');if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=640;canvas.height=100;const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle='#122a24';ctx.fillRect(0,0,640,100);ctx.fillStyle='#f4dfb5';ctx.font='bold 27px sans-serif';ctx.textAlign='center';ctx.fillText(station.name,320,61,610);const texture=new THREE.CanvasTexture(canvas);const material=new THREE.MeshBasicMaterial({map:texture});const face=new THREE.Mesh(geo,material);face.name=station.name+' label';face.position.set(x,y,z+.071);face.scale.set(w,1.25,.02);parent.add(face);o.userData.signTexture=texture;o.userData.signMaterial=material}}return o}
-function makeInfrastructure(parent){
+function makeInfrastructure(parent,{heightAt=()=>.16}={}){
  const root=new THREE.Group();root.name='Connected Bhubaneswar · 15-station elevated city metro & Mo Bus stops';parent.add(root)
  const geo=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,10)
  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.83}),concrete=mat(0xa3a8a2),rail=mat(0xb9bfbd),dark=mat(0x353e42),gold=mat(0xdab46e),stone=mat(0xe3d8bd),green=mat(0x315650),wood=mat(0x635749),shelterRed=mat(0xb92b32),shelterGreen=mat(0x27714c),shelterSilver=mat(0xbcc7c8),shelterGrey=mat(0xc9c7c3),glass=new THREE.MeshStandardMaterial({color:0xabc8cc,roughness:.30,transparent:true,opacity:.45}),mats=[concrete,rail,dark,gold,stone,green,wood,glass,shelterRed,shelterGreen,shelterSilver,shelterGrey]
@@ -32,27 +34,9 @@ function makeInfrastructure(parent){
   if(Math.round(d/15)%4===0){batch(t,round,concrete,c.x,(BBS_METRO_RAIL_Y-.8)/2,c.z,1.15,BBS_METRO_RAIL_Y-.8,1.15);batch(t,geo,concrete,c.x,BBS_METRO_RAIL_Y-.92,c.z,13.4,.9,2.75,c.heading)}
  }
  for(const t of groups.values())for(const set of t.instances.values()){const o=new THREE.InstancedMesh(set.geo,set.mat,set.matrices.length);set.matrices.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();t.root.add(o)}
+ const metroStations=makeBbsMetroStations(root,{heightAt,pierClear:(x,z,r)=>openFootClearance(x,z,0)<-r})
  const stations=[]
  for(const s of BBS_METRO_STATIONS){
-  const g=new THREE.Group();g.name=s.name+' · twin-track metro station with public access lift';g.position.set(s.center.x,0,s.center.z);g.rotation.y=s.heading;root.add(g)
-  const y=BBS_METRO_PLATFORM_Y
-  box(g,geo,stone,0,y-.17,0,6.18,.34,78,0,'Solid island platform')
-  for(const side of [-1,1]){box(g,geo,gold,side*2.94,y+.025,0,.25,.06,77,0,'Platform tactile edge');for(const z of [-34,-17,0,17,34])box(g,geo,rail,side*2.5,y+1.7,z,.17,3.4,.17,0,'Canopy pillar')}
-  box(g,geo,stone,0,y+3.58,0,7.1,.36,79,0,'Weatherproof platform canopy')
-  for(const z of [-34,-17,0,17,34])box(g,geo,rail,0,y+3.4,z,6.5,.16,.22,0,'Canopy support')
-  for(const z of [-28,22]){box(g,geo,green,0,y+.47,z,1.0,.16,3.7,0,'Waiting bench');box(g,geo,green,0,y+.85,z,.16,.60,3.7,0,'Waiting bench back')}
-  for(const side of [-1,1])for(const z of [-35,-14,2,18,35]){box(g,geo,glass,side*3.08,y+.71,z,.08,1.4,7.5,0,'Platform screen') ;box(g,geo,rail,side*3.08,y+1.43,z,.12,.08,7.5,0,'Screen rail')}
-  box(g,geo,concrete,0,.15,0,11,.3,11,0,'Metro public entrance plinth')
-  for(const side of [-1,1])for(const z of [-2,2])box(g,geo,rail,side*2.05,y/2,z,.18,y,.18,0,'Lift tower column')
-  box(g,geo,glass,-2.07,y/2,0,.10,y,4,0,'Lift shaft glazing');box(g,geo,glass,2.07,y/2,0,.10,y,4,0,'Lift shaft glazing')
-  const lift=new THREE.Group();lift.name='Operational enclosed station elevator';g.add(lift)
-  box(lift,geo,stone,0,.08,0,3.7,.16,3.7);box(lift,geo,stone,0,2.9,0,3.7,.16,3.7);for(const side of [-1,1])box(lift,geo,glass,side*1.82,1.49,0,.08,2.85,3.68);box(lift,geo,glass,0,1.5,-1.82,3.68,2.85,.08)
-  box(g,geo,dark,-4.7,1.12,1.5,.68,2.1,.75,0,'Ticket validator')
-  box(g,geo,green,-4.7,1.65,1.95,.56,.64,.08,0,'Ticket screen')
-  sign(g,geo,green,s,0,3.7,3.4,9.4);sign(g,geo,green,s,0,y+2.35,9,9.4)
-  // Actual access path, from game road/forecourt to the station footprint.
-  const ax=s.anchor.x-s.center.x,az=s.anchor.z-s.center.z,c=Math.cos(s.heading),si=Math.sin(s.heading),lx=ax*c-az*si,lz=ax*si+az*c
-  box(g,geo,stone,lx/2,.02,lz/2,4.9,.14,Math.hypot(lx,lz)+1,Math.atan2(lx,lz),'Connected station pedestrian walkway')
   const bus=busById(s.id),bg=new THREE.Group();bg.name=s.name+' · Mo Bus curbside bays';bg.position.set(bus.roadPoint.x,0,bus.roadPoint.z);root.add(bg)
   for(const bay of bus.bays){
    const curb=new THREE.Group();curb.name='Curbside bus pull-off and passenger shelter';curb.position.set(bay.center.x-bus.roadPoint.x,0,bay.center.z-bus.roadPoint.z);curb.rotation.y=bay.heading;bg.add(curb)
@@ -85,13 +69,13 @@ function makeInfrastructure(parent){
    for(const z of [-4.75,4.75]){const emblem=box(curb,round,shelterRed,-3.75,2.44,z,.28,.05,.28,0,'Red city service roundel');emblem.rotation.z=Math.PI/2}
    const label=new THREE.Group();label.position.set(-3.8,2.4,0);label.rotation.y=Math.PI/2;curb.add(label);sign(label,geo,green,{name:'ମୋ ବସ · MO BUS · '+s.name},0,0,0,6.4)
   }
-  stations.push({s,g,bg,lift})
+  stations.push({s,bg})
  }
  function updateOrigin(origin,observer){root.position.set(-origin.x,0,-origin.z);for(const t of groups.values()){t.root.position.set(t.x-origin.x,0,t.z-origin.z);t.root.visible=!!observer&&Math.abs(observer.x-t.x-C*.5)<850&&Math.abs(observer.z-t.z-C*.5)<850}
-  for(const n of stations){const visible=!!observer&&dist(observer,n.s.center)<750;n.g.visible=visible;n.bg.visible=visible}}
- function lift(id,y){const s=stations.find(v=>v.s.id===id);if(s)s.lift.position.y=y}
- function release(){for(const t of groups.values())t.root.removeFromParent();root.traverse(o=>{o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});root.removeFromParent();geo.dispose();round.dispose();portraitGeo.dispose();portraitMat?.map?.dispose();portraitMat?.dispose();mats.forEach(m=>m.dispose())}
- return{root,updateOrigin,lift,release}
+  metroStations.update(observer);for(const n of stations){const visible=!!observer&&dist(observer,n.s.center)<750;n.bg.visible=visible}}
+ function lift(id,y){metroStations.setLift(id,y/BBS_METRO_PLATFORM_Y,0)}
+ function release(){metroStations.release();for(const t of groups.values())t.root.removeFromParent();root.traverse(o=>{o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});root.removeFromParent();geo.dispose();round.dispose();portraitGeo.dispose();portraitMat?.map?.dispose();portraitMat?.dispose();mats.forEach(m=>m.dispose())}
+ return{root,updateOrigin,lift,release,metroStations}
 }
 export const BBS_BUS_ROWS=Object.freeze([-2.8,-1.3,.2,1.7,3.2,4.7])
 export const BBS_BUS_FLOOR=.66,BBS_BUS_UPPER=3.32
@@ -166,8 +150,9 @@ function createAmbientBusFleet(root,busRise=()=>0){
 }
 export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
- const infra=makeInfrastructure(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busRise),cityRoads=districts?createBbsCityRoadScene(root):null
- let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0
+ const heightAt=(x,z)=>roadGroundOverride?.(x,z,.25)??bbsCityRoadGround(x,z,.25)??.16
+ const infra=makeInfrastructure(root,{heightAt}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busRise),cityRoads=districts?createBbsCityRoadScene(root):null
+ let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0,stationVisit=null
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null,reservedPose=null
  function districtAt(p){
@@ -193,6 +178,10 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
  }
  function surface(x,z,r=.25){
   if(blocksFoot(x,z,r))return null
+  const nearStation=nearestBbsMetro({x,z},58)?.station
+  if(nearStation&&bbsStationStreetBlocked(nearStation,x,z,r))return null
+  const stationHeight=nearStation?bbsStationStreetHeight(nearStation,x,z,heightAt):null
+  if(stationHeight!==null)return stationHeight
   const override=roadGroundOverride?.(x,z,r);if(override!==null&&override!==undefined)return override
   if(bbsTransitWalkable(x,z,r))return .16
   const loc=districtAt({x,z}),d=regionalDestination(loc?.district),s=d?.stops?.find(s=>s.id===loc.stop)
@@ -201,19 +190,56 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   return null
  }
  const pointTrain=d=>{const track=ride?.track??0,p=bbsMetroPoint(d,track);return {...p,x:p.x-origin.x,z:p.z-origin.z}}
- function nearest(p){if(!p)return null;const m=nearestBbsMetro(p,20),b=nearestBbsBus(p,14);return {metro:m?.station??null,bus:b?.station??null}}
- function prepare(mode,targetId,p){if(ride||!['metro','bus'].includes(mode))return false;const n=nearest(p),from=n?.[mode],to=stationById(targetId);if(!from||!to||from.id===to.id)return false;const route=mode==='bus'?bbsBusRoute(from.id,to.id):null;if(mode==='bus'&&!route)return false;ticket={mode,from:from.id,to:to.id,scanned:false,route,readyAt:mode==='bus'?Math.ceil(elapsed/60)*60:elapsed};selected=targetId;lastMode=mode;return true}
- function scan(p){if(!ticket||ride)return false;const n=nearest(p);if(n?.[ticket.mode]?.id!==ticket.from)return false;ticket.scanned=true;return true}
+ function nearest(p){if(!p)return null;let m=nearestBbsMetro(p,20);for(const s of BBS_METRO_STATIONS){const d=dist(p,bbsStationRamp(s));if(d<8&&(!m||d<m.distance))m={station:s,distance:d}}const b=nearestBbsBus(p,14);return {metro:m?.station??null,bus:b?.station??null}}
+ function prepare(mode,targetId,p){
+  if(ride||!['metro','bus'].includes(mode))return false
+  const to=stationById(targetId)
+  if(mode==='metro'){
+   const from=stationVisit?.station
+   if(!from||!stationVisit.ready||ticket||!to||from.id===to.id)return false
+   return stationVisit.buy(()=>{ticket={mode,from:from.id,to:to.id,scanned:false,route:null};selected=targetId;lastMode=mode})
+  }
+  if(stationVisit)return false
+  const from=nearest(p)?.bus;if(!from||!to||from.id===to.id)return false;const route=bbsBusRoute(from.id,to.id);if(!route)return false
+  ticket={mode,from:from.id,to:to.id,scanned:false,route,readyAt:Math.ceil(elapsed/60)*60};selected=targetId;lastMode=mode;return true
+ }
+ function scan(p){
+  if(!ticket||ride||ticket.scanned)return false
+  if(ticket.mode==='metro')return !!stationVisit?.scan(()=>{ticket.scanned=true})
+  const n=nearest(p);if(n?.bus?.id!==ticket.from)return false;ticket.scanned=true;return true
+ }
  function pickup(){if(ticket?.mode!=='bus')return null;const p=ticket.route.at(0);return bbsBusBayForHeading(ticket.from,p.heading)}
  function busReady(p){const bay=pickup();if(!bay||!p||elapsed+1e-5<ticket.readyAt||dist(p,bay.waiting)>=3.2)return false
   const dx=p.x-bay.center.x,dz=p.z-bay.center.z,l=dx*Math.cos(bay.heading)-dz*Math.sin(bay.heading)
   return l<-2.35&&l>-5.15
  }
- function board(p){if(!ticket?.scanned||ride||nearest(p)?.[ticket.mode]?.id!==ticket.from||ticket.mode==='bus'&&!busReady(p))return false
+ function board(p){
+  if(ride)return false
+  if(!ticket&&!stationVisit){
+   const from=nearest(p)?.metro;if(!from)return false
+   stationVisit=createBbsStationVisit(from,{...p,y:heightAt(p.x,p.z)},infra.metroStations,{heightAt});lastMode='metro';worldPose=stationVisit.pose();return true
+  }
+  if(!ticket?.scanned)return false
   const from=stationById(ticket.from),to=stationById(ticket.to),direction=Math.sign(to.index-from.index)
-  ride={mode:ticket.mode,from,to,direction,track:direction>0?0:1,index:from.index,phase:ticket.mode==='metro'?'lift-up':'boarding',time:0,distance:from.distance,busDistance:0,route:ticket.route,speed:0,doors:1,local:ticket.mode==='metro'?{x:0,z:-6}:{x:0,z:4.8,deck:0},seat:null,busStart:0,busStop:0,boardFrom:{...p},hold:null}
-  if(ride.mode==='metro'&&!train)train=makeTrain(root,pointTrain);lastArrival=null;worldPose=ride.mode==='bus'?{x:p.x,z:p.z,y:p.y??surface(p.x,p.z)??.16,heading:bbsBusVehiclePose(ride.route,0).heading}:{x:from.center.x,z:from.center.z,y:.16,heading:from.heading};return true}
- function exit(){if(ride?.phase!=='arrived'||ride.seat||ride.mode==='bus'&&ride.local.deck!==0)return false;ride.phase=ride.mode==='metro'?'lift-down':'disembark';ride.time=0;return true}
+  if(ticket.mode==='metro'){
+   if(!stationVisit?.paid||stationVisit.station.id!==from.id)return false
+   const track=direction>0?0:1,service=bbsMetroArrival(from.id,track,elapsed)?.train
+   if(!service)return false
+   if(!stationVisit.board(track,()=>{const entry=stationVisit.pose();stationVisit=null;ride.phase='metro-board';ride.time=0;ride.entry=entry}))return false
+   ride={mode:'metro',from,to,direction,track,index:from.index,phase:'platform-board',time:0,distance:from.distance,speed:0,doors:1,service,local:{x:0,z:-6},seat:null}
+   if(!train)train=makeTrain(root,pointTrain);lastArrival=null;return true
+  }
+  if(nearest(p)?.bus?.id!==ticket.from||!busReady(p))return false
+  ride={mode:ticket.mode,from,to,direction,track:direction>0?0:1,index:from.index,phase:'boarding',time:0,distance:from.distance,busDistance:0,route:ticket.route,speed:0,doors:1,local:{x:0,z:4.8,deck:0},seat:null,busStart:0,busStop:0,boardFrom:{...p},hold:null}
+  lastArrival=null;worldPose={x:p.x,z:p.z,y:p.y??surface(p.x,p.z)??.16,heading:bbsBusVehiclePose(ride.route,0).heading};return true
+ }
+ function exit(){
+  if(stationVisit?.ready&&!ride){stationVisit.stand();const q=stationVisit.pose();stationVisit=createBbsStationVisit(stationVisit.station,q,infra.metroStations,{heightAt,exitFromPlatform:true,exitPaid:stationVisit.paid});ticket=null;return true}
+  if(ride?.phase!=='arrived'||ride.seat||ride.mode==='bus'&&ride.local.deck!==0)return false
+  if(ride.mode==='metro'){ride.phase='metro-alight';ride.time=0;ride.exitLocal={...ride.local}}
+  else{ride.phase='disembark';ride.time=0}
+  return true
+ }
  function transform(p,x,z,y,heading=p.heading){return {...p,x:p.x+Math.cos(p.heading)*x+Math.sin(p.heading)*z,z:p.z-Math.sin(p.heading)*x+Math.cos(p.heading)*z,y,heading}}
  function poseOnMetro(y=null){const r=ride,car=passengerCarAt(r.local.z),off=PASSENGER_CAR_OFFSETS[car],p=bbsMetroPoint(r.distance+off,r.track),seat=metroSeats.find(s=>s.id===r.seat),pose=transform(p,r.local.x,r.local.z-off,y??BBS_METRO_PLATFORM_Y,p.heading+(seat?.heading??0))
   if(seat)return {...stationSeatRoot({...pose,floorY:BBS_METRO_PLATFORM_Y}),seated:true,physicalSeat:pose};return pose}
@@ -223,10 +249,10 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if(s)return {...stationSeatRoot({...pose,floorY:pose.y}),seated:true,physicalSeat:pose};return pose}
  function seatNearby(){if(!ride||!['moving','stop','arrived','closing'].includes(ride.phase))return null;const list=ride.mode==='metro'?metroSeats:BBS_BUS_SEATS.filter(s=>s.deck===ride.local.deck)
   return ride.seat?list.find(s=>s.id===ride.seat):list.reduce((best,s)=>{const d=Math.hypot(s.approach.x-ride.local.x,s.approach.z-ride.local.z);return d<.85&&(!best||d<best.d)?{...s,d}:best},null)}
- function seat(){const s=seatNearby();if(!s)return false;if(ride.seat){ride.local={...s.approach,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=null}else{ride.local={x:s.x,z:s.z,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=s.id}return true}
+ function seat(){if(stationVisit)return stationVisit.toggleSeat();const s=seatNearby();if(!s)return false;if(ride.seat){ride.local={...s.approach,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=null}else{ride.local={x:s.x,z:s.z,...(ride.mode==='bus'?{deck:s.deck}:{})};ride.seat=s.id}return true}
  function walkCabin(input,dt){if(!ride||ride.seat||!['moving','stop','arrived','closing'].includes(ride.phase))return;const p=ride.mode==='metro'?bbsMetroPoint(ride.distance,ride.track):bbsBusVehiclePose(ride.route,ride.busDistance),x=input?.x??0,z=input?.z??0,n=Math.max(1,Math.hypot(x,z)),dx=(Math.cos(p.heading)*x-Math.sin(p.heading)*z)*dt*2.6/n,dz=(Math.sin(p.heading)*x+Math.cos(p.heading)*z)*dt*2.6/n
   if(ride.mode==='metro')ride.local=movePassenger(ride.local,dx,dz,{doorOpen:false});else ride.local=moveBbsBusPassenger(ride.local,dx,dz)}
- function camera(yaw,pitch){
+ function camera(yaw,pitch){if(stationVisit)return stationVisit.camera(yaw,pitch);
   if(!ride||!worldPose){
    if(!reservedPose||!observer||dist(observer,reservedPose)>16)return null
    const p=reservedPose,dx=observer.x-p.x,dz=observer.z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading),localX=dx*c-dz*si
@@ -246,34 +272,45 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
 
  function transition(dt){
   const r=ride;r.time+=dt
-  if(r.phase==='lift-up'){const f=ease(clamp(r.time/2.5,0,1));infra.lift(r.from.id,f*BBS_METRO_PLATFORM_Y);worldPose={...r.from.center,y:.16+f*BBS_METRO_PLATFORM_Y,heading:r.from.heading};if(f===1){r.phase='boarding';r.time=0;infra.lift(r.from.id,BBS_METRO_PLATFORM_Y)}}
-  else if(r.phase==='boarding'){const f=ease(clamp(r.time/2,0,1));if(r.mode==='metro'){const p=poseOnMetro();worldPose={x:r.from.center.x+(p.x-r.from.center.x)*f,z:r.from.center.z+(p.z-r.from.center.z)*f,y:BBS_METRO_PLATFORM_Y,heading:p.heading}}else{const p=bbsBusVehiclePose(r.route,0),bay=bbsBusBayForHeading(r.from.id,p.heading),outside={...bay.waiting,y:surface(bay.waiting.x,bay.waiting.z)??.16},edge=busPose(p,-1.85,5.58,.20),aisle=busPose(p,0,5.58,BBS_BUS_FLOOR),end=busPose(p,0,4.8,BBS_BUS_FLOOR),points=[r.boardFrom,outside,edge,aisle,end],t=f*(points.length-1),i=Math.min(points.length-2,Math.floor(t)),a=points[i],b=points[i+1],v=t-i
+  if(r.phase==='platform-board')return
+  if(r.phase==='metro-board'){
+   const f=ease(clamp(r.time/1.4,0,1)),p=poseOnMetro();worldPose={x:r.entry.x+(p.x-r.entry.x)*f,z:r.entry.z+(p.z-r.entry.z)*f,y:BBS_METRO_PLATFORM_Y,heading:p.heading}
+   if(f===1){r.phase='stop';r.time=0}
+  }
+  else if(r.phase==='boarding'){const f=ease(clamp(r.time/2,0,1));{const p=bbsBusVehiclePose(r.route,0),bay=bbsBusBayForHeading(r.from.id,p.heading),outside={...bay.waiting,y:surface(bay.waiting.x,bay.waiting.z)??.16},edge=busPose(p,-1.85,5.58,.20),aisle=busPose(p,0,5.58,BBS_BUS_FLOOR),end=busPose(p,0,4.8,BBS_BUS_FLOOR),points=[r.boardFrom,outside,edge,aisle,end],t=f*(points.length-1),i=Math.min(points.length-2,Math.floor(t)),a=points[i],b=points[i+1],v=t-i
     worldPose={x:a.x+(b.x-a.x)*v,z:a.z+(b.z-a.z)*v,y:(a.y??.16)+((b.y??.16)-(a.y??.16))*v,heading:p.heading}
    }
-   if(f===1){r.phase=r.mode==='bus'?'closing':'moving';r.initialClose=r.mode==='bus';r.time=0;if(r.mode==='metro')r.doors=0}}
-  else if(r.phase==='moving'){
-   if(r.mode==='metro'){
-    const a=BBS_METRO_STATIONS[r.index],b=BBS_METRO_STATIONS[r.index+r.direction],len=Math.abs(b.distance-a.distance),duration=Math.max(9,len/105),u=clamp(r.time/duration,0,1)
-    r.distance=a.distance+(b.distance-a.distance)*ease(u);r.speed=Math.round(Math.min(100,len/duration*6*u*(1-u)*.9));worldPose=poseOnMetro()
-    if(u===1){r.index=b.index;r.time=0;r.doors=1;r.speed=0;r.phase=b.id===r.to.id?'arrived':'stop'}
-   }else{const stop=r.route.stops[r.busStop]??{id:r.to.id,distance:r.route.length},length=stop.distance-r.busStart,duration=Math.max(6,length/42),u=clamp(r.time/duration,0,1),d=r.busStart+length*ease(u);r.busDistance=d;r.speed=Math.round(Math.min(55,length/duration*6*u*(1-u)*.9));worldPose=poseOnBus()
-    if(u===1){r.phase=stop.id===r.to.id?'arrived':'stop';r.stopName=stop.name;r.time=0;r.speed=0;r.doors=1}}
+   if(f===1){r.phase='closing';r.initialClose=true;r.time=0}}
+  else if(r.mode==='metro'&&['moving','stop'].includes(r.phase)){
+   const service=bbsMetroServiceAt(r.track,r.service.start,elapsed)
+   if(!service){r.phase='arrived';r.index=r.to.index;r.distance=r.to.distance;r.doors=1;r.speed=0}
+   else {r.distance=service.distance;r.index=service.index;r.doors=service.doors;r.speed=Math.round(service.speed*3.6);r.phase=service.phase
+    if(service.stationId===r.to.id&&service.doors>.95){r.phase='arrived';r.time=0;r.arrivalRemaining=service.remaining}
+   }
+   worldPose=poseOnMetro()
+  }else if(r.phase==='moving'){
+   const stop=r.route.stops[r.busStop]??{id:r.to.id,distance:r.route.length},length=stop.distance-r.busStart,duration=Math.max(6,length/42),u=clamp(r.time/duration,0,1),d=r.busStart+length*ease(u);r.busDistance=d;r.speed=Math.round(Math.min(55,length/duration*6*u*(1-u)*.9));worldPose=poseOnBus()
+    if(u===1){r.phase=stop.id===r.to.id?'arrived':'stop';r.stopName=stop.name;r.time=0;r.speed=0;r.doors=1}
   }else if(r.phase==='stop'){
-   const unsafe=r.mode==='bus'&&!r.seat&&(r.local.deck==='stairs'||r.local.deck===0&&r.local.z>5.0&&r.local.x<-.55)
+   const unsafe=!r.seat&&(r.local.deck==='stairs'||r.local.deck===0&&r.local.z>5.0&&r.local.x<-.55)
    r.hold=unsafe?'Clear staircase or door threshold':null
-   if(r.time>=3.5&&!unsafe){r.phase=r.mode==='bus'?'closing':'moving';r.time=0;if(r.mode==='metro')r.doors=0}
-   worldPose=r.mode==='metro'?poseOnMetro():poseOnBus()
+   if(r.time>=3.5&&!unsafe){r.phase='closing';r.time=0}
+   worldPose=poseOnBus()
   }else if(r.phase==='closing'){
    const unsafe=!r.seat&&(r.local.deck==='stairs'||r.local.deck===0&&r.local.z>5&&r.local.x<-.55)
    if(unsafe){r.phase='stop';r.hold='Clear staircase or door threshold';r.doors=1;r.time=3.5}
    else{r.doors=1-clamp(r.time/.7,0,1);if(r.doors===0){if(!r.initialClose){r.busStart=r.busDistance;r.busStop++}r.initialClose=false;r.phase='moving';r.time=0}}
    worldPose=poseOnBus()
   }
-  else if(r.phase==='arrived'){worldPose=r.mode==='metro'?poseOnMetro():poseOnBus()}
-  else if(r.phase==='lift-down'){const f=ease(clamp(r.time/2.8,0,1)),p=poseOnMetro()
-   if(f<.28){const t=f/.28;worldPose={x:p.x+(r.to.center.x-p.x)*t,z:p.z+(r.to.center.z-p.z)*t,y:BBS_METRO_PLATFORM_Y,heading:r.to.heading};infra.lift(r.to.id,BBS_METRO_PLATFORM_Y)}
-   else {const v=(1-(f-.28)/.72)*BBS_METRO_PLATFORM_Y;infra.lift(r.to.id,v);worldPose={...r.to.center,y:v+.16,heading:r.to.heading}}
-   if(f===1)finish({...r.to.center,y:.16,heading:r.to.heading},r.to)
+  else if(r.phase==='arrived'){worldPose=r.mode==='metro'?poseOnMetro():poseOnBus();if(r.mode==='metro'&&r.time>(r.arrivalRemaining??22)-10){if(r.seat){const s=metroSeats.find(v=>v.id===r.seat);r.local={...s.approach};r.seat=null}exit()}}
+  else if(r.phase==='metro-alight'){
+   // Move down the real central aisle before crossing the open middle-coach door.
+   const a=r.exitLocal,d=Math.abs(a.x)/2.6,along=Math.abs(a.z+6)/2.7,cross=1.2
+   if(r.time<d){r.local={x:a.x*(1-r.time/Math.max(d,.01)),z:a.z};worldPose=poseOnMetro()}
+   else if(r.time<d+along){r.local={x:0,z:a.z+(-6-a.z)*clamp((r.time-d)/Math.max(along,.01),0,1)};worldPose=poseOnMetro()}
+   else{r.local={x:0,z:-6};const src=poseOnMetro(),dst=bbsStationBoard(r.to,r.track),f=ease(clamp((r.time-d-along)/cross,0,1));worldPose={x:src.x+(dst.x-src.x)*f,z:src.z+(dst.z-src.z)*f,y:BBS_METRO_PLATFORM_Y,heading:r.to.heading}
+    if(f===1){stationVisit=createBbsStationVisit(r.to,worldPose,infra.metroStations,{heightAt,exitTrack:r.track});infra.metroStations.setScreen(r.to.id,r.track,0);ride=null}
+   }
   }else if(r.phase==='disembark'){
    const f=ease(clamp(r.time/3.0,0,1)),p=bbsBusVehiclePose(r.route,r.route.length),bay=bbsBusBayForHeading(r.to.id,p.heading),a=busPose(p,r.local.x,r.local.z,BBS_BUS_FLOOR),b=busPose(p,0,r.local.z,BBS_BUS_FLOOR),c=busPose(p,0,5.58,BBS_BUS_FLOOR),d=busPose(p,-1.85,5.58,.20),e={...bay.waiting,y:surface(bay.waiting.x,bay.waiting.z)??.16},points=[a,b,c,d,e],t=f*4,i=Math.min(3,Math.floor(t)),u=t-i
    worldPose={x:points[i].x+(points[i+1].x-points[i].x)*u,z:points[i].z+(points[i+1].z-points[i].z)*u,y:points[i].y+(points[i+1].y-points[i].y)*u,heading:p.heading}
@@ -283,8 +320,16 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
  function finish(p,s){lastArrival={...p,stationId:s.id,district:s.district};ride=null;ticket=null;worldPose=null}
  function update(dt,nextOrigin,p,input={}){
   origin=nextOrigin??origin;observer=p??observer;dt=clamp(Number(dt)||0,0,.15);elapsed+=dt
-  if(ride){walkCabin(input,dt);transition(dt)}
+  if(stationVisit){const v=stationVisit;v.update(dt,input);worldPose=v.pose();if(v.finished){stationVisit=null;finish(worldPose,v.station)}}
+  if(ride&&!stationVisit){walkCabin(input,dt);transition(dt)}
   const active=worldPose??observer;infra.updateOrigin(origin,active);cityRoads?.update(origin,active);renderDistrict(active)
+  metroFleet.update(elapsed,origin,active,ride?.mode==='metro'?ride.service?.id:null,infra.metroStations)
+  // Both screen sides track the matching train doors and stay locked
+  // on the other track. Close the previous station screen before departure.
+  if(ride?.mode==='metro'){
+   const s=BBS_METRO_STATIONS[ride.index],opening=['platform-board','metro-board','metro-close','stop','arrived','metro-alight'].includes(ride.phase)?ride.doors:0
+   infra.metroStations.setScreen(s.id,ride.track,opening)
+  }
   if(train){train.root.visible=ride?.mode==='metro';if(train.root.visible)train.update({distance:ride.distance,speed:ride.speed/3.6,doors:ride.doors,doorSide:ride.track===0?1:-1,station:ride.index,phase:ride.phase})}
   const reserved=ticket?.mode==='bus'&&ticket.scanned&&elapsed>=ticket.readyAt-7&&!ride&&pickup()&&dist(active,pickup().waiting)<65
   const ready=reserved&&elapsed>=ticket.readyAt,approach=reserved?clamp(1-(ticket.readyAt-elapsed)/7,0,1):0
@@ -297,6 +342,17 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   fleet.update(elapsed,origin,active,busPoint,busPoint&&lineId?{lineId,point:busPoint}:null)
   return worldPose?{...worldPose}:null
  }
- function status(p){const n=nearest(p),next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,(next.distance-ride.busStart)/42)-ride.time)):null;if(!ride&&!ticket&&!n?.metro&&!n?.bus)return null;return {metro:n?.metro?.id??null,bus:n?.bus?.id??null,metroName:n?.metro?.name??null,busName:n?.bus?.name??null,mode:ride?.mode??ticket?.mode??lastMode,selected:selected??null,ticket:ticket?{mode:ticket.mode,from:ticket.from,to:ticket.to,scanned:ticket.scanned}:null,riding:!!ride,phase:ride?.phase??null,speed:ride?.speed??0,station:ride?ride.mode==='bus'?ride.stopName??ride.from.name:BBS_METRO_STATIONS[ride.index]?.name??ride.from.name:null,destination:ride?.to.name??(ticket?stationById(ticket.to)?.name:null),canExit:ride?.phase==='arrived'&&!ride.seat&&(ride.mode!=='bus'||ride.local.deck===0),seat:!!seatNearby(),seated:!!ride?.seat,deck:ride?.local?.deck??null,hold:ride?.hold??null,nextStop:next?.name??null,arrivalSeconds,departureSeconds:ticket?.mode==='bus'&&!ride?Math.max(0,Math.ceil(ticket.readyAt-elapsed)):ride?.mode==='bus'&&ride.phase==='stop'&&!ride.hold?Math.max(0,Math.ceil(4.2-ride.time)):null,boardingBay:pickup()?.waiting??null,boardingDistance:ticket?.mode==='bus'&&!ride&&p?Math.round(dist(p,pickup().waiting)):null,canBoard:!!ticket?.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from&&(ticket.mode!=='bus'||busReady(p)),canScan:!!ticket&&!ticket.scanned&&!ride&&n?.[ticket.mode]?.id===ticket.from}}
- return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
+ function status(p){
+  const n=nearest(p),v=stationVisit,station=v?.station,s=ride?BBS_METRO_STATIONS[ride.index]:station,next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,(next.distance-ride.busStart)/42)-ride.time)):null
+  if(!ride&&!v&&!ticket&&!n?.metro&&!n?.bus)return null
+  const mode=ride?.mode??(v?'metro':ticket?.mode??lastMode),phase=ride?.phase??v?.phase??null
+  const track=ticket?.mode==='metro'?(stationById(ticket.to).index>stationById(ticket.from).index?0:1):0,arrival=ticket?.mode==='metro'&&v?.paid?bbsMetroArrival(ticket.from,track,elapsed):null
+  return {metro:station?.id??n?.metro?.id??null,bus:n?.bus?.id??null,metroName:station?.name??n?.metro?.name??null,busName:n?.bus?.name??null,mode,selected:selected??null,ticket:ticket?{mode:ticket.mode,from:ticket.from,to:ticket.to,scanned:ticket.scanned}:null,
+   riding:!!ride||!!v,stationVisit:!!v,platformReady:!!v?.ready&&!ride,callLift:!v&&!ride&&!ticket&&!!n?.metro,phase,liftCountdown:v?.countdown??null,metroCountdown:arrival?.countdown??null,metroTrack:track+1,speed:ride?.speed??0,
+   station:ride?.mode==='bus'?ride.stopName??ride.from.name:s?.name??null,destination:ride?.to.name??(ticket?stationById(ticket.to)?.name:null),
+   canExit:v?.ready&&!ride||ride?.phase==='arrived'&&!ride.seat&&(ride.mode!=='bus'||ride.local.deck===0),seat:!!v?.seatNearby()||!!seatNearby(),seated:!!v?.seated||!!ride?.seat,deck:ride?.local?.deck??null,hold:ride?.hold??null,nextStop:next?.name??null,arrivalSeconds,departureSeconds:ticket?.mode==='bus'&&!ride?Math.max(0,Math.ceil(ticket.readyAt-elapsed)):ride?.mode==='bus'&&ride.phase==='stop'&&!ride.hold?Math.max(0,Math.ceil(4.2-ride.time)):null,boardingBay:pickup()?.waiting??null,boardingDistance:ticket?.mode==='bus'&&!ride&&p?Math.round(dist(p,pickup().waiting)):null,
+   canBoard:ticket?.mode==='metro'?!!(ticket.scanned&&v?.paid&&v.ready&&!ride&&arrival?.train):!!ticket?.scanned&&!ride&&n?.bus?.id===ticket.from&&busReady(p),
+   canScan:ticket?.mode==='metro'?!!(!ticket.scanned&&v?.ready&&!ride):!!ticket&&!ticket.scanned&&!ride&&n?.bus?.id===ticket.from}
+ }
+ return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }

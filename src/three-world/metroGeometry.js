@@ -314,10 +314,11 @@ const zSign=(side,l)=>side*l/2
 // name, direction and the roof connection are placement data, not separate
 // station designs. Surrounding through-buildings remain independent scenery.
 export const STANDARD_STATION_TEMPLATE='Saffix elevated station / lift access'
-function makeStation(parent,station,index,heightAt){
+export function makeStation(parent,station,index,heightAt,{city=false,stationList=METRO_STATIONS,pierClear=clearPierGround,alignedReverse=false}={}){
+ const roofBridge=!city&&index===0
  const group=new THREE.Group();group.name=station.name;group.userData.template=STANDARD_STATION_TEMPLATE;group.position.set(station.x,station.y,station.z);group.rotation.y=station.heading;parent.add(group)
  const g=new THREE.Group();g.scale.x=station.side;group.add(g)
- if(index===0){
+ if(roofBridge){
   const bridge=new THREE.Group();bridge.name='Grade-separated rooftop pedestrian bridge';g.add(bridge)
   for(const q of ROOF_BRIDGE_PARTS){const x=(q.x0+q.x1)/2-station.x,z0=q.z0-station.z,z1=q.z1-station.z
    between(bridge,material.stationDark,[x,q.y0-.16,z0],[x,q.y1-.16,z1],q.x1-q.x0,.27,'Connected rooftop bridge structural slab')
@@ -372,9 +373,9 @@ function makeStation(parent,station,index,heightAt){
  }
  if(z0<half)screenSpan(g,edge,z0,half)
  // The second track's three matching door openings face the island.
- const opposite=new THREE.Group();opposite.name='Track 2 island platform safety screen';opposite.position.x=METRO_TRACK_SEPARATION;opposite.scale.set(-1,1,-1);g.add(opposite)
+ const opposite=new THREE.Group();opposite.name='Track 2 island platform safety screen';opposite.position.x=METRO_TRACK_SEPARATION;opposite.scale.set(-1,1,alignedReverse?1:-1);g.add(opposite)
  let reverseStart=-half
- for(const center of doorCenters.map(z=>z-TRACK2_STOP_ALONG)){const end=center-SCREEN_DOOR_WIDTH/2;if(end>reverseStart+.08)screenSpan(opposite,edge,reverseStart,end);platformScreenDoors(opposite,center,reverseDoors);reverseStart=center+SCREEN_DOOR_WIDTH/2}
+ for(const center of doorCenters.map(z=>alignedReverse?z:z-TRACK2_STOP_ALONG)){const end=center-SCREEN_DOOR_WIDTH/2;if(end>reverseStart+.08)screenSpan(opposite,edge,reverseStart,end);platformScreenDoors(opposite,center,reverseDoors);reverseStart=center+SCREEN_DOOR_WIDTH/2}
  if(reverseStart<half)screenSpan(opposite,edge,reverseStart,half)
  box(g,material.line,out-.26,.006,0,.22,.012,METRO_PLATFORM_LENGTH,'Track 2 tactile boarding line')
  for(let z=-half+1;z<half;z+=2.4)box(g,material.brushed,out-.265,.013,z,.14,.018,.068,'Track 2 tactile warning studs')
@@ -387,13 +388,13 @@ function makeStation(parent,station,index,heightAt){
  box(stopMarker,material.red,edge+.28,2.28,0,.91,.56,.09,'Red station stop board',true)
  const stopFace=sign(stopMarker,signMat('STOP','',null),edge+.28,2.28,-.054,.80,.45,Math.PI,'STOP face');stopFace.scale.x*=station.side
 
- const reverseStop=stopMarker.clone(true);reverseStop.name='Exact Track 2 front stop marker';reverseStop.position.set(METRO_TRACK_SEPARATION,0,TRACK2_STOP_ALONG-METRO_STOP_MARK_OFFSET);reverseStop.rotation.y=Math.PI;g.add(reverseStop)
+ const reverseStop=stopMarker.clone(true);reverseStop.name='Exact Track 2 front stop marker';reverseStop.position.set(METRO_TRACK_SEPARATION,0,(alignedReverse?CAR_OFFSETS[0]-METRO_CARRIAGE_LENGTH/2:TRACK2_STOP_ALONG-METRO_STOP_MARK_OFFSET));reverseStop.rotation.y=Math.PI;g.add(reverseStop)
  // Outer glazed barrier, with the tower-side connector opening left clear.
- const outerSpans=index===0?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
+ const outerSpans=roofBridge?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
  for(const [a,b] of [[-half,half]])outerBarrier(g,METRO_TRACK_SEPARATION+2.46,a,b)
  for(const side of [-1,1]){
   const z=side*half
-  const spans=index===0&&side===1?[[edge,3.35],[5.65,out]]:[[edge,out]]
+  const spans=roofBridge&&side===1?[[edge,3.35],[5.65,out]]:[[edge,out]]
   for(const [a,b] of spans){box(g,material.bronze,(a+b)/2,.73,z,b-a,.095,.07,'Platform end rail');box(g,material.platformGlass,(a+b)/2,.7,z,b-a-.06,1.26,.055,'Platform end glazing')}
  }
  // Structural steel portal frames are fixed to a continuous deck edge;
@@ -422,14 +423,14 @@ function makeStation(parent,station,index,heightAt){
    box(frame,material.stationDark,x,.025,z,.40,.09,.39,'Bolted steel column foot plate')
    box(frame,material.stationSteel,x,roofEdgeY-.035,z,.32,.18,.36,'Continuous steel column head connection')
   }
-  if(index===0&&z>3.3&&z<19.0)continue
+  if(roofBridge&&z>3.3&&z<19.0)continue
   const curve=[[leftPost,roofY-.16,z],[-1.75,roofY+.18,z],[.45,roofY+.49,z],[2.7,roofY+.56,z],[5.2,roofY+.56,z],[8.5,roofY+.43,z],[rightPost,roofY-.13,z]]
   for(let i=1;i<curve.length;i++)between(frame,material.stationSteel,curve[i-1],curve[i],.15,.17,'Connected stainless canopy rib')
  }
  // Instance the repeated ribs and columns without exceeding the mobile draw budget.
  batchStatic(frame,2)
  const profile=[[-2.24,roofY-.10],[-1.75,roofY+.18],[.45,roofY+.49],[2.7,roofY+.56],[5.2,roofY+.56],[8.5,roofY+.43],[rightPost+.06,roofY-.13]]
- for(const [z0,z1] of (index===0?[[-half-.25,3.3],[19,half+.25]]:[[-half-.25,half+.25]])){
+ for(const [z0,z1] of (roofBridge?[[-half-.25,3.3],[19,half+.25]]:[[-half-.25,half+.25]])){
   const roofPos=[],roofIdx=[]
   for(const z of [z0,z1])for(const [x,y] of profile)roofPos.push(x,y,z)
   for(let i=0;i<profile.length-1;i++){const k=i+profile.length;roofIdx.push(i,k,i+1,k,k+1,i+1)}
@@ -441,7 +442,7 @@ function makeStation(parent,station,index,heightAt){
  for(const [x,y] of [profile[0],profile.at(-1)])box(g,material.stationSteel,x,y,0,.092,.12,METRO_PLATFORM_LENGTH+.55,'Continuous canopy edge fascia')
  // Finished portal end caps and roof fascia visually close the exposed
  // structural frame, without reducing the verified rolling-stock envelope.
- for(const z of (index===0?[-half-.24,3.3,19,half+.24]:[-half-.24,half+.24])){
+ for(const z of (roofBridge?[-half-.24,3.3,19,half+.24]:[-half-.24,half+.24])){
   for(let i=1;i<profile.length;i++){
    const [ax,ay]=profile[i-1],[bx,by]=profile[i]
    between(g,material.stationSteel,[ax,ay,z],[bx,by,z],.14,.16,'Finished steel canopy end fascia')
@@ -523,22 +524,22 @@ function makeStation(parent,station,index,heightAt){
  for(const z of [-26,-10,7,26]){
   if(Math.abs(z-shaftZ)<3)continue
   const orig=out-.78;let x=orig,wp=stationPoint(station,x,z)
-  for(let n=0;n<35&&!clearPierGround(wp.x,wp.z,1.7);n++){x+=.50;wp=stationPoint(station,x,z)}
+  for(let n=0;n<35&&!pierClear(wp.x,wp.z,1.7);n++){x+=.50;wp=stationPoint(station,x,z)}
   const groundY=heightAt(wp.x,wp.z)-station.y,height=-groundY-.53
-  if(height>1.0&&clearPierGround(wp.x,wp.z,1.7)){
+  if(height>1.0&&pierClear(wp.x,wp.z,1.7)){
    cyl(g,material.pier,x,groundY+height/2,z,1.10,height,'Rounded station support column')
    box(g,material.concrete,(orig+x)/2,-.69,z,2.85+Math.abs(x-orig),.65,2.1,'Station column cap')
    cyl(g,material.base,x,groundY+.12,z,1.40,.48,'Rounded station column foundation')
    groundFootprints.push({x:wp.x,z:wp.z,r:1.53})
   }
  }
- const signMaterial=signMat(station.name,'SAFFIX CITY METRO  /  ELEVATED LINE',String(index+1).padStart(2,'0'))
+ const signMaterial=signMat(station.name,city?'BHUBANESWAR METRO / ELEVATED LINE':'SAFFIX CITY METRO  /  ELEVATED LINE',String(index+1).padStart(2,'0'))
  for(const z of [-18,0,18]){
   box(g,material.jade,edge+.15,3.38,z,.12,.8,4.65,'Station name board',true)
   sign(g,signMaterial,edge+.226,3.38,z,4.60,.78,Math.PI/2,'Station name signage')
  }
  // Clear direction signs on the actual two sides of the island.
- const forwardName=METRO_STATIONS[(index+1)%METRO_STATIONS.length].name,reverseName=METRO_STATIONS[(index+METRO_STATIONS.length-1)%METRO_STATIONS.length].name
+ const forwardName=city&&index===stationList.length-1?'Terminus':stationList[(index+1)%stationList.length].name,reverseName=city&&index===0?'Terminus':stationList[(index+stationList.length-1)%stationList.length].name
  const trackOneMat=signMat('TRACK 1',forwardName),trackTwoMat=signMat('TRACK 2',reverseName)
  for(const z of [-24,-9]){
   for(const [x,m,rotation] of [[edge+.12,trackOneMat,Math.PI/2],[out-.12,trackTwoMat,-Math.PI/2]]){
@@ -547,7 +548,7 @@ function makeStation(parent,station,index,heightAt){
    box(g,material.stationSteel,x,3.97,z,.10,.46,.12,'Direction board suspended support')
   }
  }
- const fareMat=signMat('TICKETS  /  ENTRY','Contactless travel  ·  All eight stations')
+ const fareMat=signMat('TICKETS  /  ENTRY',city?"Contactless travel · 15 stations":"Contactless travel  ·  All eight stations")
  sign(g,fareMat,out-.025,2.45,gateZ,3.2,.73,-Math.PI/2,'Ticket gate signage')
  // Street-level lift, floor/ceiling cabin and dual-ended doors. Elevation
  // follows real terrain rather than floating off the expanded map.
@@ -682,11 +683,18 @@ function makeStation(parent,station,index,heightAt){
   for(const d of [...cabinDoors,...landingDoors])d.panel.position.z=d.z+d.sign*.56*(side===d.side?e:0)
  }
  setLift(1,0)
- const building=integratedStationBuilding(g,station,index,heightAt)
+ const building=city?null:integratedStationBuilding(g,station,index,heightAt)
  batchStatic(g,2);batchStatic(shaft,2);batchStatic(liftCabin,2);batchStatic(streetLanding,2)
  for(const d of [...doors,...reverseDoors,...landingDoors,...cabinDoors])batchStatic(d.panel,2)
  function setScreen(amount,track2=null){for(const [list,value] of [[doors,amount],[reverseDoors,track2]])if(value!==null)for(const d of list)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)}
- return {group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setReverseScreen:value=>{for(const d of reverseDoors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)},setFareGate,gateAssembly,fareLeaves}
+ function release(){
+  // The shared Puri material/geometry palette is retained. Dispose only
+  // generated station roof, sign, ramp and cabin accent allocations.
+  const shared=new Set([...Object.values(material),...Object.values(luxuryLift)]),gs=new Set(),ms=new Set(),ts=new Set()
+  group.traverse(o=>{if(o.geometry&&![cube,rounded,cylinder].includes(o.geometry))gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!shared.has(m)){ms.add(m);if(m.map&&m.map!==cabinReflection)ts.add(m.map)}})
+  group.removeFromParent();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())
+ }
+ return {release,group,building,station,frame,groundFootprints,streetHeight,street:{...street,y:streetHeight},streetExit:{...street,y:streetHeight},gate:stationPoint(station,FARE_GATE_APPROACH_LATERAL,FARE_GATE_APPROACH),board:stationPoint(station,METRO_BOARD_LATERAL,METRO_DOOR_OFFSET),lift:stationPoint(station,shaftX,shaftZ),boarding,access,topLift,groundLift,liftCabin,liftMarker,landingDoors,cabinDoors,platformTickets,streetTickets,waitingSeats,stopMarker,reverseDoors,setLift,setScreen,setReverseScreen:value=>{for(const d of reverseDoors)d.panel.position.z=d.z+d.sign*.91*METRO_COACH_LENGTH_SCALE*THREE.MathUtils.smoothstep(value,0,1)},setFareGate,gateAssembly,fareLeaves}
 }
 function screenSpan(g,edge,a,b){
  const len=b-a,count=Math.max(1,Math.ceil(len/3.4))
@@ -1135,7 +1143,7 @@ export function makeTrain(parent,pointAt=metroPoint){
 // or when occupied, so mobile devices need not render nine interiors.
 // Clone the exact original three-car mesh hierarchy. Geometry/materials
 // are shared across the fleet, not rebuilt into flat box-shaped proxies.
-function cloneServiceTrain(parent,template,pointAt){
+export function cloneServiceTrain(parent,template,pointAt){
  const root=template.root.clone(true);root.name='Original detailed metro train · service clone';parent.add(root)
  const mapping=new Map();function map(a,b){mapping.set(a,b);a.children.forEach((o,i)=>map(o,b.children[i]))}map(template.root,root)
  const cars=template.cars.map(c=>({body:mapping.get(c.body),offset:c.offset,doors:c.doors.map(d=>({...d,panel:mapping.get(d.panel)}))}))
