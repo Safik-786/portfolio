@@ -2,7 +2,8 @@ import {STATION_SEAT as SEAT} from './stationSeatPose.js'
 import {MATURE_TREE_ROOT_DIAMETER} from './matureVegetation.js'
 import {GRAND_CENTRAL_CIVIC,civicFootprints} from './intercity/railwayCivicLayout.js'
 import {makeIntercityRailYard} from './intercity/intercityStationGeometry.js'
-import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_HALL_SEATS} from './intercity/intercityStationLayout.js'
+import {addRailTicketKiosks,addRailBenchSupport} from './intercity/railStationStructure.js'
+import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_HALL_SEATS,INTERCITY_TICKET_KIOSKS} from './intercity/intercityStationLayout.js'
 import * as THREE from 'three'
 import {heightAt as terrainHeight} from './coastalLandscape.js'
 import {metroStreetPoint} from './metroLayout.js'
@@ -755,7 +756,18 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // Cantilevered dark steel curved canopy over all three open entrances.
  // There are no freestanding posts across the pedestrian route.
  const half=10.9,z0=front+.8,z1=front+10.2,sections=26,cy=x=>5.0+1.25*Math.sqrt(Math.max(0,1-(x/half)**2)),verts=[],idx=[];for(let i=0;i<=sections;i++){const x=-half+2*half*i/sections,y=p+cy(x);verts.push(x,y,z0,x,y,z1,x,y-.12,z0,x,y-.12,z1)}for(let i=0;i<sections;i++){const j=i*4,k=j+4;idx.push(j,k,j+1,j+1,k,k+1,j+2,j+3,k+2,j+3,k+3,k+2,j,j+2,k,j+2,k+2,k,j+1,k+1,j+3,j+3,k+1,k+3)}const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));canopyGeo.setIndex(idx);canopyGeo.computeVertexNormals();geometries.push(canopyGeo);add(g,canopyGeo,'railSlate',0,0,0,1,1,1)
- for(let i=0;i<=10;i++){const x=-half+i*2*half/10;box(g,'railDark',x,p+cy(x)-.08,(z0+z1)/2,.10,.17,z1-z0+.05)}for(const z of [z0,z1])for(let i=0;i<26;i++){const a=-half+2*half*i/26,b=a+2*half/26,ya=cy(a),yb=cy(b);add(g,unitBox,'railDark',(a+b)/2,p+(ya+yb)/2,z,Math.hypot(b-a,yb-ya)+.03,.20,.16,0,0,Math.atan2(yb-ya,b-a))}
+ for(let i=0;i<=10;i++){const x=-half+i*2*half/10;box(g,'railDark',x,p+cy(x)-.08,(z0+z1)/2,.16,.22,z1-z0+.05)}for(const z of [z0,z1])for(let i=0;i<26;i++){const a=-half+2*half*i/26,b=a+2*half/26,ya=cy(a),yb=cy(b);add(g,unitBox,'railDark',(a+b)/2,p+(ya+yb)/2,z,Math.hypot(b-a,yb-ya)+.03,.20,.16,0,0,Math.atan2(yb-ya,b-a))}
+ // Cantilever tie rods and boxed wall shoes keep the entrance canopy
+ // structurally continuous without adding columns in the public doors.
+ for(const x of [-10.45,-3.5,3.5,10.45]){
+  const a=new THREE.Vector3(x,p+8.15,front+.55),b=new THREE.Vector3(x,p+cy(x)-.06,z1-.1),v=b.clone().sub(a),o=a.clone().addScaledVector(v,.5)
+  // Orient the rectangular section exactly to the two connected endpoints.
+  const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),v.clone().normalize()),e=new THREE.Euler().setFromQuaternion(q)
+  add(g,unitBox,'railDark',o.x,o.y,o.z,.14,.15,v.length()+.08,e.x,e.y,e.z)
+  box(g,'railStone',x,a.y,front+.45,.49,.50,.42);box(g,'railDark',x,a.y,front+.73,.28,.32,.17)
+  box(g,'railDark',x,b.y,z1-.1,.32,.30,.28)
+ }
+ box(g,'railDark',0,p+5.02,z1,21.85,.24,.17)
  sign(g,'GRAND CENTRAL RAILWAY',0,p+5.60,z1+.12,17.5,1.0)
  for(const x of [-10.8,-3.6,3.6,10.8]){box(g,'railDark',x,p+3.75,front+.7,.18,1.1,1.3);box(g,'amber',x,p+3.34,front+1.26,.40,.62,.38);box(g,'railDark',x,p+3.74,front+1.26,.48,.12,.48)}
  // A well-lit concourse inside, with ticket desks set against the rear
@@ -768,7 +780,9 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(const side of [-1,1])for(let z=back+3;z<front-1;z+=5){box(g,'railIvory',side*(w/2-.40),p+2.3,z,.08,4.0,4.76);box(g,'railGold',side*(w/2-.32),p+.45,z,.08,.16,4.8);box(g,'railGreen',side*(w/2-.31),p+4.25,z,.095,.16,4.8)}
  for(let z=back+3;z<front;z+=5.5){box(g,'railIvory',0,p+11.68,z,w-1.1,.18,5.42);box(g,'railDark',0,p+11.49,z-2.7,w-1,.18,.15);for(const x of [-21,-7,7,21]){box(g,'railGold',x,p+11.39,z,8.1,.09,.25);box(g,'railLuminaire',x,p+11.31,z,7.7,.08,.15)}}
  for(const x of [-17,0,17]){pillar(g,'railGold',x,p+9.1,zc,.08,4.5);box(g,'railDark',x,p+6.85,zc,2.6,.13,1.1);box(g,'railLuminaire',x,p+6.76,zc,2.45,.11,.95)}
- for(const o of INTERCITY_HALL_SEATS){box(g,'railGreen',o.x,p+SEAT.top-.08,o.z+SEAT.behind,o.w,.16,o.d);box(g,'railGreen',o.x,p+.78,o.z+SEAT.backrest,o.w,.52,SEAT.backDepth);for(const dx of [-1.85,0,1.85]){pillar(g,'railDark',o.x+dx,p+.20,o.z,.075,.4);box(g,'railGold',o.x+dx,p+.11,o.z,.23,.12,.56)}block(g,o.x,o.z+SEAT.behind,o.w,o.d+.12,1.1)}
+ for(const o of INTERCITY_HALL_SEATS){box(g,'railGreen',o.x,p+SEAT.top-.08,o.z+SEAT.behind,o.w,.16,o.d);box(g,'railGreen',o.x,p+.78,o.z+SEAT.backrest,o.w,.52,SEAT.backDepth);addRailBenchSupport({box:(n,...v)=>box(g,n,...v.slice(0,6))},o.x,o.z,p,o.w,SEAT,{metal:'railDark',trim:'railGold'});block(g,o.x,o.z+SEAT.behind,o.w,o.d+.12,1.1)}
+ addRailTicketKiosks({box:(n,...v)=>box(g,n,...v.slice(0,6)),sign:(text,x,y,z,w,h)=>sign(g,text,x,y,z,w,h),palette:{base:'railStone',body:'railSlateRim',trim:'railGold',dark:'railDark',screen:'railLuminaire'},floorY:p})
+ for(const k of INTERCITY_TICKET_KIOSKS)block(g,k.x,k.z,k.w,k.d,k.height)
  sign(g,'DEPARTURES · PLATFORMS 1–4',0,p+5.95,zc-4,11,.72);sign(g,'EXIT · CITY FORECOURT',0,p+4.95,front-.60,8.7,.62);
  for(const x of [-18,18]){box(g,'railBrickSmall',x,p+.55,back+3,14,1.1,1.4);box(g,'railStone',x,p+1.13,back+3,14.4,.16,1.7);block(g,x,back+3,14.4,1.7,1.2);sign(g,x<0?'Tickets & Information':'Travel Lounge',x,p+3.1,back+.60,12,1.2)}for(let i=-3;i<=3;i++)box(g,'amber',i*7,p+h-.1,zc,3.1,.15,1.7);// Two independent, walkable railway annexes flank the public forecourt.
  // Doorways are real openings and all walls have matching obstruction bounds.

@@ -6,7 +6,7 @@ import {createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {railwayYardLocal,railwayYardReserved} from './districtLayout.js'
 import {RAIL_GATE_INNER_Z,RAIL_GATE_OUTER_Z,createRailAccess,buyRailAccess,railTicketPlatform,railGateApproach,railGateNearby,requestRailGate,stepRailAccess,railAccessWalkable,completeRailCrossing,canBoardRailAccess,resetRailAccess} from './intercity/intercityFareAccess.js'
 import {INTERCITY_DOORS,INTERCITY_PLATFORM_EDGE} from './intercity/intercityTrainLayout.js'
-import {intercityYardWalkable,intercityYardHeight,intercityYardSurface,intercityWaitingSeats,INTERCITY_PLATFORM_HEIGHT} from './intercity/intercityStationLayout.js'
+import {intercityYardWalkable,intercityYardHeight,intercityYardSurface,intercityWaitingSeats,INTERCITY_PLATFORM_HEIGHT,intercityTicketNearby,nearestIntercityTicket} from './intercity/intercityStationLayout.js'
 import {roofBridgeHeight,roofBridgeBarrier,roofBridgeEntry} from './metroRoofBridge.js'
 import {createPassengerJourney} from './metroPassengerJourney.js'
 import {DUAL_TRACKS,trackDoorAlong,trackDoorLocal} from './metroDualLayout.js'
@@ -71,13 +71,13 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  const railWorld=(x,z)=>{const d=railwayDistrict();return {x:d.x-x,z:d.z-z,y:d.y}}
  const railLocal=()=>railwayYardLocal(player.x,player.z)
  const atRailway=()=>zone==='street'&&s().id==='railway'
- const nearRailTicket=()=>{if(!atRailway())return false;const p=railLocal();return Math.abs(Math.abs(p.x)-15)<3.2&&Math.abs(p.z+26.3)<2.8}
+ const nearRailTicket=()=>{if(!atRailway())return false;const p=railLocal();return intercityTicketNearby(p.x,p.z,player.y-(railwayDistrict()?.y??0),false)}
  const intercityDoor=(type)=>{const trackZ=type==='blue'?-45:type==='vande'?-57:-69;return {x:INTERCITY_DOORS[0],z:trackZ+INTERCITY_PLATFORM_EDGE}}
  const nearRailTrain=()=>{if(!atRailway()||!canBoardRailAccess(railAccess))return false;const p=railLocal(),door=intercityDoor(railAccess.ticket.type);return Math.hypot(p.x-door.x,p.z-door.z)<2.2}
  const nearRailGate=()=>{if(!atRailway())return false;const p=railLocal();return railGateNearby(railAccess,p.x,p.z)}
  function updateRailGateModel(){const key=railAccess.lane+':'+railAccess.amount;if(lastRailGateKey!==key){lastRailGateKey=key;district.intercityYards[0]?.setFareGate(railAccess.lane,railAccess.amount)}}
  function resetRailGate(){resetRailAccess(railAccess);intercityBoardPending=false;updateRailGateModel()}
- function goIntercityTickets(){if(!atRailway())return;if(railAccess.paid){goIntercityGate();return}const p=railLocal();route(railWorld(p.x<0?-15:15,-25.9),'Railway ticket counter')}
+ function goIntercityTickets(){if(!atRailway())return;if(railAccess.paid){goIntercityGate();return}const p=railLocal(),k=nearestIntercityTicket(p.x,p.z,false);route(railWorld(k.x,k.z),k.kind==='machine'?'Walk to ticket vending machine':'Railway ticket counter');publish()}
  function buyIntercityTicket(type){if(!atRailway())return;if(!nearRailTicket()){goIntercityTickets();return}if(!buyRailAccess(railAccess,type))return;intercityBoardPending=false;tell(type==='platform'?'Platform ticket ready. Scan it at the entry gate.':'Ticket ready. Scan it at the entry gate.');publish()}
  function goIntercityGate(){if(!atRailway())return;if(railAccess.phase==='open'){route(railWorld(railAccess.lane,railAccess.mode==='entry'?RAIL_GATE_INNER_Z:RAIL_GATE_OUTER_Z),'Walk through the open ticket gate');return}const p=railLocal(),a=railGateApproach(railAccess,p.x);route(railWorld(a.x,a.z),railAccess.paid?'Railway exit gate':'Railway ticket scan gate');publish()}
  function scanIntercityTicket(){
@@ -486,7 +486,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return Boolean((inTemple||inDistrict||approach||tourismWalkable(x,z,r)||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
  }
  function onFootHeight(x,z){
-  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),h=intercityYardHeight(p.x,p.z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z);if(h!==null)return base+h;if(canBoardRailAccess(railAccess)&&intercityBoardPending){const door=intercityDoor(railAccess.ticket.type);if(Math.abs(p.x-door.x)<.8&&p.z>=door.z-.9&&p.z<=door.z+.65)return base+INTERCITY_PLATFORM_HEIGHT}return Math.max(base,ground(x,z))}
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z),h=intercityYardSurface(p.x,p.z,player.y-base,0)??intercityYardHeight(p.x,p.z);if(h!==null)return base+h;if(canBoardRailAccess(railAccess)&&intercityBoardPending){const door=intercityDoor(railAccess.ticket.type);if(Math.abs(p.x-door.x)<.8&&p.z>=door.z-.9&&p.z<=door.z+.65)return base+INTERCITY_PLATFORM_HEIGHT}return Math.max(base,ground(x,z))}
   if(zone==='lift')return state.lifts[station].y
   if(zone==='platform')return s().y+(station===0?(driverBayHeight(x,z)??roofBridgeHeight(x,z)??0):0)
   if(['street','airport'].includes(zone)&&metroLiftCanEnter(state,station,'street')&&

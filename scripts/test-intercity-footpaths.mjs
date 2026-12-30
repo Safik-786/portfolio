@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {createTransportController} from '../src/three-world/transportController.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()}
-const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState(){},walkTo(end){assert(t.walkable(...end),'route endpoint walkable');player.x=end[0];player.z=end[1];return true}})
+const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState(){},walkTo(end){assert(t.walkable(...end),'route endpoint walkable');player.x=end[0];player.z=end[1];player.y=t.onFootHeight(player.x,player.z);return true}})
 assert(t.teleportTo('landmark:central'))
 const walk=(x,z)=>t.walkable(x,z,.25)
 const world=(x,z)=>[-360-x,-796.5-z]

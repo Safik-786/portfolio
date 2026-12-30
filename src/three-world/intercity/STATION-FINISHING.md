@@ -1,0 +1,63 @@
+# Intercity station structure and boarding hall finishing
+
+The shared Grand Central / Bhubaneswar / Nandankanan terminal kit remains
+an original game station, not a surveyed real station building or an
+engineering construction plan. Existing four platforms, three track pairs,
+rail clearance, platform height, fare gates, stairs and high bridge are
+preserved. Train-running geometry is not changed by this architecture patch.
+
+## Finishes and supports
+
+Seven repeated platform canopy bays retain the measured existing column
+positions. Satin-steel columns have floor plates, capped heads, joined
+crossheads, knee braces and continuous ridge/eave beams. Pitched roof
+panels and soffits align on the repeated grid, with finished end/ridge/eave
+fascia. All platforms share instanced meshes rather than a unique object
+per beam. The Puri concourse entrance canopy has symmetrical wall-mounted
+tie rods and connection shoes; terminal interior ceiling beams meet the
+perimeter girders and soffits. Catenary station portals have anchored mast
+bases, connected headers and hangers.
+
+The footbridge is a continuous deck carried by sixteen platform piers and
+closed side girders, with repeating paired roof posts and capped roof
+edges. Separate support datums for lower platform and deck prevent
+unintended snapping upstairs; the elevated guards prevent falling.
+The staircase flights use overlapping stone treads on continuous
+stringers, with flush anti-slip nosings. The support piers are outside the
+stair corridor and train envelopes; their footprints block physical
+movement in the same shared station layout.
+
+Bench cushion tops retain the calibrated height, with connected metal
+underframes, base plates, pedestal stretchers and supported backs. In BBS
+and Nandankanan terminal visits, nearby waiting seats can also be used
+and exited at their original supported approach.
+
+## Tickets and coach positions
+
+Four actual floor-mounted ticket kiosks share the collision/action
+coordinates INTERCITY_TICKET_KIOSKS. Purchase choices show only within
+1.8 m of an actual front panel or staffed desk and on the concourse floor;
+no purchase button appears remotely. Existing fare authorization, opening
+ticket gates and train-ticket selection stay intact. BBS and Nandankanan
+visitors can purchase a platform ticket and scan it at the existing gate.
+A platform ticket does not create a new railway journey.
+
+Coach displays mount to the connected canopy or bridge piers. S1–S4 and
+C1–C5 are derived from active train class, INTERCITY_CAR_OFFSETS,
+passenger-coach count and running direction. The locomotive is not
+advertised as a passenger coach. A/B classes are not displayed because
+the current trains do not contain those classes. Parked Puri trains
+receive matching signs; arrival terminals assign signs when an actual
+train service enters their visible range.
+
+## Tests
+
+Run node scripts/test-rail-station-structure.mjs for actual geometry, every
+stair tread, bridge and underpass supports, seated-foot floor raycasts,
+four kiosk footprints/proximity, Puri and terminal purchase/scan flow, and
+directional coach positions. test-station-seat-alignment.mjs tests the
+production avatar mesh, seat/backrest clearance and soles.
+test-railway-civic-and-guardrails.mjs, test-private-bbs-platform-exit.mjs,
+test-intercity-footpaths.mjs and test-intercity-visit.mjs exercise actual
+entry/exit and train flows. test-rail-ticket-proximity-hud.mjs checks the
+conditional bottom action row.

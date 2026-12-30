@@ -8,7 +8,7 @@ import {createRegionalRailRide} from '../src/three-world/intercity/regionalRailR
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
 let ui={},ride=null,now=0
-const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'railway door or station target walkable '+end);player.x=end[0];player.z=end[1];return true}})
+const t=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,onIntercityBoard:(type,local)=>{ride=createRegionalRailRide(scene,{type,local,keepVisible:[avatar.root]});return true},walkTo(end){assert(t.walkable(...end),'railway door or station target walkable '+end);player.x=end[0];player.z=end[1];player.y=t.onFootHeight(player.x,player.z);return true}})
 assert(t.teleportTo('landmark:central'));assert(ui.intercityStation)
 t.goIntercityTickets();t.buyIntercityTicket('vande');assert.equal(ui.intercityTicket,'vande');t.goIntercityPlatform();assert(ui.intercityNearGate&&!ui.intercityGatePaid);assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},50+k);t.afterWalk()}assert(ui.intercityGatePaid);t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},75);assert(ui.intercityNearTrain);t.intercityBoard();t.afterWalk();assert(ride,'physically walked through Vande Bharat door')
 ride.start();const before=ride.getPosition()

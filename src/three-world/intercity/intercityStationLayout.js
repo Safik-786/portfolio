@@ -13,7 +13,30 @@ export const INTERCITY_BRIDGE={x:46,halfWidth:1.45,front:-34.8,back:-79.2,height
 export const INTERCITY_HALL_SEATS=Object.freeze([-1,1].flatMap(s=>[-15,-21].map(z=>({x:s*19,z,w:5.2,d:STATION_SEAT.depth}))))
 export const INTERCITY_HALL_COUNTERS=Object.freeze([-1,1].map(s=>({x:s*17,z:-26,w:8.1,d:1.3})))
 export const INTERCITY_TERMINAL_FORECOURT=Object.freeze({halfWidth:30,front:17,back:-4,height:.24})
-export const INTERCITY_TICKET_MACHINES=[[-15,-28],[15,-28]]
+// Four identical ticket kiosks, clear of the counters, bench approaches,
+// and central gate approach. The same measured data drives meshes and proximity.
+export const INTERCITY_TICKET_MACHINES=Object.freeze([-16.3,-13.9,13.9,16.3].map(x=>Object.freeze([x,-24.2])))
+export const INTERCITY_TICKET_KIOSKS=Object.freeze(INTERCITY_TICKET_MACHINES.map(([x,z],i)=>Object.freeze({id:i+1,x,z,w:.94,d:.76,height:1.78,approach:{x,z:z+1.08},floorY:.24})))
+export const INTERCITY_TICKET_RANGE=1.8
+export function nearestIntercityTicket(x,z,terminal=false){
+ const options=INTERCITY_TICKET_KIOSKS.map(k=>({kind:'machine',id:k.id,x:k.approach.x,z:k.approach.z,front:k.z+k.d/2}))
+ // Only the actual ticket counter, not the other waiting-hall counter.
+ const desk=terminal?{x:-17,z:-26,w:8,d:1.05}:{x:-18,z:-29,w:14.4,d:1.7}
+ options.push({kind:'counter',x:Math.max(desk.x-desk.w/2+.55,Math.min(desk.x+desk.w/2-.55,x)),z:desk.z+desk.d/2+.70,front:desk.z+desk.d/2})
+ let best=null
+ for(const q of options){const distance=Math.hypot(x-q.x,z-q.z);if(!best||distance<best.distance)best={...q,distance}}
+ return best
+}
+export function intercityTicketNearby(x,z,y=.24,terminal=false){
+ if(Math.abs(y-.24)>.23)return false
+ return INTERCITY_TICKET_KIOSKS.some(k=>z>=k.z+k.d/2-.12&&Math.hypot(x-k.x,z-(k.z+k.d/2))<=INTERCITY_TICKET_RANGE)
+  ||(()=>{const q=nearestIntercityTicket(x,z,terminal);return q.kind==='counter'&&z>=q.front-.12&&Math.hypot(x-q.x,z-q.front)<=INTERCITY_TICKET_RANGE})()
+}
+// Footbridge support piers align with portal-frame bays and land on
+// platforms, outside the stair corridor and clear of all running tracks.
+export const INTERCITY_BRIDGE_SUPPORTS=Object.freeze(INTERCITY_PLATFORMS.flatMap(p=>[-1,1].flatMap(s=>[-1,1].map(side=>Object.freeze({x:INTERCITY_BRIDGE.x+side*(INTERCITY_BRIDGE.halfWidth+.14),z:p.z+s*2.55,r:.27,floorY:p.height})))))
+export const INTERCITY_BRIDGE_PORTALS=Object.freeze([INTERCITY_BRIDGE.back,...INTERCITY_PLATFORMS.flatMap(p=>[p.z-2.55,p.z+2.55]).sort((a,b)=>a-b),INTERCITY_BRIDGE.front])
+export const bridgePierBlocks=(x,z,r=.25)=>INTERCITY_BRIDGE_SUPPORTS.some(p=>Math.abs(x-p.x)<p.r+r&&Math.abs(z-p.z)<p.r+r)
 export const INTERCITY_REAR_EXITS=[-6.25,0,6.25]
 export function yardContains(x,z,r=0){return Math.abs(x)<=INTERCITY_YARD.halfLength-r&&z>=INTERCITY_YARD.back+r&&z<=INTERCITY_YARD.front-r}
 export function platformAt(x,z,r=0){return INTERCITY_PLATFORMS.find(p=>Math.abs(x)<=p.halfLength-r&&Math.abs(z-p.z)<=p.width/2-r)??null}
@@ -43,18 +66,23 @@ export function intercityYardWalkable(x,z,r=.25){
  if(Math.abs(x-b.x)<b.halfWidth+r&&z>b.back-r&&z<b.front+r)return false
  if(x>=b.stairStart-r&&x<=b.stairEnd+r&&INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)>b.stairHalf-r&&Math.abs(z-p.z)<b.stairHalf+.12+r))return false
  const p=platformAt(x,z,r)
- if(p){for(let xx=-48;xx<=26;xx+=12){if(Math.hypot(x-xx,z-p.z)<(xx%24===0?.57:.25)+r)return false;if(Math.abs(x-(xx+3))<1.35+r&&Math.abs(z-(p.z+.38+STATION_SEAT.behind))<STATION_SEAT.depth/2+.06+r)return false}return true}
+ if(p){if(bridgePierBlocks(x,z,r))return false;for(let xx=-48;xx<=26;xx+=12){if(Math.hypot(x-xx,z-p.z)<(xx%24===0?.57:.25)+r)return false;if(Math.abs(x-(xx+3))<1.35+r&&Math.abs(z-(p.z+.38+STATION_SEAT.behind))<STATION_SEAT.depth/2+.06+r)return false}return true}
  if(z>=INTERCITY_CONCOURSE_PLATFORM_EDGE-r&&z<=-32+r&&Math.abs(x)<=56-r){if(Math.abs(z+32)<.4+r&&Math.abs(x)>9.45-r)return false;return true}
  const f=INTERCITY_TERMINAL_FORECOURT
  if(z>f.front-r||z<-32-r||Math.abs(x)>f.halfWidth-r)return false
  if(Math.abs(z+4)<.4+r||Math.abs(z+32)<.4+r){if(Math.abs(x)>9.45-r||[-9.45,-3.15,3.15,9.45].some(j=>Math.abs(x-j)<.27+r))return false}
- if(INTERCITY_HALL_COUNTERS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_SEATS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+.06+r))return false
+ if(INTERCITY_TICKET_KIOSKS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_COUNTERS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_SEATS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+.06+r))return false
  if(z>=-4&&withinCivicFootprint(TERMINAL_CIVIC,x,z,r))return false
  return true
 }
 // Never allow an avatar to move onto a disconnected lower or upper floor.
 // The movement caller applies each supported height after every substep.
 export function intercityYardSurface(x,z,previousY,r=.25){
+ // Ground beneath the high bridge exists beside each stair. Resolve support
+ // by the avatar's previous floor, never by the overhead deck alone.
+ const p=platformAt(x,z,r),b=INTERCITY_BRIDGE
+ if(p&&Math.abs(previousY-p.height)<.245&&Math.abs(x-b.x)<=b.halfWidth+r+.02&&Math.abs(z-p.z)>b.stairHalf+r)return bridgePierBlocks(x,z,r)?null:p.height
+ if(p&&Math.abs(previousY-p.height)<.245&&bridgePierBlocks(x,z,r))return null
  if(!intercityYardWalkable(x,z,r))return null
  const y=intercityYardHeight(x,z)
  return y===null||Math.abs(y-previousY)>.245?null:y
