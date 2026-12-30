@@ -1,3 +1,4 @@
+import {addCharterNacelles} from './charterNacelles.js'
 // Fictional game-scale Puri sightseeing charter. A separate aircraft from the
 // user's manually piloted executive jet; no claim of real airline service.
 import * as THREE from 'three'
@@ -75,10 +76,10 @@ export function makeCharterPlane(parent){
   const outline=[[side*1.10,-1.75],[side*7.55,-5.7],[side*7.55,-7.15],[side*1.10,-7.05]],vertices=[]
   for(const y of [1.05,1.24])for(const [x,z] of outline)vertices.push(x,y,z)
   const wingGeo=new THREE.BufferGeometry();wingGeo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));wingGeo.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);wingGeo.computeVertexNormals();const wing=new THREE.Mesh(wingGeo,hullMat);wing.name='Tapered swept passenger wing';body.add(wing)
-  const engine=new THREE.Mesh(new THREE.CylinderGeometry(.43,.48,2.2,16),navy);engine.rotation.x=Math.PI/2;engine.position.set(side*3.1,.57,-3.9);body.add(engine)
   box(body,white,side*1.45,3.03,-15.74,2.6,.12,1.35,'Horizontal tail')
   for(const z of [-6.2,5.75]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.20,14),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(side*(z>0?.42:.86),.31,z);body.add(wheel)}
  }
+ addCharterNacelles(body,navy)
  box(body,navy,0,3.75,-15.9,.18,2.2,1.8,'Vertical tail');box(body,gold,0,4.55,-15.9,.19,.38,1.81)
  for(let i=0;i<9;i++){const x=-4.6+(i+.5)*.34,y=CHARTER.floor*(i+1)/9;box(steps,floor,x,y-.075,4.8,.37,.15,1.7,'Solid boarding stair tread');box(steps,gold,x-.15,y+.01,4.8,.045,.02,1.68,'Contrasting stair nosing');for(const side of [-1,1])box(steps,white,x,y+.49,4.8+side*.86,.055,.98,.055,'Stair guard post')}
  box(steps,floor,-1.43,CHARTER.floor-.08,4.8,.55,.16,1.7,'Boarding landing')
