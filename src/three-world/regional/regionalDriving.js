@@ -1,3 +1,4 @@
+import {updateMotorcyclePose} from '../motorcycleGeometry.js'
 import {createCorridorSidePreview} from './corridorSideGeometry.js'
 import {stepCar,findCarExit,carContains} from '../roadLayout.js'
 import {openRoadClearance,openFootClearance,locateOpenRoad,closestVisitorStop,freeRoadInitialPose} from './openRoadLayout.js'
@@ -90,6 +91,11 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   if(nearby&&!site){site=nearby.makeScene(root);siteId=nearby.id;if(site.updateMetro)shuttle=createRasulgarhShuttle()}
   site?.setOrigin(origin)
   vehicle.x=p.x-origin.x;vehicle.z=p.z-origin.z;vehicle.heading=p.heading;vehicle.speed=driver.speed
+  if(vehicle.kind==='motorcycle'){
+   const y=p.y??.045,grade=p.grade??0,dy=Math.tan(grade)*.7325
+   vehicle.rig.rotation.set(0,p.heading,0,'YXZ')
+   updateMotorcyclePose(vehicle,y,y+dy,y-dy);vehicle.rig.updateMatrixWorld(true);return
+  }
   vehicle.rig.position.set(vehicle.x,p.y??.045,vehicle.z);vehicle.rig.rotation.set(-(p.grade??0)*(freeDrive?1:driver.returning?-1:1),p.heading,0,'YXZ')
   vehicle.body.rotation.set(0,0,vehicle.steer*Math.min(.025,Math.abs(vehicle.speed)*.0015))
   vehicle.steering.rotation.z=-vehicle.steer*.4

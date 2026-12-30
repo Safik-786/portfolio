@@ -54,3 +54,18 @@ try{
  assert.ok(profileSpeeds[0]>profileSpeeds[2]&&profileSpeeds[2]>profileSpeeds[1],'three distinct acceleration profiles')
  assert.notDeepEqual(motorcycleMix(5,5500,.8),motorcycleMix(6,5500,.8));assert.notDeepEqual(motorcycleMix(5,5500,.8),motorcycleMix(7,5500,.8))
 }finally{GLTFLoader.prototype.load=load}
+
+// Rideable motorcycles use the same regional-road entry and grade-aware rig as cars.
+const {createRegionalDrive}=await import('../src/three-world/regional/regionalDriving.js')
+const {PURI_HIGHWAY_GATE:G}=await import('../src/three-world/regional/regionalGateway.js')
+const {highwayAt}=await import('../src/three-world/regional/regionalRoute.js')
+const scene=new THREE.Group(),fleet=makeCoastalDrive(scene),bike=fleet.motorcycles[0]
+Object.assign(bike,{x:G.x-4.7,z:G.z,heading:Math.PI,speed:0,occupied:true});fleet.update()
+const region=createRegionalDrive(scene,bike,{freeDrive:true})
+const begin=region.mapPosition();for(let i=0;i<90;i++)region.update({throttle:1},.05)
+const end=region.mapPosition();assert(Math.hypot(begin.x-end.x,begin.z-end.z)>10,'bike rides onto NH316')
+assert(bike.wheels.every(w=>Math.abs(w.spin.rotation.x)>.1),'regional wheels spin')
+for(let i=0;i<80;i++)region.update({brake:1},.05)
+assert(Math.abs(bike.speed)<.15,'regional braking stops without reverse');assert(region.enterFoot(),'can safely dismount on regional road')
+region.release()
+console.log('PASS motorcycle regional highway entry, moving wheels, braking and dismount')

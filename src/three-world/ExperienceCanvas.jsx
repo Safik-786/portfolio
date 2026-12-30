@@ -324,7 +324,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         publishBeach()
       }
       const enterRegion=()=>{
-        if(region||!car||car.kind==='motorcycle'||vehicleDoor||!atPuriHighwayGate(car.x,car.z,car.heading))return false
+        if(region||!car||vehicleDoor||!atPuriHighwayGate(car.x,car.z,car.heading))return false
         stopPath()
         region=createRegionalDrive(scene,car,{keepVisible:[avatar.root,sky,sun.target],freeDrive:true,cityBackdrop:{root:tower.root,yOffset:.045-(worldGroundHeight(PURI_HIGHWAY_GATE.x,PURI_HIGHWAY_GATE.z)+.085)}})
         callbacks.current.onStatus?.('NH316 · Bhubaneswar highway');publishBeach();return true
@@ -716,8 +716,8 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           if(!exitCarRequest&&region.shouldReturnCity){leaveRegion(true);frame=requestAnimationFrame(loop);return}
           car.riderAnchor.getWorldPosition(player);car.body.getWorldQuaternion(avatar.root.quaternion)
           avatar.root.position.copy(player);avatar.root.visible=true
-          avatar.update(dt,0,prefs.current.reducedMotion,true,sampleRideTargets(car.grips,car.feet,regionalRideCache),null)
-          const view=outdoorChasePose(player,car.heading+Math.PI+rideOrbit,ridePitch,6.5,6.5)
+          avatar.update(dt,0,prefs.current.reducedMotion,true,sampleRideTargets(car.grips,car.feet,regionalRideCache,{bike:car.kind==='motorcycle'?car:null}),null)
+          const chase=car.kind==='motorcycle'?4.4:6.5,view=outdoorChasePose(player,car.heading+Math.PI+rideOrbit,ridePitch,chase,chase)
           camera.position.set(...view.position);focus.set(...view.target);camera.lookAt(focus)
           engineAudio.update(car,throttle,dt)
           }
