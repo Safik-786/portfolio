@@ -1,3 +1,4 @@
+import {addBbsTicketHall} from './bbsTicketHall.js'
 import {makeBbsStationExterior,isBbsStationExterior} from './bbsStationExterior.js'
 import {makeCounterStaff} from '../counterStaff.js'
 import {TERMINAL_RAIL_COUNTER_STAFF} from './intercityStationStaffLayout.js'
@@ -28,9 +29,9 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  const pole=(n,x,y,z,r,h,part='')=>add(cylGeo,n,x,y,z,r,h,r,0,0,0,part)
  const rotBox=(n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part='')=>add(boxGeo,n,x,y,z,w,h,d,rx,ry,rz,part)
  function beam(n,a,b,w,h,part=''){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av),o=new THREE.Object3D();o.position.copy(av.addScaledVector(d,.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.clone().normalize());o.scale.set(w,h,d.length());o.updateMatrix();const key=boxGeo.uuid+n+part;if(!batches.has(key))batches.set(key,{geo:boxGeo,n,part,mat:mat(n),items:[]});batches.get(key).items.push(o.matrix.clone())}
- function sign(text,x,y,z,w=3.2,hh=.58,yaw=0){const g=new THREE.Group();g.name=text;g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);signs.push(g)
-  const backing=new THREE.Mesh(boxGeo,mat('signal'));backing.scale.set(w+.12,hh+.1,.09);g.add(backing)
-  if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(!ctx)return g;ctx.fillStyle='#143c35';ctx.fillRect(0,0,512,96);ctx.fillStyle='#f8e7c9';ctx.font='bold 35px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,48,486);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,hh);geos.push(geo);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));m.position.z=.052;g.add(m)}
+ function sign(text,x,y,z,w=3.2,hh=.58,yaw=0,depth=.09){const g=new THREE.Group();g.name=text;g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);signs.push(g)
+  const backing=new THREE.Mesh(boxGeo,mat('signal'));backing.scale.set(w+.12,hh+.1,depth);g.add(backing)
+  if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(!ctx)return g;ctx.fillStyle='#143c35';ctx.fillRect(0,0,512,96);ctx.fillStyle='#f8e7c9';ctx.font='bold 35px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,48,486);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,hh);geos.push(geo);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));m.position.z=depth/2+.007;g.add(m)}
   return g
  }
  // Grounded ballast beds, standard broad-gauge rail, polished rail head and
@@ -212,7 +213,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    }
   }
   for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.24+SEAT.top-.07,o.z+SEAT.behind,o.w,.14,o.d,'Waiting seat · upholstered sitting plane');box('seat',o.x,.24+.78,o.z+SEAT.backrest,o.w,.55,SEAT.backDepth);addRailBenchSupport({box,pole},o.x,o.z,.24,o.w,SEAT)}
-  addRailTicketKiosks({box,sign,palette:{base:'roofTrim',body:'lightSteel',trim:'brass',dark:'signal',screen:'lamp'}})
+  if(bbsExterior)addBbsTicketHall({box,sign});else addRailTicketKiosks({box,sign,palette:{base:'roofTrim',body:'lightSteel',trim:'brass',dark:'signal',screen:'lamp'}})
   for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
   sign('INFORMATION · DEPARTURES',0,5.7,-19,10,.65)
   sign('EXIT · CITY FORECOURT',0,4.75,-4.5,8.5,.65,Math.PI)
@@ -241,7 +242,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    for(const x of [-9.45,-3.15,3.15,9.45]){box('roofTrim',x,2.8,-4,.52,5.6,.65);box('roofTrim',x,2.8,-32,.52,5.6,.65)}
    exterior=makeBbsStationExterior();root.add(exterior.root)
   }
-  for(const x of [-17,17]){box('wood',x,.75,-26,8,1.5,1.05);sign(x<0?'TICKETS':'WAITING HALL',x,3.0,-27.2,5.8,.7)}
+  if(!bbsExterior)for(const x of [-17,17]){box('wood',x,.75,-26,8,1.5,1.05);sign(x<0?'TICKETS':'WAITING HALL',x,3.0,-27.2,5.8,.7)}
   for(let x=-21;x<=21;x+=7)box('lamp',x,h-.08,-18,.12,.06,20)
   sign('PLATFORMS 1–4',0,4.7,-31.5,9,.68,Math.PI)
  }

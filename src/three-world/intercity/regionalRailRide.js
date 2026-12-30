@@ -173,7 +173,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   const q=nearTerminalSeat();if(!q)return false
   terminalSeat=q;const p=stationSeatRoot(q);foot.x=p.x;foot.y=p.y;foot.z=p.z;foot.heading=terminalPose(foot.code).rotation+q.heading;return true
  }
- const nearTerminalTicket=()=>!!foot&&foot.code!=='SIL'&&!terminalSeat&&!terminalAccess.paid&&!cityTransit?.riding&&intercityTicketNearby(foot.x,foot.z,foot.y,true)
+ const nearTerminalTicket=()=>!!foot&&foot.code!=='SIL'&&!terminalSeat&&!terminalAccess.paid&&!cityTransit?.riding&&intercityTicketNearby(foot.x,foot.z,foot.y,true,foot.code)
  const buyPlatformTicket=()=>nearTerminalTicket()&&buyRailAccess(terminalAccess,'platform')
  function nearReturn(){
   if(terminalSeat)return false

@@ -29,8 +29,13 @@ export function nearestIntercityTicket(x,z,terminal=false){
  for(const q of options){const distance=Math.hypot(x-q.x,z-q.z);if(!best||distance<best.distance)best={...q,distance}}
  return best
 }
-export function intercityTicketNearby(x,z,y=.24,terminal=false){
+export function intercityTicketNearby(x,z,y=.24,terminal=false,code=null){
  if(Math.abs(y-.24)>.23)return false
+ if(code==='BBS'&&terminal){
+  const desk=INTERCITY_HALL_COUNTERS[0],front=desk.z+desk.d/2,range=2.45
+  if(z>=front&&z-front<=range&&Math.abs(x-desk.x)<=desk.w/2+.35)return true
+  return INTERCITY_TICKET_KIOSKS.some(k=>z>=k.z+k.d/2&&Math.hypot(x-k.x,z-(k.z+k.d/2))<=range)
+ }
  return INTERCITY_TICKET_KIOSKS.some(k=>z>=k.z+k.d/2-.12&&Math.hypot(x-k.x,z-(k.z+k.d/2))<=INTERCITY_TICKET_RANGE)
   ||(()=>{const q=nearestIntercityTicket(x,z,terminal);return q.kind==='counter'&&z>=q.front-.12&&Math.hypot(x-q.x,z-q.front)<=INTERCITY_TICKET_RANGE})()
 }

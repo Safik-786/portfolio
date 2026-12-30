@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Bhubaneswar ticket hall review</title><style>body{margin:0;overflow:hidden;background:#c9deeb}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc4dce8);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xf6fafc,0x8c8173,2.15));const sun=new THREE.DirectionalLight(0xffefd4,3.7);sun.position.set(-20,35,35);scene.add(sun)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(235,235),new THREE.MeshStandardMaterial({color:0x9c9e90,roughness:.92}));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground)
+const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true});scene.add(yard.root)
+const camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.08,300);window.showStation=(angle='front')=>{
+ if(angle==='close'){camera.position.set(-19,1.92,-21.8);camera.lookAt(-17,1.55,-26)}
+ else if(angle==='side'){camera.position.set(15.2,1.92,-20);camera.lookAt(15.2,1.5,-24.2)}
+ else {camera.position.set(-7,2.0,-14.5);camera.lookAt(-17,2,-26)}
+ renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png')
+};window.showStation();window.ready=true
+</script>

@@ -73,7 +73,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   if(seated){const q=seated;seated=null;foot.x=q.approach[0];foot.z=q.approach[1];foot.y=q.floorY;foot.heading=rotation+q.heading;guide=[];return true}
   const q=nearSeat();if(!q)return false;seated=q;const p=stationSeatRoot(q);foot.x=p.x;foot.y=p.y;foot.z=p.z;foot.heading=rotation+q.heading;guide=[];return true
  }
- function nearTicket(){return !seated&&!access.paid&&intercityTicketNearby(foot.x,foot.z,foot.y,true)}
+ function nearTicket(){return !seated&&!access.paid&&intercityTicketNearby(foot.x,foot.z,foot.y,true,foot.code)}
  function buyPlatformTicket(){return nearTicket()&&buyRailAccess(access,'platform')}
  const nearEngine=()=>!seated&&(boardingDoor?access.paid&&railDoorNear(boardingDoor,foot):access.paid&&Math.abs(foot.y-boarding.y)<.2&&Math.hypot(foot.x-boarding.x,foot.z-boarding.z)<2.7)
  function guideToTrain(){
