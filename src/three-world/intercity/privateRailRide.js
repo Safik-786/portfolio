@@ -37,7 +37,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   yard.root.rotation.y=p.heading-Math.PI/2;yard.root.visible=Math.abs(drive.state.distance-distance)<(inside?340:720)
  }
  function render(inside=true){
-  const s=drive.state;origin=streamer.update(s.distance,s.direction)
+  const s=drive.state;train.cockpit?.update(s);origin=streamer.update(s.distance,s.direction)
   if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(extendedRailPose(s.distance,1),origin);lastRoad=s.distance;lastOrigin={...origin}}
   placeTerminal(puri,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,inside)
   placeModel(train,PRIVATE_RAIL_TRACK,s.direction,s.distance)
@@ -70,5 +70,5 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(s.direction===1?s.distance:REGIONAL_RAIL_LENGTH-s.distance),intercityTotal:Math.round(REGIONAL_RAIL_LENGTH),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityNext:drive.nextStation()?.name,privateRailCanTurn:s.phase==='arrived',privateRailCanExit:drive.canReturnToCity(),privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
  }
  render()
- return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,turnAround(){const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>drive.canReturnToCity(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>drive.canReturnToCity(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

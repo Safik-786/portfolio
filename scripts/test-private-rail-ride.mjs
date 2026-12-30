@@ -9,7 +9,7 @@ import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayR
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const publicBlue=makeIntercityTrain('blue'),privateBlue=makeIntercityTrain('blue',{driverCab:true})
 assert.equal(publicBlue.driverCab,null)
-assert(privateBlue.driverCab)
+assert.equal(publicBlue.cockpit,null);assert(privateBlue.cockpit);assert(privateBlue.driverCab)
 assert.deepEqual(publicBlue.furniture,privateBlue.furniture)
 for(let i=0;i<4;i++){
  assert.deepEqual(publicBlue.cars[i].userData,privateBlue.cars[i].userData)
@@ -23,6 +23,7 @@ assert(hits.length>0,'windshield real geometry')
 assert(hits[0].object.material.transparent,'first view out of the cab is unobstructed glazing, not locomotive shell')
 assert(hits[0].distance>1 && hits[0].distance<3)
 assert(privateBlue.cars[car].getObjectByName('Locomotive control desk'))
+assert(privateBlue.cockpit.root.getObjectByName('Live circular speedometer'));assert(privateBlue.cockpit.root.getObjectByName('Live traction and braking readout'));const dash=privateBlue.cockpit;const zero=dash.needle.rotation.z;dash.update({physicalSpeed:25,throttle:1,braking:false},200);assert(dash.needle.rotation.z<zero);assert(dash.power.rotation.x<-.45);assert.equal(dash.brake.rotation.x,0);dash.update({physicalSpeed:20,throttle:0,braking:true},300);assert.equal(dash.power.rotation.x,0);assert(dash.brake.rotation.x>.45);dash.update({physicalSpeed:0,throttle:0,braking:false},500)
 publicBlue.release();privateBlue.release()
 // Confirm actual terminal geometry: the boarding clone at Platform 3
 // (yard track z=-69) and the first private rail pose share one alignment.
@@ -36,9 +37,10 @@ assert.equal(existing.visible,false)
 assert.equal(ride.status().zone,'intercityDriver')
 assert.equal(ride.status().privateRailTrack,3)
 assert(ride.canExit())
+const view0=ride.cameraView(0,.22),controlRay=new THREE.Raycaster();ride.root.updateMatrixWorld(true);for(const kind of ['power','brake']){const target=ride.train.cockpit.root.getObjectByName(kind+' handle').getWorldPosition(new THREE.Vector3());controlRay.set(view0.position,target.clone().sub(view0.position).normalize());assert.equal(ride.controlAt(controlRay),kind,'visible 3D handle ray-picks actual control')}
 for(let i=0;i<20;i++)ride.update(.1,{throttle:1})
+assert(ride.drive.state.distance>0);assert(ride.train.cockpit.power.rotation.x<0);assert(ride.train.cockpit.needle.rotation.z<zero);ride.update(.1,{throttle:1,brake:1});assert(ride.train.cockpit.brake.rotation.x>.45&&ride.train.cockpit.power.rotation.x===0)
 const distance=ride.drive.state.distance
-assert(distance>0)
 for(let i=0;i<5;i++){
  const p=ride.train.cars[i].getWorldPosition(new THREE.Vector3()),expected=extendedRailPose(distance+INTERCITY_CAR_OFFSETS[i],PRIVATE_RAIL_TRACK,1)
  const center=extendedRailPose(distance,PRIVATE_RAIL_TRACK,1),root=ride.train.root.position

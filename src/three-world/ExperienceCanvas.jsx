@@ -185,7 +185,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!on)blockedTime=0
       }
       const setBoostRun=on=>{if(touchSprint===on)return;touchSprint=on;callbacks.current.onBoostRun?.(on)}
-      const clearInput=()=>{keys.clear();stick.x=stick.y=0;setBoostRun(false);setAutoRun(false)}
+      const clearInput=()=>{keys.clear();stick.x=stick.y=0;if(drag?.cabControl)drag=null;setBoostRun(false);setAutoRun(false)}
       const stopPath=()=>{path=[];destination=null;lookAt=null;moving=false;pathRun=false;velocity.set(0,0);callbacks.current.onStatus?.('')}
             const stop=()=>{clearInput();stopPath();if(ride)ride.speed=0;if(car)car.speed=0;if(region)region.driver.speed=0}
             const nearbySeat=()=>{
@@ -508,10 +508,14 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(drag||(e.button!==0&&e.pointerType==='mouse'))return
         renderer.domElement.focus({preventScroll:true})
         drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,moved:false,touch:e.pointerType!=='mouse'}
+        // Hold the actual 3D power/brake handle to drive; releasing or
+        // cancelling the pointer stops that control. Camera drags elsewhere
+        // and existing keyboard/touch pedals remain fully independent.
+        if(intercity?.isPrivate&&!intercityExterior){const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);drag.cabControl=intercity.controlAt(ray)}
         try{renderer.domElement.setPointerCapture(e.pointerId)}catch{/* pointer already released */}
       })
       listen(renderer.domElement,'pointermove',e=>{
-        if(!drag||drag.id!==e.pointerId)return
+        if(!drag||drag.id!==e.pointerId||drag.cabControl)return
         const dx=e.clientX-drag.x,dy=e.clientY-drag.y
         if(drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5){
           drag.moved=true
@@ -569,7 +573,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
         if(intercity?.isPrivate){
-          const throttle=keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake=keys.has('s')||keys.has('arrowdown')||keys.has(' ')?1:Math.max(0,stick.y)
+          const throttle=keys.has('w')||keys.has('arrowup')||drag?.cabControl==='power'?1:Math.max(0,-stick.y),brake=keys.has('s')||keys.has('arrowdown')||keys.has(' ')||drag?.cabControl==='brake'?1:Math.max(0,stick.y)
           const p=intercity.update(dt,{throttle,brake,inside:!intercityExterior}),u=intercity.status()
           if(p){player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=false;const view=intercity.cameraView(rideOrbit,ridePitch,intercityExterior);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus)}
           const ds=intercity.drive.state
@@ -596,7 +600,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
         }
         if(region&&car){
-          const throttle=keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake=keys.has('s')||keys.has('arrowdown')||keys.has(' ')?1:Math.max(0,stick.y),steer=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x
+          const throttle=keys.has('w')||keys.has('arrowup')||drag?.cabControl==='power'?1:Math.max(0,-stick.y),brake=keys.has('s')||keys.has('arrowdown')||keys.has(' ')||drag?.cabControl==='brake'?1:Math.max(0,stick.y),steer=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x
           if(region.onFoot){
             const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)-stick.y+(autoRunning?1:0),side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+stick.x
             const dx=-Math.sin(yaw)*forward+Math.cos(yaw)*side,dz=-Math.cos(yaw)*forward-Math.sin(yaw)*side

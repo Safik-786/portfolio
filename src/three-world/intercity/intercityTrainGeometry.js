@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {makePrivateRailCockpit} from './privateRailCockpit.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {TRAIN_TYPES,INTERCITY_BODY_HALF,INTERCITY_FLOOR,INTERCITY_CAR_OFFSETS,INTERCITY_DOORS,INTERCITY_CAR_HALF,INTERCITY_CAR_LENGTH,INTERCITY_BAY_CENTERS,sleeperBerths,trainFurniture} from './intercityTrainLayout.js'
 const cube=new THREE.BoxGeometry(),rounded=new RoundedBoxGeometry(1,1,1,3,.11),furnitureRound=new RoundedBoxGeometry(1,1,1,2,.11),detailRound=new RoundedBoxGeometry(1,1,1,1,.11),wheel=new THREE.CylinderGeometry(1,1,1,16)
@@ -7,6 +8,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
  const spec=TRAIN_TYPES[type];if(!spec)throw new Error('unknown train')
  const classic=type==='blue',privateCab=classic&&driverCab,root=new THREE.Group();root.name=spec.name
  const m={body:metallic(spec.color,.32,.28),accent:metallic(spec.accent,.38,.31),roof:metallic(classic?0xa4aaa7:0xf1f1ef,.46,.28),black:metallic(0x22292d,.6,.36),steel:metallic(0xb8c5c9,.75,.27),floor:metallic(0x5c605e,.08,.82),wall:metallic(classic?0xe5e1d3:0xf0eee7,.08,.53),seat:metallic(classic?0x356087:0xd8c8b1,.08,.65),bunk:metallic(0x2e5278,.04,.74),lamp:new THREE.MeshBasicMaterial({color:0xfff0ce}),glass:new THREE.MeshPhysicalMaterial({color:0x7997a7,transparent:true,opacity:.24,roughness:.16,side:THREE.DoubleSide,depthWrite:false})}
+ let cockpit=null
  const allDoors=[],cars=[],furniture=trainFurniture(type),berths=classic?sleeperBerths():[],H=INTERCITY_CAR_HALF,W=INTERCITY_BODY_HALF*2
  const box=(g,mat,x,y,z,w,h,d,round=false,name='')=>{const geo=round?(Math.max(w,h,d)>5?rounded:/upholstered seat|seat back|mattress|pillow|headrest/i.test(name)?furnitureRound:detailRound):cube;const o=new THREE.Mesh(geo,m[mat]);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;g.add(o);return o}
  function batch(g){const groups=new Map();for(const o of g.children.slice()){if(!o.isMesh)continue;const k=o.geometry.uuid+o.material.uuid;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)}for(const a of groups.values()){if(a.length<3)continue;const p=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);p.name=a[0].name;for(let i=0;i<a.length;i++){a[i].updateMatrix();p.setMatrixAt(i,a[i].matrix);a[i].removeFromParent()}p.computeBoundingSphere();g.add(p)}}
@@ -109,21 +111,16 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
      box(body,'body',x,3.38,8.94,.12,.38,4.08,false,'Cab side header')
      for(const z of [7.04,8.7,H-.08])box(body,'body',x,2.55,z,.14,1.58,.18,false,'Cab structural window pillar')
      for(const z of [7.9,9.76])box(body,'glass',x,2.55,z,.055,1.38,1.51,false,'Cab side window')
-     box(body,'body',side*1.49,2.52,H-.07,.77,1.51,.14,false,'Windscreen outer frame')
+     box(body,'body',side*1.61,2.52,H-.07,.57,1.51,.14,false,'Windscreen outer frame')
     }
-    box(body,'glass',0,2.52,H-.065,.0+2.24,1.48,.045,false,'Clear forward windscreen')
-    box(body,'black',0,2.52,H-.04,.045,1.50,.075,false,'Windscreen centre post')
-    box(body,'black',0,1.72,10.0,2.95,.21,.8,true,'Locomotive control desk')
-    box(body,'steel',0,1.86,10.15,1.11,.13,.39,true,'Driver instrument panel')
-    for(const x of [-.43,-.13,.17,.43])box(body,'lamp',x,1.95,10.15,.11,.035,.15,true,'Cab instrument indicator')
-    for(const x of [-.92,.92]){
-     box(body,'black',x,1.12,8.45,.48,.39,.56,true,'Cab swivel pedestal')
-     box(body,'seat',x,1.38,8.45,.66,.15,.65,true,'Driver seat cushion')
-     box(body,'seat',x,1.73,8.14,.66,.73,.22,true,'Driver seat back')
+    box(body,'glass',0,2.52,H-.065,2.66,1.48,.045,false,'Clear forward windscreen')
+    // Single panoramic forward pane. The new charcoal cockpit trim and
+    // 3D controls are added after shell elevation in final cab coordinates.
+    for(const x of [0,-1.13]){
+     box(body,'black',x,1.12,8.37,.48,.39,.56,true,'Cab swivel pedestal')
+     box(body,'seat',x,1.38,8.37,.66,.15,.65,true,'Driver seat cushion')
+     box(body,'seat',x,1.73,8.06,.66,.73,.22,true,'Driver seat back')
     }
-    box(body,'steel',-.83,1.97,9.78,.055,.28,.055,true,'Private throttle lever')
-    box(body,'accent',-.83,2.12,9.78,.17,.10,.07,true,'Private throttle handle')
-    box(body,'steel',-.48,1.98,9.82,.055,.29,.055,true,'Private brake lever')
    }
    if(!privateCab)box(body,'accent',0,2.03,0,W+.04,.32,INTERCITY_CAR_LENGTH-.15,true,'Ivory locomotive waist stripe')
    else{
@@ -138,7 +135,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
     for(const zz of [-7.3,7.3])for(const k of [-1,0,1]){const o=new THREE.Mesh(wheel,m.steel);o.rotation.z=Math.PI/2;o.scale.set(.42,.18,.42);o.position.set(side*.838,.42,zz+k*.72);body.add(o)}
    }
    for(const end of [-1,1]){if(!privateCab||end<0)box(body,'black',0,2.85,end*(H-.06),2.35,1.06,.10,true,'Locomotive panoramic cab glazing');for(const x of [-.92,.92])box(body,'lamp',x,1.43,end*H,.33,.27,.08,true,'Locomotive headlamp')}
-   raiseShell(body);pantograph(body,0);batch(body);continue
+   raiseShell(body);pantograph(body,0);batch(body);if(privateCab)cockpit=makePrivateRailCockpit(body);continue
   }
   box(body,'floor',0,INTERCITY_FLOOR-.075,0,W-.12,.15,INTERCITY_CAR_LENGTH-.08,false,'Solid accessible floor')
   box(body,'black',0,.64,0,3.1,.36,INTERCITY_CAR_LENGTH-.5,true,'Rail underframe')
@@ -202,5 +199,5 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
  updateGangways()
  function setDoors(amount,side=1){for(const d of allDoors)d.panel.position.z=d.base+(d.side===side?d.dir*.98*amount:0)}
  setDoors(0)
- return {root,cars,driverCab:privateCab?{car:4,x:-.52,y:2.71,z:8.83}:null,furniture,gangways,updateGangways,doors:allDoors,setDoors,release(){root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose()}}
+ return {root,cars,driverCab:privateCab?{car:4,x:0,y:2.86,z:8.65}:null,cockpit,furniture,gangways,updateGangways,doors:allDoors,setDoors,release(){cockpit?.release();root.removeFromParent();root.traverse(o=>{if(o.isMesh&&![cube,rounded,furnitureRound,detailRound,wheel].includes(o.geometry))o.geometry.dispose()});for(const mat of Object.values(m))mat.dispose()}}
 }
