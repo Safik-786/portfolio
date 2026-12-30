@@ -1,3 +1,4 @@
+import {findGroundRoute} from './groundPath.js'
 import {METRO_COACH_X_SCALE,METRO_CABIN_THRESHOLD,METRO_WALK_PACE,METRO_RUN_PACE} from './metroCabinDimensions.js'
 import {islandClearance} from './highwayJunctionLayout.js'
 import {templeFrontApproach} from './templeSiteLayout.js'
@@ -487,7 +488,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function parkJetAction(){if(zone!=='jet')return;if(flight.parking)cancelJetPark(flight);else parkJet(flight);publish()}
  const mounted=()=>['train','jet','lift'].includes(zone)
  function walkable(x,z,r=.25){
-  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);if(!railAccessWalkable(railAccess,p.x,p.z,r))return false;return railwayPassage(p.x,p.z,r)||intercityYardWalkable(p.x,p.z,r)||intercityYardSurface(p.x,p.z,INTERCITY_PLATFORM_HEIGHT,r)!==null}
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);if(!railAccessWalkable(railAccess,p.x,p.z,r))return false;return railwayPassage(p.x,p.z,r)||intercityYardWalkable(p.x,p.z,r)}
   const lift=state.lifts[station]
   if(zone==='lift'){
    if(liftTransfer)return false
@@ -525,13 +526,21 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function walkableRailMovement(x,z,r=.25){
   if(!atRailway())return walkable(x,z,r)
   const districtY=railwayDistrict()?.y??0,previous=player.y-districtY
-  if(!walkable(x,z,r))return false
   const inYard=railwayYardReserved(x,z,r)
-  if(!inYard)return previous<=INTERCITY_PLATFORM_HEIGHT+.25
+  if(!inYard)return previous<=INTERCITY_PLATFORM_HEIGHT+.25&&walkable(x,z,r)
   const p=railwayYardLocal(x,z)
+  if(!railAccessWalkable(railAccess,p.x,p.z,r))return false
   if(intercityYardSurface(p.x,p.z,previous,r)!==null)return true
   if(Math.abs(previous-INTERCITY_PLATFORM_HEIGHT)<.26&&railwayPassage(p.x,p.z,r))return true
   return false
+ }
+ // Direct same-level links are valid (including the low underpass), but
+ // a global planar route must use the staircase to cross the tracks.
+ function railwayGroundRoute(end,step=1.2){
+  const start=[player.x,player.z],n=Math.max(1,Math.ceil(Math.hypot(end[0]-start[0],end[1]-start[1])/.20))
+  let clear=true
+  for(let i=1;i<=n;i++){const t=i/n;if(!walkableRailMovement(start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t)){clear=false;break}}
+  return clear?[end]:findGroundRoute(start,end,walkable,step)
  }
  function outdoorWalkable(x,z,r=.25){
   if(railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return railAccessWalkable(railAccess,p.x,p.z,r)&&intercityYardWalkable(p.x,p.z,r)}
@@ -728,6 +737,6 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return false
  }
  return {waitingSeats:()=>{if(zone==='platform')return metro.stations[station].waitingSeats;if(zone==='street'&&s().id==='railway'){const d=district.districts.find(v=>v.id==='central');return intercityWaitingSeats().map(v=>({...v,x:d.x-v.x,z:d.z-v.z,heading:v.heading+Math.PI,floorY:d.y+v.floorY,approach:[d.x-v.approach[0],d.z-v.approach[1]],camera:[d.x-v.camera[0],d.z-v.camera[1]]}))}return []},get zone(){return zone},get railwayVisit(){return atRailway()},get heading(){return zone==='train'?(passenger.position()?.heading??metroDriverPoint(state.distance).heading):zone==='jet'?flight.heading:s().heading},
-  get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,walkableRailMovement,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,setExteriorVisible,groundContains:(x,z,r=.25)=>islandClearance(x,z)<=r||metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
+  get interiorCamera(){return interiorView},get passengerWalking(){return !!passenger.ride},get passengerWalkSpeed(){return passengerWalkSpeed},movePassengerWalk,passengerSeatAction,metroAnnouncementState:()=>announcement,get seated(){return !!passenger.ride?.seat||zone==='jet'||zone==='train'&&state.role==='driver'},get liftTransferring(){return Boolean(liftTransfer)},get walkInLift(){return zone==='lift'&&!liftTransfer},metroAudioState:()=>passenger.ride?{...passenger.train,stationStops:passengerStopSerial}:zone==='train'?{speed:state.speed,acceleration:state.acceleration,doors:state.doors,phase:state.phase,stationStops:state.stationStops}:null,mounted,walkable,walkableRailMovement,railwayGroundRoute,onFootHeight,afterWalk,recognizeTowerRoof,recognizeStreetLift,step,rideTargets,cameraPose,toggleCamera,updateVisibility,setExteriorVisible,groundContains:(x,z,r=.25)=>islandClearance(x,z)<=r||metro.groundContains(x,z,r)||tourism.obstacle.some(b=>inside(x,z,b,r)),groundHeight:ground,outdoorWalkable,interact,clearZone,teleportTo,
   goIntercityTickets,buyIntercityTicket,goIntercityPlatform,goIntercityGate,scanIntercityTicket,intercityBoard,arrivePrivateRailPlatform,fuelObstacles:fuel.coastalObstacles,goMetro,metroBackToRoof,goTicketMachine,metroTicket,metroGate,goStationBoarding,requestMetroDrive,metroBoard,metroExit,metroDoors,metroSkip,skipNextStation:()=>metroSkip(state.target),keyboardLift:()=>nearLift()?metroEnterLift():goStationLift(),goStationLift,metroCallLift,metroEnterLift,metroTravelLift,metroLeaveLift,goTemple,goAirportJet,mountJet,exitJet,parkJet:parkJetAction,release(){liftLamp.removeFromParent();liftLamp.dispose();tourism.release();district.release?.();fuel.release?.();airport.release?.();accessPaths.removeFromParent();const mats=new Set();accessPaths.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material)}});for(const m of mats)m.dispose()}}
 }

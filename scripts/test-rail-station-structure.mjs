@@ -28,7 +28,9 @@ for(const terminal of [false,true]){
   const p=INTERCITY_BRIDGE_SUPPORTS.find(p=>Math.hypot(q.position.x-p.x,q.position.z-p.z)<1e-4);assert(p)
   assert(Math.abs(q.position.y-q.scale.y/2-p.floorY-.15)<1e-5,'column rests on base plate')
   assert.equal(intercityYardSurface(p.x,p.z,p.floorY),null,'physical support obstacle')
-  assert(INTERCITY_TRACKS.every(t=>Math.abs(p.z-t.z)>2.4),'no track envelope obstruction')
+  assert(INTERCITY_TRACKS.every(t=>Math.abs(p.z-t.z)-p.r>=2.35),'no track envelope obstruction')
+  const platform=INTERCITY_PLATFORMS.find(q=>Math.abs(p.z-q.z)<q.width/2)
+  assert(platform&&platform.width/2-Math.abs(p.z-platform.z)-p.r>=.30,'entire pier base stays safely inside platform edge')
  }
  for(const p of INTERCITY_PLATFORMS){
   for(const sign of [-1,1]){
@@ -36,6 +38,7 @@ for(const terminal of [false,true]){
    assert.equal(intercityYardSurface(B.x,z,p.height),p.height,'lower platform underpass remains safe and solid')
    assert.equal(intercityYardSurface(B.x,z,B.height),B.height,'upper deck remains distinct')
    assert(floorAt(yard.root,B.x,z,p.height));assert(floorAt(yard.root,B.x,z,B.height))
+   for(let x=B.x-3;x<=B.x+3;x+=.10)assert.equal(intercityYardSurface(x,p.z+sign*2.5,p.height,.25),p.height,'continuous physical lower walkway through each pier bay')
   }
   for(let n=0;n<34;n++){
    const x=B.stairStart+(n+.5)*(B.stairEnd-B.stairStart)/34,y=intercityYardHeight(x,p.z)

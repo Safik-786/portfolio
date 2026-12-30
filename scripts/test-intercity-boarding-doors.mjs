@@ -6,7 +6,6 @@ import {createPrivateRailRide} from '../src/three-world/intercity/privateRailRid
 import {createRegionalRailRide} from '../src/three-world/intercity/regionalRailRide.js'
 import {createRailBoarding,stepRailBoarding,railDoorPassage,railDoorCrossed,railDoorLocalAvatar,puriTrainDoors,nearRailConsist,railDoorNear,privateCabTrainZ} from '../src/three-world/intercity/intercityBoarding.js'
 import {makeIntercityTrain} from '../src/three-world/intercity/intercityTrainGeometry.js'
-import {findGroundRoute} from '../src/three-world/groundPath.js'
 import {railwayYardLocal} from '../src/three-world/districtLayout.js'
 import {INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,platformAt} from '../src/three-world/intercity/intercityStationLayout.js'
 import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayRoute.js'
@@ -38,7 +37,7 @@ function stationHarness(type){
  const scene=new THREE.Group(),player=new THREE.Vector3(),avatar={root:new THREE.Group()};scene.add(avatar.root)
  let ui={},boarded=null,validated=0,highest=-Infinity,time=0
  const move=(end)=>{
-  const start=[player.x,player.z],path=findGroundRoute(start,end,(x,z)=>t.walkable(x,z,.25),.65)
+  const path=t.railwayGroundRoute(end,.65)
   assert(path.length,'valid actual station route to '+JSON.stringify(railwayYardLocal(...end)))
   for(const q of path){
    const dx=q[0]-player.x,dz=q[1]-player.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08))

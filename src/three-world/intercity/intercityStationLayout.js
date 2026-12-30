@@ -33,9 +33,11 @@ export function intercityTicketNearby(x,z,y=.24,terminal=false){
   ||(()=>{const q=nearestIntercityTicket(x,z,terminal);return q.kind==='counter'&&z>=q.front-.12&&Math.hypot(x-q.x,z-q.front)<=INTERCITY_TICKET_RANGE})()
 }
 // Footbridge support piers align with portal-frame bays and land on
-// platforms, outside the stair corridor and clear of all running tracks.
-export const INTERCITY_BRIDGE_SUPPORTS=Object.freeze(INTERCITY_PLATFORMS.flatMap(p=>[-1,1].flatMap(s=>[-1,1].map(side=>Object.freeze({x:INTERCITY_BRIDGE.x+side*(INTERCITY_BRIDGE.halfWidth+.14),z:p.z+s*2.55,r:.27,floorY:p.height})))))
-export const INTERCITY_BRIDGE_PORTALS=Object.freeze([INTERCITY_BRIDGE.back,...INTERCITY_PLATFORMS.flatMap(p=>[p.z-2.55,p.z+2.55]).sort((a,b)=>a-b),INTERCITY_BRIDGE.front])
+// platforms, outside the stair corridor and continuous ±2.5 m pedestrian lanes.
+// The 0.54 m base plates retain 0.33 m of platform edge clearance.
+const BRIDGE_SUPPORT_OFFSET=3.35
+export const INTERCITY_BRIDGE_SUPPORTS=Object.freeze(INTERCITY_PLATFORMS.flatMap(p=>[-1,1].flatMap(s=>[-1,1].map(side=>Object.freeze({x:INTERCITY_BRIDGE.x+side*(INTERCITY_BRIDGE.halfWidth+.14),z:p.z+s*BRIDGE_SUPPORT_OFFSET,r:.27,floorY:p.height})))))
+export const INTERCITY_BRIDGE_PORTALS=Object.freeze([INTERCITY_BRIDGE.back,...INTERCITY_PLATFORMS.flatMap(p=>[p.z-BRIDGE_SUPPORT_OFFSET,p.z+BRIDGE_SUPPORT_OFFSET]).sort((a,b)=>a-b),INTERCITY_BRIDGE.front])
 export const bridgePierBlocks=(x,z,r=.25)=>INTERCITY_BRIDGE_SUPPORTS.some(p=>Math.abs(x-p.x)<p.r+r&&Math.abs(z-p.z)<p.r+r)
 export const INTERCITY_REAR_EXITS=[-6.25,0,6.25]
 export function yardContains(x,z,r=0){return Math.abs(x)<=INTERCITY_YARD.halfLength-r&&z>=INTERCITY_YARD.back+r&&z<=INTERCITY_YARD.front-r}

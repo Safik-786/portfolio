@@ -189,7 +189,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       }
       const straightRoute=end=>clearWalk(getPosition(),end)?[end]:[]
       // Small collision-aware A* for the reception and coastal footpaths.
-      const groundRoute=(end,step=1.2)=>findGroundRoute(getPosition(),end,walkable,step)
+      const groundRoute=(end,step=1.2)=>transport?.railwayVisit?transport.railwayGroundRoute(end,step):findGroundRoute(getPosition(),end,walkable,step)
       const stick={x:0,y:0}
       let autoRunning=false,touchSprint=false,blockedTime=0,pathRun=false
       const setAutoRun=on=>{
