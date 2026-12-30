@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {makeMetroBridgeRailing,railChainBlocks} from './metroBridgeRailing.js'
 import {METRO_LENGTH,metroPoint,wrapMetroDistance,METRO_STATIONS,METRO_PLATFORM_EDGE,METRO_BOARD_LATERAL} from './metroLayout.js'
 export const DRIVER_BAY_OFFSET=-10.8
 const tower=METRO_STATIONS[0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -15,6 +16,12 @@ export const DRIVER_BAY_PARTS=Object.freeze([
  {id:'bay-ramp',x0:-47.0,x1:-44.7,z0:47.6,z1:59.2,y0:0,y1:5.65},
  {id:'bay-platform',x0:-49.04,x1:-44.7,z0:-16,z1:47.6,y0:0,y1:0},
 ])
+// Continuous ramp perimeter, including previously missing landing end
+// members. The lower platform and island openings remain unobstructed.
+export const DRIVER_BRIDGE_RAIL_CHAINS=Object.freeze([
+ [[-36.65,0,45.5],[-36.65,0,47.6],[-36.65,5.65,59.2],[-44.7,5.65,59.2],[-44.7,0,47.6],[-44.7,0,-16]],
+ [[-34.35,0,45.5],[-34.35,0,47.6],[-34.35,5.65,59.2],[-34.35,5.65,61.5],[-47,5.65,61.5],[-47,5.65,59.2],[-47,0,47.6],[-49.04,0,47.6]],
+])
 export function driverBayHeight(x,z){
  let h=null;for(const q of DRIVER_BAY_PARTS)if(x>=q.x0-1e-6&&x<=q.x1+1e-6&&z>=q.z0-1e-6&&z<=q.z1+1e-6)h=Math.max(h??-Infinity,q.y0+(q.y1-q.y0)*(z-q.z0)/(q.z1-q.z0));return h
 }
@@ -22,6 +29,7 @@ export function driverBayBarrier(x,z,r=.25){
  // A connected footprint test provides the physical edge barrier; no
  // walkable route is ever added at grade across either running track.
  if(driverBayHeight(x,z)==null)return false
+ if(railChainBlocks(DRIVER_BRIDGE_RAIL_CHAINS,x,z,r))return true
  for(let i=0;i<12;i++){const a=i*Math.PI/6,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;if(driverBayHeight(xx,zz)==null&&!(xx>=-38.44&&xx<=-32.52&&zz>=-16&&zz<=48))return true}
  return false
 }
@@ -44,14 +52,8 @@ export function makeDriverBay(parent,heightAt){
  }
  for(const d of [-74,-32,28,76]){const p=metroDriverPoint(d),g=heightAt(p.x,p.z),h=Math.max(1,p.y-.65-g),o=new THREE.Mesh(cyl,concrete);o.name='Rounded thick driver siding support';o.position.set(p.x,g+h/2,p.z);o.scale.set(1.15,h,1.15);root.add(o)}
  for(const q of DRIVER_BAY_PARTS){const x=(q.x0+q.x1)/2;beam(stone,[x,tower.y+q.y0-.16,q.z0],[x,tower.y+q.y1-.16,q.z1],q.x1-q.x0,.32,'Continuous drive bay pedestrian ramp')
-  // Rail outside edges, leaving connected ends open and platform entry
-  // to the designated parked driver train clear.
-  for(const xx of [q.x0,q.x1]){if(q.id==='bay-platform'&&xx===q.x0)continue;if(q.id==='crossing')continue
-   for(const h of [.3,1.05])beam(steel,[xx,tower.y+q.y0+h,q.z0],[xx,tower.y+q.y1+h,q.z1],.09,.08,'Anchored bridge safety railing')
-   for(let i=0;i<=Math.ceil((q.z1-q.z0)/2);i++){const u=i/Math.ceil((q.z1-q.z0)/2);box(steel,xx,tower.y+q.y0+(q.y1-q.y0)*u+.53,q.z0+(q.z1-q.z0)*u,.10,1.06,.10,'Bridge rail post')}
-  }
  }
- beam(steel,[-44.7,tower.y+6.70,59.2],[-36.65,tower.y+6.70,59.2],.09,.09,'Cross-track inner rail with ramp openings');beam(steel,[-47,tower.y+6.70,61.5],[-34.35,tower.y+6.70,61.5],.09,.09,'Cross-track outer landing rail')
+ makeMetroBridgeRailing(root,DRIVER_BRIDGE_RAIL_CHAINS,steel,dark,{offset:[0,tower.y,0],name:'Continuous driver bay bridge stainless railings'})
  // Continuous level deck, with a solid supporting thickness under the
  // premium finish and thin stone joints (instanced in one draw).
  const platform=DRIVER_BAY_PARTS.find(p=>p.id==='bay-platform'),w=platform.x1-platform.x0,d=platform.z1-platform.z0,midX=(platform.x0+platform.x1)/2,midZ=(platform.z0+platform.z1)/2

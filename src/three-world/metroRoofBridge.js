@@ -1,3 +1,4 @@
+import {railChainBlocks} from './metroBridgeRailing.js'
 // Tower connection crosses above Track 2, not across its running rails.
 // The elevated roof itself remains at its original level.
 export const ROOF_BRIDGE_RISE=5.65
@@ -12,15 +13,13 @@ export function roofBridgeHeight(x,z){
  return h
 }
 export function roofBridgeEntry(x,z){return x>=-29.2&&x<=-26.4&&z>=8.85&&z<=10.5}
-// The outer balustrades are actual movement barriers. Keep only the lower
-// ramp ends and the two connected upper landings open.
+// Actual connected perimeter. Every shared deck edge stays open.
+export const ROOF_BRIDGE_RAIL_CHAINS=Object.freeze([
+ [[-28.9,0,9.8],[-28.9,ROOF_BRIDGE_RISE,21],[-36.65,ROOF_BRIDGE_RISE,21],[-36.65,ROOF_BRIDGE_RISE,23.1],[-36.65,0,32.4]],
+ [[-26.7,0,9.8],[-26.7,ROOF_BRIDGE_RISE,21],[-26.7,ROOF_BRIDGE_RISE,23.1],[-34.35,ROOF_BRIDGE_RISE,23.1],[-34.35,0,32.4]],
+])
 export function roofBridgeBarrier(x,z,r=.25){
- const near=(a,b,c,d)=>x>=a-r&&x<=b+r&&z>=c-r&&z<=d+r
- for(const q of [ROOF_BRIDGE_PARTS[0],ROOF_BRIDGE_PARTS[2]])for(const a of [q.x0,q.x1])if(near(a-.045,a+.045,q.z0+.06,q.z1-.06))return true
- const b=ROOF_BRIDGE_PARTS[1]
- if(near(b.x0-.045,b.x0+.045,b.z0,b.z1)||near(b.x1-.045,b.x1+.045,b.z0,b.z1))return true
- if(near(b.x0,-28.9,b.z0-.045,b.z0+.045)||near(-34.35,b.x1,b.z1-.045,b.z1+.045))return true
- return false
+ return railChainBlocks(ROOF_BRIDGE_RAIL_CHAINS,x,z,r)
 }
 // A paid passenger at island level may walk under the elevated ramp and
 // bridge only where its structural slab has sufficient head clearance.

@@ -1,7 +1,8 @@
+import {makeMetroBridgeRailing} from './metroBridgeRailing.js'
 import {STATION_SEAT as SEAT} from './stationSeatPose.js'
 import {METRO_COACH_BASE_HALF,METRO_COACH_HALF,METRO_COACH_X_SCALE,METRO_CABIN_Y} from './metroCabinDimensions.js'
 import {islandClearance} from './highwayJunctionLayout.js'
-import {ROOF_BRIDGE_PARTS} from './metroRoofBridge.js'
+import {ROOF_BRIDGE_PARTS,ROOF_BRIDGE_RAIL_CHAINS} from './metroRoofBridge.js'
 import {makeDriverBay,metroDriverPoint} from './metroDriverBay.js'
 import {DUAL_TRACKS,TRACK2_STOP_ALONG} from './metroDualLayout.js'
 import {FLEET_SERVICES,fleetSnapshot} from './metroFleetTimetable.js'
@@ -323,13 +324,8 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
   for(const q of ROOF_BRIDGE_PARTS){const x=(q.x0+q.x1)/2-station.x,z0=q.z0-station.z,z1=q.z1-station.z
    between(bridge,material.stationDark,[x,q.y0-.16,z0],[x,q.y1-.16,z1],q.x1-q.x0,.27,'Connected rooftop bridge structural slab')
    between(bridge,material.stone,[x,q.y0-.035,z0],[x,q.y1-.035,z1],q.x1-q.x0,.07,'Walkable rooftop bridge ramp surface')
-   if(q.id!=='crossing')for(const xx of [q.x0,q.x1]){
-    for(const y of [.10,1.12])between(bridge,material.stationSteel,[xx-station.x,q.y0+y,z0],[xx-station.x,q.y1+y,z1],.09,.08,'Rooftop ramp stainless balustrade')
-    for(let i=0;i<=9;i++){let f=i/9;box(bridge,material.stationSteel,xx-station.x,q.y0+(q.y1-q.y0)*f+.57,z0+(z1-z0)*f,.10,1.10,.10,'Grounded ramp rail post')}
-   }else{
-    for(const zz of [q.z0,q.z1]){const x0=zz===q.z0?q.x0:-34.35,x1=zz===q.z0?-28.9:q.x1;box(bridge,material.stationSteel,(x0+x1)/2-station.x,q.y0+1.1,zz-station.z,x1-x0,.08,.10,'Bridge landing guardrail');for(const xx of [x0,x1])box(bridge,material.stationSteel,xx-station.x,q.y0+.55,zz-station.z,.10,1.12,.10,'Landing rail support')}
-   }
   }
+  makeMetroBridgeRailing(bridge,ROOF_BRIDGE_RAIL_CHAINS,material.stationSteel,material.stationDark,{offset:[-station.x,0,-station.z],name:'Continuous roof connector stainless railings'})
   batchStatic(bridge,2)
  }
  const groundFootprints=[]

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><script type="module">
+import * as THREE from 'three'
+import {makeStation} from '../src/three-world/metroGeometry.js'
+import {makeDriverBay} from '../src/three-world/metroDriverBay.js'
+import {METRO_STATIONS} from '../src/three-world/metroLayout.js'
+const tower=METRO_STATIONS[0],renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc5dfe9);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xeefaff,0x8499a5,2));const sun=new THREE.DirectionalLight(0xfff4de,3);sun.position.set(20,90,45);scene.add(sun)
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x3886a7,roughness:.5}));sea.rotation.x=-Math.PI/2;scene.add(sea)
+makeStation(scene,tower,0,()=>0);makeDriverBay(scene,()=>0)
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,1600)
+window.show=(name)=>{
+ const view=name==='roof'?[-27.8,3.85,14,-32.1,5.85,23.3]:name==='driver'?[-35.5,4.2,53.1,-41.4,5.8,60.3]:[-41,12,67,-41,0,46]
+ camera.position.set(view[0],tower.y+view[1],view[2]);camera.lookAt(view[3],tower.y+view[4],view[5]);renderer.render(scene,camera);return true
+}
+window.show('roof');window.ready=true
+</script>
