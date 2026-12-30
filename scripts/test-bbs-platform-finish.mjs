@@ -22,10 +22,11 @@ for(const p of INTERCITY_PLATFORMS){
 assert.equal(root.getObjectByName('BBS platform · flush tactile warning strip').count,8)
 assert.equal(root.getObjectByName('BBS platform · finished crosshead connection plate').count,56)
 assert(!root.getObjectByName('12321 • PURI–BBS EXPRESS'),'no misleading fixed assignment in BBS')
+globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})})}
 yard.setCoachService(1,'blue',-1);const coaches=yard.coachBoards.get(1),old=coaches.groups[0]
 assert(coaches.groups.every(g=>g.userData.platform===2&&/^S[1-4]$/.test(g.userData.coach)))
 yard.setCoachService(1,'blue',-1);assert.equal(yard.coachBoards.get(1).groups[0],old,'stable signs not re-created each frame')
-for(const g of coaches.groups){const mount=g.getObjectByName('BBS coach board · connected mounting assembly');assert(mount?.isInstancedMesh&&mount.count>=3)}
+for(const g of coaches.groups){const mount=g.getObjectByName('BBS coach board · connected mounting assembly');assert(mount?.isInstancedMesh&&mount.count>=3);assert(g.userData.blade&&Math.abs(g.rotation.y-Math.PI/2)<.001,'coach blade transverse to walking direction');assert.equal(g.children.filter(m=>m.isMesh&&m.material.map).length,2,'both faces rendered from opposing walking directions')}
 yard.clearCoachService(1);assert(!old.parent&&!coaches.service.parent)
 let calls=0,tris=0;root.traverse(m=>{if(m.isMesh&&m.name.startsWith('BBS platform ·')){calls++;tris+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3*(m.count??1)}})
 assert(calls<=12&&tris<62000,'bounded instanced detail')

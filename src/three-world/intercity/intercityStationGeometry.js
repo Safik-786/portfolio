@@ -33,9 +33,9 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  const pole=(n,x,y,z,r,h,part='')=>add(cylGeo,n,x,y,z,r,h,r,0,0,0,part)
  const rotBox=(n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part='')=>add(boxGeo,n,x,y,z,w,h,d,rx,ry,rz,part)
  function beam(n,a,b,w,h,part=''){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av),o=new THREE.Object3D();o.position.copy(av.addScaledVector(d,.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.clone().normalize());o.scale.set(w,h,d.length());o.updateMatrix();const key=boxGeo.uuid+n+part;if(!batches.has(key))batches.set(key,{geo:boxGeo,n,part,mat:mat(n),items:[]});batches.get(key).items.push(o.matrix.clone())}
- function sign(text,x,y,z,w=3.2,hh=.58,yaw=0,depth=.09){const g=new THREE.Group();g.name=text;g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);signs.push(g)
+ function sign(text,x,y,z,w=3.2,hh=.58,yaw=0,depth=.09,doubleFace=false){const g=new THREE.Group();g.name=text;g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);signs.push(g)
   const backing=new THREE.Mesh(boxGeo,mat('signal'));backing.scale.set(w+.12,hh+.1,depth);g.add(backing)
-  if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(!ctx)return g;ctx.fillStyle='#143c35';ctx.fillRect(0,0,512,96);ctx.fillStyle='#f8e7c9';ctx.font='bold 35px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,48,486);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,hh);geos.push(geo);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));m.position.z=depth/2+.007;g.add(m)}
+  if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');if(!ctx)return g;ctx.fillStyle='#143c35';ctx.fillRect(0,0,512,96);ctx.fillStyle='#f8e7c9';ctx.font='bold 35px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,48,486);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,hh);geos.push(geo);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));m.position.z=depth/2+.007;g.add(m);if(doubleFace){const other=new THREE.Mesh(geo,m.material);other.position.z=-depth/2-.007;other.rotation.y=Math.PI;g.add(other)}}
   return g
  }
  // Grounded ballast beds, standard broad-gauge rail, polished rail head and
@@ -146,19 +146,20 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // offsets and running direction. Only the assigned service is labelled.
  function clearCoachService(track){
   const old=coachBoards.get(track);if(!old)return
-  for(const g of [...old.groups,...(old.service?[old.service]:[])]){g.removeFromParent();const si=signs.indexOf(g);if(si>=0)signs.splice(si,1);g.traverse(o=>{if(o.isInstancedMesh){o.dispose();return}if(o.isMesh&&o.geometry!==boxGeo){const gi=geos.indexOf(o.geometry),ti=textures.indexOf(o.material.map);if(gi>=0)geos.splice(gi,1);if(ti>=0)textures.splice(ti,1);o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})}
+  for(const g of [...old.groups,...(old.service?[old.service]:[])]){g.removeFromParent();const si=signs.indexOf(g);if(si>=0)signs.splice(si,1);const seenGeo=new Set(),seenMat=new Set();g.traverse(o=>{if(o.isInstancedMesh){o.dispose();return}if(o.isMesh&&o.geometry!==boxGeo){if(!seenGeo.has(o.geometry)){seenGeo.add(o.geometry);const gi=geos.indexOf(o.geometry);if(gi>=0)geos.splice(gi,1);o.geometry.dispose()}if(!seenMat.has(o.material)){seenMat.add(o.material);const ti=textures.indexOf(o.material.map);if(ti>=0)textures.splice(ti,1);o.material.map?.dispose();o.material.dispose()}}})}
   coachBoards.delete(track)
  }
  // BBS signs follow the accessible doorway side of the actual service.
  // The return rake uses track 1 on platform 2, not the opposite island.
  function bbsCoachBoard(label,x,p,edge,track,direction,w=1.38,hh=.42){
-  const z=p.z+edge*2.55,y=p.height+2.86,yaw=edge>0?Math.PI:0,f=edge>0?-1:1
-  const g=sign(label,x,y,z,w,hh,yaw,.07)
-  const mounts=[],partNames=[],dummy=new THREE.Object3D();const piece=(name,wx,wy,wz,a,b,c,rz=0)=>{dummy.position.set((wx-x)*f,wy-y,(wz-z)*f);dummy.scale.set(a,b,c);dummy.rotation.z=rz*f;dummy.updateMatrix();mounts.push(dummy.matrix.clone());partNames.push(name)}
-  const topY=p.height+3.52,signTop=y+(hh+.10)/2
-  for(const s of [-1,1])piece('BBS coach board · anchored hanger',x+s*Math.min(w*.35,.75),(topY+signTop)/2,z,.065,topY-signTop+.10,.085)
-  const attachZ=p.z+edge*(x>30?3.35:3.65)
-  piece('BBS coach board · connected transverse bracket',x,topY,(z+attachZ)/2,Math.max(.22,Math.min(w,1.56)),.11,Math.abs(z-attachZ)+.20)
+  const z=p.z+edge*2.55,y=p.height+2.86,blade=w<3,yaw=blade?Math.PI/2:edge>0?Math.PI:0
+  const g=sign(label,x,y,z,w,hh,yaw,.07,blade)
+  const mounts=[],partNames=[],dummy=new THREE.Object3D(),inverse=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-yaw),worldSpin=new THREE.Quaternion(),axis=new THREE.Vector3(0,0,1)
+  const piece=(name,wx,wy,wz,a,b,c,rz=0)=>{dummy.position.set(wx-x,wy-y,wz-z).applyQuaternion(inverse);dummy.scale.set(a,b,c);dummy.quaternion.copy(inverse).multiply(worldSpin.setFromAxisAngle(axis,rz));dummy.updateMatrix();mounts.push(dummy.matrix.clone());partNames.push(name)}
+  const topY=p.height+3.52,signTop=y+(hh+.10)/2,hang=Math.min(w*.35,.75)
+  for(const s of [-1,1])piece('BBS coach board · anchored hanger',x+(blade?0:s*hang),(topY+signTop)/2,z+(blade?s*hang:0),.065,topY-signTop+.10,.085)
+  const attachZ=p.z+edge*(x>30?3.35:3.65),innerZ=blade?z-edge*hang:z
+  piece('BBS coach board · connected transverse bracket',x,topY,(innerZ+attachZ)/2,blade ? .23 : Math.max(.22,Math.min(w,1.56)),.11,Math.abs(innerZ-attachZ)+.20)
   if(x>30){
    const pierX=x>46?47.59:44.41,d=pierX-x
    piece('BBS coach board · bridge pier mounted cantilever',(x+pierX)/2,topY,attachZ,Math.abs(d)+.31,.16,.18)
@@ -166,7 +167,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    if(run>.45)piece('BBS coach board · braced structural cantilever',(pierX+end)/2,topY-lift/2,attachZ,Math.hypot(run,lift),.10,.11,Math.atan2(lift,end-pierX))
   }
   const mount=new THREE.InstancedMesh(boxGeo,mat('steel'),mounts.length);mount.name='BBS coach board · connected mounting assembly';mount.userData.parts=partNames;mounts.forEach((matrix,i)=>mount.setMatrixAt(i,matrix));mount.computeBoundingSphere();g.add(mount)
-  g.userData={track,direction,platform:p.number,platformSide:-edge,coachOffset:x}
+  g.userData={track,direction,platform:p.number,platformSide:-edge,coachOffset:x,blade}
   return g
  }
  function setBbsCoachService(track,type,direction){
