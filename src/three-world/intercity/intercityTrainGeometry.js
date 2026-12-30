@@ -159,6 +159,25 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
    }
   }
  }
+ // The executive cabin has usable overhead storage above each row. Keep
+ // the inside edge beyond the aisle and existing ceiling light strips.
+ // All dimensions are in final coach coordinates, after shell elevation.
+ function overheadLuggageRacks(body){
+  const rack=new THREE.Group();rack.name='Executive overhead luggage racks';body.add(rack)
+  for(const side of [-1,1]){
+   box(rack,'wall',side*1.52,3.35,0,.68,.07,15.2,false,'Continuous luggage tray')
+   box(rack,'steel',side*1.18,3.40,0,.065,.13,15.2,true,'Rounded luggage retention lip').geometry=detailRound
+   box(rack,'wall',side*1.85,3.43,0,.055,.21,15.2,false,'Back luggage shelf rail')
+   for(const z of [-7.35,-4.90,-2.45,0,2.45,4.90,7.35]){
+    // Wall and ceiling supports overlap the actual tray and upper liner.
+    box(rack,'black',side*1.86,3.52,z,.075,.35,.12,false,'Seated wall bracket')
+    box(rack,'steel',side*1.21,3.61,z,.055,.43,.065,false,'Ceiling luggage hanger')
+    box(rack,'steel',side*1.21,3.84,z,.16,.09,.14,false,'Ceiling luggage anchor')
+   }
+   for(const z of [-7.57,7.57])box(rack,'steel',side*1.52,3.43,z,.68,.16,.065,true,'Rounded luggage rack end')
+  }
+  batch(rack)
+ }
  function raiseShell(g){const map=y=>y<=1.5?y:1.5+(y-1.5)*1.22;const walk=(o)=>{if(o.isMesh){if([cube,rounded,furnitureRound,detailRound,wheel,carriageSignGeo].includes(o.geometry)){if(o.position.y<=1.5&&o.position.y+o.scale.y/2<=1.5)return;const a=o.position.y-o.scale.y/2,b=o.position.y+o.scale.y/2;o.position.y=(map(a)+map(b))/2;o.scale.y=map(b)-map(a)}else{const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++)p.setY(i,map(p.getY(i)));p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere()}}else for(const c of o.children)walk(c)};walk(g)}
  function pantograph(g,z=0){
   box(g,'black',0,4.35,z,1.70,.15,2.88,true,'Electric roof equipment enclosure')
@@ -268,7 +287,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
     // The articulated bridge is positioned between actual coach poses below.
    }
   }
-  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);carriageSigns(body,i);batch(body);batchPassengerDoors(body)
+  raiseShell(body);if(!classic&&i===2)pantograph(body,0);seats(body,i);if(!classic)overheadLuggageRacks(body);carriageSigns(body,i);batch(body);batchPassengerDoors(body)
  }
  // Each door-to-door vestibule has one moving connector, rather than
  // two overlapping independently rotating plates. Its floor stays flush
