@@ -1,11 +1,12 @@
 import {makeBallastTexture} from './ballastTexture.js'
 import * as THREE from 'three'
 import {REGIONAL_RAIL_TILE_COUNT,REGIONAL_RAIL_LENGTH,regionalRailwayTileRange,regionalRailwayFloatingOrigin,desiredRegionalRailwayTiles,regionalRailwayAt,REGIONAL_RAIL_STATIONS} from '../regional/regionalRailwayRoute.js'
+import {nearestHighway} from '../regional/regionalRoute.js'
 import {makeSakhigopalVisitScene} from '../regional/sakhigopalStationGeometry.js'
 import {extendedRailPose} from './intercityJourney.js'
 import {makeRailwayCivicLandmark} from './railwayCivicLandmark.js'
 const seed=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296}
-const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445}
+const mats={soil:0x92846d,ballast:0x998e80,rail:0x717d84,shine:0xc2c8c9,tie:0xaaa8a0,field:0x8c9a66,green:0x688a4a,brown:0xb2a57b,trunk:0x7a5d41,leaf:0x4e7445,cropGreen:0x577a34,cropGold:0xb6a14c,cropSoil:0x795a3d,parkLawn:0x6a944f,parkPath:0xd9cabc,flowering:0xdb9769}
 function makeMaterials(){const m=Object.fromEntries(Object.entries(mats).map(([n,color])=>[n,new THREE.MeshStandardMaterial({color,roughness:n==='rail'||n==='shine'?.35:.94,metalness:n==='rail'||n==='shine'?.62:.04})]));const texture=makeBallastTexture();if(texture){m.ballast.map=texture;m.ballast.color.set(0xffffff)}return m}
 const point=(d,t,off,y,origin)=>{const p=extendedRailPose(d,t);return new THREE.Vector3(p.x+p.nx*off-origin.x,y,p.z+p.nz*off-origin.z)}
 export function makeRailwayTile(index,materials=makeMaterials()){
@@ -43,6 +44,29 @@ export function makeRailwayTile(index,materials=makeMaterials()){
  for(let d=a+12;d<b;d+=25)for(const side of [-1,1])if(seed(Math.round(d)*31+side)>.2){
   const p=point(d,1,side*(22+16*seed(Math.round(d)*13+side)),0,origin),s=.8+seed(Math.round(d)*41)*.6
   append('trunk',cyl,p.clone().add(new THREE.Vector3(0,1.8*s,0)),new THREE.Vector3(.13*s,3.6*s,.13*s));append('leaf',leaf,p.clone().add(new THREE.Vector3(0,4.4*s,0)),new THREE.Vector3(2*s,3*s,2*s))
+ }
+ // Distinct field parcels, crop rows, gardens and small landscaped parks
+ // built with the tile's instanced primitives. Keep the actual rail/road
+ // clearance and every station's walkable approaches unobstructed.
+ for(let d=Math.ceil((a+36)/72)*72;d+28<b;d+=72){
+  if(REGIONAL_RAIL_STATIONS.some(st=>Math.abs(st.distance-d)<220))continue
+  const yaw=extendedRailPose(d,1).heading,q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw)
+  for(const side of [-1,1]){
+   const off=side*78,p=point(d,1,off,-.105,origin)
+   if(nearestHighway(p.x+origin.x,p.z+origin.z).error<38)continue
+   const park=seed(Math.round(d)*19+side)<.16
+   append(park?'parkLawn':'cropSoil',box,p,new THREE.Vector3(39,.075,56),q)
+   if(park){
+    append('parkPath',box,point(d,1,off,-.052,origin),new THREE.Vector3(2.4,.045,52),q)
+    append('parkPath',box,point(d,1,off,-.025,origin),new THREE.Vector3(35,.045,2.4),q)
+    for(const edge of [-1,1])for(const along of [-19,-9,9,19]){
+     const v=point(d+along,1,off+edge*13,.6,origin);append('leaf',leaf,v,new THREE.Vector3(1.15,.95,1.15));append('flowering',leaf,v.clone().add(new THREE.Vector3(0,.65,0)),new THREE.Vector3(.52,.38,.52))
+    }
+   }else{
+    const crop=seed(Math.round(d)*13+side)>.44?'cropGreen':'cropGold'
+    for(let row=-16;row<=16;row+=4)append(crop,box,point(d,1,off+row,.025,origin),new THREE.Vector3(2.2,.23,48),q)
+   }
+  }
  }
  // Small real-named intermediate station platforms recognizable from the
  // running train; terminal architecture is handled separately.

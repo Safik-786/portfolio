@@ -8,7 +8,7 @@ import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INT
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
 const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.37:name==='brass'?.44:.8,metalness:name.toLowerCase().includes('steel')||name==='brass'?.65:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
-export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked}={}){
+export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[]
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
@@ -47,6 +47,13 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   for(let x=-54;x<=54;x+=2)box('joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
   for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box('joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
   for(const side of [-1,1])box('edge',0,p.height-.15,p.z+side*(p.width/2-.025),112,.30,.05)
+  // End guards match the existing physical platform bounds; trains keep
+  // their separate rail openings and the bridge is the only track crossing.
+  for(const x of [-55.96,55.96]){
+   for(const y of [.56,1.12])box('steel',x,p.height+y,p.z,.10,.09,p.width)
+   for(let z=p.z-p.width/2+.15;z<p.z+p.width/2;z+=1.4)pole('steel',x,p.height+.59,z,.065,1.18)
+  }
+
   for(const side of [-1,1]){
    const z=p.z+side*(p.width/2-.28)
    box('tactile',0,p.height+.012,z,111.8,.024,.30)
@@ -110,6 +117,14 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
    f.led.material.emissive.setHex(opening>=.999?0x0a773c:opening>.001?0x825b1e:0x67120b)
   }
  }
+ // Perimeter fencing between the public scan line and track yard.
+ // The track-end openings are for rolling stock; walking surfaces end
+ // at the guarded platform caps, so avatars cannot bypass a scanner.
+ for(const z of [INTERCITY_YARD.back+.05]){for(const y of [.55,1.45])box('steel',0,y,z,120,.095,.10);for(let x=-59;x<=59;x+=2)pole('steel',x,.78,z,.075,1.56)}
+ for(const side of [-1,1]){
+  const x=side*59.94
+  for(const z of [-36.8,-48.7,-60.7,-73.3,-80.5]){for(const y of [.55,1.45])box('steel',x,y,z,.09,.095,2.6);pole('steel',x,.78,z,.075,1.56)}
+ }
  // Three-track overhead electric catenary gantries. Rails, masts and wire
  // appear in the actual 3D scene, with room for trains in both directions.
  for(let x=-58;x<=58;x+=29){
@@ -119,7 +134,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  }
  for(const tr of INTERCITY_TRACKS)box('steel',0,5.55,tr.z,120,.025,.028)
  if(terminal){
-  const modern=name.includes('Bhubaneswar'),facade=modern?'white':'brick',h=10.5
+  const facade='brick',h=10.5
   const f=INTERCITY_TERMINAL_FORECOURT
   box('stone',0,.12,-18,60,.24,28)
   box('granite',0,f.height/2,(f.front+f.back)/2,60,f.height,f.front-f.back)

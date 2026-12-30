@@ -49,7 +49,14 @@ function round(input){
  for(let i=1;i<input.length;i++){const a=input[i-1],b=input[i];out.push({x:a.x*.75+b.x*.25,z:a.z*.75+b.z*.25},{x:a.x*.25+b.x*.75,z:a.z*.25+b.z*.75})}
  return [...out,input.at(-1)]
 }
-const points=round(round(round(control))).filter((p,i,a)=>!i||Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z)>.05).map(Object.freeze)
+// Smooth the lateral alignment before corner cutting. Keep the surveyed
+// terminal approach controls exact so the long yard tangents do not move.
+let relaxed=control
+for(let pass=0;pass<3;pass++)relaxed=relaxed.map((p,i,a)=>{
+ if(i<4||i>=a.length-2)return p
+ return {x:(a[i-1].x+2*p.x+a[i+1].x)/4,z:p.z}
+})
+const points=round(round(round(round(round(relaxed))))).filter((p,i,a)=>!i||Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z)>.05).map(Object.freeze)
 export const REGIONAL_RAIL_CENTERLINE=Object.freeze(points)
 const chain=[0]
 for(let i=1;i<points.length;i++)chain.push(chain[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z))

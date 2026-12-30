@@ -1,36 +1,39 @@
 import {createElement,useEffect,useState} from 'react'
-import {TrainFront,Camera,ArrowUp,ArrowDown,RotateCw,LogOut} from 'lucide-react'
+import {Camera,Octagon,RotateCw,LogOut,Megaphone} from 'lucide-react'
 import OdishaOverview from './OdishaOverview.jsx'
 
 const panel='rounded-xl border border-white/15 bg-[#142c26]/95 text-white shadow-lg backdrop-blur-sm'
-const button='flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#142c26]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
+const button='flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-white/20 bg-[#142c26]/95 text-white shadow-md disabled:opacity-40'
 function DriverPedal({commands,input,label,Icon,active}){
- const down=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);commands.current?.key(input,true)}
+ const down=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);commands.current?.privateRailPower?.(0);commands.current?.key(input,true)}
  const up=e=>{e.preventDefault();commands.current?.key(input,false)}
- return <button type="button" aria-label={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className={'flex h-[clamp(60px,15vh,92px)] min-w-[72px] touch-none flex-col items-center justify-center gap-1 rounded-2xl border border-white/30 px-2 text-xs font-bold text-white shadow-lg '+(active?'bg-[#ad8353]':'bg-[#142c26]/95')}>{createElement(Icon,{size:26})}{label}</button>
+ return <button type="button" aria-label={label} aria-pressed={!!active} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className={'flex h-[clamp(52px,12vh,72px)] w-[clamp(52px,12vh,72px)] touch-none select-none items-center justify-center rounded-2xl border border-white/30 text-white shadow-lg '+(active?'bg-[#ad8353]':'bg-[#142c26]/95')}>{createElement(Icon,{size:26,'aria-hidden':true})}</button>
 }
 export default function PrivateRailDriverHud({transport:t,commands,mobile}){
  const [expanded,setExpanded]=useState(false)
- useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false)},[commands])
- const speed=t.intercitySpeed??0,total=Math.max(1,t.intercityTotal??1),distance=t.intercityDistance??0
- const terminal=t.intercityStation==='PURI'?'Puri · Platform 3':t.intercityStation==='BBS'?'Bhubaneswar · Platform 3':null
+ useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false);commands.current?.privateRailPower?.(0)},[commands])
+ const remaining=Math.max(0,(t.intercityTotal??0)-(t.intercityDistance??0))
  const arrived=t.intercityPhase==='arrived'
+ const cameraLabel=t.intercityExterior?'Cockpit view':'Exterior view'
  return <>
   <button type="button" aria-label={expanded?'Close railway map':'Expand railway map'} onClick={()=>setExpanded(v=>!v)} className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(expanded?'w-[min(86vw,370px)]':'w-[clamp(82px,18vw,125px)]')}>
    <OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" compact={!expanded} className={expanded?'max-h-[65vh] w-full':'h-[clamp(72px,18vh,118px)] w-full'}/>
-   <div className="text-[10px] text-[#f8e7c9]">Private line · Track 3</div>
   </button>
-  <div className={panel+' pointer-events-none absolute left-1/2 top-2 z-30 w-[min(62vw,340px)] -translate-x-1/2 p-2.5 text-xs'}>
-   <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-[#f8e7c9]"><TrainFront size={16}/> Private Blue Sleeper</span><b className="text-base tabular-nums">{speed}<span className="ml-1 text-[10px] font-medium">km/h</span></b></div>
-   <div className="mt-1 flex items-center justify-between gap-1"><span className="truncate">{arrived?terminal??'Terminal':(t.privateRailDirection===-1?'Bhubaneswar → Puri':'Puri → Bhubaneswar')}</span><span className="tabular-nums">{(distance/1000).toFixed(1)} / {(total/1000).toFixed(1)} km</span></div>
-   <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/15"><div className="h-full rounded bg-[#e9c78b]" style={{width:Math.min(100,distance/total*100)+'%'}}/></div>
-   <div className="mt-1 text-[10px] text-white/65">{arrived?'Terminal reached · turn the consist around':'Manual power and braking · exclusive private track'}</div>
+  <div className={panel+' pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-semibold tabular-nums'} aria-label="Distance remaining">
+   {(remaining/1000).toFixed(1)} km left
   </div>
+  <button type="button" className={button+' absolute bottom-3 left-3 z-30'} aria-label="Sound train horn" onClick={()=>commands.current?.privateRailHorn?.()}><Megaphone size={22} aria-hidden="true"/></button>
   <div className="absolute bottom-3 right-3 z-30 flex max-w-[64vw] flex-wrap justify-end gap-2">
-   <button className={button} onClick={()=>commands.current?.intercityCamera()}><Camera size={16}/>{t.intercityExterior?'Cockpit':'Exterior'}</button>
-   {arrived&&<button className={button} onClick={()=>commands.current?.privateRailTurn()}><RotateCw size={16}/>Turn around</button>}
-   {t.privateRailCanExit&&<button className={button} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Exit at Puri</button>}
+   <button type="button" className={button} aria-label={cameraLabel} onClick={()=>commands.current?.intercityCamera()}><Camera size={20} aria-hidden="true"/></button>
+   {arrived&&<button type="button" className={button} aria-label="Turn around" onClick={()=>commands.current?.privateRailTurn()}><RotateCw size={20} aria-hidden="true"/></button>}
+   {t.privateRailCanExit&&<button type="button" className={button} aria-label="Exit at Puri" onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={20} aria-hidden="true"/></button>}
   </div>
-  {mobile?<div className="absolute bottom-[clamp(57px,12vh,94px)] right-4 z-30 flex gap-3"><DriverPedal commands={commands} input="s" label="Brake" Icon={ArrowDown} active={t.privateRailBraking}/><DriverPedal commands={commands} input="w" label="Power" Icon={ArrowUp} active={t.privateRailThrottle>0}/></div>:<div className={panel+' pointer-events-none absolute bottom-3 left-3 z-30 px-3 py-2 text-xs'}>W / ↑ Power · S / ↓ / Space Brake · Drag to look</div>}
+  {mobile&&<div className="absolute right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2">
+   <DriverPedal commands={commands} input="s" label="Brake" Icon={Octagon} active={t.privateRailBraking}/>
+   <div className={panel+' relative flex h-[clamp(100px,30vh,190px)] w-[clamp(42px,10vh,56px)] items-center justify-center overflow-hidden'}>
+    <div aria-hidden="true" className="absolute inset-y-3 left-2 flex w-1.5 flex-col justify-between">{Array.from({length:8},(_,i)=><span key={i} className={'h-1.5 rounded-sm '+(i<2?'bg-red-400':i<4?'bg-amber-300':'bg-emerald-400')}/>)}</div>
+    <input type="range" min={0} max={1} step={0.125} value={t.privateRailThrottle??0} onChange={e=>commands.current?.privateRailPower?.(Number(e.currentTarget.value))} aria-label="Train power" className="relative ml-2 h-[85%] w-6 touch-none cursor-ns-resize accent-[#e9c78b]" style={{writingMode:'vertical-lr',direction:'rtl'}}/>
+   </div>
+  </div>}
  </>
 }

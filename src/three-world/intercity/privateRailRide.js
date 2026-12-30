@@ -1,3 +1,4 @@
+import {makeBbsStationRoad} from './bbsStationRoad.js'
 import * as THREE from 'three'
 import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
@@ -16,6 +17,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  const streamer=createRegionalRailStreamer(root),road=createCorridorSidePreview(root,'road'),train=makeIntercityTrain('blue',{driverCab:true})
  const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
  root.add(train.root,puri.root,bbs.root)
+ const bbsAccessRoad=makeBbsStationRoad(root)
  const drive=createPrivateRailDrive()
  // The Platform 3 alignment is reserved exclusively by this isolated driving
  // session. No public AI is spawned on it; AI visual service uses corridor index 2.
@@ -39,7 +41,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  function render(inside=true){
   const s=drive.state;train.cockpit?.update(s);origin=streamer.update(s.distance,s.direction)
   if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(extendedRailPose(s.distance,1),origin);lastRoad=s.distance;lastOrigin={...origin}}
-  placeTerminal(puri,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,inside)
+  placeTerminal(puri,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-REGIONAL_RAIL_LENGTH)<950)
   placeModel(train,PRIVATE_RAIL_TRACK,s.direction,s.distance)
   const travel=(elapsed*420)%(2*REGIONAL_RAIL_LENGTH),trafficDirection=travel<REGIONAL_RAIL_LENGTH?1:-1,trafficDistance=travel<REGIONAL_RAIL_LENGTH?travel:2*REGIONAL_RAIL_LENGTH-travel
   traffic.root.visible=Math.abs(s.distance-trafficDistance)<(inside?240:700)
@@ -70,5 +72,5 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(s.direction===1?s.distance:REGIONAL_RAIL_LENGTH-s.distance),intercityTotal:Math.round(REGIONAL_RAIL_LENGTH),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityNext:drive.nextStation()?.name,privateRailCanTurn:s.phase==='arrived',privateRailCanExit:drive.canReturnToCity(),privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
  }
  render()
- return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>drive.canReturnToCity(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>drive.canReturnToCity(),release(){if(released)return;released=true;train.release();traffic.release();puri.release();bbs.release();bbsAccessRoad.release();road.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

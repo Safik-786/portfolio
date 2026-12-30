@@ -33,4 +33,5 @@ assert(!t.walkable(...world(0,-60)));assert(t.scanIntercityTicket());for(let k=0
 assert(ui.intercityGatePaid)
 t.goIntercityPlatform();t.step(.05,{throttle:0,brake:0,steer:0},20);assert(ui.intercityNearTrain);assert.equal(ui.intercityPlatform,3)
 t.intercityBoard();assert.equal(boarded,'private');assert.equal(t.zone,null)
+assert(t.teleportTo('landmark:central'));assert(t.arrivePrivateRailPlatform());assert(ui.intercityGatePaid,'private driver returns to paid platform');assert(!t.walkable(...world(0,RAIL_GATE_Z)),'returning driver cannot bypass ticket scan');t.goIntercityGate();assert(t.scanIntercityTicket());for(let k=0;k<12;k++){t.step(.05,{throttle:0,brake:0,steer:0},30+k);t.afterWalk()}assert(!ui.intercityGatePaid,'driver scans valid ticket before leaving station');
 t.release();console.log('PASS: valid scanned travel/platform ticket only; animated gate, no side bypass, platform-only boarding exclusion, annex entries, and physical P3 private drive boarding')

@@ -36,7 +36,8 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
    {t.intercityCanExit&&<button className={primary} onClick={()=>commands.current?.intercityExit()} disabled={t.intercityExitRequested}><LogOut size={16}/>{t.intercityExitRequested?'Exiting…':'Exit train'}</button>}
    {t.intercityVisitAvailable&&<><button className={primary} onClick={()=>commands.current?.intercityVisitTemple()}><MapPin size={16}/>Sakhigopal Temple</button><button className={button} onClick={()=>commands.current?.intercityVisitHighway()}><Navigation size={16}/>NH316 highway</button><button className={button} onClick={()=>commands.current?.intercityReturnToStation()}><TrainFront size={16}/>Back to station</button></>}
    {t.intercityCanReturn&&<button className={primary} onClick={()=>commands.current?.intercityReturn()}><TrainFront size={16}/>{t.intercityVisitAvailable?"Board held train":"Board return to Puri"}</button>}
-   {t.intercityFoot&&t.intercityTerminal==='PURI'&&<button className={primary} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Puri city</button>}
+   {t.intercityTerminalGateNearby&&<button className={primary} disabled={t.intercityTerminalGateMoving} aria-label={t.intercityTerminalGatePaid?'Scan ticket to exit':'Scan ticket to enter'} onClick={()=>commands.current?.intercityTerminalScan?.()}><Ticket size={18}/></button>}
+   {t.intercityFoot&&t.intercityTerminal==='PURI'&&t.intercityTerminalCanLeave&&<button className={primary} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Puri city</button>}
   </div>
  </>}
  if(t.zone==='jet'){

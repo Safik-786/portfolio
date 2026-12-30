@@ -1,3 +1,4 @@
+import {BBS_STATION_CONNECTOR_POINTS} from './intercity/bbsStationRoad.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
 import {memo,useRef,useState} from 'react'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS} from './roadLayout.js'
@@ -37,6 +38,7 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
   <rect x={minX} y={minZ} width={maxX-minX} height={maxZ-minZ} fill="#314f46"/>
   <rect x={minX} y={cityCenter.z+500} width={maxX-minX} height={maxZ-cityCenter.z-500} fill="#287b89"/>
   <polyline points={poly(roadPoints)} fill="none" stroke="#e0d4b4" strokeWidth="58" strokeLinejoin="round" data-testid="odisha-nh316"/>
+  <polyline points={poly(BBS_STATION_CONNECTOR_POINTS)} fill="none" stroke="#d8b67e" strokeWidth="30" strokeLinejoin="round" data-testid="bbs-station-access-road"/>
   {REGIONAL_DESTINATIONS.filter(d=>!d.mapHidden).map(d=><g key={d.id}><polyline points={poly(d.points)} fill="none" stroke="#d8b67e" strokeWidth="30" strokeLinejoin="round"/>{d.returnPoints&&<polyline points={poly(d.returnPoints)} fill="none" stroke="#c6b19a" strokeWidth="25" strokeDasharray="400 300"/>}</g>)}
   {SAKHI_STATION_SPURS.map(p=><polyline key={p.id} data-testid="sakhigopal-station-road-map" points={poly(p.points)} fill="none" stroke="#d8b67e" strokeWidth="24" strokeLinejoin="round"/>)}
   <polyline points={poly(railPoints)} fill="none" stroke="#9ecba7" strokeWidth="35" strokeLinejoin="round" data-testid="odisha-intercity-rail"/>

@@ -22,6 +22,7 @@ for(let d=0;d<=REGIONAL_RAIL_LENGTH;d+=10){
  assert(h.lateral<0,'rail stays west/left of NH316');assert(h.error>45,'rail and road remain physically distinct')
  const q=regionalRailwayAt(Math.min(REGIONAL_RAIL_LENGTH,d+30),1)
  assert(Math.abs(Math.atan2(Math.sin(q.heading-p[1].heading),Math.cos(q.heading-p[1].heading)))<.36,'gentle curves')
+ const r=regionalRailwayAt(Math.min(REGIONAL_RAIL_LENGTH,d+10),1);assert(Math.abs(Math.atan2(Math.sin(r.heading-p[1].heading),Math.cos(r.heading-p[1].heading)))<.06,'smooth heading change across 10m')
  for(let j=0;j<3;j++){assert(Math.abs(Math.hypot(p[j].tx,p[j].tz)-1)<1e-8);assert(Math.hypot(p[j].x-prev[j].x,p[j].z-prev[j].z)<12)}
  for(let j=1;j<3;j++)assert(Math.abs(Math.hypot(p[j].x-p[j-1].x,p[j].z-p[j-1].z)-REGIONAL_RAIL_TRACK_SPACING)<1e-7)
 }
