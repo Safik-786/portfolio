@@ -99,3 +99,22 @@ Run `node scripts/test-bbs-platform-finish.mjs` for actual slab/tactile raycasts
 platform boundary checks, physical coach alignment, both public return and
 private driver doorway boarding. BBS ticket machines have the practical
 2.45 m front-facing purchase range; other terminals retain the old range.
+
+### Connected BBS station journeys
+
+The BBS arrival controllers now share the same collision-planned walking
+stages through the paid platform area, physical bridge/stairs, scanner,
+ticket hall, metro entrance and exact scheduled bus waiting bay. A small
+world-space blue arrow follows the next reachable waypoint on the actual
+support surface. Manual movement cancels auto-walking; buttons can resume
+the route. The arrow disappears if support is blocked. Returning from the
+city preserves the previous train entitlement until the user purchases a
+different ticket. A platform-only ticket authorizes the station platforms,
+not the public coach doorway or private cab; the correct return fare or
+driver access can be bought from an actual staffed counter or ticket kiosk.
+Only BBS receives these new controls; other terminal routes are unchanged.
+
+Run `node scripts/test-bbs-station-multimodal-return.mjs` for both complete
+Puri–BBS journeys, metro and Mo Bus round trips, platform-only rejection,
+repurchase, scanner crossing, actual return doorway and private throttle
+driving back to Puri. The new guide does not modify the city bus scheduler.

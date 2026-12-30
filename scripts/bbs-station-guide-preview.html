@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>BBS actual ticket-to-gate guidance</title><style>body{margin:0;overflow:hidden;background:#c9deeb}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
+import {createPrivateTerminalVisit} from '../src/three-world/intercity/privateTerminalVisit.js'
+import {makeStationGuideArrow} from '../src/three-world/intercity/bbsStationJourneyGuide.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc4dce8);renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xf6fafc,0x8c8173,2.15));const sun=new THREE.DirectionalLight(0xffefd4,3.7);sun.position.set(-20,35,35);scene.add(sun)
+const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true});scene.add(yard.root)
+const visit=createPrivateTerminalVisit({x:0,z:-36.2}),arrow=makeStationGuideArrow(yard.root)
+if(!visit.scan())throw Error('real exit scanner')
+for(let i=0;i<100;i++)visit.update(.05)
+if(!visit.guideToTickets())throw Error('real ticket route')
+for(let i=0;i<500&&visit.guideStatus();i++)visit.update(.05)
+if(!visit.buyTerminalTicket('private'))throw Error('real driver pass purchase')
+visit.update(.05);const guide=visit.guideStatus();arrow.set(guide,.05)
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.08,300)
+const p=visit.foot,h=guide.heading
+camera.position.set(p.x-Math.sin(h)*2.5,p.y+2.05,p.z-Math.cos(h)*2.5)
+camera.lookAt(p.x+Math.sin(h)*2.0,p.y+.75,p.z+Math.cos(h)*2.0)
+renderer.render(scene,camera);window.ready=true
+</script>
