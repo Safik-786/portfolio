@@ -1,3 +1,4 @@
+import {makeBbsStationExterior,isBbsStationExterior} from './bbsStationExterior.js'
 import {makeCounterStaff} from '../counterStaff.js'
 import {TERMINAL_RAIL_COUNTER_STAFF} from './intercityStationStaffLayout.js'
 import {addRailSet,makeSleeperGeometry,makeRailFastenerGeometry,RAIL_SLEEPER_SPACING,RAIL_SLEEPER_Y} from './railTrackProfile.js'
@@ -16,6 +17,7 @@ const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,s
 const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
+ const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[],coachBoards=new Map()
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part=''){
@@ -198,13 +200,23 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   // Real ceiling structure: complete perimeter girders and transverse
   // grid below the sealed plaster panels, not disconnected strips.
   for(const side of [-1,1])box('steel',side*28.95,9.28,-18,.25,.26,28,'Terminal hall · continuous supported perimeter girder')
+  if(!bbsExterior){
   for(let z=-29;z<-4;z+=6){box('ceiling',0,9.45,z,57.8,.20,6.04,'Terminal hall · integrated ceiling panels');box('steel',0,9.23,z-3,58,.18,.22,'Terminal hall · supported transverse coffer beam');box('roofTrim',0,9.13,z-3,58,.06,.19,'Terminal hall · capped coffer trim');for(const x of [-18,0,18])box('lamp',x,9.18,z,6.5,.12,.23,'Terminal hall · integrated luminaire')}
   for(const x of [-19,0,19])box('roofTrim',x,9.28,-18,.14,.16,28,'Terminal hall · longitudinal ceiling seam')
+  }else{
+   // Retain the two lower occupied wings but open their central ceiling
+   // to the new genuine tall glass atrium roof rather than a false facade.
+   for(const side of [-1,1]){
+    for(let z=-29;z<-4;z+=6){box('ceiling',side*19.6,9.45,z,18.5,.20,6.04,'Terminal hall · integrated wing ceiling');box('steel',side*19.6,9.23,z-3,18.5,.18,.22,'Terminal hall · supported transverse wing coffer beam');box('roofTrim',side*19.6,9.13,z-3,18.5,.06,.19,'Terminal hall · capped wing coffer trim');box('lamp',side*19.6,9.18,z,6.5,.12,.23,'Terminal hall · integrated luminaire')}
+    box('steel',side*10.25,9.23,-18,.25,.26,28,'Terminal hall · central opening edge girder')
+   }
+  }
   for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.24+SEAT.top-.07,o.z+SEAT.behind,o.w,.14,o.d,'Waiting seat · upholstered sitting plane');box('seat',o.x,.24+.78,o.z+SEAT.backrest,o.w,.55,SEAT.backDepth);addRailBenchSupport({box,pole},o.x,o.z,.24,o.w,SEAT)}
   addRailTicketKiosks({box,sign,palette:{base:'roofTrim',body:'lightSteel',trim:'brass',dark:'signal',screen:'lamp'}})
   for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
   sign('INFORMATION · DEPARTURES',0,5.7,-19,10,.65)
   sign('EXIT · CITY FORECOURT',0,4.75,-4.5,8.5,.65,Math.PI)
+  if(!bbsExterior){
   for(const side of [-1,1]){
    box(facade,side*29.4,h/2,-18,.7,h,28)
    box(facade,side*19.7,h/2,-4,20.0,h,.8)
@@ -221,6 +233,14 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   box('roof',0,h+.24,-18,60.9,.40,28.7)
   for(const x of [-9.45,-3.15,3.15,9.45]){box('roofTrim',x,2.8,-4,.52,5.6,.65);box('roofTrim',x,2.8,-32,.52,5.6,.65)}
   sign(name,0,7.1,-3.52,18,.86)
+  }else{
+   // The original rear paid-platform boundary and entrance jambs remain
+   // at their collision-aligned coordinates; only the front envelope grows.
+   for(const side of [-1,1])box(facade,side*19.7,h/2,-32,20,h,.8)
+   box(facade,0,8.2,-32,19.4,4.6,.8)
+   for(const x of [-9.45,-3.15,3.15,9.45]){box('roofTrim',x,2.8,-4,.52,5.6,.65);box('roofTrim',x,2.8,-32,.52,5.6,.65)}
+   exterior=makeBbsStationExterior();root.add(exterior.root)
+  }
   for(const x of [-17,17]){box('wood',x,.75,-26,8,1.5,1.05);sign(x<0?'TICKETS':'WAITING HALL',x,3.0,-27.2,5.8,.7)}
   for(let x=-21;x<=21;x+=7)box('lamp',x,h-.08,-18,.12,.06,20)
   sign('PLATFORMS 1–4',0,4.7,-31.5,9,.68,Math.PI)
@@ -247,5 +267,5 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(parked)for(const [type,track] of [['blue',1],['vande',2],['blue',3]])setCoachService(track,type,1)
  const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
- return {root,trains,civic,counterStaff,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,civic,counterStaff,exterior,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }
