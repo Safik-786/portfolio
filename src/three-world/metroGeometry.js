@@ -331,6 +331,13 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
  const groundFootprints=[]
  const half=METRO_PLATFORM_LENGTH/2,edge=METRO_PLATFORM_EDGE,out=METRO_PLATFORM_OUTER
  const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=METRO_LIFT_SHAFT_HALF,shaftDepth=METRO_LIFT_SHAFT_DEPTH
+ const jointVertices=[],jointIndices=[]
+ const jointQuad=(x0,x1,z0,z1)=>{
+  if(x1<=x0||z1<=z0)return
+  const i=jointVertices.length/3
+  jointVertices.push(x0,.001,z0,x0,.001,z1,x1,.001,z1,x1,.001,z0)
+  jointIndices.push(i,i+1,i+2,i,i+2,i+3)
+ }
  const stationFloor=(x0,x1,z0,z1)=>{
   if(x1<=x0||z1<=z0)return
   // Structural slab and unbroken finish reach the exact walking datum.
@@ -338,8 +345,17 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
   box(g,material.slab,(x0+x1)/2,-.35,(z0+z1)/2,x1-x0,.60,z1-z0,'Solid station platform')
   box(g,material.platformStone,(x0+x1)/2,-.025,(z0+z1)/2,x1-x0,.05,z1-z0,'Solid honed stone walking surface')
   const tile=1.2
-  for(let x=Math.ceil((x0+.02)/tile)*tile;x<x1-.02;x+=tile)box(g,material.platformJoint,x,.0005,(z0+z1)/2,.012,.001,z1-z0,'Flush longitudinal stone joint')
-  for(let z=Math.ceil((z0+.02)/tile)*tile;z<z1-.02;z+=tile)box(g,material.platformJoint,(x0+x1)/2,.0005,z,x1-x0,.001,.012,'Flush transverse stone joint')
+  // Keep the exact joint footprint but eliminate intersecting coplanar faces.
+  // Longitudinal strips are unbroken; transverse strips terminate at their edges.
+  const strips=[]
+  for(let x=Math.ceil((x0+.02)/tile)*tile;x<x1-.02;x+=tile){
+   strips.push([x-.006,x+.006]);jointQuad(x-.006,x+.006,z0,z1)
+  }
+  for(let z=Math.ceil((z0+.02)/tile)*tile;z<z1-.02;z+=tile){
+   let x=x0
+   for(const [a,b] of strips){jointQuad(x,a,z-.006,z+.006);x=b}
+   jointQuad(x,x1,z-.006,z+.006)
+  }
  }
  const tileMatA=material.stationSteel,tileMatB=material.brushed
  function liftTiles(parent,x0,x1,z0,z1,y=0){
@@ -350,6 +366,11 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
  stationFloor(edge,out,-half,shaftZ-shaftDepth);stationFloor(edge,out,shaftZ+shaftDepth,half)
  stationFloor(edge,shaftX-shaftHalf,shaftZ-shaftDepth,shaftZ+shaftDepth)
  stationFloor(shaftX+shaftHalf,out,shaftZ-shaftDepth,shaftZ+shaftDepth)
+ const jointGeometry=new THREE.BufferGeometry()
+ jointGeometry.setAttribute('position',new THREE.Float32BufferAttribute(jointVertices,3))
+ jointGeometry.setIndex(jointIndices);jointGeometry.computeVertexNormals();jointGeometry.computeBoundingSphere()
+ const jointMesh=new THREE.Mesh(jointGeometry,material.platformJoint)
+ jointMesh.name='Continuous nonoverlapping sealed stone joints';g.add(jointMesh)
  // Premium platform waiting pad, with continuous level tiles to the door.
  liftTiles(g,edge+.49,shaftX-shaftHalf,shaftZ-2.70,shaftZ+2.70)
  const sillStart=1.15*1.42+.012,sillEnd=shaftHalf+.016
