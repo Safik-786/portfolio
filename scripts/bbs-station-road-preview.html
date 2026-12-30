@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Bhubaneswar station road approach review</title><style>body{margin:0;overflow:hidden;background:#c9deeb}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeBbsStationRoad,bbsTerminalWorld} from '../src/three-world/intercity/bbsStationRoad.js'
+import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc4dce8);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xf6fafc,0x8c8173,2.15));const sun=new THREE.DirectionalLight(0xffefd4,3.7);sun.position.set(-20,35,35);scene.add(sun)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(650,650),new THREE.MeshStandardMaterial({color:0x9c9e90,roughness:.92}));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground)
+const o=bbsTerminalWorld(0,0),f=bbsTerminalWorld(0,1),road=makeBbsStationRoad(scene,{northExtension:true,connectorOnly:true});road.setOrigin(o)
+const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true});yard.root.rotation.y=Math.atan2(f.x-o.x,f.z-o.z);scene.add(yard.root)
+const camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.08,800)
+const v=(x,y,z)=>{const p=bbsTerminalWorld(x,z);return new THREE.Vector3(p.x-o.x,y,p.z-o.z)}
+window.showRoad=(angle='boulevard')=>{
+ if(angle==='front'){camera.position.copy(v(-8,1.95,40));camera.lookAt(v(0,7,-5))}
+ else if(angle==='bridge'){camera.position.copy(v(100,2.1,28));camera.lookAt(v(147,8,-45))}
+ else {camera.position.copy(v(79,1.94,34));camera.lookAt(v(0,3,20))}
+ renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png')
+};window.showRoad();window.ready=true
+</script>

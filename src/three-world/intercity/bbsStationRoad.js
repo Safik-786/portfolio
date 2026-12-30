@@ -33,6 +33,13 @@ const connectorChain=[0];for(let i=1;i<BBS_STATION_CONNECTOR_POINTS.length;i++)c
 const crossingIndex=BBS_STATION_CONNECTOR_POINTS.findIndex((p,i)=>i>0&&p.x<terminal.x&&BBS_STATION_CONNECTOR_POINTS[i-1].x>=terminal.x)
 const crossA=BBS_STATION_CONNECTOR_POINTS[crossingIndex-1],crossB=BBS_STATION_CONNECTOR_POINTS[crossingIndex],crossT=(terminal.x-crossA.x)/(crossB.x-crossA.x)
 const crossing=connectorChain[crossingIndex-1]+crossT*(connectorChain[crossingIndex]-connectorChain[crossingIndex-1])
+// Preserve the bus bays and forecourt at the start, then smoothly open the
+// station boulevard to two full lanes plus side access space. Narrow again
+// before the grade-separated deck; the existing bridge and mapped junction
+// remain on their original alignment and datum.
+const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+export const bbsStationRoadHalf=d=>4+2*smooth((d-36)/19)*(1-smooth((d-78)/22))
+export const bbsStationFootHalf=d=>bbsStationRoadHalf(d)+1.4
 const bridgeRise=d=>{const t=Math.max(0,Math.min(1,(Math.abs(d-crossing)-22)/94));return 8.1*(1-t*t*(3-2*t))}
 function connectorNearest(x,z){
  let best={error:Infinity,distance:0}
@@ -45,7 +52,7 @@ function connectorNearest(x,z){
 export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
  if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y
  const p=connectorNearest(x,z),len=connectorChain.at(-1),rise=northExtension?bridgeRise(p.distance):0
- if(p.error<5.4-r)return BBS_ACCESS_Y+rise
+ if(p.error<bbsStationFootHalf(p.distance)-r)return BBS_ACCESS_Y+rise
  // Real rendered flat landscaped shoulder. Do not extend the verge across
  // elevated bridge parapets, railway track envelopes, or into unrelated
  // mapped road houses at the outer junction. The visible grass has support.
@@ -55,7 +62,7 @@ export function bbsPublicConnectorGround(x,z,r=.24,northExtension=true){
 }
 export function bbsNorthBridgeGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,true)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
 export function bbsFlatPublicGround(x,z,r=.24){return bbsPublicConnectorGround(x,z,r,false)??(bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null)}
-export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<5.4?bridgeRise(p.distance):0}
+export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<bbsStationFootHalf(p.distance)?bridgeRise(p.distance):0}
 
 // Physical road projection shared by the new regional vehicle transfer and
 // the existing grade-separated BBS rail visitor connection.
@@ -65,12 +72,13 @@ export function bbsStationConnectorAt(x,z,height=null,foot=false){
  for(let i=1;i<BBS_STATION_CONNECTOR_POINTS.length;i++){
   const a=BBS_STATION_CONNECTOR_POINTS[i-1],b=BBS_STATION_CONNECTOR_POINTS[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(len*len||1))),error=Math.hypot(x-a.x-dx*t,z-a.z-dz*t),distance=connectorChain[i-1]+t*len,y=BBS_ACCESS_Y+bridgeRise(distance),roadY=y-.085
   if(height!=null&&Math.abs(roadY-height)>.95)continue
-  const half=foot?5.4:4,clearance=half-error
+  const half=foot?bbsStationFootHalf(distance):bbsStationRoadHalf(distance),clearance=half-error
   if(!best||error<best.distance)best={id:'old-town',distance:error,along:0,heading:Math.atan2(dx,dz),x,z,y:roadY,surfaceY:y,grade:Math.atan2(bridgeRise(distance+.8)-bridgeRise(distance-.8),1.6),mapped:true,returnPath:false,clearance,half}
  }
  return best
 }
 export function bbsStationRoadContains(x,z,r=.24){
+ const nearest=connectorNearest(x,z);if(nearest.error<bbsStationFootHalf(nearest.distance)-r)return true
  const radius=5.4-r
  if(radius<0)return false
  for(let i=1;i<BBS_STATION_ACCESS_POINTS.length;i++){
@@ -84,29 +92,65 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
  const origin=terminal
  const source=connectorOnly?BBS_STATION_CONNECTOR_POINTS:BBS_STATION_ACCESS_POINTS
- const path=northExtension?source.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))}):source
+ // Every road cross-section is sampled at the same 2m maximum interval
+ // as its smooth width taper and vertical profile. Filled round joins
+ // eliminate invisible wedge gaps between the asphalt and walking surface.
+ const path=source.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/2);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))})
+ const chain=[0];for(let i=1;i<path.length;i++)chain.push(chain.at(-1)+Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z))
  const rise=p=>northExtension?bbsNorthBridgeBusRise(p.x,p.z):0
- function strip(name,left,right,y,color){
-  const v=[],idx=[],p=path
-  for(let i=0;i<p.length;i++){
-   const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1
-   for(const off of [left,right])v.push(p[i].x-origin.x-dz/l*off,y+(name==='landscaped access road verge'?0:rise(p[i])),p[i].z-origin.z+dx/l*off)
-   if(i+1<p.length&&(name!=='landscaped access road verge'||rise(p[i])<.02&&rise(p[i+1])<.02)){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}
+ const material=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.93,side:THREE.DoubleSide,...extra})
+ function mesh(name,v,idx,color,extra={}){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,material(color,extra));m.name=name;root.add(m);return m}
+ function vertex(v,p,y,dx=0,dz=0){const i=v.length/3;v.push(p.x-origin.x+dx,y,p.z-origin.z+dz);return i}
+ function quad(idx,a,b,c,d){idx.push(a,b,c,c,b,d)}
+ function ribbon(name,width,y,color,verge=false){
+  const v=[],idx=[]
+  const top=i=>y+(verge?0:rise(path[i]))
+  const w=i=>typeof width==='function'?width(chain[i]):width
+  for(let i=1;i<path.length;i++){
+   if(verge&&(rise(path[i-1])>.02||rise(path[i])>.02))continue
+   const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l
+   const aa=vertex(v,a,top(i-1),nx*w(i-1),nz*w(i-1)),ab=vertex(v,a,top(i-1),-nx*w(i-1),-nz*w(i-1))
+   const ba=vertex(v,b,top(i),nx*w(i),nz*w(i)),bb=vertex(v,b,top(i),-nx*w(i),-nz*w(i));quad(idx,aa,ba,ab,bb)
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals()
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.94,side:THREE.DoubleSide}));m.name=name;root.add(m)
+  for(let i=0;i<path.length;i++){
+   if(verge&&(rise(path[i])>.02||rise(path[Math.max(0,i-1)])>.02||rise(path[Math.min(path.length-1,i+1)])>.02))continue
+   const p=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)]
+   const before=Math.atan2(p.z-a.z,p.x-a.x),after=Math.atan2(b.z-p.z,b.x-p.x)
+   if(i>0&&i<path.length-1&&Math.abs(Math.atan2(Math.sin(after-before),Math.cos(after-before)))<.001)continue
+   // Round joints use only the two exterior sectors. Same exact-radius
+   // buffer as the walking/vehicle clearance, no protruding miter corners.
+   const angle=i===0?after:i===path.length-1?before:before
+   let delta=i===0?Math.PI:i===path.length-1?Math.PI:Math.atan2(Math.sin(after-before),Math.cos(after-before)),base=i===0?angle+Math.PI/2:i===path.length-1?angle-Math.PI/2:angle+(delta>0?-Math.PI/2:Math.PI/2)
+   const n=Math.ceil(Math.abs(delta)/(.13)),center=vertex(v,p,top(i));let prev=null
+   for(let j=0;j<=n;j++){const t=base+delta*j/n,k=vertex(v,p,top(i),Math.cos(t)*w(i),Math.sin(t)*w(i));if(prev!==null)idx.push(center,prev,k);prev=k}
+  }
+  return mesh(name,v,idx,color)
  }
- // Join the rendered station plaza to its public road and metro anchor.
- const f=BBS_PUBLIC_FORECOURT,corner=[[-f.halfWidth,f.near],[f.halfWidth,f.near],[-f.halfWidth,f.far],[f.halfWidth,f.far]].map(([x,z])=>bbsTerminalWorld(x,z)),pverts=corner.flatMap(p=>[p.x-origin.x,f.y-.002,p.z-origin.z]),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(pverts,3));pg.setIndex([0,2,1,1,2,3]);pg.computeVertexNormals();const pm=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({color:0xd6cfb9,roughness:.87,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));pm.name='Continuous BBS station public forecourt extension';root.add(pm)
- strip('landscaped access road verge' ,-18,18,.12,0x81936b)
- strip('continuous connected public road',-4,4,BBS_ACCESS_Y,0x454849)
- strip('pedestrian pavement left',-5.4,-4,BBS_ACCESS_Y,0xc5bcaa)
- strip('pedestrian pavement right',4,5.4,BBS_ACCESS_Y,0xc5bcaa)
- for(const side of [-1,1])strip('painted road edge',side*3.65-.035,side*3.65+.035,BBS_ACCESS_Y+.008,0xe6e2d1)
+ const f=BBS_PUBLIC_FORECOURT,corner=[[-f.halfWidth,f.near],[f.halfWidth,f.near],[-f.halfWidth,f.far],[f.halfWidth,f.far]].map(([x,z])=>bbsTerminalWorld(x,z)),pverts=corner.flatMap(p=>[p.x-origin.x,f.y-.002,p.z-origin.z])
+ mesh('Continuous BBS station public forecourt extension',pverts,[0,2,1,1,2,3],0xd6cfb9,{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2})
+ ribbon('landscaped access road verge',18,.12,0x81936b,true)
+ ribbon('pedestrian pavement · Connected broad public promenade and flush pavements',bbsStationFootHalf,BBS_ACCESS_Y,0xbfbab0)
+ ribbon('continuous connected public road',bbsStationRoadHalf,BBS_ACCESS_Y+.003,0x42484d)
+ // Continuous narrow edge lines, dashed two-way central separation and a
+ // visible pedestrian crossing at the forecourt. All are one static mesh.
+ const mv=[],mi=[]
+ function crossSection(d,off){
+  let i=1;while(i<chain.length-1&&chain[i]<d)i++
+  const a=path[i-1],b=path[i],l=chain[i]-chain[i-1],u=Math.max(0,Math.min(1,(d-chain[i-1])/(l||1))),dx=(b.x-a.x)/(l||1),dz=(b.z-a.z)/(l||1),p={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u}
+  return vertex(mv,p,BBS_ACCESS_Y+.013+rise(p),-dz*off,dx*off)
+ }
+ function stripe(a,b,left,right){if(b<=a)return;const n=Math.ceil((b-a)/1.5);for(let k=0;k<n;k++){const p=a+(b-a)*k/n,q=a+(b-a)*(k+1)/n;quad(mi,crossSection(p,left(p)),crossSection(q,left(q)),crossSection(p,right(p)),crossSection(q,right(q)))}}
+ const length=chain.at(-1)
+ for(const side of [-1,1])stripe(11,length,d=>side*(bbsStationRoadHalf(d)-.28)-.065,d=>side*(bbsStationRoadHalf(d)-.28)+.065)
+ for(let d=13;d<length-.4;d+=10)stripe(d,Math.min(d+4,length),()=>-.07,()=>.07)
+ // Pedestrian crossing is painted, flush and traversable, not a fake speed
+ // bump or obstruction. It sits before the busy bus/metro approach turn.
+ for(let d=5.2;d<8;d+=.65)stripe(d,d+.34,()=>-3.3,()=>3.3)
+ mesh('BBS painted road edge lines, dashed lane guidance and public zebra crossing',mv,mi,0xe6e3d8)
  if(northExtension){
   const bridgeMat=new THREE.MeshStandardMaterial({color:0x858d89,roughness:.85})
   const geom=new THREE.BoxGeometry()
-  const bridgePoints=path.filter(p=>rise(p)>.12)
+  const bridgePoints=path.filter((p,i)=>rise(p)>.12&&i%2===0)
   const beam=(a,b,off,y,w,h)=>{
    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len,p0=new THREE.Vector3(a.x-origin.x+nx*off,rise(a)+y,a.z-origin.z+nz*off),p1=new THREE.Vector3(b.x-origin.x+nx*off,rise(b)+y,b.z-origin.z+nz*off),v=p1.clone().sub(p0)
    const m=new THREE.Mesh(geom,bridgeMat);m.position.copy(p0).addScaledVector(v,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),v.clone().normalize());m.scale.set(w,h,v.length()+.05);m.name='Grade-separated BBS north connector bridge';root.add(m)
