@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createVegetation} from '../vegetation.js'
+import {fleetReserved} from './fleetHubLayout.js'
 import {mappedBridgeAt} from './bbsRoadCorridors.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const m=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...opts})
@@ -45,7 +46,7 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
  for(let d=30;d<length-25;d+=37){
   for(let s of [-1,1]){
    const p=at(d,s*16.5),w=7.4+4.6*Math.abs(Math.sin(d*.2)),dep=6.4+1.1*Math.sin(d*.23),h=6+7*Math.abs(Math.cos(d*.046+s)),angle=p.heading??0
-   if(stops.some(q=>distance(p,q.center)<45)||pointBlocked(p.x,p.z,9)||nearRoad(p.x,p.z)<9||buildings.some(q=>distance(p,q)<17))continue
+   if(stops.some(q=>distance(p,q.center)<45)||fleetReserved(p.x,p.z,9)||pointBlocked(p.x,p.z,9)||nearRoad(p.x,p.z)<9||buildings.some(q=>distance(p,q)<17))continue
    buildings.push(p)
    const a=[wall,wall2,wall3][Math.floor(Math.abs(Math.sin(d*.37+s))*3)%3]
    box(a,p.x,h/2,p.z,w,h,dep,'Generic Old Town streetside building',angle)
@@ -54,7 +55,7 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
    for(let floor=1.8;floor<h-1;floor+=3.0)for(let j=-1;j<=1;j++){
     for(let side of [-1,1])box(window,p.x+nx*side*(w/2+.045)+tx*j*1.65,floor,p.z+nz*side*(w/2+.045)+tz*j*1.65,.12,1.32,1.23,'Rectangular street window',angle)
    }
-   if(d%3<1.5){const tree=at(d+4,s*8.5);if(!pointBlocked(tree.x,tree.z,2)&&nearRoad(tree.x,tree.z)>5.2)vegetation.add(root,'street',tree.x-origin.x,.04,tree.z-origin.z,4.4,d,true)}
+   if(d%3<1.5){const tree=at(d+4,s*8.5);if(!fleetReserved(tree.x,tree.z,2)&&!pointBlocked(tree.x,tree.z,2)&&nearRoad(tree.x,tree.z)>5.2)vegetation.add(root,'street',tree.x-origin.x,.04,tree.z-origin.z,4.4,d,true)}
   }
  }
  // Distinct stop signs with small paved lay-by markings and real tree/

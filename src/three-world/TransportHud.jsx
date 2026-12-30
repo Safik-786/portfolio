@@ -3,7 +3,7 @@ import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
 import OdishaOverview from './OdishaOverview.jsx'
 import {searchMetroDestinations} from './metroFareGate.js'
 import {useState,createElement} from 'react'
-import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble} from 'lucide-react'
+import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble,CarFront,Bike} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#142c26]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary='flex items-center justify-center gap-1.5 rounded-lg bg-[#e9c78b] px-3 py-2 text-xs font-semibold text-[#142c26] shadow-md disabled:opacity-40'
@@ -43,6 +43,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
    {t.intercityTerminalGateNearby&&<button className={primary} disabled={t.intercityTerminalGateMoving} aria-label={t.intercityTerminalGatePaid?'Scan ticket to exit':'Scan ticket to enter'} onClick={()=>commands.current?.intercityTerminalScan?.()}><Ticket size={18}/></button>}
    {t.intercityFoot&&t.intercityTerminal==='PURI'&&t.intercityTerminalCanLeave&&<button className={primary} onClick={()=>commands.current?.intercityBackToCity()}><LogOut size={16}/>Puri city</button>}
   </div>}
+  {t.fleetOffer&&!cityTransit?.riding&&<button aria-label={(t.fleetMotorcycle?'Ride ':'Drive ')+t.fleetOffer} className={primary+' absolute bottom-[4.4rem] right-3 z-40 h-11'} onClick={()=>commands.current?.boardFleet()}>{t.fleetMotorcycle?<Bike size={16}/>:<CarFront size={16}/>} {t.fleetMotorcycle?'Ride ':'Drive '}{t.fleetOffer}</button>}
   {cityTransit&&<BbsCityTransitHud state={cityTransit} commands={commands}/>}
  </>}
  if(t.zone==='jet'){

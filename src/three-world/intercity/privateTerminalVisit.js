@@ -12,11 +12,12 @@ export function privateTerminalSurface(x,z,y,r=RADIUS){
  if(p&&Math.abs(y-p.height)<.245&&Math.abs(x-BRIDGE.x)<=BRIDGE.halfWidth+r+.02&&Math.abs(z-p.z)>BRIDGE.stairHalf+r)return p.height
  return intercityYardSurface(x,z,y,r)
 }
-export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,externalBlocked=null,code='BBS',worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
+export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSurface=null,externalBlocked=null,vehicleBlocked=null,code='BBS',worldPoint=bbsTerminalWorld,accessSurface=(x,z,r)=>bbsStationRoadContains(x,z,r)?BBS_ACCESS_Y:null}){
  const access=createRailAccess();access.ticket={type:'private',destination:code};access.paid=true
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT}
  const foot={code,...boarding,heading};let guide=[]
  const support=(x,z,y=foot.y)=>{
+  const mapped=worldPoint(x,z);if(!access.paid&&vehicleBlocked?.(mapped.x,mapped.z,RADIUS))return null
   const h=privateTerminalSurface(x,z,y,RADIUS);if(h!==null)return railAccessWalkable(access,x,z,RADIUS)?h:null
   // Fare validation applies to the station footprint, not an infinite
   // half-plane behind its gate. The connected road curves around the rail

@@ -1,0 +1,14 @@
+# Streamed visitor parking fleet
+
+The original five supercars and three motorcycles remain at the Saffix Tower / Golden Beach garage. Thirteen additional game-authored public parking areas provide the same eight drivable vehicle types. They are map-anchored simulation parking facilities, not claims that real rental fleets exist on these sites.
+
+- BBS railway public forecourt (outside paid ticket gates), Esplanade One, Baramunda terminal, Biju Patnaik Airport, Nandankanan public approach, Lingaraj public approach, Odisha State Museum, Khandagiri and Udayagiri visitor area, Sakhigopal, Dasia Bauri Pitha, Pipili Chandua Market, Dhauli Peace Pagoda, and Puri Jagannath public approach south of the main avenue.
+- Golden Beach is served by the existing tower garage.
+- Each apron has five full-width automotive stalls, three smaller motorcycle stalls, maneuvering aisle, actual driveable connection, and pedestrian access. The Dhauli apron is supported at hill parking elevation, and Puri uses terrain-following geometry.
+- The central list stores 104 lightweight vehicle records. A maximum of ten nearby parked rigs and a checked-out moving rig are rendered; reusable per-model spare instances share original immutable geometry/textures. Lamp materials and animated roof/door cloth geometry are instance-local. State and parking coordinates survive streaming and vehicle changes for the active game session.
+- Train arrival: exit through the actual paid scanner, walk into the public parking area, then select the nearby named car/motorcycle. The world handoff preserves exact regional coordinates and transfers the original game avatar to the correct driver or saddle anchor. Local rentals use the same speed/gear, keyboard/mobile, steering/wheel, engine, and roof/door systems.
+- Rental switching: stop and exit, walk to another vehicle's entry side, and board. The previous rental stays at its actual parked coordinate. Player-directed explicit return-to-tower remains a fast-travel action.
+- Regional rentals stay within the connected regional road simulation; Puri-local rentals can drive onto the regional network from the existing gateway. A regional rental entering the Puri gateway is not silently swapped with an original tower car. The player may return to the tower via the existing action while leaving that rental parked.
+- Existing protected compounds remain pedestrian-only. The parking areas are on public outer approaches; no vehicles are placed inside sacred precincts.
+
+Regression test: `node scripts/test-regional-fleet.mjs`. This exercises all physical stalls and driveways, shared model/animation isolation, paid railway exit and continuous public parking walk, exact station boarding, driving, safe exit/reboard, switching, and Puri-local vehicle mounting/terrain support.

@@ -1,5 +1,6 @@
 import {NH_APPROACH_HALF,BYPASS_SLIP_HALF,slipDistance,islandClearance,junctionReserved,nhApproachClearance,cityMedianClearance} from './highwayJunctionLayout.js'
 import {PURI_HIGHWAY_GATE,PURI_HIGHWAY_JUNCTION} from './regional/regionalGateway.js'
+import {puriFleetClearance} from './puriFleetLayout.js'
 import {TEMPLE_DROP_OFF,TEMPLE_METRO_DROP_OFF} from './templeSiteLayout.js'
 import {advanceTransmission,driveProfile} from './drivetrain.js'
 import {FUEL_STOP,FUEL_COLLIDERS} from './fuelStationLayout.js'
@@ -51,7 +52,7 @@ export function inParking(x,z,margin=0){return x>=PARK.minX-margin&&x<=PARK.maxX
 export function streetDistance(x,z){let d=Infinity;for(const r of CITY_STREETS){const dx=r.x1-r.x0,dz=r.z1-r.z0,t=clamp(((x-r.x0)*dx+(z-r.z0)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-r.x0-dx*t,z-r.z0-dz*t))}return d}
 export function roadClearance(x,z){
  const a=FUEL_STOP.apron,bay=Math.min(x-a.minX,a.maxX-x,z-a.minZ,a.maxZ-z)
- let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),nhApproachClearance(x,z,SIDEWALK),BYPASS_SLIP_HALF+SIDEWALK-slipDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay)
+ let clearance=Math.max(ROAD_HALF+SIDEWALK-Math.abs(roadOffset(x,z)),STREET_HALF+SIDEWALK-streetDistance(x,z),nhApproachClearance(x,z,SIDEWALK),BYPASS_SLIP_HALF+SIDEWALK-slipDistance(x,z),cornerClearance(x,z,SIDEWALK),Math.min(x-PARK.minX,PARK.maxX-x,z-PARK.minZ,PARK.maxZ-z),bay,puriFleetClearance(x,z))
  for(const {rect:r} of TOURISM_PARKING)clearance=Math.max(clearance,Math.min(x-r.minX,r.maxX-x,z-r.minZ,r.maxZ-z))
  for(const b of PARKED_TOURISM_COLLIDERS){
   const dx=Math.max(b.minX-x,0,x-b.maxX),dz=Math.max(b.minZ-z,0,z-b.maxZ),outside=Math.hypot(dx,dz)

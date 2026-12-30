@@ -1,3 +1,5 @@
+import {fleetRoadAt,fleetClearance} from './fleetHubLayout.js'
+import {bbsStationConnectorAt} from '../intercity/bbsStationRoad.js'
 import {SAKHI_STATION_SPURS,SAKHI_STATION_ROAD_HALF} from './sakhigopalStationLayout.js'
 import {medianOpenings} from './medianLayout.js'
 // A single freely drivable road network in the same metric coordinate
@@ -50,7 +52,7 @@ for(const f of FLYOVER_JUNCTIONS){
 function nearestOnSegment(x,z,s){const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,t=clamp(((x-s.a.x)*dx+(z-s.a.z)*dz)/(dx*dx+dz*dz||1),0,1),px=s.a.x+t*dx,pz=s.a.z+t*dz;return {distance:Math.hypot(x-px,z-pz),along:s.d0+(s.d1-s.d0)*t,x:px,z:pz}}
 const localSegments=(x,z)=>grid.get(key(Math.floor(x/CELL),Math.floor(z/CELL)))??[]
 export function openRoadClearance(x,z,height=null){
- let best=mappedRoadClearance(x,z,height)
+ let best=Math.max(mappedRoadClearance(x,z,height),fleetClearance(x,z,height),bbsStationConnectorAt(x,z,height)?.clearance??-Infinity)
  const city=odishaToPuri({x,z})
  if(Math.abs(city.x-PURI_HIGHWAY_GATE.x)<40&&city.z>PURI_HIGHWAY_GATE.z-20&&city.z<PURI_HIGHWAY_GATE.z+130)best=cityRoadClearance(city.x,city.z)
  for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;let value=s.half-p.distance
@@ -64,6 +66,8 @@ export function openRoadClearance(x,z,height=null){
  return best
 }
 export function locateOpenRoad(x,z,preferred=null,height=null){
+ const hub=fleetRoadAt(x,z,height);if(hub)return hub
+ const bbs=bbsStationConnectorAt(x,z,height);if(bbs&&bbs.clearance>=0){const s=parks.find(p=>p.stopId==='bhubaneswar-station');return {...bbs,along:s?.stop.distance??0}}
  let best=null,bestScore=Infinity
  for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;if(p.distance>s.half+2.2)continue
   const y=s.id==='highway'?highwayElevation(p.along):0
@@ -80,7 +84,7 @@ export function locateOpenRoad(x,z,preferred=null,height=null){
  return best
 }
 export function openFootClearance(x,z,height=null){
- let best=mappedRoadClearance(x,z,height,true)
+ let best=Math.max(mappedRoadClearance(x,z,height,true),fleetClearance(x,z,height,true),bbsStationConnectorAt(x,z,height,true)?.clearance??-Infinity)
  for(const s of localSegments(x,z)){
   const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;const y=s.id==='highway'?highwayElevation(p.along):0
   if(height!=null&&Math.abs(y-height)>.65)continue

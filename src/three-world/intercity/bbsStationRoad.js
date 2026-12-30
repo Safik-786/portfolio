@@ -39,6 +39,19 @@ export function bbsNorthBridgeGround(x,z,r=.24){
 }
 export const bbsNorthBridgeBusRise=(x,z)=>{const p=connectorNearest(x,z);return p.error<5.4?bridgeRise(p.distance):0}
 
+// Physical road projection shared by the new regional vehicle transfer and
+// the existing grade-separated BBS rail visitor connection.
+export function bbsStationConnectorAt(x,z,height=null,foot=false){
+ if(Math.abs(x-gate.x)>300||Math.abs(z-gate.z)>260)return null
+ let best=null
+ for(let i=1;i<BBS_STATION_CONNECTOR_POINTS.length;i++){
+  const a=BBS_STATION_CONNECTOR_POINTS[i-1],b=BBS_STATION_CONNECTOR_POINTS[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(len*len||1))),error=Math.hypot(x-a.x-dx*t,z-a.z-dz*t),distance=connectorChain[i-1]+t*len,y=BBS_ACCESS_Y+bridgeRise(distance),roadY=y-.085
+  if(height!=null&&Math.abs(roadY-height)>.95)continue
+  const half=foot?5.4:4,clearance=half-error
+  if(!best||error<best.distance)best={id:'old-town',distance:error,along:0,heading:Math.atan2(dx,dz),x,z,y:roadY,surfaceY:y,grade:Math.atan2(bridgeRise(distance+.8)-bridgeRise(distance-.8),1.6),mapped:true,returnPath:false,clearance,half}
+ }
+ return best
+}
 export function bbsStationRoadContains(x,z,r=.24){
  const radius=5.4-r
  if(radius<0)return false
@@ -49,7 +62,7 @@ export function bbsStationRoadContains(x,z,r=.24){
  }
  return false
 }
-export function makeBbsStationRoad(parent,{northExtension=false}={}){
+export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=null}={}){
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
  const origin=terminal
  const path=northExtension?BBS_STATION_ACCESS_POINTS.flatMap((a,i,all)=>{const b=all[i+1];if(!b)return [a];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/4);return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n}))}):BBS_STATION_ACCESS_POINTS
@@ -97,7 +110,7 @@ export function makeBbsStationRoad(parent,{northExtension=false}={}){
    const x=a.x+dx*at/len,z=a.z+dz*at/len
    for(const side of [-1,1]){
     const bx=x-dz/len*side*17,bz=z+dx/len*side*17
-    if(Math.hypot(bx-terminal.x,bz-terminal.z)<115||regionalRailwayNearest(bx,bz).error<27||bbsStationRoadContains(bx,bz,-7))continue
+    if(fleetReserved?.(bx,bz,8)||Math.hypot(bx-terminal.x,bz-terminal.z)<115||regionalRailwayNearest(bx,bz).error<27||bbsStationRoadContains(bx,bz,-7))continue
     const yaw=Math.atan2(dx,dz),w=8+(i%4),depth=7+(i%3),h=5.5+(i%4)*2.6
     houses.push({x:bx,z:bz,y:h/2+.12,w,h,d:depth,yaw,color:[0xf0ded0,0xd9cdbb,0xd8e1d8,0xe6d3b3][i%4]})
     roofs.push({x:bx,z:bz,y:h+.27,w:w+.36,h:.26,d:depth+.36,yaw})
