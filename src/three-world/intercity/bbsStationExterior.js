@@ -3,6 +3,7 @@
 // at the game's existing 60 × 28 m terminal envelope, not survey data.
 // The covered hall and railway/platform layout are unchanged.
 import * as THREE from 'three'
+import {makeBbsCanopyLighting} from './bbsStationLighting.js'
 
 export const BBS_EXTERIOR=Object.freeze({
  halfWidth:30,front:-4,back:-32,wingHeight:13.8,atriumHalf:9.8,
@@ -222,5 +223,6 @@ export function makeBbsStationExterior(){
   box('pale','Flush side terrace stone nosing',side*19.45,h+.001,front+.20,20.6,.018,.07)
  }
  for(const {geo,part,mat,items} of bins.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=part;items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingBox();mesh.computeBoundingSphere();root.add(mesh)}
- return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();for(const t of textures)t.dispose()}}
+ const exteriorLighting=makeBbsCanopyLighting(root,bbsCanopyPoint)
+ return {root,exteriorLighting,setNight:on=>exteriorLighting.setNight(on),release(){exteriorLighting.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();for(const t of textures)t.dispose()}}
 }

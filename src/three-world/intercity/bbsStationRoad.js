@@ -1,3 +1,4 @@
+import {makeBbsOuterLighting,stationLightClearance} from './bbsStationLighting.js'
 import {makeBbsStationLandscape,landscapeWalkClearance,landscapeBlockClearance,landscapeSurface,landscapeReserved} from './bbsStationLandscape.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {intercityYardSurface} from './intercityStationLayout.js'
@@ -61,7 +62,7 @@ export const BBS_STATION_PROTECTION=Object.freeze({
 })
 function segmentError(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a[0]-dx*t,p.z-a[1]-dz*t)}
 export function bbsStationBarrierClearance(x,z){
- const p=bbsTerminalLocal(x,z),garden=landscapeBlockClearance(p.x,p.z);if(p.x<27||p.x>92||p.z<1||p.z>28)return garden
+ const p=bbsTerminalLocal(x,z),garden=Math.min(landscapeBlockClearance(p.x,p.z),stationLightClearance(p.x,p.z));if(p.x<27||p.x>92||p.z<1||p.z>28)return garden
  const f=BBS_STATION_PROTECTION;return Math.min(garden,...[...f.medians,...f.rails].map(r=>segmentError(p,r.a,r.b)-r.radius))
 }
 export const bbsStationBarrierAt=(x,z,r=.24)=>bbsStationBarrierClearance(x,z)<r
@@ -156,7 +157,7 @@ export function bbsStationRoadContains(x,z,r=.24){
 }
 export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=null,connectorOnly=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar station connected NH316 access road';parent.add(root)
- const origin=terminal,landscape=makeBbsStationLandscape(root,bbsTerminalWorld,origin)
+ const origin=terminal,landscape=makeBbsStationLandscape(root,bbsTerminalWorld,origin),lighting=makeBbsOuterLighting(root,bbsTerminalWorld,origin)
  const source=connectorOnly?BBS_STATION_CONNECTOR_POINTS:BBS_STATION_ACCESS_POINTS
  // Every road cross-section is sampled at the same 2m maximum interval
  // as its smooth width taper and vertical profile. Filled round joins
@@ -358,5 +359,5 @@ export function makeBbsStationRoad(parent,{northExtension=false,fleetReserved=nu
  batch('Street-facing house doors',doors,0x75604a)
  batch('Finished entrance porch awnings',awnings,0x6d786c)
  batch('Window sill trim',trim,0xe3d7c1)
- return {root,setOrigin(o,visible=true,observer=o){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible;landscape.update(o,observer,visible)},release(){landscape.release();root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
+ return {root,lighting,setNight:on=>lighting.setNight(on),setOrigin(o,visible=true,observer=o){root.position.set(origin.x-o.x,0,origin.z-o.z);root.visible=visible;landscape.update(o,observer,visible);lighting.update(observer,visible)},release(){lighting.release();landscape.release();root.removeFromParent();const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)m.add(o.material)});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose())}}
 }
