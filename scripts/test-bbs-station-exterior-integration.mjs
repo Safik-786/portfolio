@@ -4,7 +4,7 @@ import {BBS_FACADE_COLUMNS,bbsStationExteriorBlocks} from '../src/three-world/in
 import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
 import {privateTerminalSurface} from '../src/three-world/intercity/privateTerminalVisit.js'
 import {INTERCITY_TERMINAL_FORECOURT,INTERCITY_HALL_COUNTERS,intercityTicketNearby,intercityYardWalkable,INTERCITY_PLATFORM_HEIGHT} from '../src/three-world/intercity/intercityStationLayout.js'
-import {bbsTerminalWorld,bbsStationRoadContains,BBS_STATION_CONNECTOR_POINTS,BBS_ACCESS_Y} from '../src/three-world/intercity/bbsStationRoad.js'
+import {bbsTerminalWorld,bbsPublicRailTerminalSurface,bbsStationRoadContains,BBS_STATION_CONNECTOR_POINTS,BBS_ACCESS_Y} from '../src/three-world/intercity/bbsStationRoad.js'
 import {RAIL_GATE_OUTER_Z,RAIL_GATE_INNER_Z} from '../src/three-world/intercity/intercityFareAccess.js'
 globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new Proxy({},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})})}
 const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
@@ -20,7 +20,8 @@ for(const x of [-6.25,0,6.25]){
 }
 const center=bbsTerminalWorld(0,15.8);assert(bbsStationRoadContains(center.x,center.z,.24));assert(BBS_STATION_CONNECTOR_POINTS.length>8)
 assert.equal(INTERCITY_TERMINAL_FORECOURT.height,BBS_ACCESS_Y)
-for(const p of BBS_FACADE_COLUMNS){assert(bbsStationExteriorBlocks(p.x,p.z,.24));assert.equal(privateTerminalSurface(p.x,p.z,.24,.24,'BBS'),null);assert.equal(privateTerminalSurface(p.x,p.z,.24,.24,'NAND'),.24)}
+for(const p of BBS_FACADE_COLUMNS){assert(bbsStationExteriorBlocks(p.x,p.z,.24));assert.equal(privateTerminalSurface(p.x,p.z,.24,.24,'BBS'),null);assert.equal(privateTerminalSurface(p.x,p.z,.24,.24,'NAND'),.24);const q=bbsTerminalWorld(p.x,p.z);assert.equal(bbsPublicRailTerminalSurface(q.x,q.z,.24),null,'station pier blocks canonical visitor floor')}
+assert.equal(bbsPublicRailTerminalSurface(center.x,center.z,.24),BBS_ACCESS_Y,'canonical gate stays open')
 const controlPuri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true}),nand=makeIntercityRailYard({name:'NANDANKANAN PARK ACCESS · VIRTUAL STATION',parked:false,terminal:true})
 assert(!controlPuri.exterior&&!nand.exterior,'other station appearances unchanged')
 assert(!controlPuri.root.getObjectByName('Sandstone wing masonry')&&!nand.root.getObjectByName('Sandstone wing masonry'))
