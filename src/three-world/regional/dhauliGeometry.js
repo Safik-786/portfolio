@@ -37,7 +37,32 @@ export function makeDhauliScene(parent){
   for(let i=0;i<=n;i++){const d=from+(to-from)*i/n;for(const off of [l,r]){const p=dhauliAt(d,off);pos.push(p.x-C.x,p.y+y,p.z-C.z)}if(i<n){let k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();let a=batches.get(material);if(!a)batches.set(material,a=[]);a.push(g)
  }
- ribbon(-33,33,-.20,m.field,0,DHAULI_LENGTH,15);ribbon(-5.1,5.1,-.025,m.verge,0,DHAULI_LENGTH,2);ribbon(-3.5,3.5,.005,m.road,0,DHAULI_LENGTH,1.8)
+ // The terrain already supplies the hill ground. A wide horizontal
+ // road-following field ribbon was self-intersecting across tighter bends
+ // and hiding asphalt. Provide sloped support only outside that DEM area;
+ // feather its last cross-sections below the real DEM at the transition.
+ const fillPos=[],fillIdx=[],fillOffsets=[-33,-18,-5.1,0,5.1,18,33]
+ const fillStep=6,fillCount=Math.ceil(DHAULI_LENGTH/fillStep)
+ let prevFill=-1
+ for(let i=0;i<=fillCount;i++){
+  const d=DHAULI_LENGTH*i/fillCount,p=dhauliAt(d)
+  if(Math.max(Math.abs(p.x-C.x),Math.abs(p.z-C.z))<size/2-36){prevFill=-1;continue}
+  const first=fillPos.length/3
+  for(const off of fillOffsets){
+   const q=dhauliAt(d,off),localX=q.x-C.x,localZ=q.z-C.z,inside=Math.max(Math.abs(localX),Math.abs(localZ))<=size/2
+   const t=THREE.MathUtils.smoothstep(Math.abs(off),5.1,33),slope=THREE.MathUtils.lerp(q.y-.06,-2.72,t)
+   const y=inside?Math.min(slope,gradedTerrain(q.x,q.z)-.08):slope
+   fillPos.push(localX,y,localZ)
+  }
+  if(prevFill>=0)for(let k=0;k<fillOffsets.length-1;k++){
+   const a=prevFill+k,b=first+k;fillIdx.push(a,a+1,b,a+1,b+1,b)
+  }
+  prevFill=first
+ }
+ const fillGeometry=new THREE.BufferGeometry()
+ fillGeometry.setAttribute('position',new THREE.Float32BufferAttribute(fillPos,3));fillGeometry.setIndex(fillIdx);fillGeometry.computeVertexNormals()
+ batches.set(m.field,[fillGeometry])
+ ribbon(-5.1,5.1,-.025,m.verge,0,DHAULI_LENGTH,2);ribbon(-3.5,3.5,.005,m.road,0,DHAULI_LENGTH,1.8)
  for(const s of [-1,1])ribbon(s*3.22-.045,s*3.22+.045,.02,m.line,0,DHAULI_LENGTH,3)
  for(let d=15;d<DHAULI_LENGTH-10;d+=13)ribbon(-.045,.045,.024,m.line,d,d+3,3)
  for(const [mat,parts] of batches){mat.side=THREE.DoubleSide;const model=new THREE.Mesh(mergeGeometries(parts),mat);model.name=mat===m.road?'Grounded graded Dhauli public road':'Dhauli road shoulders';root.add(model);parts.forEach(g=>g.dispose())}
