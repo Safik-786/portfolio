@@ -1,3 +1,4 @@
+import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {intercityYardSurface} from './intercityStationLayout.js'
 import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import * as THREE from 'three'
@@ -24,7 +25,7 @@ export const BBS_ACCESS_Y=.24
 // forecourt ends at local z=17). Broad public ground joins metro anchor z=29.
 export const BBS_PUBLIC_FORECOURT=Object.freeze({halfWidth:30,near:17,far:34,y:BBS_ACCESS_Y})
 export function bbsForecourtContains(x,z,r=.24){const p=bbsTerminalLocal(x,z),a=BBS_PUBLIC_FORECOURT;return Math.abs(p.x)<=a.halfWidth-r&&p.z>=a.near-r&&p.z<=a.far-r}
-export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
+export function bbsPublicRailTerminalSurface(x,z,r=.24){const p=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(p.x,p.z,r))return null;if(bbsForecourtContains(x,z,r))return BBS_ACCESS_Y;if(p.z<RAIL_GATE_OUTER_Z||p.z>17+r)return null;return intercityYardSurface(p.x,p.z,BBS_ACCESS_Y,r,true)}
 // This connector originally curved past the BBS rail buffer. The optional
 // northward railway passes beneath it, so preserve the road's x/z shape but
 // add a smooth grade-separated crossing in the extension-enabled scene.

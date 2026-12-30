@@ -1,3 +1,5 @@
+import {bbsStationExteriorBlocks} from '../intercity/bbsStationExterior.js'
+import {bbsTerminalLocal} from '../intercity/bbsStationRoad.js'
 import * as THREE from 'three'
 import {createBbsBusGround} from './bbsBusGround.js'
 import {buildBbsDoubleDecker} from './bbsDoubleDeckerGeometry.js'
@@ -311,6 +313,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{if(y!==null&&(y<busGround.bayTop(b)-.35||y>busGround.bayTop(b)+2.7))return false;const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-4.88+r&&l>-5.94-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
  }
  function surface(x,z,r=.25,previousY=null){
+  if(previousY===null||previousY<.8){const q=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(q.x,q.z,r))return null}
   if(blocksFoot(x,z,r,previousY))return null
   const bay=busGround.baySurface(x,z,r);if(bay!==null&&(previousY===null||Math.abs(bay-previousY)<=.245))return bay
   if(previousY!==null&&previousY>.35){
