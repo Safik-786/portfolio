@@ -8,6 +8,10 @@ import {roadPoint,ROAD_LENGTH,CITY_STREETS,ROAD_HALF,STREET_HALF} from './roadLa
 import {BYPASS_SLIP_POINTS} from './highwayJunctionLayout.js'
 import {DRIVING_LANDMARKS,shortLandmarkLabel} from './landmarkMapData.js'
 import {puriToOdisha,odishaToPuri} from './odishaMapCoordinates.js'
+import {REGIONAL_RAIL_CENTERLINE} from './regional/regionalRailwayRoute.js'
+import {BBS_NAND_RAIL_CENTERLINE} from './regional/nandankananRailRoute.js'
+import {MAPPED_RAIL_CENTERLINE} from './regional/mappedRailwayRoute.js'
+export const regionalRailMapPaths=Object.freeze([REGIONAL_RAIL_CENTERLINE,BBS_NAND_RAIL_CENTERLINE,MAPPED_RAIL_CENTERLINE])
 
 // The visible driving map is generated from the same road geometry used by
 // the world, including licensed OSM data. No network tiles or Google artwork.
@@ -130,11 +134,12 @@ export function drivingRoadPaths(segments,width){
  return [...groups.values()].sort((a,b)=>Number(a.bridge)-Number(b.bridge)||rank[b.kind]-rank[a.kind]).map(g=>({...g,path:g.path.join(' ')}))
 }
 function inside(p,m=9){return p.x>m&&p.x<DRIVING_MAP_W-m&&p.y>m&&p.y<DRIVING_MAP_H-m}
-export function drivingLabels(window,center,width,bearing,car,{goal=null,selectedId=null}={}){
+export function drivingLabels(window,center,width,bearing,car,{goal=null,selectedId=null,placeLabel=null}={}){
  const labels=[],used=new Set(),reserved=[
   {x:car.x,y:car.y,w:29,h:29},{x:16,y:17,w:29,h:35}, // fixed car and compass
   {x:216,y:22,w:47,h:45},{x:216,y:158,w:47,h:43},{x:21,y:158,w:41,h:43} // expand, recenter and credit disclosure controls
  ],ranked=[]
+ if(placeLabel)reserved.push({x:120,y:27,w:Math.min(175,placeLabel.length*6.5+7),h:16})
  if(goal)reserved.push({x:goal.x,y:goal.y,w:20,h:20})
  const reserve=(q,w,h)=>{
   const b={x:q.x,y:q.y,w,h}
@@ -157,7 +162,8 @@ export function drivingLabels(window,center,width,bearing,car,{goal=null,selecte
   for(const [dx,dy] of offsets){const box={x:q.x+dx,y:q.y+dy};if(inside(box,size*.52)&&reserve(box,size,size*1.04)){at=box;break}}
   if(!at)continue
   const text=shortLandmarkLabel(p.label??p.name,19),labelY=size*.50+8
-  const showLabel=reserve({x:at.x,y:at.y+labelY},text.length*5.5+5,12)
+  const repeating=placeLabel&&((p.name??'').toLowerCase().includes(placeLabel.toLowerCase())||(p.label??'').toLowerCase().includes(placeLabel.toLowerCase()))
+  const showLabel=!repeating&&reserve({x:at.x,y:at.y+labelY},text.length*5.5+5,12)
   labels.push({id:'poi:'+p.id,text,x:at.x,y:at.y,anchorX:q.x,anchorY:q.y,kind:p.kind,size,showLabel,labelY,name:p.name})
  }
  for(const s of window.segments){if(!s.name)continue;const q=drivingProject(s.mid,center,width,bearing);if(!inside(q,15))continue;ranked.push({s,q,score:Math.hypot(q.x-DRIVING_MAP_CX,q.y-DRIVING_MAP_CY)-s.length*.05+rank[s.kind]*7})}

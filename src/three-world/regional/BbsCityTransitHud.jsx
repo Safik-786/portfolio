@@ -1,20 +1,20 @@
 import {useState} from 'react'
 import {BusFront,TrainFront,Armchair,Ticket,LogOut,ArrowRight,ArrowUpDown} from 'lucide-react'
 import {BBS_METRO_STATIONS} from './bbsCityTransitLayout.js'
-const secondary='h-11 flex items-center justify-center gap-1.5 px-3 rounded-lg bg-[#122a24]/95 border border-white/20 text-white text-xs font-semibold'
+const secondary='h-11 flex items-center justify-center gap-1.5 px-3 rounded-lg bg-[#242b33]/95 border border-white/20 text-white text-xs font-semibold'
 const primary='h-11 flex items-center justify-center gap-1.5 px-3 rounded-lg bg-[#e9c78b] text-[#122a24] text-xs font-semibold disabled:opacity-40'
 const phaseLabel={approach:'Walk to lift','lift-call':'Lift arriving','lift-enter':'Enter lift','lift-open-street-entry':'Opening doors','lift-call-platform':'Lift arriving','lift-open-platform-exit':'Opening doors','platform-lift-enter':'Enter lift','lift-close':'Closing doors','lift-up':'Going to platform','lift-open':'Opening doors','platform-enter':'Platform entrance','to-ticket':'Ticket machine','to-gate':'Ticket scanner','gate-open':'Gate opening','gate-cross':'Enter platform','gate-close':'Gate closing','to-board':'Walk to train','platform-board':'Boarding','metro-board':'Boarding','metro-alight':'Leave train','platform-exit':'Walk to lift','lift-close-down':'Closing doors','lift-down':'Going to street','lift-open-street':'Opening doors','street-exit':'Exit lift','street-return':'Street exit'}
 export default function BbsCityTransitHud({state,commands}){
  const [mode,setMode]=useState(null),[target,setTarget]=useState('')
  if(!state)return null
- const picked=state.stationVisit?'metro':state.ticket?.mode??(mode&&state[mode]?mode:state.metro?'metro':'bus'),from=state[picked],name=picked==='metro'?state.metroName:state.busName
+ const picked=state.stationVisit?'metro':state.ticket?.mode??(mode&&state[mode]?mode:state.metro?'metro':'bus'),from=state[picked]
  const choose=m=>{setMode(m);setTarget('')}
  const selected=target&&target!==from?target:''
  const purchase=(state.platformReady||!state.riding&&picked==='bus')&&!state.ticket&&from
  const visit=state.stationVisit
- return <><div className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-lg bg-[#122a24]/95 border border-white/15 px-3 py-1.5 text-xs text-[#f8e7c9] whitespace-nowrap">
- {visit?<>{state.metroName??state.station} · {state.liftCountdown!=null?'Lift arriving · '+state.liftCountdown+'s':state.metroCountdown!=null?'Track '+state.metroTrack+' · '+(state.metroCountdown?'Train '+state.metroCountdown+'s':'Train ready'):phaseLabel[state.phase]??'Platform'}</>:state.riding?<><span>{state.mode==='bus'?'Mo Bus':'Bhubaneswar Metro'}</span> · {state.station??'On route'} <ArrowRight size={12} className="inline"/> {state.destination} · {state.speed||0} km/h{state.mode==='bus'&&<> · {state.deck===1?'Upper deck':state.deck==='stairs'?'Staircase':'Lower deck'}{state.arrivalSeconds!=null?' · Next '+state.arrivalSeconds+'s':state.departureSeconds!=null?' · Departs '+state.departureSeconds+'s':''}</>}</>:name??'Bhubaneswar City Transit'}
- </div>
+ return <>{(visit||state.riding)&&<div className="regional-status-pill absolute left-1/2 top-3 z-30 -translate-x-1/2 px-3 py-1.5 text-xs whitespace-nowrap">
+ {visit?<>{state.liftCountdown!=null?'Lift arriving · '+state.liftCountdown+'s':state.metroCountdown!=null?'Track '+state.metroTrack+' · '+(state.metroCountdown?'Train '+state.metroCountdown+'s':'Train ready'):phaseLabel[state.phase]??'Platform'}</>:state.riding?<><span>{state.mode==='bus'?'Mo Bus':'Bhubaneswar Metro'}</span> · {state.station??'On route'} <ArrowRight size={12} className="inline"/> {state.destination} · {state.speed||0} km/h{state.mode==='bus'&&<> · {state.deck===1?'Upper deck':state.deck==='stairs'?'Staircase':'Lower deck'}{state.arrivalSeconds!=null?' · Next '+state.arrivalSeconds+'s':state.departureSeconds!=null?' · Departs '+state.departureSeconds+'s':''}</>}</>:null}
+ </div>}
  <div className="absolute bottom-3 right-3 z-30 flex max-w-[74vw] flex-wrap justify-end gap-2" aria-label="Bhubaneswar city transit controls">
  {!state.riding&&!state.ticket&&<>
  {state.metro&&<button className={picked==='metro'?primary:secondary} onClick={()=>choose('metro')}><TrainFront size={16}/>Metro</button>}
