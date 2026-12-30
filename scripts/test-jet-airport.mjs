@@ -12,7 +12,9 @@ globalThis.createImageBitmap=async()=>({width:1024,height:1024,close(){}})
 globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 
 const a=makeAirport(new THREE.Group()),jet=a.jet,h=jet.flight
-assert.equal(RUNWAY.length,560)
+assert.equal(RUNWAY.length,2030)
+assert.equal(RUNWAY.maxZ-RUNWAY.minZ,RUNWAY.length)
+assert.equal(RUNWAY.width,36)
 assert.ok(airportReserved(...AIRPORT_STATION.spawn),'airport metro street exit protected')
 assert.ok(a.canWalk(...a.stationSpawn),'metro exit reachable')
 assert.ok(a.canWalk(...jetApproach(h))&&!jetContains(h,...jetApproach(h)),'jet boarding marker accessible')

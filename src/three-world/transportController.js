@@ -776,7 +776,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   fuel.root.visible=Math.hypot(fuel.root.position.x+47.5-camera.x,fuel.root.position.z-248-camera.z)<range
   const trainPos=metro.train.root.position
   metro.train.root.visible=zone==='train'&&!passenger.ride||Math.hypot(trainPos.x-camera.x,trainPos.z-camera.z)<(inside?110:360)
-  airport.root.visible=zone==='airport'||zone==='jet'||zone==='airportPassenger'||zone==='airportShuttle'||Math.hypot(flight.x-camera.x,flight.z-camera.z)<range+100
+  airport.root.visible=zone==='airport'||zone==='jet'||zone==='airportPassenger'||zone==='airportShuttle'||airportReserved(camera.x,camera.z,range+100)
+  if(airport.root.visible)airport.updateCampusVisibility(camera,zone==='jet'||zone==='airportPassenger'?1230:range)
  }
  function interact(){
   if(atRailway()&&nearRailGate()&&railAccess.phase==='closed'){scanIntercityTicket();return true}

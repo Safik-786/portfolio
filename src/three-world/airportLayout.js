@@ -1,25 +1,65 @@
-// One world-space airport reservation shared by scenery, walking, metro and
-// the arcade flight game. Dimensions are intentionally game-scale.
+// Fictional 999.27-acre gameplay airport campus. Preserve the original
+// terminal and rail/road approaches; extend the safe airfield west/north.
 export const AIRPORT_Y=2.25
-export const AIRPORT_BOUNDS={minX:-910,maxX:-735,minZ:-1090,maxZ:-470}
-export const RUNWAY={x:-850,minZ:-1060,maxZ:-500,halfWidth:14,y:AIRPORT_Y,width:28,length:560}
+export const AIRPORT_CAMPUS=Object.freeze([
+ Object.freeze({id:'airfield',minX:-2600,maxX:-820,minZ:-2728,maxZ:-470}),
+ Object.freeze({id:'terminal',minX:-820,maxX:-735,minZ:-760,maxZ:-470})
+])
+export const AIRPORT_OUTLINE=Object.freeze([[-2600,-2728],[-820,-2728],[-820,-760],[-735,-760],[-735,-470],[-2600,-470]].map(Object.freeze))
+export const AIRPORT_BOUNDS=Object.freeze({minX:-2600,maxX:-735,minZ:-2728,maxZ:-470}) // broad-phase only; use airportReserved for precise union
+export const AIRPORT_AREA_M2=AIRPORT_CAMPUS.reduce((a,b)=>a+(b.maxX-b.minX)*(b.maxZ-b.minZ),0)
+export const AIRPORT_AREA_ACRES=AIRPORT_AREA_M2/4046.8564224
+export const AIRPORT_FLIGHT_TERRAIN=Object.freeze([
+ Object.freeze({minX:-4200,maxX:-1320,minZ:-1345,maxZ:165}),
+ Object.freeze({minX:-4200,maxX:2640,minZ:-4300,maxZ:-1345})
+])
+export const RUNWAY=Object.freeze({x:-850,minZ:-2530,maxZ:-500,halfWidth:18,y:AIRPORT_Y,width:36,length:2030})
 export const AIRPORT_HOME={x:-850,z:-535,heading:Math.PI}
 export const AIRPORT_TERMINAL={x:-796,z:-540,w:44,d:28}
 export const AIRPORT_STATION={x:-769,z:-540,spawn:[-760.5,-520]}
 export const AIRPORT_HANGAR={x:-795,z:-600,w:40,d:34}
-const between=(v,a,b,r=0)=>v>=a+r&&v<=b-r
+const within=(x,z,b,margin=0)=>x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin
+const rect=(id,minX,maxX,minZ,maxZ)=>Object.freeze({id,minX,maxX,minZ,maxZ})
+// Existing apron and taxi road preserved exactly. Add a broad west terminal
+// apron, parallel taxi lane and four fully paved cross-links; no taxi route
+// intersects a building or extends outside the physical main campus.
+export const ORIGINAL_TAXI_APRON=rect('executive-apron',-880,-819,-620,-497)
+export const AIRPORT_WEST_APRON=rect('west-apron',-1150,-955,-780,-560)
+export const AIRPORT_TAXIWAYS=Object.freeze([
+ rect('parallel',-955,-937,-2452,-550),AIRPORT_WEST_APRON,
+ ...[-610,-1160,-1780,-2440].map((z,i)=>rect('connector-'+(i+1),-937,i===0?-880:RUNWAY.x-RUNWAY.halfWidth,z-10,z+10))
+])
+export const AIRPORT_WEST_SERVICE=Object.freeze([
+ Object.freeze({id:'west-maintenance',x:-1210,z:-720,w:68,d:48,h:10}),
+ Object.freeze({id:'west-service',x:-1210,z:-610,w:68,d:42,h:9}),
+ Object.freeze({id:'west-observation',x:-1182,z:-520,w:15,d:15,h:27})
+])
+export const AIRPORT_WEST_PLAZA=rect('west-service-forecourt',-1255,-1154,-795,-501)
+export function airportTerrainExtension(x,z){return AIRPORT_FLIGHT_TERRAIN.some(b=>within(x,z,b))}
+function edgeDistance(x,z){let d=Infinity;for(let i=0;i<AIRPORT_OUTLINE.length;i++){const a=AIRPORT_OUTLINE[i],b=AIRPORT_OUTLINE[(i+1)%AIRPORT_OUTLINE.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t))}return d}
 export function airportReserved(x,z,margin=0){
- return x>=AIRPORT_BOUNDS.minX-margin&&x<=AIRPORT_BOUNDS.maxX+margin&&z>=AIRPORT_BOUNDS.minZ-margin&&z<=AIRPORT_BOUNDS.maxZ+margin
+ const inside=AIRPORT_CAMPUS.some(b=>within(x,z,b))
+ if(!margin)return inside
+ if(margin>0)return inside||within(x,z,AIRPORT_BOUNDS,margin)&&edgeDistance(x,z)<=margin
+ return inside&&edgeDistance(x,z)>=-margin
 }
 export const onRunway=(x,z,margin=0)=>Math.abs(x-RUNWAY.x)<=RUNWAY.halfWidth+margin&&z>=RUNWAY.minZ-margin&&z<=RUNWAY.maxZ+margin
-export const taxiSurface=(x,z,margin=0)=>onRunway(x,z,margin)||x>=-880-margin&&x<=-819+margin&&z>=-620-margin&&z<=-497+margin
+const PAVED_RECTS=Object.freeze([rect('runway',RUNWAY.x-RUNWAY.halfWidth,RUNWAY.x+RUNWAY.halfWidth,RUNWAY.minZ,RUNWAY.maxZ),ORIGINAL_TAXI_APRON,...AIRPORT_TAXIWAYS])
+const pavedContains=(x,z,m=0)=>PAVED_RECTS.some(b=>within(x,z,b,m))
+export function taxiSurface(x,z,margin=0){
+ // Shrink only the exterior of the entire connected paved union. A wheel
+ // crossing an internal strip junction must not hit an invisible seam.
+ if(margin>=0)return pavedContains(x,z,margin)
+ if(pavedContains(x,z,margin))return true
+ const r=-margin;if(!pavedContains(x,z))return false
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;if(!pavedContains(x+Math.cos(a)*r,z+Math.sin(a)*r))return false}
+ return true
+}
 export function canWalkAirport(x,z,obstacles=[],r=.25){
- if(!between(x,AIRPORT_BOUNDS.minX,AIRPORT_BOUNDS.maxX,r)||!between(z,AIRPORT_BOUNDS.minZ,AIRPORT_BOUNDS.maxZ,r))return false
+ if(!airportReserved(x,z,-r))return false
  return !obstacles.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r)
 }
 export const airportGroundY=()=>AIRPORT_Y
-
-// Shared pedestrian approach grades into the airport plateau rather than
-// stepping directly from coastal terrain onto the raised slab.
+// Untouched pedestrian connection from public arrival road into terminal.
 export const airportApproach=(x,z,r=0)=>x>=-735-r&&x<=-725+r&&Math.abs(z+520)<=2.4+r
 export function airportApproachY(x,z,terrain){const u=Math.max(0,Math.min(1,(-725-x)/10));return terrain+(AIRPORT_Y-terrain)*u}

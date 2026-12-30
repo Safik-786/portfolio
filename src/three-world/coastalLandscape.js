@@ -1,3 +1,4 @@
+import {airportReserved,airportTerrainExtension} from './airportLayout.js'
 import * as THREE from 'three'
 import {MATURE_TREE_ROOT_DIAMETER} from './matureVegetation.js'
 import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from './roadLayout.js'
@@ -34,12 +35,13 @@ export function sampledCoastalHeight(x,z){
 const farTerrainY=(x,z)=>heightAt(x,z)-THREE.MathUtils.lerp(.75,.04,smooth(0,40,Math.max(Math.abs(x)-700,-817-z)))
 export function worldGroundHeight(x,z){
  if(x>=-700&&x<=700&&z>=-817&&z<=183)return sampledCoastalHeight(x,z)
+ if((x<-1320||z<-1345)&&airportTerrainExtension(x,z))return farTerrainY(x,z)
  const dx=2640/132,dz=1510/76,gx=THREE.MathUtils.clamp((x+1320)/dx,0,132),gz=THREE.MathUtils.clamp((z+1345)/dz,0,76)
  const ix=Math.min(131,Math.floor(gx)),iz=Math.min(75,Math.floor(gz)),fx=gx-ix,fz=gz-iz
  const x0=-1320+ix*dx,z0=-1345+iz*dz,a=farTerrainY(x0,z0),b=farTerrainY(x0,z0+dz),c=farTerrainY(x0+dx,z0+dz),d=farTerrainY(x0+dx,z0)
  return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
 }
-const transportReserved=(x,z,margin=0)=>tourismReserved(x,z,margin)||metroAccessContains(x,z,margin)||fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
+const transportReserved=(x,z,margin=0)=>tourismReserved(x,z,margin)||metroAccessContains(x,z,margin)||fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||airportReserved(x,z,margin)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
 export function makeCoastalLandscape(root,vegetation=null){
  const coastalObstacles=[],coastalSurfaces=[]
  // Explicit compact collision volumes for furnishings and tree trunks,

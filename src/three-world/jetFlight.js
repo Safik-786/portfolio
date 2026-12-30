@@ -1,8 +1,8 @@
 // Civilian sightseeing jet in this virtual world. All rates/ranges are
 // intentionally arcade-style values, not real-world aircraft instruction.
-import {AIRPORT_Y,AIRPORT_HOME,RUNWAY,onRunway,taxiSurface} from './airportLayout.js'
+import {AIRPORT_Y,AIRPORT_HOME,RUNWAY,AIRPORT_BOUNDS,onRunway,taxiSurface} from './airportLayout.js'
 export {AIRPORT_HOME,RUNWAY}
-export const JET_LIMITS={minX:-1260,maxX:1260,minZ:-1295,maxZ:150,ceiling:280}
+export const JET_LIMITS={minX:AIRPORT_BOUNDS.minX-260,maxX:1260,minZ:AIRPORT_BOUNDS.minZ-420,maxZ:150,ceiling:280}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),approach=(v,to,rate)=>v+clamp(to-v,-rate,rate)
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const toward=(h,x,z)=>Math.atan2(x-h.x,z-h.z)
@@ -27,10 +27,10 @@ export function jetContains(h,x,z,r=.25){
 export function jetAltitude(h){return Math.max(0,h.y-GROUND)}
 // Dedicated empty airport approach corridor and cautious virtual scenic
 // floor over buildings. A plane may not descend through the city or ground.
-function inAirfieldCorridor(x,z){return Math.abs(x-RUNWAY.x)<44&&z>=-1290&&z<=-450}
+function inAirfieldCorridor(x,z){return Math.abs(x-RUNWAY.x)<44&&z>=RUNWAY.minZ-360&&z<=RUNWAY.maxZ+50}
 export function safeJetY(x,z){
  if(inAirfieldCorridor(x,z))return GROUND
- const dist=Math.max(0,Math.abs(x-RUNWAY.x)-44,z+450,-1290-z)
+ const dist=Math.max(0,Math.abs(x-RUNWAY.x)-44,z-(RUNWAY.maxZ+50),(RUNWAY.minZ-360)-z)
  return GROUND+clamp(dist*1.2,8,145)
 }
 export function parkJet(h){
