@@ -1,3 +1,4 @@
+import {addBbsPlatformFinish} from './bbsPlatformFinish.js'
 import {makeBbsRailLiftGeometry} from './bbsRailLiftGeometry.js'
 import {addBbsBridgeFinish} from './bbsBridgeFinish.js'
 import {addBbsWaitingHall} from './bbsWaitingHall.js'
@@ -11,19 +12,19 @@ import {STATION_SEAT as SEAT} from '../stationSeatPose.js'
 import {makeBallastTexture} from './ballastTexture.js'
 import {RAIL_GATE_Z,RAIL_GATE_LANES,RAIL_GATE_HALF} from './intercityFareAccess.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
-import {INTERCITY_CAR_OFFSETS,passengerCoachCount} from './intercityTrainLayout.js'
+import {INTERCITY_CAR_OFFSETS,PRIVATE_CAB_CAR,PRIVATE_CAB_DOOR_Z,passengerCoachCount} from './intercityTrainLayout.js'
 import {makeRailwayCivicLandmark} from './railwayCivicLandmark.js'
 import {GRAND_CENTRAL_CIVIC,TERMINAL_CIVIC} from './railwayCivicLayout.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,INTERCITY_HALL_SEATS,INTERCITY_TERMINAL_FORECOURT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
-const colors={bridgeDeck:0xb0b9bc,loungeSeat:0x263e50,loungeStitch:0x71828a,loungeInlay:0x6e7779,hallTile:0xe3ded3,hallJoint:0xb7b5ae,ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
-const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='hallTile'?.38:name==='loungeSeat'?.63:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
+const colors={bbsTactile:0xd6ab56,platformStone:0xbfc2bf,platformJoint:0x858b8b,platformBase:0x727b7e,bridgeDeck:0xb0b9bc,loungeSeat:0x263e50,loungeStitch:0x71828a,loungeInlay:0x6e7779,hallTile:0xe3ded3,hallJoint:0xb7b5ae,ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
+const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='platformStone'?.48:name==='hallTile'?.38:name==='loungeSeat'?.63:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null
  const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[],coachBoards=new Map()
- const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
+ const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='bbsTactile'){const size=32,pixels=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const r=Math.min(Math.hypot(x-15.5,y-7.5),Math.hypot(x-15.5,y-23.5)),v=Math.round(55+190*Math.max(0,1-r/5));const i=(y*size+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}const t=new THREE.DataTexture(pixels,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(560,1);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;m.bumpMap=t;m.bumpScale=.004;textures.push(t)}if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part=''){
   const key=geo.uuid+n+part;if(!batches.has(key))batches.set(key,{geo,n,part,mat:mat(n),items:[]})
   const o=new THREE.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);o.updateMatrix();batches.get(key).items.push(o.matrix.clone())
@@ -64,11 +65,11 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   // Base and finished slab have no overlapping coplanar faces. All four
   // walking surfaces are at the same actual height as the train floor.
   const slab=.18
-  box('brick',0,(p.height-slab)/2,p.z,112,p.height-slab,p.width)
-  box('stone',0,p.height-slab/2,p.z,112,slab,p.width)
+  box(bbsExterior?'platformBase':'brick',0,(p.height-slab)/2,p.z,112,p.height-slab,p.width)
+  box(bbsExterior?'platformStone':'stone',0,p.height-slab/2,p.z,112,slab,p.width)
   for(const side of [-1,1])box('granite',0,p.height+.001,p.z+side*1.05,111.8,.002,.07)
-  for(let x=-54;x<=54;x+=2)box('joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
-  for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box('joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
+  for(let x=-54;x<=54;x+=2)box(bbsExterior?'platformJoint':'joint',x,p.height+.001,p.z,.018,.002,p.width-.12)
+  for(let zz=-p.width/2+1.2;zz<p.width/2-.7;zz+=1.2)box(bbsExterior?'platformJoint':'joint',0,p.height+.001,p.z+zz,111.8,.002,.018)
   for(const side of [-1,1])box('edge',0,p.height-.15,p.z+side*(p.width/2-.025),112,.30,.05)
   // End guards match the existing physical platform bounds; trains keep
   // their separate rail openings and the bridge is the only track crossing.
@@ -78,21 +79,25 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   }
 
   for(const side of [-1,1]){
-   const z=p.z+side*(p.width/2-.28)
-   box('tactile',0,p.height+.012,z,111.8,.024,.30)
-   for(let x=-55;x<=55;x+=.65)box('roofTrim',x,p.height+.02,z,.10,.017,.12)
+   const z=p.z+side*(p.width/2-(bbsExterior ? .20 : .28))
+   if(bbsExterior){
+    box('bbsTactile',0,p.height+.002,z,111.8,.004,.24,'BBS platform · flush tactile warning strip')
+    for(let n=0;n<=169;n++)box('roofTrim',-55+n*.65,p.height+.006,z+(n%2?.06:-.06),.055,.006,.055,'BBS platform · low-profile raised tactile studs')
+   }else{box('tactile',0,p.height+.012,z,111.8,.024,.30)
+    for(let x=-55;x<=55;x+=.65)box('roofTrim',x,p.height+.02,z,.10,.017,.12)}
+
   }
-  addPlatformCanopy(p,{box,beam,rotBox,pole})
+  addPlatformCanopy(p,{box,beam,rotBox,pole});if(bbsExterior)addBbsPlatformFinish(p,{box,pole})
   for(const x of INTERCITY_CANOPY_COLUMNS){
    if(x%24===0){box('edge',x,p.height+.20,p.z,.80,.40,.80);box('soil',x,p.height+.407,p.z,.69,.025,.69);for(let k=0;k<8;k++){const a=k*Math.PI/4,dx=Math.cos(a)*.28,dz=Math.sin(a)*.28;add(plantGeo,'leaf',x+dx,p.height+.51,p.z+dz,.13,.16,.13);add(plantGeo,k%3?'flower':'flowerWhite',x+dx,p.height+.65,p.z+dz,.064,.065,.064)}}
    box('wood',x+3,p.height+SEAT.top-.12,p.z+.38+SEAT.behind,2.65,.15,SEAT.depth,'Waiting seat · solid seat base')
-   box('seat',x+3,p.height+SEAT.top-.045,p.z+.38+SEAT.behind,2.64,.09,SEAT.depth,'Waiting seat · upholstered sitting plane')
+   box(bbsExterior?'loungeSeat':'seat',x+3,p.height+SEAT.top-.045,p.z+.38+SEAT.behind,2.64,.09,SEAT.depth,'Waiting seat · upholstered sitting plane')
    box('wood',x+3,p.height+.78,p.z+.38+SEAT.backrest+.04,2.65,.56,.12,'Waiting seat · solid backrest')
-   box('seat',x+3,p.height+.78,p.z+.38+SEAT.backrest-.02,2.58,.52,.06)
+   box(bbsExterior?'loungeSeat':'seat',x+3,p.height+.78,p.z+.38+SEAT.backrest-.02,2.58,.52,.06)
    addRailBenchSupport({box,pole},x+3,p.z+.38,p.height,2.65,SEAT)
   }
-  for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI)}
-  if(p.number<=3)sign(platformLabels?.[p.number-1]??(p.number===1?'12321 • PURI–BBS EXPRESS':p.number===2?'12323 • VANDE BHARAT':'PRIVATE BLUE SLEEPER · DRIVE'),-8,p.height+2.9,p.z+.06,5.4,.62)
+  for(const x of [-33,12]){sign('PLATFORM '+p.number,x,p.height+2.8,p.z+.05,3.2,.62);sign('PLATFORM '+p.number,x,p.height+2.8,p.z-.05,3.2,.62,Math.PI);if(bbsExterior)for(const s of [-1,1])box('steel',x+s*1.1,p.height+3.27,p.z,.08,.30,.09,'BBS platform · anchored platform number hangers')}
+  if(!bbsExterior&&p.number<=3)sign(platformLabels?.[p.number-1]??(p.number===1?'12321 • PURI–BBS EXPRESS':p.number===2?'12323 • VANDE BHARAT':'PRIVATE BLUE SLEEPER · DRIVE'),-8,p.height+2.9,p.z+.06,5.4,.62)
  }
  // Continuous rear concourse connection to first platform. Raised stone
  // slope from terminal floor, not a wall or rail crossing.
@@ -141,11 +146,49 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  // offsets and running direction. Only the assigned service is labelled.
  function clearCoachService(track){
   const old=coachBoards.get(track);if(!old)return
-  for(const g of old.groups){g.removeFromParent();const si=signs.indexOf(g);if(si>=0)signs.splice(si,1);g.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.geometry!==boxGeo){const gi=geos.indexOf(o.geometry),ti=textures.indexOf(o.material.map);if(gi>=0)geos.splice(gi,1);if(ti>=0)textures.splice(ti,1);o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})}
+  for(const g of [...old.groups,...(old.service?[old.service]:[])]){g.removeFromParent();const si=signs.indexOf(g);if(si>=0)signs.splice(si,1);g.traverse(o=>{if(o.isInstancedMesh){o.dispose();return}if(o.isMesh&&o.geometry!==boxGeo){const gi=geos.indexOf(o.geometry),ti=textures.indexOf(o.material.map);if(gi>=0)geos.splice(gi,1);if(ti>=0)textures.splice(ti,1);o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})}
   coachBoards.delete(track)
+ }
+ // BBS signs follow the accessible doorway side of the actual service.
+ // The return rake uses track 1 on platform 2, not the opposite island.
+ function bbsCoachBoard(label,x,p,edge,track,direction,w=1.38,hh=.42){
+  const z=p.z+edge*2.55,y=p.height+2.86,yaw=edge>0?Math.PI:0,f=edge>0?-1:1
+  const g=sign(label,x,y,z,w,hh,yaw,.07)
+  const mounts=[],partNames=[],dummy=new THREE.Object3D();const piece=(name,wx,wy,wz,a,b,c,rz=0)=>{dummy.position.set((wx-x)*f,wy-y,(wz-z)*f);dummy.scale.set(a,b,c);dummy.rotation.z=rz*f;dummy.updateMatrix();mounts.push(dummy.matrix.clone());partNames.push(name)}
+  const topY=p.height+3.52,signTop=y+(hh+.10)/2
+  for(const s of [-1,1])piece('BBS coach board · anchored hanger',x+s*Math.min(w*.35,.75),(topY+signTop)/2,z,.065,topY-signTop+.10,.085)
+  const attachZ=p.z+edge*(x>30?3.35:3.65)
+  piece('BBS coach board · connected transverse bracket',x,topY,(z+attachZ)/2,Math.max(.22,Math.min(w,1.56)),.11,Math.abs(z-attachZ)+.20)
+  if(x>30){
+   const pierX=x>46?47.59:44.41,d=pierX-x
+   piece('BBS coach board · bridge pier mounted cantilever',(x+pierX)/2,topY,attachZ,Math.abs(d)+.31,.16,.18)
+   const lift=.60,run=Math.min(Math.abs(d),3.7),end=pierX-Math.sign(d)*run
+   if(run>.45)piece('BBS coach board · braced structural cantilever',(pierX+end)/2,topY-lift/2,attachZ,Math.hypot(run,lift),.10,.11,Math.atan2(lift,end-pierX))
+  }
+  const mount=new THREE.InstancedMesh(boxGeo,mat('steel'),mounts.length);mount.name='BBS coach board · connected mounting assembly';mount.userData.parts=partNames;mounts.forEach((matrix,i)=>mount.setMatrixAt(i,matrix));mount.computeBoundingSphere();g.add(mount)
+  g.userData={track,direction,platform:p.number,platformSide:-edge,coachOffset:x}
+  return g
+ }
+ function setBbsCoachService(track,type,direction){
+  const platformSide=type==='private'?1:direction<0?-1:1,p=INTERCITY_PLATFORMS[platformSide>0?track-1:track],edge=-platformSide
+  const key=type+':'+direction+':'+platformSide;if(coachBoards.get(track)?.key===key)return true
+  clearCoachService(track)
+  const groups=[],base=type==='private'?'blue':type
+  for(let i=0;i<passengerCoachCount(base);i++){
+   const x=direction*INTERCITY_CAR_OFFSETS[i],label=(base==='blue'?'S':'C')+(i+1)
+   const g=bbsCoachBoard(label,x,p,edge,track,direction);g.name='Coach '+label+' · Platform '+p.number;Object.assign(g.userData,{coach:label,coachIndex:i,privateService:type==='private'});groups.push(g)
+  }
+  if(type==='private'){
+   const x=direction*(INTERCITY_CAR_OFFSETS[PRIVATE_CAB_CAR]+PRIVATE_CAB_DOOR_Z),g=bbsCoachBoard('DRIVER CAB',x,p,edge,track,direction,2.1,.42)
+   g.name='Driver cab · Platform '+p.number;Object.assign(g.userData,{coach:'CAB',coachIndex:PRIVATE_CAB_CAR,privateService:true});groups.push(g)
+  }
+  const service=bbsCoachBoard((type==='private'?'PRIVATE TRAIN · DRIVER ACCESS':(type==='blue'?'BLUE SLEEPER':'VANDE BHARAT')+(direction<0?' · PURI':' · BBS ARRIVAL')),-8,p,edge,track,direction,5.7,.51)
+  service.name='BBS active service · Platform '+p.number
+  coachBoards.set(track,{key,groups,service});return true
  }
  function setCoachService(track,type,direction=1){
   if(![1,2,3].includes(track))return false
+  if(bbsExterior&&['blue','vande','private'].includes(type))return setBbsCoachService(track,type,direction<0?-1:1)
   if(!['blue','vande'].includes(type)){clearCoachService(track);return false}
   const key=type+':'+direction;if(coachBoards.get(track)?.key===key)return true
   clearCoachService(track)
@@ -270,7 +313,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  const railLifts=bbsExterior?makeBbsRailLiftGeometry({sign}):null;if(railLifts)root.add(railLifts.root)
  const counterStaff=terminal?makeCounterStaff(root,TERMINAL_RAIL_COUNTER_STAFF,{uniform:'rail',name:'Concourse ticket and waiting hall staff'}):null
  const trains=[];if(parked){for(const [type,track] of [['blue',0],['vande',1],['private',2]]){const model=makeIntercityTrain(type==='private'?'blue':type,{driverCab:type==='private'});if(type==='private')model.root.name='Private Blue Sleeper · Platform 3';model.root.position.set(0,0,INTERCITY_TRACKS[track].z);model.root.rotation.y=Math.PI/2;model.setDoors(type==='private'?0:1,-1);root.add(model.root);trains.push({type,track,model})}}
- if(parked)for(const [type,track] of [['blue',1],['vande',2],['blue',3]])setCoachService(track,type,1)
+ if(parked)for(const [type,track] of [['blue',1],['vande',2],[bbsExterior?'private':'blue',3]])setCoachService(track,type,1)
  const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
  return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}

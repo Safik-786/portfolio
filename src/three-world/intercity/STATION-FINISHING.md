@@ -77,3 +77,25 @@ no staff are placed in train doors or on public circulation lanes.
 station meshes with eye-height rays, grounded soles, physical desk/NPC
 collisions, ticket proximity, self-service clearance, mobile triangle
 budget and resource release. The staff asset has no external runtime source.
+
+### BBS platform-specific finish and coach positions
+
+Bhubaneswar keeps the .92 m walking/coach-floor datum on all four platforms.
+The low-profile tactile strip is now outside the bridge-pier plinth footprint;
+the continuous 2.5 m lateral passenger passages remain unobstructed. A single
+repeating bump texture plus sparse raised studs replaces dense tactile meshes.
+The BBS-only steel fascia and coach-board supports are instanced.
+
+BBS public return service on track 1 boards from platform 2 (the negative
+doorway side), while outward arrivals on track 3 use platform 3. The assigned
+coach labels match actual stopped car transforms. The private service's
+driver-cab board points to its physical cab doorway at ±51.9 m. Its actual
+four sleeper coach plaques are S1–S4; Vande Bharat has C1–C5. No A/B labels are
+invented because these stock models have no air-conditioned A/B cars.
+The per-platform title follows the assigned service, not a permanently
+incorrect route label. Puri and Nandankanan use their original signs.
+
+Run `node scripts/test-bbs-platform-finish.mjs` for actual slab/tactile raycasts,
+platform boundary checks, physical coach alignment, both public return and
+private driver doorway boarding. BBS ticket machines have the practical
+2.45 m front-facing purchase range; other terminals retain the old range.

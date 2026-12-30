@@ -46,7 +46,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
  }
  function placeTerminal(yard,distance,routeDistance,inside){
   const p=extendedRailPose(distance,1);yard.root.position.set(p.x+p.nx*57-origin.x,0,p.z+p.nz*57-origin.z)
-  yard.root.rotation.y=p.heading-Math.PI/2;yard.root.visible=Math.abs(drive.state.distance-routeDistance)<(inside?340:720);if(yard.root.visible)yard.setCoachService(PRIVATE_STATION_TRACK_NUMBER,'blue',drive.state.direction)
+  yard.root.rotation.y=p.heading-Math.PI/2;yard.root.visible=Math.abs(drive.state.distance-routeDistance)<(inside?340:720);if(yard.root.visible)yard.setCoachService(PRIVATE_STATION_TRACK_NUMBER,yard===bbs?'private':'blue',drive.state.direction)
  }
  function render(inside=true){
   const s=drive.state,profile=drive.route
