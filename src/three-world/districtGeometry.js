@@ -79,6 +79,19 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
    for(const name of ['templeRoof','templeRib','templeCornice','templeStone','templeBlockA','templeBlockB','templeBlockC','templeLateriteA','templeLateriteB','templeLateriteC','templeAsh']){const m=mat(name);m.bumpMap=bump;m.bumpScale=.075;if(albedo)m.map=albedo;m.roughness=.94}
   }
  }
+ // A single original repeated masonry texture represents the staggered
+ // laterite joints on long outer courses, rather than thousands of hidden
+ // cube faces. Each alternate course is shifted by half a block.
+ if(typeof document!=='undefined'){
+  for(const [idx,name] of ['templeLateriteA','templeLateriteB','templeLateriteC'].entries()){
+   const c=document.createElement('canvas');c.width=256;c.height=48;const ctx=c.getContext('2d');if(!ctx?.fillRect)continue
+   ctx.fillStyle='#655749';ctx.fillRect(0,0,256,48)
+   const hues=['#aa9880','#9b8874','#927e68','#a39079']
+   for(let j=-1;j<4;j++){const x=j*85+(idx%2?42:0);ctx.fillStyle=hues[(j+idx+4)%4];ctx.fillRect(x+2,2,82,44);ctx.fillStyle='#ffffff20';ctx.fillRect(x+3,3,80,2);ctx.fillStyle='#00000020';ctx.fillRect(x+3,43,80,2)}
+   let seed=21+idx;for(let j=0;j<750;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%256,y=(seed>>>9)%44+2;ctx.fillStyle=j%2?'#44382b24':'#f5e3c826';ctx.fillRect(x,y,1+j%3,1)}
+   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(6,1);textures.push(tx);const m=mat(name);m.map=tx;m.color.setHex(0xffffff);m.roughness=.96
+  }
+ }
  // An authored, car-free 168 x 164m outer precinct inside the existing
  // reserved city lot. Double sandstone enclosure, four cardinal gateways
  // and an uninterrupted accessible paved path from the metro promenade.
@@ -113,9 +126,10 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   place('templeShadow',mid,.19,span,.38,depth+.20)
   const courses=Math.ceil((height-.64)/.58),course=(height-.64)/courses
   for(let row=0;row<courses;row++){
-   // Staggered large weathered dry masonry courses. The outer wall uses
-   // larger blocks to keep the mobile geometry budget bounded.
-   const step=outer?4.6:3.0,colors=outer?laterite:wallMaterial
+   // Texture the long outer courses; retain modeled blocks inside the
+   // precinct where the player can approach the masonry close up.
+   if(outer){place(laterite[row%3],mid,.38+(row+.5)*course,span-.024,course-.027,depth+.035);continue}
+   const step=3.0,colors=wallMaterial
    for(let u=start+(row%2?-step/2:0);u<end;u+=step){
     const a=Math.max(start,u),b=Math.min(end,u+step);if(b-a<.03)continue
     place(colors[(Math.round(u*7)+row*11+31+3000)%3],(a+b)/2,.38+(row+.5)*course,b-a-.024,course-.026,depth+.035)
@@ -421,8 +435,8 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  pidha(halls[1],22);pidha(halls[2],16);pidha(halls[3],12)
  // The rear rekha deul is not a simple pyramid. Its lower profile stays
  // broad and vertical, then curves towards the crown, with deeply offset
- // central and flanking rib channels running through 56 closely spaced stone courses.
- const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-5.4,n=56,dy=(bodyTop-roofY)/n
+ // central and flanking rib channels running through 40 tightly spaced stone courses.
+ const shrine=halls[0],roofY=base+shrine.wall,bodyTop=base+main-5.4,n=40,dy=(bodyTop-roofY)/n
  for(let i=0;i<n;i++){
   const t=(i+.5)/n,w=shrine.w*(1-.72*Math.pow(t,4.2)),d=shrine.d*(1-.76*Math.pow(t,4.0)),y=roofY+(i+.5)*dy
   box(g,'templeRoof',0,y,shrine.z,w,dy+.016,d)
