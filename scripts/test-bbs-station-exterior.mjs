@@ -38,8 +38,9 @@ if(stage>=4){
  assert(names('mullion').length>=3)
 }
 if(stage>=5){
- assert(names('Carved sandstone panel inset').length&&names('Recessed carved sandstone panel').length)
- assert(names('Raised diamond petal carving').length)
+ assert(names('Tall recessed heritage relief panel').length&&names('Tall warm terracotta heritage panel inset').length)
+ const curves=ex.root.getObjectByName('Large curved temple-shaped heritage relief'),tiers=ex.root.getObjectByName('Large tiered temple-shaped heritage relief');assert(curves?.isInstancedMesh&&tiers?.isInstancedMesh);assert.equal(curves.count+tiers.count,10);assert(curves.geometry.attributes.position.count>60&&tiers.geometry.attributes.position.count>60)
+ assert(names('Temple relief deep arched doorway niche').length&&names('Temple tower relief tapered carved central ribs').length)
  assert(names('Station sign solid architectural fascia').length)
 }
 if(stage>=6){
@@ -48,6 +49,6 @@ if(stage>=6){
 }
 let triangles=0,draws=0
 ex.root.traverseVisible(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)}})
-assert(triangles<65000&&draws<65,'mobile geometry budget')
+assert(triangles<65000&&draws<82,'mobile geometry budget')
 ex.release();assert(!ex.root.parent)
 console.log('BBS exterior microstage',stage,'PASS',JSON.stringify({width:size.x.toFixed(2),height:size.y.toFixed(2),depth:size.z.toFixed(2),triangles,draws}))

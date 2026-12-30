@@ -17,8 +17,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const BBS_FACADE_COLUMNS=Object.freeze([-25.8,-14.5,14.5,25.8].map(x=>Object.freeze({x,z:-2.85,y:F.forecourtHeight,halfW:1.10,halfD:.97})))
 export const bbsStationExteriorBlocks=(x,z,r=.25)=>BBS_FACADE_COLUMNS.some(p=>Math.abs(x-p.x)<p.halfW+r&&Math.abs(z-p.z)<p.halfD+r)
 const palette={
- sandstone:{color:0xc9a77f,roughness:.88},pale:{color:0xe6d1ab,roughness:.83}, ochre:{color:0xb9895e,roughness:.8},
- inset:{color:0x916c4e,roughness:.91},dark:{color:0x45555a,roughness:.43,metalness:.35},steel:{color:0xd9e0e0,roughness:.37,metalness:.67},
+ sandstone:{color:0xc18d5e,roughness:.88},pale:{color:0xe2ba85,roughness:.83},ochre:{color:0xa56f40,roughness:.8},
+ inset:{color:0x855435,roughness:.91},heritage:{color:0xcf9a62,roughness:.88},terracotta:{color:0xad6b42,roughness:.88},carvingLight:{color:0xf2d0a1,roughness:.78},dark:{color:0x45555a,roughness:.43,metalness:.35},steel:{color:0xd9e0e0,roughness:.37,metalness:.67},
  shadow:{color:0x75878e,roughness:.48,metalness:.4},bronze:{color:0xc49c62,roughness:.43,metalness:.5},roof:{color:0xeae9de,roughness:.55,metalness:.32},
  glass:{color:0x749fae,roughness:.15,metalness:.2,transparent:true,opacity:.54,depthWrite:false,side:THREE.DoubleSide}
 }
@@ -52,6 +52,18 @@ export function makeBbsStationExterior(){
   inst(round?poleGeo:boxGeo,n,part,A.addScaledVector(delta,.5).toArray(),round?[w,delta.length()+.02,h]:[w,h,delta.length()+.025],q)
  }
  const addMesh=(g,n,part)=>{geos.push(g);const o=new THREE.Mesh(g,mat(n));o.name=part;root.add(o);return o}
+ // Original stylised Odisha architectural motifs: one curving tower
+ // silhouette and one tiered shrine pavilion. They are raised carved
+ // artwork embedded into the sandstone facade, not photographs or copies.
+ function templeReliefGeometry(terraced=false){
+  const right=terraced?[[1.12,0],[1.12,2.10],[.99,2.10],[.99,3.20],[.84,3.20],[.84,4.15],[.69,4.15],[.69,5.00],[.55,5.00],[.55,5.76],[.43,5.76],[.43,6.48],[.32,6.48],[.32,7.12],[.22,7.12],[.22,7.60]]:[[1.12,0],[1.12,2.1],[1.02,2.75],[.96,3.55],[.86,4.30],[.76,5.10],[.64,5.9],[.51,6.61],[.35,7.17],[.25,7.6]]
+  const profile=new THREE.Shape([new THREE.Vector2(-right[0][0],0),...right.map(([x,y])=>new THREE.Vector2(x,y)),new THREE.Vector2(0,7.72),...right.slice().reverse().map(([x,y])=>new THREE.Vector2(-x,y))])
+  const g=new THREE.ExtrudeGeometry(profile,{depth:.16,bevelEnabled:true,bevelSize:.038,bevelThickness:.035,bevelSegments:1,steps:1,curveSegments:3});g.computeVertexNormals();geos.push(g);return g
+ }
+ const temple=templeReliefGeometry(),pavilion=templeReliefGeometry(true)
+ const nicheShape=new THREE.Shape();nicheShape.moveTo(-.30,0);nicheShape.lineTo(.30,0);nicheShape.lineTo(.30,.86);nicheShape.quadraticCurveTo(.30,1.35,0,1.49);nicheShape.quadraticCurveTo(-.30,1.35,-.30,.86);nicheShape.closePath()
+ const nicheGeo=new THREE.ExtrudeGeometry(nicheShape,{depth:.04,bevelEnabled:false,curveSegments:5,steps:1});geos.push(nicheGeo)
+
  // Permanent stone entrance walls rise above the existing concourse.
  // Deep three-dimensional reveals produce a warm stone colonnade rather
  // than wall stickers. The original three pedestrian openings are intact.
@@ -63,38 +75,51 @@ export function makeBbsStationExterior(){
   box('ochre','Deep plinth',x,.53,F.front+.30,w,.76,.14)
   box('pale','Projecting cornice',x,13.55,F.front+.14,w+.04,.40,1.1)
   box('pale','Side parapet cap',side*29.7,13.56,-18,.92,.40,27.8)
-  // Three shadow-banded levels articulated in locally inspired sandstone.
-  for(const y of [3.74,7.39,11.18]){
-   box('ochre','Continuous recessed stone shadow line',x,y,F.front+.28,w,.13,.13)
-   box('pale','Continuous moulded horizontal string course',x,y+.16,F.front+.34,w,.13,.34)
+  // Tall vertically framed heritage reliefs connect the full warm stone
+  // elevation. Large temple profiles are carved as actual raised meshes,
+  // alternating a curvilinear tower with a stepped shrine profile. Layers
+  // of molded ribs, plinths, doorway niches and finials cast genuine relief
+  // shadows and survive game-scale viewing distances.
+  for(const y of [1.15,12.43]){
+   box('ochre','Continuous recessed stone shadow line',x,y,F.front+.28,w,.14,.13)
+   box('pale','Continuous moulded horizontal string course',x,y+.16,F.front+.34,w,.15,.34)
   }
   for(let i=0;i<5;i++){
-   const cx=side*(11.7+i*3.95)
-   box('pale','Sandstone pier and recessed relief bay',cx+side*1.78,6.95,F.front+.34,.28,12.9,.38)
-   // Dark recessed facade relief-panels with geometric stone carving.
-   // Each decorative bay is modeled as relief geometry and has its own
-   // frame and deeply shadowed joint; no heavy raster texture atlas.
-   for(const [cy,H] of [[2.02,2.9],[5.6,3.05],[9.35,3.16],[12.16,1.5]]){
-    box('inset','Recessed carved sandstone panel',cx,cy,F.front+.28,3.30,H,.08)
-    box('sandstone','Carved sandstone panel inset',cx,cy,F.front+.335,3.10,H-.14,.09)
-    for(const a of [-1,1]){
-     box('ochre','Carved panel shading frame',cx+a*1.51,cy,F.front+.405,.09,H-.1,.06)
-     box('pale','Carved panel sill',cx,cy+a*(H/2-.12),F.front+.43,3.18,.13,.11)
-    }
-    // Original repeating diamond/star and lotus-like relief, scalable
-    // decorative art only; not copied from a protected temple sculpture.
-    const r=Math.min(.50,H*.23),z=F.front+.414
-    for(const offset of [-.82,.82]){
-     const px=cx+offset
-     for(let k=0;k<8;k++){
-      const a=k*Math.PI/4,b=a+Math.PI/4,ring=(t,h)=>[px+Math.sin(t)*h,cy+Math.cos(t)*h,z]
-      beam('pale','Raised diamond petal carving',ring(a,r),ring(b,r),.085,.075)
-      beam('ochre','Beaded interior petal carving',ring(a,r*.70),ring(b,r*.70),.048,.058)
-      beam('pale','Raised radial stone carving',ring(a,r*.12),ring(a,r*.43),.063,.065)
-     }
-     box('ochre','Carved floral medallion centre',px,cy,z+.015,.16,.16,.09)
+   const cx=side*(11.7+i*3.95),z=F.front+.50,base=2.0,terraced=i%2===1
+   box('pale','Sandstone pier and recessed relief bay',cx+side*1.78,6.94,F.front+.34,.32,12.60,.40)
+   box('inset','Tall recessed heritage relief panel',cx,6.82,F.front+.31,3.32,10.9,.12)
+   box('terracotta','Tall warm terracotta heritage panel inset',cx,6.82,F.front+.39,3.08,10.64,.12)
+   for(const a of [-1,1]){
+    box('ochre','Tall relief panel deep frame',cx+a*1.53,6.82,F.front+.47,.12,10.79,.18)
+    box('pale','Tall relief panel carved frame border',cx+a*1.44,6.82,F.front+.55,.075,10.42,.12)
+   }
+   for(const y of [1.51,12.13])box('pale','Tall relief panel projecting stone lintel',cx,y,F.front+.60,3.20,.20,.25)
+   // Monolithic raised silhouette itself, not an image/textured quad.
+   inst(terraced?pavilion:temple,'heritage',terraced?'Large tiered temple-shaped heritage relief':'Large curved temple-shaped heritage relief',[cx,base,z+.035],[1,1.23,1])
+   for(let k=0;k<4;k++)box(k%2?'carvingLight':'ochre','Temple relief stepped stone pedestal',cx,base+.10+k*.14,z+.21,2.52-k*.13,.115,.26)
+   // Carved stone support columns and a recessed arched entrance motif.
+   for(const a of [-1,1]){
+    const xx=cx+a*.67
+    box('ochre','Temple relief pilaster shadow',xx,base+1.20,z+.212,.18,1.55,.105)
+    box('carvingLight','Temple relief rounded pilaster ridge',xx,base+1.20,z+.28,.095,1.55,.085)
+    for(const y of [base+.44,base+2.0])box('pale','Temple relief pilaster capital/base',xx,y,z+.27,.24,.13,.13)
+   }
+   inst(nicheGeo,'inset','Temple relief deep arched doorway niche',[cx,base+.49,z+.255],[1,1.09,1])
+   for(const a of [-1,1])box('carvingLight','Temple relief door surround carved frame',cx+a*.37,base+1.17,z+.31,.10,1.43,.085)
+   beam('pale','Temple relief carved entrance pediment',[cx-.45,base+1.95,z+.31],[cx,base+2.35,z+.31],.105,.09)
+   beam('pale','Temple relief carved entrance pediment',[cx,base+2.35,z+.31],[cx+.45,base+1.95,z+.31],.105,.09)
+   for(let j=0;j<10;j++){
+    const f=j/10,h=2.38+f*7.06,w=2.15*(1-f*.74)
+    box(j%2?'pale':'ochre','Temple tower relief horizontal sculpted bands',cx,base+h,z+.255,w,.09+j*.003,.12)
+    if(j<8)for(const a of [-1,1]){
+     const off=a*.31*(1-f*.68),next=a*.31*(1-(f+.10)*.68)
+     beam('carvingLight','Temple tower relief tapered carved central ribs',[cx+off,base+h,z+.31],[cx+next,base+h+.62,z+.31],.105,.10)
     }
    }
+   // Crown stone and finial are prominent as the vertical motif's cap.
+   box('pale','Temple relief crown molding',cx,base+9.46,z+.26,.66,.19,.22)
+   inst(poleGeo,'carvingLight','Sculpted rounded temple crown',[cx,base+9.65,z+.23],[.32,.19,.16])
+   box('ochre','Temple relief crown finial',cx,base+9.92,z+.27,.12,.35,.11)
   }
   // Tall strip windows at the outward ends give the upper wings depth.
   for(const y of [5.55,9.32,12.04]){

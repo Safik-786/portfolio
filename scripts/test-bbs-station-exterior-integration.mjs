@@ -10,7 +10,7 @@ globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new
 const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
 yard.root.updateMatrixWorld(true)
 assert(yard.exterior?.root.parent===yard.root)
-for(const phrase of ['Sandstone wing masonry','Flowing projecting canopy skin','Blue glass curtain wall panel','Branching structural column · connected main stem','Bhubaneswar Railway Station · bilingual departure facade','Side forecourt terraced base face'])assert(yard.root.getObjectByName(phrase),phrase)
+for(const phrase of ['Sandstone wing masonry','Flowing projecting canopy skin','Blue glass curtain wall panel','Branching structural column · connected main stem','Bhubaneswar Railway Station · bilingual departure facade','Side forecourt terraced base face','Massive sandstone-clad canopy column pier','Large curved temple-shaped heritage relief','Large tiered temple-shaped heritage relief'])assert(yard.root.getObjectByName(phrase),phrase)
 assert(yard.signs.some(g=>g.name==='PLATFORMS 1–4'))
 assert(yard.counterStaff&&yard.fareGates.length===6)
 assert(intercityTicketNearby(-17,-24.9,.24,true))
