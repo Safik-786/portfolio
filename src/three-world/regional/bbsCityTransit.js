@@ -235,8 +235,17 @@ function createAmbientBusFleet(root,busGround){
   for(const slot of slots){
    const other=slots.find(q=>q.v.id===slot.yieldTo)
    if(slot.yieldTo&&(!other||dist(slot.p,other.p)>27))slot.yieldTo=null
-   const retreat=!!slot.yieldTo,clock=slot.clock+dt*(retreat?-0.80:1)
-   const p=sample(slot.v,clock),others=slots.filter(q=>q!==slot),blocker=others.find(q=>bbsBusesOverlap(p,q.p,1.4))
+   // A pedestrian stopped at a coach's front corner can otherwise wait
+   // forever for the coach, which is simultaneously waiting for them.
+   // After a short measured hold make a slow, physically swept retreat
+   // along the already travelled lane, then wait clear of the crossing.
+   // This retains the real bus hull and never walks through a vehicle.
+   const forwardPose=sample(slot.v,slot.clock+dt),wouldBlockFoot=footBlocked(slot,forwardPose)
+   if(slot.yieldFoot&&(dist(observer,slot.yieldFoot)>2.8||(observer.y??0)>slot.supportY+5.9))slot.yieldFoot=null
+   if(!slot.yieldFoot){slot.footWait=wouldBlockFoot?(slot.footWait??0)+dt:0;if(slot.footWait>=1.2)slot.yieldFoot={x:observer.x,z:observer.z}}
+   if(slot.yieldFoot&&footGap(slot.p).gap>1.65){slot.blockedBy=null;slot.wait=0;continue}
+   const retreat=!!(slot.yieldTo||slot.yieldFoot),clock=slot.clock+dt*(retreat?-0.80:1)
+   const p=retreat?sample(slot.v,clock):forwardPose,others=slots.filter(q=>q!==slot),blocker=others.find(q=>bbsBusesOverlap(p,q.p,retreat?.30:1.4))
    const stationary=dist(p,slot.p)<.002&&Math.abs(Math.atan2(Math.sin(p.heading-slot.p.heading),Math.cos(p.heading-slot.p.heading)))<.003
    const reserved=reservation?.point&&bbsBusesOverlap(p,reservation.point,1)&&!bbsBusesOverlap(slot.p,reservation.point,1)
    if(stationary){
