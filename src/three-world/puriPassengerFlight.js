@@ -1,4 +1,5 @@
 import {addCharterNacelles} from './charterNacelles.js'
+import {addCharterSeats} from './charterSeats.js'
 // Fictional game-scale Puri sightseeing charter. A separate aircraft from the
 // user's manually piloted executive jet; no claim of real airline service.
 import * as THREE from 'three'
@@ -60,7 +61,7 @@ export function charterBlocks(s,x,z,r=.25){
 }
 export function makeCharterPlane(parent){
  const root=new THREE.Group(),body=new THREE.Group(),steps=new THREE.Group();root.name='Puri sightseeing passenger aircraft';root.add(body,steps);parent.add(root)
- const white=new THREE.MeshStandardMaterial({color:0xe8ede9,metalness:.35,roughness:.40}),navy=new THREE.MeshStandardMaterial({color:0x284b61,metalness:.3,roughness:.45}),gold=new THREE.MeshStandardMaterial({color:0xcf9b4b}),glass=new THREE.MeshStandardMaterial({color:0x213e55,roughness:.13,metalness:.6}),floor=new THREE.MeshStandardMaterial({color:0x686b68}),rubber=new THREE.MeshStandardMaterial({color:0x222728}),seat=new THREE.MeshStandardMaterial({color:0x42596d})
+ const white=new THREE.MeshStandardMaterial({color:0xe8ede9,metalness:.35,roughness:.40}),navy=new THREE.MeshStandardMaterial({color:0x284b61,metalness:.3,roughness:.45}),gold=new THREE.MeshStandardMaterial({color:0xcf9b4b}),glass=new THREE.MeshStandardMaterial({color:0x213e55,roughness:.13,metalness:.6}),floor=new THREE.MeshStandardMaterial({color:0x686b68}),rubber=new THREE.MeshStandardMaterial({color:0x222728})
  const cube=new THREE.BoxGeometry(),box=(g,m,x,y,z,w,h,d,name)=>{const o=new THREE.Mesh(cube,m);o.scale.set(w,h,d);o.position.set(x,y,z);o.name=name||'';g.add(o);return o}
  // Ring sections create a genuine opening in the left shell, rather than an
  // opaque hull hidden behind a painted door. Floor and landing share height.
@@ -72,7 +73,6 @@ export function makeCharterPlane(parent){
  box(body,floor,0,CHARTER.floor-.08,-3.85,2.25,.16,21.4,'Solid continuous cabin deck')
  for(const side of [-1,1]){
   box(body,navy,side*1.3,1.67,-4.75,.08,.18,17.8,'Blue charter livery')
-  for(let j=0;j<13;j++){const z=-13.6+j*1.34;box(body,seat,side*.78,1.68,z,.55,.62,.57,'Passenger cushion');box(body,seat,side*.78,2.07,z-.26,.55,.77,.12,'Passenger seatback')}
   const outline=[[side*1.10,-1.75],[side*7.55,-5.7],[side*7.55,-7.15],[side*1.10,-7.05]],vertices=[]
   for(const y of [1.05,1.24])for(const [x,z] of outline)vertices.push(x,y,z)
   const wingGeo=new THREE.BufferGeometry();wingGeo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));wingGeo.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);wingGeo.computeVertexNormals();const wing=new THREE.Mesh(wingGeo,hullMat);wing.name='Tapered swept passenger wing';body.add(wing)
@@ -86,11 +86,12 @@ export function makeCharterPlane(parent){
  for(const side of [-1,1]){const rail=box(steps,white,-3.07,.95+CHARTER.floor/2,4.8+side*.86,3.36,.065,.065,'Continuous stair handrail');rail.rotation.z=Math.atan2(CHARTER.floor,3.05)}
  const door=box(body,white,-1.29,2.38,4.8,.20,2.0,1.66,'Closable cabin door')
  const anchor=new THREE.Object3D();anchor.position.set(.78,CHARTER.floor+.27,-.24);body.add(anchor)
- // Batch repeated seats, stair treads, guards and wheels within their
+ // Batch repeated stair treads, guards and wheels within their
  // moving parent, preserving only the door and actual shell independently.
  for(const g of [body,steps]){g.updateMatrixWorld(true);const groups=new Map();for(const o of [...g.children])if(o.isMesh&&o!==door&&o!==hull){const k=o.geometry.uuid+':'+o.material.uuid;const list=groups.get(k)??[];list.push(o);groups.set(k,list)}
   for(const list of groups.values())if(list.length>=5){const batch=new THREE.InstancedMesh(list[0].geometry,list[0].material,list.length);batch.name=list[0].name;for(let i=0;i<list.length;i++){list[i].updateMatrix();batch.setMatrixAt(i,list[i].matrix);list[i].removeFromParent()}batch.computeBoundingSphere();g.add(batch)}
  }
+ addCharterSeats(body,CHARTER.floor)
  function update(s){root.position.set(s.x,s.y,s.z);root.rotation.y=s.heading;steps.visible=s.phase!=='flying';door.visible=s.phase==='flying';root.updateMatrixWorld(true)}
  return {root,anchor,update}
 }
