@@ -1,3 +1,4 @@
+import {addBbsWaitingHall} from './bbsWaitingHall.js'
 import {addBbsTicketHall} from './bbsTicketHall.js'
 import {makeBbsStationExterior,isBbsStationExterior} from './bbsStationExterior.js'
 import {makeCounterStaff} from '../counterStaff.js'
@@ -14,8 +15,8 @@ import {GRAND_CENTRAL_CIVIC,TERMINAL_CIVIC} from './railwayCivicLayout.js'
 import * as THREE from 'three'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_TRACKS,INTERCITY_BRIDGE,INTERCITY_PLATFORM_HEIGHT,INTERCITY_CONCOURSE_PLATFORM_EDGE,INTERCITY_HALL_SEATS,INTERCITY_TERMINAL_FORECOURT,intercityYardHeight} from './intercityStationLayout.js'
 const boxGeo=new THREE.BoxGeometry(),cylGeo=new THREE.CylinderGeometry(1,1,1,12),plantGeo=new THREE.IcosahedronGeometry(1,0)
-const colors={ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
-const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
+const colors={loungeSeat:0x263e50,loungeStitch:0x71828a,loungeInlay:0x6e7779,hallTile:0xe3ded3,hallJoint:0xb7b5ae,ballast:0x8c8173,tie:0xa7a7a0,steel:0x66747b,lightSteel:0xbac8d1,stone:0xd9d3c6,tactile:0xd6ab56,roof:0x435360,roofTrim:0xb1b6b7,brick:0xa45642,wood:0x815a3e,signal:0x263b32,lamp:0xffe6ba,white:0xfcfcf5,joint:0xaaa69a,edge:0xb5b0a5,soil:0x6b5744,leaf:0x527e49,flower:0xe6a344,flowerWhite:0xf3eee4,ceiling:0xf1ede3,accent:0x315b50,brass:0xb79857,seat:0x31594d,granite:0xc7bda9,glass:0x9cb4ba}
+const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughness:name==='hallTile'?.38:name==='loungeSeat'?.63:name==='steel'?.31:name==='lightSteel'?.24:name==='roofTrim'?.40:name==='brass'?.39:.78,metalness:name.toLowerCase().includes('steel')?.74:name==='brass'||name==='roofTrim'?.52:.06,emissive:name==='lamp'?0xffd7a0:0,emissiveIntensity:name==='lamp'?.6:0})
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null
@@ -190,10 +191,10 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(terminal){
   const facade='brick',h=10.5
   const f=INTERCITY_TERMINAL_FORECOURT
-  box('stone',0,.12,-18,60,.24,28)
+  box(bbsExterior?'hallTile':'stone',0,.12,-18,60,.24,28)
   box('granite',0,f.height/2,(f.front+f.back)/2,60,f.height,f.front-f.back)
-  for(let x=-28;x<30;x+=3)box('joint',x,.241,-18,.018,.002,27.7)
-  for(let z=-30;z<-4;z+=3)box('joint',0,.241,z,59.7,.002,.018)
+  for(let x=-28;x<30;x+=3)box(bbsExterior?'hallJoint':'joint',x,.241,-18,.018,.002,27.7)
+  for(let z=-30;z<-4;z+=3)box(bbsExterior?'hallJoint':'joint',0,.241,z,59.7,.002,.018)
   for(const x of [-10.5,10.5])box('accent',x,.243,-18,.11,.005,27.6)
   for(const side of [-1,1])box('accent',side*28.6,.243,-18,.5,.005,27.6)
   // Light stone dado, polished bronze trim and layered acoustic ceiling.
@@ -212,9 +213,9 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
     box('steel',side*10.25,9.23,-18,.25,.26,28,'Terminal hall · central opening edge girder')
    }
   }
-  for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.24+SEAT.top-.07,o.z+SEAT.behind,o.w,.14,o.d,'Waiting seat · upholstered sitting plane');box('seat',o.x,.24+.78,o.z+SEAT.backrest,o.w,.55,SEAT.backDepth);addRailBenchSupport({box,pole},o.x,o.z,.24,o.w,SEAT)}
+  if(bbsExterior)addBbsWaitingHall({add,box,sign,geos});else for(const o of INTERCITY_HALL_SEATS){box('seat',o.x,.24+SEAT.top-.07,o.z+SEAT.behind,o.w,.14,o.d,'Waiting seat · upholstered sitting plane');box('seat',o.x,.24+.78,o.z+SEAT.backrest,o.w,.55,SEAT.backDepth);addRailBenchSupport({box,pole},o.x,o.z,.24,o.w,SEAT)}
   if(bbsExterior)addBbsTicketHall({box,sign});else addRailTicketKiosks({box,sign,palette:{base:'roofTrim',body:'lightSteel',trim:'brass',dark:'signal',screen:'lamp'}})
-  for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
+  if(!bbsExterior)for(const x of [-19,19])sign('WAITING LOUNGE',x,3.2,-11,7,.56,Math.PI)
   sign('INFORMATION · DEPARTURES',0,5.7,-19,10,.65)
   sign('EXIT · CITY FORECOURT',0,4.75,-4.5,8.5,.65,Math.PI)
   if(!bbsExterior){
