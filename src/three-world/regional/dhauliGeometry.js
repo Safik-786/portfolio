@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {fleetClearance,FLEET_HUBS} from './fleetHubLayout.js'
 import {createVegetation} from '../vegetation.js'
 import {DHAULI_CENTER as C,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARKED,DHAULI_STALL,DHAULI_PARK_HEIGHT,DHAULI_RIVER,DHAULI_TREES,DHAULI_STUPA_HEIGHT,DHAULI_TERRACE_RADIUS,DHAULI_TERRACE_HEIGHT,DHAULI_RADIUS,DHAULI_LOWER_HEIGHT,DHAULI_STAIR_START,DHAULI_STAIR_END,DHAULI_FOOT_LENGTH,DHAULI_CLIMB_START,DHAULI_APPROACH_STEPS,DHAULI_FRONT_STEPS,dhauliAt,dhauliFootAt,dhauliFrontHeight,dhauliTerrainHeight} from './dhauliRoute.js'
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...extra})
@@ -19,10 +20,11 @@ export function makeDhauliScene(parent){
  // Data-based terrain with road and pedestrian cuts. Fine near the summit;
  // lower-resolution broad field backdrop keeps the view bounded on mobile.
  ground(root,m.field,0,0,4300,4300,-2.6,'Daya valley rural field backdrop')
+ const parking=FLEET_HUBS.find(h=>h.id==='dhauli'),gradedTerrain=(x,z)=>{const raw=dhauliTerrainHeight(x,z),gap=fleetClearance(x,z);if(gap<-15||raw<parking.surfaceY-.16)return raw;const t=THREE.MathUtils.smoothstep(gap,-15,-7);return THREE.MathUtils.lerp(raw,parking.surfaceY-.16,t)}
  const terrainPos=[],terrainColor=[],terrainIdx=[],size=1000,step=5,n=size/step,grass=new THREE.Color(0x7b905a),rock=new THREE.Color(0xb1a18c)
  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-  const x=-size/2+i*step,z=-size/2+j*step,y=dhauliTerrainHeight(C.x+x,C.z+z)
-  terrainPos.push(x,y,z);const h=dhauliTerrainHeight(C.x+x+2,C.z+z),v=dhauliTerrainHeight(C.x+x,C.z+z+2),s=Math.min(1,Math.hypot(h-y,v-y)*.35),c=grass.clone().lerp(rock,s*.72);c.multiplyScalar(.93+.07*Math.sin(x*.05+z*.07));terrainColor.push(c.r,c.g,c.b)
+  const x=-size/2+i*step,z=-size/2+j*step,y=gradedTerrain(C.x+x,C.z+z)
+  terrainPos.push(x,y,z);const h=gradedTerrain(C.x+x+2,C.z+z),v=gradedTerrain(C.x+x,C.z+z+2),s=Math.min(1,Math.hypot(h-y,v-y)*.35),c=grass.clone().lerp(rock,s*.72);c.multiplyScalar(.93+.07*Math.sin(x*.05+z*.07));terrainColor.push(c.r,c.g,c.b)
   if(i<n&&j<n){const k=j*(n+1)+i;terrainIdx.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2)}
  }
  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));tg.setAttribute('color',new THREE.Float32BufferAttribute(terrainColor,3));tg.setIndex(terrainIdx);tg.computeVertexNormals()
