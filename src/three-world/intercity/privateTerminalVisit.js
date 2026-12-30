@@ -22,7 +22,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   // half-plane behind its gate. The connected road curves around the rail
   // reservation and must remain accessible after the exit scan.
   if(access.paid||Math.abs(x)<=INTERCITY_YARD.halfLength+RADIUS&&z>=INTERCITY_YARD.back-RADIUS&&z<=INTERCITY_YARD.front+RADIUS)return null
-  const p=worldPoint(x,z);if(externalBlocked?.(p.x,p.z,RADIUS))return null;const next=accessSurface(p.x,p.z,RADIUS)??externalSurface?.(p.x,p.z,RADIUS)??null
+  const p=worldPoint(x,z);if(externalBlocked?.(p.x,p.z,RADIUS,y))return null;const accessY=accessSurface(p.x,p.z,RADIUS),next=accessY!==null&&accessY!==undefined&&Math.abs(accessY-y)<=.245?accessY:externalSurface?.(p.x,p.z,RADIUS,y)??null
   return next!==null&&Math.abs(next-y)<=.245?next:null
  }
  const move=(x,z)=>{const y=support(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(access,x,z);return true}

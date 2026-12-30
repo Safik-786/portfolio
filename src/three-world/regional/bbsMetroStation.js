@@ -29,13 +29,14 @@ export function bbsStationStreetBlocked(s,x,z,r=.25){
  // interlocked doorway entry separately after the call sequence.
  if(Math.abs(v.lateral-METRO_LIFT_LATERAL)<1.86+r&&Math.abs(v.along-METRO_LIFT_OFFSET)<2.3+r)return true
  if(v.lateral>7.3&&v.lateral<10.2&&Math.abs(Math.abs(v.along-METRO_LIFT_OFFSET)-2.45)<.15+r)return true
+ if(v.lateral>=10.175&&v.lateral<=METRO_STREET_RAMP_END&&Math.abs(Math.abs(v.along-METRO_LIFT_OFFSET)-2.51)<.08+r)return true
  return false
 }
 // Stream exact shared kit on demand. Static architecture, sign textures and
 // meshes are disposed after leaving the district; only nearby stations exist.
 export function makeBbsMetroStations(parent,{heightAt=()=>.16,pierClear=()=>true}={}){
  const root=new THREE.Group();root.name='Bhubaneswar metro · shared Saffix luxury elevated stations';parent.add(root)
- const active=new Map(),states=new Map(),geo=new THREE.BoxGeometry(),mat=new THREE.MeshStandardMaterial({color:0xb4bdbf,metalness:.42,roughness:.59})
+ const active=new Map(),states=new Map(),geo=new THREE.BoxGeometry(),mat=new THREE.MeshStandardMaterial({color:0xb4bdbf,metalness:.42,roughness:.59}),seamMat=new THREE.MeshStandardMaterial({color:0x687476,metalness:.35,roughness:.69}),dummy=new THREE.Object3D()
  const state=id=>{if(!states.has(id))states.set(id,{fraction:1,amount:0,gate:0,screen0:0,screen1:0});return states.get(id)}
  function apply(id){const o=active.get(id)?.kit;if(!o)return;const p=state(id);o.setLift(p.fraction,p.amount);o.setFareGate(p.gate);o.setScreen(p.screen0,p.screen1)}
  function ensure(id){
@@ -44,7 +45,18 @@ export function makeBbsMetroStations(parent,{heightAt=()=>.16,pierClear=()=>true
   const t=bbsStationTemplate(s),path=bbsStationAccessPath(s)
   const kit=makeStation(root,t,s.index,heightAt,{city:true,stationList:BBS_METRO_STATIONS,alignedReverse:true,pierClear:(x,z,r)=>pierClear(x,z,r)&&!path.slice(1).some((b,i)=>segmentDistance({x,z},path[i],b)<r+2.3)})
   const walkway=new THREE.Group();walkway.name=s.name+' · raised metallic public lift approach';root.add(walkway)
-  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],m=new THREE.Mesh(geo,mat),len=distance(a,b);m.name='Connected non-slip access pavement';m.position.set((a.x+b.x)/2,heightAt((a.x+b.x)/2,(a.z+b.z)/2)-.015,(a.z+b.z)/2);m.scale.set(4.35,.08,len+.12);m.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);walkway.add(m)}
+  // Follow the same height sampler as the walker. Short solid sloped
+  // segments avoid floating flat bridges when the entrance terrain changes.
+  const pieces=[],seams=[]
+  function matrix(x,y,z,w,h,d,heading,pitch){dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(-pitch,heading,0,'YXZ');dummy.updateMatrix();return dummy.matrix.clone()}
+  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=distance(a,b),n=Math.max(1,Math.ceil(len/2.0)),heading=Math.atan2(b.x-a.x,b.z-a.z)
+   for(let j=0;j<n;j++){
+    const t=j/n,u=(j+1)/n,p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t},q={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u},yp=heightAt(p.x,p.z)+.025,yq=heightAt(q.x,q.z)+.025,pitch=Math.atan2(yq-yp,len/n)
+    pieces.push(matrix((p.x+q.x)/2,(yp+yq)/2-.045,(p.z+q.z)/2,4.35,.09,Math.hypot(len/n,yq-yp)+.07,heading,pitch))
+    if(j>0)seams.push(matrix(p.x,yp+.002,p.z,4.32,.004,.026,heading,pitch))
+   }
+  }
+  for(const [list,m,name] of [[pieces,mat,'Connected solid non-slip access pavement'],[seams,seamMat,'Flush access walkway joints']])if(list.length){const mesh=new THREE.InstancedMesh(geo,m,list.length);mesh.name=name;list.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.computeBoundingSphere();walkway.add(mesh)}
   const row={kit,walkway};active.set(id,row);apply(id);return row
  }
  function update(observer){
@@ -52,12 +64,12 @@ export function makeBbsMetroStations(parent,{heightAt=()=>.16,pierClear=()=>true
   const desired=new Set(BBS_METRO_STATIONS.filter(s=>distance(s.center,observer)<600).map(s=>s.id))
   // Keep the nearest station even when just outside the visual radius.
   for(const id of desired)ensure(id)
-  for(const [id,row] of active)if(!desired.has(id)&&distance(BBS_METRO_STATIONS.find(s=>s.id===id).center,observer)>780){row.kit.release();row.walkway.removeFromParent();active.delete(id)}
+  for(const [id,row] of active)if(!desired.has(id)&&distance(BBS_METRO_STATIONS.find(s=>s.id===id).center,observer)>780){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose()});row.walkway.removeFromParent();active.delete(id)}
  }
  function setLift(id,fraction,amount=0){const p=state(id);if(p.fraction===fraction&&p.amount===amount)return;p.fraction=fraction;p.amount=amount;apply(id)}
  function setFareGate(id,gate){const p=state(id);if(p.gate===gate)return;p.gate=gate;apply(id)}
  function setScreen(id,track,value){const p=state(id),k=track===0?'screen0':'screen1';if(p[k]===value)return;p[k]=value;apply(id)}
- function release(){for(const row of active.values()){row.kit.release();row.walkway.removeFromParent()}active.clear();root.removeFromParent();geo.dispose();mat.dispose()}
+ function release(){for(const row of active.values()){row.kit.release();row.walkway.traverse(o=>{if(o.isInstancedMesh)o.dispose()});row.walkway.removeFromParent()}active.clear();root.removeFromParent();geo.dispose();mat.dispose();seamMat.dispose()}
  return {root,ensure,update,setLift,setFareGate,setScreen,liftFraction:id=>state(id).fraction,release,get activeCount(){return active.size}}
 }
 const floor=.16

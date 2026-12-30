@@ -656,6 +656,15 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
  }
  const rampGeo=new THREE.BufferGeometry();rampGeo.setAttribute('position',new THREE.Float32BufferAttribute(rampVertices,3));rampGeo.setIndex(rampIndices);rampGeo.computeVertexNormals()
  const ramp=new THREE.Mesh(rampGeo,material.brushed);ramp.name='Raised lift entrance access ramp';ramp.receiveShadow=true;streetLanding.add(ramp)
+ // The city street ramp has two continuous guards that follow its grade.
+ // The public approach remains open at both ends; no transverse barriers.
+ if(city)for(const side of [-1,1]){
+  const z=shaftZ+side*(METRO_STREET_LANDING_HALF_DEPTH-.09),x0=landingEnd,x1=METRO_STREET_RAMP_END
+  const at=x=>metroStreetRampHeight(station,x,z,streetHeight,heightAt)-streetHeight
+  for(const y of [.14,1.04])between(streetLanding,material.stationSteel,[x0,at(x0)+y,z],[x1,at(x1)+y,z],.075,.075,'Grade-following city access ramp guardrail')
+  for(let i=0;i<=3;i++){const x=x0+(x1-x0)*i/3,y=at(x);box(streetLanding,material.stationSteel,x,y+.52,z,.075,1.04,.075,'Anchored access ramp guard post');box(streetLanding,material.stationSteel,x,y+.025,z,.18,.05,.18,'Ramp guard base plate')}
+ }
+
  // Low-profile anti-slip strips follow the continuous slope rather than
  // making raised obstacles in the walking path.
  for(let i=1;i<8;i++){const x=landingEnd+(METRO_STREET_RAMP_END-landingEnd)*i/8;const y=metroStreetRampHeight(station,x,shaftZ,streetHeight,heightAt)-streetHeight;box(streetLanding,material.stationDark,x,y+.006,shaftZ,.022,.012,5.08,'Flush non-slip metal ramp seam')}

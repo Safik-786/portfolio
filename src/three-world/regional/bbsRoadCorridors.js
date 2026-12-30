@@ -88,8 +88,26 @@ export function mappedRoadAt(x,z,height=null,extra=0){let best=null,score=Infini
  for(const p of bbsMappedRoadCandidates(x,z)){if(p.distance>p.s.half+extra||height!=null&&Math.abs(p.y-height)>.85)continue;const v=p.distance+Math.abs((height??p.y)-p.y)*.8;if(v<score){best=p;score=v}}
  return best
 }
+// Exact surface envelope is shared by the walking solver and the rendered
+// street. Elevated road edges are physical parapets, not invisible shoulders.
+export const BBS_ROAD_SURFACE_TOP=.079,BBS_PAVEMENT_TOP=.0595,BBS_PAVEMENT_HALF=1.65
+export function mappedSegmentRaised(s){return s.bridge&&Math.max(s.a.y,s.b.y)>.18}
+export function mappedFootSurface(x,z,r=.25,previousY=null){
+ let best=null,score=Infinity
+ for(const p of bbsMappedRoadCandidates(x,z)){
+  const raised=mappedSegmentRaised(p.s),edge=p.s.half+(raised?0:BBS_PAVEMENT_HALF)-r
+  if(p.distance>edge)continue
+  const y=p.y+(p.distance<=p.s.half?BBS_ROAD_SURFACE_TOP:BBS_PAVEMENT_TOP)
+  // Resolve by the current physical floor. A lower crossing can share x/z
+  // with the flyover but can never be selected while on the upper deck.
+  if(previousY===null?y>.30:Math.abs(y-previousY)>.245)continue
+  const v=p.distance+(previousY===null?Math.abs(y-.08):Math.abs(y-previousY))*2
+  if(v<score){best={...p,y,deckY:p.y,raised,clearance:edge-p.distance};score=v}
+ }
+ return best
+}
 export function mappedRoadClearance(x,z,height=null,foot=false){let best=-100
- for(const p of bbsMappedRoadCandidates(x,z)){if(height!=null&&Math.abs(p.y-height)>.85)continue;best=Math.max(best,p.s.half+(foot&&p.y<.4?2:0)-p.distance)}
+ for(const p of bbsMappedRoadCandidates(x,z)){if(height!=null&&Math.abs(p.y-height)>.85)continue;best=Math.max(best,p.s.half+(foot&&!mappedSegmentRaised(p.s)?BBS_PAVEMENT_HALF:0)-p.distance)}
  return best
 }
 // A route vertex from the previous scenic graph is not a separate ground

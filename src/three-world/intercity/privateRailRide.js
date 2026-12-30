@@ -102,7 +102,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   render(false);root.updateMatrixWorld(true);const p=getPosition(),isNand=drive.atTerminal==='NAND',frame=isNand?nandTerminal.yard.root:bbs.root,q=frame.worldToLocal(new THREE.Vector3(p.x,p.y,p.z))
   if(isNand&&!nandScene){nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true});nandScene.setOrigin(origin)}
   // Nandankanan's concourse faces west; track index 0 aligns with local track 1.
-  const options=isNand?{code:'NAND',worldPoint:nandRailLocalToWorld,accessSurface:(x,z,r)=>nandRailTerminalSurface(x,z,.24,r)??(nandWalkable(x,z,r)?.08:null)}:{accessSurface:bbsNorthBridgeGround,externalBlocked:(x,z,r)=>cityTransit?.blocksFoot(x,z,r),externalSurface:(x,z,r)=>cityTransit?.walkable(x,z,r)?cityTransit.groundHeight(x,z):null}
+  const options=isNand?{code:'NAND',worldPoint:nandRailLocalToWorld,accessSurface:(x,z,r)=>nandRailTerminalSurface(x,z,.24,r)??(nandWalkable(x,z,r)?.08:null)}:{accessSurface:bbsNorthBridgeGround,externalBlocked:(x,z,r,y)=>cityTransit?.blocksFoot(x,z,r,y),externalSurface:(x,z,r,y)=>cityTransit?.surface(x,z,r,y)??null}
   visit=createPrivateTerminalVisit({x:Math.max(-54.8,Math.min(54.8,q.x)),z:isNand?-41.65:-65.65,heading:frame.rotation.y,rotation:frame.rotation.y,...options})
   drive.state.throttle=0;drive.state.braking=false;traffic.root.visible=false;bbsAccessRoad.setOrigin(origin,!isNand);return true
  }

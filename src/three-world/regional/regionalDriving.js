@@ -13,7 +13,7 @@ import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 import {createRasulgarhShuttle} from './rasulgarhMetro.js'
 import {createBbsCityTransit} from './bbsCityTransit.js'
 import {createBbsCityRoadScene} from './bbsCityRoadScene.js'
-import {nearBbsMappedRoads,mappedRouteElevation} from './bbsRoadCorridors.js'
+import {nearBbsMappedRoads,mappedRouteElevation,mappedFootSurface,mappedRoadAt,mappedSegmentRaised} from './bbsRoadCorridors.js'
 import {nearestBbsMetro,bbsTransitWalkable} from './bbsCityTransitLayout.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function makeRegionalDriver(speed=0){
@@ -112,7 +112,8 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   if(freeDrive){
    if(Math.abs(driver.speed)>.15||onFoot)return false
    const pose=regionalDriverPose(driver),branch=currentStop(),height=freeCar.roadY??0
-   const walkable=(x,z,r=.25)=>(branch?.walkable?.(x,z,r)||transit?.walkable(x,z,r)||openFootClearance(x,z,height)>=r)
+   const deck=mappedRoadAt(pose.x,pose.z,height,1.2)
+   const walkable=(x,z,r=.25)=>deck&&mappedSegmentRaised(deck.s)?!!mappedFootSurface(x,z,r,height+.08):(branch?.walkable?.(x,z,r)||transit?.walkable(x,z,r)||openFootClearance(x,z,height)>=r)
    const target=branch?.gate??branch?.center,nearVisit=target&&Math.hypot(target.x-pose.x,target.z-pose.z)<90
    const preferred=nearVisit?Math.sign((target.x-pose.x)*Math.cos(pose.heading)-(target.z-pose.z)*Math.sin(pose.heading))||1:1
    const q=findCarExit({...freeCar,x:pose.x,z:pose.z},walkable,preferred)
@@ -167,7 +168,9 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   }
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
   const carPose=mapCar(),parked={...freeCar,...carPose,halfWidth:vehicle.halfWidth,halfLength:vehicle.halfLength}
-  const allowed=(x,z)=>(level!==0||!transit?.blocksFoot(x,z,.28))&&(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
+  const mappedDeck=freeDrive&&level===0?mappedRoadAt(visitor.x,visitor.z,visitor.roadY??0,1.2):null
+  const strictDeck=mappedDeck&&mappedSegmentRaised(mappedDeck.s)
+  const allowed=(x,z)=>(!strictDeck||!!mappedFootSurface(x,z,.28,(visitor.roadY??0)+.08))&&(level!==0||!transit?.blocksFoot(x,z,.28,(visitor.roadY??0)+.08))&&(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){
    const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n
    if(allowed(x,z)){visitor.x=x;visitor.z=z}
@@ -177,12 +180,12 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   }
   if(freeDrive&&level===0){
    const loc=locateOpenRoad(visitor.x,visitor.z,visitor.routeId,visitor.roadY)
-   if(loc){visitor.roadY=loc.y??0;const dest=regionalDestination(loc.id);if(dest){const stop=closestVisitorStop(dest.id,visitor.x,visitor.z);if(visitor.routeId!==dest.id||stop&&stop.distance<35){visitor.routeId=dest.id;visitor.stopId=stop?.stopId??dest.id}}}
+   if(loc){const foot=mappedFootSurface(visitor.x,visitor.z,.28,(visitor.roadY??0)+.08);visitor.roadY=foot?.deckY??loc.y??0;const dest=regionalDestination(loc.id);if(dest){const stop=closestVisitorStop(dest.id,visitor.x,visitor.z);if(visitor.routeId!==dest.id||stop&&stop.distance<35){visitor.routeId=dest.id;visitor.stopId=stop?.stopId??dest.id}}}
    // Streaming follows the person, while the car keeps its actual world pose.
    if(Math.hypot(visitor.x-lastFreeX,visitor.z-lastFreeZ)>16||visitor.routeId&&siteId!==visitor.routeId)updatePose()
   }
-  const active=currentStop()
-  return {x:visitor.x-streamer.origin.x,y:level===0&&(visitor.roadY??0)<.4&&transit&&bbsTransitWalkable(visitor.x,visitor.z,.25)?transit.groundHeight(visitor.x,visitor.z):(visitor.roadY??0)>.4&&level===0?(visitor.roadY??0)+.085:active?.walkHeight?.(visitor.x,visitor.z,level)??(visitor.roadY??0)+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:active?.inside?.(visitor.x,visitor.z)??false}
+  const active=currentStop(),footGrade=freeDrive&&level===0?mappedFootSurface(visitor.x,visitor.z,.25,(visitor.roadY??0)+.08):null
+  return {x:visitor.x-streamer.origin.x,y:footGrade?.raised?footGrade.y:level===0&&(visitor.roadY??0)<.4&&transit&&bbsTransitWalkable(visitor.x,visitor.z,.25)?transit.groundHeight(visitor.x,visitor.z):(visitor.roadY??0)>.4&&level===0?(visitor.roadY??0)+.085:active?.walkHeight?.(visitor.x,visitor.z,level)??(visitor.roadY??0)+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:active?.inside?.(visitor.x,visitor.z)??false}
  }
  const mapCar=()=>regionalDriverPose(driver)
  function board(){if(!onFoot||liftTrip||shuttle?.ride||transit?.riding||visitor.level>0||Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)>4.5)return false;onFoot=false;visitor=null;return true}

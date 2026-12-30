@@ -22,6 +22,15 @@ function makeInfrastructure(parent,{heightAt=()=>.16}={}){
  const portraitGeo=new THREE.PlaneGeometry(.82,.82),portraitMat=typeof window!=='undefined'?new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load(new URL('../assets/naveen-patnaik-portrait.webp',import.meta.url).href)}):null
  if(portraitMat)portraitMat.map.colorSpace=THREE.SRGBColorSpace
  const groups=new Map(),tmp=new THREE.Object3D()
+ function batchShelter(group){const sets=new Map()
+  for(const o of group.children.slice())if(o.isMesh&&(o.geometry===geo||o.geometry===round)){
+   const key=o.geometry.id+':'+o.material.id;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(o)
+  }
+  for(const pieces of sets.values()){if(pieces.length<2)continue;const o=pieces[0],mesh=new THREE.InstancedMesh(o.geometry,o.material,pieces.length);mesh.name='Batched curb shelter · '+o.name
+   pieces.forEach((v,i)=>{v.updateMatrix();mesh.setMatrixAt(i,v.matrix);group.remove(v)});mesh.computeBoundingSphere();group.add(mesh)
+  }
+ }
+
  function tile(x,z){const a=Math.floor(x/C),b=Math.floor(z/C),key=a+':'+b;let t=groups.get(key);if(!t){const root=new THREE.Group();root.name='Metro structural tile '+key;root.position.set(a*C,0,b*C);groups.set(key,t={root,x:a*C,z:b*C,instances:new Map()});root.visible=false;parent.add(root)}return t}
  function batch(t,g,m,x,y,z,w,h,d,angle=0){let set=t.instances.get(g.id+':'+m.id);if(!set)t.instances.set(g.id+':'+m.id,set={geo:g,mat:m,matrices:[]});tmp.position.set(x-t.x,y,z-t.z);tmp.scale.set(w,h,d);tmp.rotation.set(0,angle,0);tmp.updateMatrix();set.matrices.push(tmp.matrix.clone())}
  for(let d=0;d<BBS_METRO_LENGTH;d+=15){
@@ -33,10 +42,14 @@ function makeInfrastructure(parent,{heightAt=()=>.16}={}){
   }
   if(Math.round(d/15)%4===0){batch(t,round,concrete,c.x,(BBS_METRO_RAIL_Y-.8)/2,c.z,1.15,BBS_METRO_RAIL_Y-.8,1.15);batch(t,geo,concrete,c.x,BBS_METRO_RAIL_Y-.92,c.z,13.4,.9,2.75,c.heading)}
  }
- for(const t of groups.values())for(const set of t.instances.values()){const o=new THREE.InstancedMesh(set.geo,set.mat,set.matrices.length);set.matrices.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();t.root.add(o)}
+ let activeTrack=new Set(),lastTrackCell=null,lastTrackOrigin=null
+ function activate(t){for(const set of t.instances.values()){const o=new THREE.InstancedMesh(set.geo,set.mat,set.matrices.length);set.matrices.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();t.root.add(o)}t.root.visible=true}
+ function deactivate(t){for(const o of t.root.children.slice()){o.dispose?.();o.removeFromParent()}t.root.visible=false}
+
  const metroStations=makeBbsMetroStations(root,{heightAt,pierClear:(x,z,r)=>openFootClearance(x,z,0)<-r})
- const stations=[]
- for(const s of BBS_METRO_STATIONS){
+ const stations=new Map()
+ function ensureShelter(s){
+  if(stations.has(s.id))return stations.get(s.id)
   const bus=busById(s.id),bg=new THREE.Group();bg.name=s.name+' · Mo Bus curbside bays';bg.position.set(bus.roadPoint.x,0,bus.roadPoint.z);root.add(bg)
   for(const bay of bus.bays){
    const curb=new THREE.Group();curb.name='Curbside bus pull-off and passenger shelter';curb.position.set(bay.center.x-bus.roadPoint.x,0,bay.center.z-bus.roadPoint.z);curb.rotation.y=bay.heading;bg.add(curb)
@@ -67,14 +80,25 @@ function makeInfrastructure(parent,{heightAt=()=>.16}={}){
    const routePanel=box(curb,geo,stone,-5.63,1.7,2.9,.09,.82,.95,0,'Route map information panel')
    for(let j=0;j<4;j++)box(curb,geo,shelterRed,-5.57,1.42+j*.15,2.9,.018,.035,.69-j*.09,0,'Route diagram detail')
    for(const z of [-4.75,4.75]){const emblem=box(curb,round,shelterRed,-3.75,2.44,z,.28,.05,.28,0,'Red city service roundel');emblem.rotation.z=Math.PI/2}
-   const label=new THREE.Group();label.position.set(-3.8,2.4,0);label.rotation.y=Math.PI/2;curb.add(label);sign(label,geo,green,{name:'ମୋ ବସ · MO BUS · '+s.name},0,0,0,6.4)
+   const label=new THREE.Group();label.position.set(-3.8,2.4,0);label.rotation.y=Math.PI/2;curb.add(label);sign(label,geo,green,{name:'ମୋ ବସ · MO BUS · '+s.name},0,0,0,6.4);batchShelter(curb)
   }
-  stations.push({s,bg})
+  const row={s,bg};stations.set(s.id,row);return row
  }
- function updateOrigin(origin,observer){root.position.set(-origin.x,0,-origin.z);for(const t of groups.values()){t.root.position.set(t.x-origin.x,0,t.z-origin.z);t.root.visible=!!observer&&Math.abs(observer.x-t.x-C*.5)<850&&Math.abs(observer.z-t.z-C*.5)<850}
-  metroStations.update(observer);for(const n of stations){const visible=!!observer&&dist(observer,n.s.center)<750;n.bg.visible=visible}}
+ function dropShelter(row){row.bg.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});row.bg.removeFromParent();stations.delete(row.s.id)}
+ function updateOrigin(origin,observer){
+  const changed=!lastTrackOrigin||lastTrackOrigin.x!==origin.x||lastTrackOrigin.z!==origin.z
+  if(changed){root.position.set(-origin.x,0,-origin.z);lastTrackOrigin={...origin}}
+  const cx=observer?Math.floor(observer.x/C):null,cz=observer?Math.floor(observer.z/C):null,k=observer?Math.floor(observer.x/64)+':'+Math.floor(observer.z/64):'none'
+  if(k!==lastTrackCell){
+   const wanted=new Set()
+   if(observer)for(let a=cx-4;a<=cx+4;a++)for(let b=cz-4;b<=cz+4;b++){const t=groups.get(a+':'+b);if(t&&Math.abs(observer.x-t.x-C*.5)<900&&Math.abs(observer.z-t.z-C*.5)<900){wanted.add(t);if(!activeTrack.has(t))activate(t);t.root.position.set(t.x-origin.x,0,t.z-origin.z)}}
+   for(const t of activeTrack)if(!wanted.has(t))deactivate(t)
+   activeTrack=wanted;lastTrackCell=k
+  }else if(changed)for(const t of activeTrack)t.root.position.set(t.x-origin.x,0,t.z-origin.z)
+  metroStations.update(observer);if(observer)for(const s of BBS_METRO_STATIONS){const d=dist(observer,s.center);if(d<750){ensureShelter(s).bg.visible=true}else if(stations.has(s.id)){const row=stations.get(s.id);row.bg.visible=false;if(d>950)dropShelter(row)}}
+ }
  function lift(id,y){metroStations.setLift(id,y/BBS_METRO_PLATFORM_Y,0)}
- function release(){metroStations.release();for(const t of groups.values())t.root.removeFromParent();root.traverse(o=>{o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});root.removeFromParent();geo.dispose();round.dispose();portraitGeo.dispose();portraitMat?.map?.dispose();portraitMat?.dispose();mats.forEach(m=>m.dispose())}
+ function release(){metroStations.release();for(const row of [...stations.values()])dropShelter(row);for(const t of activeTrack)deactivate(t);activeTrack.clear();for(const t of groups.values())t.root.removeFromParent();groups.clear();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.userData.signMaterial?.dispose();o.userData.signTexture?.dispose()});root.removeFromParent();geo.dispose();round.dispose();portraitGeo.dispose();portraitMat?.map?.dispose();portraitMat?.dispose();mats.forEach(m=>m.dispose())}
  return{root,updateOrigin,lift,release,metroStations}
 }
 export const BBS_BUS_ROWS=Object.freeze([-2.8,-1.3,.2,1.7,3.2,4.7])
@@ -172,12 +196,24 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if(id!==activeDistrict){districtScene?.release();districtScene=null;activeDistrict=id;if(id)districtScene=regionalDestination(id)?.makeScene(root)??null}
   districtScene?.setOrigin(origin)
  }
- function blocksFoot(x,z,r=.25){
+ function blocksFoot(x,z,r=.25,y=null){
+  if(y!==null&&y>.55)return false
   if(!ride&&reservedPose){const p=reservedPose,dx=x-p.x,dz=z-p.z,c=Math.cos(p.heading),si=Math.sin(p.heading);if(Math.abs(dx*c-dz*si)<1.9+r&&Math.abs(dx*si+dz*c)<7.4+r)return true}
   return BBS_BUS_STOPS.some(s=>s.bays.some(b=>{const dx=x-b.center.x,dz=z-b.center.z,l=dx*Math.cos(b.heading)-dz*Math.sin(b.heading),a=dx*Math.sin(b.heading)+dz*Math.cos(b.heading);return (l<-5.12+r&&l>-5.92-r&&a>-4.8-r&&a<4.8+r)||(Math.abs(l+3.9)<.12+r&&Math.abs(Math.abs(a)-4.7)<.12+r)}))
  }
- function surface(x,z,r=.25){
-  if(blocksFoot(x,z,r))return null
+ function surface(x,z,r=.25,previousY=null){
+  if(blocksFoot(x,z,r,previousY))return null
+  if(previousY!==null&&previousY>.35){
+   const h=roadGroundOverride?.(x,z,r)
+   if(h!==null&&h!==undefined&&Math.abs(h-previousY)<=.245)return h
+   const road=bbsCityRoadGround(x,z,r,previousY);if(road!==null)return road
+   // Access ramp may be on a raised street landing; do not mistake its
+   // height for an unrelated flyover deck or permit a step into thin air.
+   const s=nearestBbsMetro({x,z},58)?.station,stationY=s?bbsStationStreetHeight(s,x,z,heightAt):null
+   if(stationY!==null&&!bbsStationStreetBlocked(s,x,z,r)&&Math.abs(stationY-previousY)<=.245)return stationY
+   const loc=districtAt({x,z}),stop=regionalDestination(loc?.district)?.stops?.find(q=>q.id===loc.stop),hy=stop?.walkable?.(x,z,r,0)?stop.walkHeight?.(x,z,0):null
+   return hy!==null&&hy!==undefined&&Math.abs(hy-previousY)<=.245?hy:null
+  }
   const nearStation=nearestBbsMetro({x,z},58)?.station
   if(nearStation&&bbsStationStreetBlocked(nearStation,x,z,r))return null
   const stationHeight=nearStation?bbsStationStreetHeight(nearStation,x,z,heightAt):null
@@ -186,7 +222,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   if(bbsTransitWalkable(x,z,r))return .16
   const loc=districtAt({x,z}),d=regionalDestination(loc?.district),s=d?.stops?.find(s=>s.id===loc.stop)
   if(s?.walkable?.(x,z,r,0))return s.walkHeight?.(x,z,0)??.08
-  if(!s?.inside?.(x,z)){const terrain=bbsCityRoadGround(x,z,r);if(terrain!==null)return terrain;if(openFootClearance(x,z,0)>=r)return .08}
+  if(!s?.inside?.(x,z)){const terrain=bbsCityRoadGround(x,z,r,previousY);if(terrain!==null)return terrain;if(openFootClearance(x,z,0)>=r)return .08}
   return null
  }
  const pointTrain=d=>{const track=ride?.track??0,p=bbsMetroPoint(d,track);return {...p,x:p.x-origin.x,z:p.z-origin.z}}
@@ -354,5 +390,5 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
    canBoard:ticket?.mode==='metro'?!!(ticket.scanned&&v?.paid&&v.ready&&!ride&&arrival?.train):!!ticket?.scanned&&!ride&&n?.bus?.id===ticket.from&&busReady(p),
    canScan:ticket?.mode==='metro'?!!(!ticket.scanned&&v?.ready&&!ride):!!ticket&&!ticket.scanned&&!ride&&n?.bus?.id===ticket.from}
  }
- return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r)=>surface(x,z,r)!==null,groundHeight:(x,z)=>surface(x,z)??.16,districtAt,release(){districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
+ return{root,update,status,buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }
