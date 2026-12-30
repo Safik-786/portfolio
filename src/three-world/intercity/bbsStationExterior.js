@@ -175,6 +175,14 @@ export function makeBbsStationExterior(){
   if(ctx){ctx.fillStyle='#263941';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#fff6de';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 106px sans-serif';ctx.fillText('ଭୁବନେଶ୍ୱର ରେଳ ଷ୍ଟେସନ',1024,70,1950);ctx.font='bold 92px sans-serif';ctx.fillText('BHUBANESWAR RAILWAY STATION',1024,186,1980)
    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const g=new THREE.PlaneGeometry(18.55,2.13);geos.push(g);const m=new THREE.MeshBasicMaterial({map:t});materials.set('identity-sign',m);const o=new THREE.Mesh(g,m);o.name='Bhubaneswar Railway Station · bilingual departure facade';o.position.set(0,10.96,front+.47);root.add(o)}
  }
+ // Thin side terrace face bands flank the preserved .24 m raised
+ // forecourt. Central access (including the attached road) is unchanged.
+ // Detailed landscaping, ramps, lights and circulation belong to phase 2.
+ for(const side of [-1,1])for(let i=0;i<2;i++){
+  const h=(i+1)*.12,front=18.0-(i+1)*.49
+  box('sandstone','Side forecourt terraced base face',side*19.45,h/2,front,20.6,h,.49)
+  box('pale','Flush side terrace stone nosing',side*19.45,h+.001,front+.20,20.6,.018,.07)
+ }
  for(const {geo,part,mat,items} of bins.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=part;items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingBox();mesh.computeBoundingSphere();root.add(mesh)}
  return {root,release(){root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();for(const t of textures)t.dispose()}}
 }
