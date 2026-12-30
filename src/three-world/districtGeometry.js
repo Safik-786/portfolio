@@ -13,6 +13,7 @@ import {roadReserved} from './roadLayout.js'
 import {makeGrandRoyalMall} from './royalMallGeometry.js'
 import {templeStoneMaps,rekhaStoneGeometry,stoneColumnGeometry,metricStoneUV} from './templeStonework.js'
 import {TEMPLE_SITE} from './templeSiteLayout.js'
+import {templePathRects,templeBypassRects,unionTemplePathRects} from './templePavingLayout.js'
 import {TEMPLE_MAPPED_LANDMARKS} from './templePrecinctReference.js'
 import {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS,TEMPLE_COMPOUND} from './districtLayout.js'
 export {DISTRICT_DEFINITIONS,DISTRICT_PLACEMENTS}
@@ -106,8 +107,9 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  // and an uninterrupted accessible paved path from the metro promenade.
  box(g,'templeCourt',0,.026,0,2*W-1,.052,2*D-1);surface(g,0,0,2*W-1,2*D-1,.052)
  // A central processional path and a full perimeter circumambulatory walk.
- box(g,'templeAsh',0,.062,(D-8)/2,12,.025,D+8);box(g,'templeAsh',0,.062,-(D+36)/2,9,.025,D-36)
- for(const side of [-1,1]){box(g,'templeAsh',side*29,.062,0,5,.025,79);box(g,'templeAsh',0,.062,side*29,58,.025,5);box(g,'templeAsh',side*(W-9),.062,0,6,.025,2*D-14);box(g,'templeAsh',0,.062,side*(D-9),2*W-14,.025,6);box(g,'templeAsh',side*(W+35)/2,.062,0,W-35, .025,8)}
+ // Non-overlapping union of the original exact decorative footprint.
+ for(const r of unionTemplePathRects(templePathRects(W,D)))box(g,'templeAsh',(r.x0+r.x1)/2,.062,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0)
+
  for(let z=-D+4;z<D;z+=3.2)for(const x of [-6,6])box(g,'templeMortar',x,.078,z,.045,.016,3.05)
  // Large worn stone flags, baked fine mortar and grain. The two copies
  // reuse the same source pixels and only vary their repeat transform.
@@ -267,8 +269,8 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  }
  block(g,bedi.x,bedi.z,8.12,7.3,2.38)
  // A marked bypass bends the perimeter path inward around the platform.
- box(g,'templeAsh',bedi.x,.079,bedi.z-5.2,17,.025,2.8)
- for(const side of [-1,1])box(g,'templeAsh',bedi.x+side*8,.079,bedi.z-3.3,3.5,.025,8.5)
+ const bypass=templeBypassRects(bedi)
+ for(const r of unionTemplePathRects(bypass))box(g,'templeAsh',(r.x0+r.x1)/2,.079,(r.z0+r.z1)/2,r.x1-r.x0,.025,r.z1-r.z0)
  sign(g,'Snan Bedi • Ceremonial Platform',bedi.x,2.2,bedi.z+3.66,7.3,.48)
  // Four attached structures: shrine, assembly hall, dance hall and offering hall.
  // All building heights reference the common plinth's top (not terrain).
