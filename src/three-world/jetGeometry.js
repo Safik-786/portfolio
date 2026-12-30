@@ -22,7 +22,7 @@ export function makePrivateJet(parent){
  const physical=(color,props={})=>new THREE.MeshPhysicalMaterial({color,metalness:.32,roughness:.35,side:THREE.DoubleSide,...props})
  const obsidian=physical(0x11161c,{metalness:.73,roughness:.19,clearcoat:1,clearcoatRoughness:.105,envMapIntensity:1.25}),gold=physical(0xe7b964,{metalness:.48,roughness:.25,clearcoat:.85,clearcoatRoughness:.12}),bronze=physical(0xc2a06f,{metalness:.78,roughness:.25,clearcoat:.62})
  const steel=physical(0x9ba7ac,{metalness:.84,roughness:.28}),rubber=physical(0x12191b,{metalness:.03,roughness:.88}),engine=physical(0x10151c,{metalness:.68,roughness:.21,clearcoat:1,clearcoatRoughness:.12})
- const glass=physical(0xffffff,{metalness:.12,roughness:.13,transparent:true,opacity:.36,depthWrite:false,clearcoat:.9,vertexColors:true})
+ const glass=physical(0xffffff,{metalness:.12,roughness:.13,transparent:true,opacity:.88,depthWrite:false,clearcoat:.9,vertexColors:true})
  const leather=physical(0xc9ae8d,{metalness:.0,roughness:.67}),cream=physical(0xf1e6d2,{metalness:0,roughness:.74}),walnut=physical(0x544239,{metalness:.07,roughness:.45})
  const dash=physical(0x20292b,{metalness:.15,roughness:.65}),floorMat=physical(0x3b3d3b,{metalness:0,roughness:.9}),led=new THREE.MeshBasicMaterial({color:0xe4f6e7})
  // Fit the original windshield opening to the eye-height camera of the
@@ -97,9 +97,11 @@ export function makePrivateJet(parent){
  const opened=cockpitSideGlazing(parts.body.geometry,parts.glass.geometry);parts.body.geometry.dispose();parts.glass.geometry.dispose();parts.body.geometry=opened.body;parts.glass.geometry=opened.glass;const seal=new THREE.Mesh(opened.rim,new THREE.MeshStandardMaterial({color:0x333a3d,roughness:.86,metalness:0}));seal.name='Contour-fitted cockpit window seals';body.add(seal)
  const rear=extendCabinGlazing(parts.body.geometry,parts.glass.geometry);parts.body.geometry.dispose();parts.glass.geometry.dispose();parts.body.geometry=rear.body;parts.glass.geometry=rear.glass
  const trim=new THREE.Mesh(rear.rim,steel);trim.name='Contour-fitted brushed metal rear oval window surrounds';body.add(trim)
- const gp=rear.glass.attributes.position,gc=[],cabinTint=new THREE.Color(0xffe1ac),flightTint=new THREE.Color(0x94bdcf)
- for(let i=0;i<gp.count;i++){const c=gp.getZ(i)<6.3?cabinTint:flightTint;gc.push(c.r,c.g,c.b)}
- rear.glass.setAttribute('color',new THREE.Float32BufferAttribute(gc,3))
+ const gp=rear.glass.attributes.position,gc=[],cabinTint=new THREE.Color(0x637e91),flightTint=new THREE.Color(0x94bdcf)
+ for(let i=0;i<gp.count;i++){const cabin=gp.getZ(i)<6.3,c=cabin?cabinTint:flightTint;gc.push(c.r,c.g,c.b,cabin?1:.36/.88)}
+ // RGBA vertex tint keeps cockpit transmission unchanged while cabin
+ // panes are strongly smoked; both share the one physical glass draw.
+ rear.glass.setAttribute('color',new THREE.Float32BufferAttribute(gc,4))
 
  // Separate interior-facing shell: the exterior remains gloss black,
  // while cockpit window surrounds are dark and the passenger cabin warm.

@@ -13,6 +13,9 @@ for(const side of [-1,1])for(const z of [...NEW_CABIN_WINDOWS,...ORIGINAL_CABIN_
  ray.set(new THREE.Vector3(side*4,2.20,z),new THREE.Vector3(-side,0,0))
  assert.equal(ray.intersectObjects([jet.parts.body,jet.parts.glass])[0]?.object,jet.parts.body,'window sill remains solid')
 }
+const gp=jet.parts.glass.geometry.attributes.position,gc=jet.parts.glass.geometry.attributes.color
+assert.equal(gc.itemSize,4,'individual pane tint and transmission without extra draw')
+for(let i=0;i<gp.count;i++){const opacity=gc.getW(i)*jet.parts.glass.material.opacity;assert(Math.abs(opacity-(gp.getZ(i)<6.3?.88:.36))<1e-6,'smoked passenger cabin; unchanged transparent cockpit')}
 assert(jet.parts.body.material.color.equals(new THREE.Color(0x11161c)))
 assert(jet.parts.body.material.clearcoat>.95)
 assert(jet.parts.engines.material.color.equals(new THREE.Color(0x10151c)))
