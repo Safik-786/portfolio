@@ -53,11 +53,35 @@ export function dhauliFootAt(d,offset=0){
 export const DHAULI_CLIMB_START=climbStart
 export function dhauliFrontHeight(x){const t=clamp((x-DHAULI_STAIR_START.x)/(DHAULI_STAIR_END.x-DHAULI_STAIR_START.x),0,1);return mix(DHAULI_LOWER_HEIGHT,DHAULI_TERRACE_HEIGHT,Math.floor(t*finalCount+1e-7)/finalCount)}
 function nearLine(x,z,pts,c){let best={error:Infinity,distance:0};for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),e=Math.hypot(x-a.x-dx*t,z-a.z-dz*t);if(e<best.error)best={error:e,distance:mix(c[i-1],c[i],t)}}return best}
+// Grade the side landings alongside the last approach treads; the
+// existing central walking route retains its actual discrete stair heights.
+// The curved tread quads define the exact opening cut into the plaza.
+// Resolve the few intersecting treads instead of a nearest-centerline
+// endpoint distance, which also includes points outside the physical tread.
+const lowerPlazaTreads=Array.from({length:stairCount},(_,i)=>{
+ const a=climbStart+i*(DHAULI_FOOT_LENGTH-climbStart)/stairCount,b=climbStart+(i+1)*(DHAULI_FOOT_LENGTH-climbStart)/stairCount
+ const corners=[dhauliFootAt(a,-2.18),dhauliFootAt(a,2.18),dhauliFootAt(b,2.18),dhauliFootAt(b,-2.18)]
+ return {corners,y:dhauliFootAt(a+.0001).y+.08}
+}).filter(t=>Math.max(...t.corners.map(p=>p.x))>=DHAULI_STAIR_START.x-7&&Math.min(...t.corners.map(p=>p.x))<=DHAULI_STAIR_START.x+.4)
+function lowerPlazaTreadHeight(x,z){
+ let best=null
+ for(const {corners,y} of lowerPlazaTreads){
+  let positive=false,negative=false
+  for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4],v=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x);positive||=v>1e-6;negative||=v<-1e-6}
+  if(!(positive&&negative))best=best===null?y:Math.max(best,y)
+ }
+ return best
+}
+export function dhauliPlazaHeight(x){
+ return mix(DHAULI_LOWER_HEIGHT-2,DHAULI_LOWER_HEIGHT,clamp((x-(DHAULI_STAIR_START.x-6.6))/6.6,0,1))+.08
+}
 export function dhauliWalkHeight(x,z){
  const r=Math.hypot(x-C.x,z-C.z)
  if(x>=DHAULI_STAIR_START.x&&x<=DHAULI_STAIR_END.x&&Math.abs(z-C.z)<=4.6)return dhauliFrontHeight(x)+.08
  if(r<=DHAULI_TERRACE_RADIUS+.1)return DHAULI_TERRACE_HEIGHT+.08
  const p=nearLine(x,z,DHAULI_FOOT_POINTS,fc)
+ const plaza=x>=DHAULI_STAIR_START.x-6.75&&x<=DHAULI_STAIR_START.x+.4&&Math.abs(z-C.z)<=7
+ if(plaza)return lowerPlazaTreadHeight(x,z)??dhauliPlazaHeight(x)
  if(p.error<2.4&&p.distance>climbStart)return dhauliFootAt(p.distance).y+.08
  if(Math.hypot(x-DHAULI_PARK.x,z-DHAULI_PARK.z)<13)return DHAULI_PARK_HEIGHT+.08
  return dhauliFootAt(p.distance).y+.08
@@ -90,7 +114,16 @@ export function dhauliTerrainHeight(x,z){
  const road=nearLine(x,z,path,chain)
  if(road.error<16)y=mix(dhauliRoadHeight(road.distance)-.18,y,smooth((road.error-5)/11))
  const foot=nearLine(x,z,DHAULI_FOOT_POINTS,fc)
- if(foot.error<9)y=mix(dhauliFootAt(foot.distance).y-.16,y,smooth((foot.error-2.5)/6.5))
+ if(foot.error<9){const stair=foot.distance>=climbStart-1;y=mix(dhauliFootAt(foot.distance).y-(stair?.90:.16),y,smooth((foot.error-(stair?5.2:2.5))/(stair?3.8:6.5)))}
  if(x>=DHAULI_STAIR_START.x-2&&x<=DHAULI_STAIR_END.x&&Math.abs(z-C.z)<7.5)y=mix(dhauliFrontHeight(x)-.20,y,smooth((Math.abs(z-C.z)-4.5)/3))
+ // Lower plaza was formerly a high floating slab. Locally cut the
+ // real terrain under the corrected graded side landings, with enough
+ // margin for the coarse DEM triangles, never raising the original hill.
+ const px0=DHAULI_STAIR_START.x-6.6,px1=DHAULI_STAIR_START.x+.4
+ const plazaGap=Math.hypot(Math.max(px0-x,x-px1,0),Math.max(Math.abs(z-C.z)-7,0))
+ if(plazaGap<6){
+  const target=dhauliPlazaHeight(clamp(x,px0,px1))-.50
+  y=Math.min(y,mix(target,y,smooth(plazaGap/6)))
+ }
  return y
 }

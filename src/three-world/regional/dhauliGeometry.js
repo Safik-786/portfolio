@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {fleetClearance,FLEET_HUBS} from './fleetHubLayout.js'
 import {createVegetation} from '../vegetation.js'
-import {DHAULI_CENTER as C,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARKED,DHAULI_STALL,DHAULI_PARK_HEIGHT,DHAULI_RIVER,DHAULI_TREES,DHAULI_STUPA_HEIGHT,DHAULI_TERRACE_RADIUS,DHAULI_TERRACE_HEIGHT,DHAULI_RADIUS,DHAULI_LOWER_HEIGHT,DHAULI_STAIR_START,DHAULI_STAIR_END,DHAULI_FOOT_LENGTH,DHAULI_CLIMB_START,DHAULI_APPROACH_STEPS,DHAULI_FRONT_STEPS,dhauliAt,dhauliFootAt,dhauliFrontHeight,dhauliTerrainHeight} from './dhauliRoute.js'
+import {DHAULI_CENTER as C,DHAULI_LENGTH,DHAULI_PARK,DHAULI_PARKED,DHAULI_STALL,DHAULI_PARK_HEIGHT,DHAULI_RIVER,DHAULI_TREES,DHAULI_STUPA_HEIGHT,DHAULI_TERRACE_RADIUS,DHAULI_TERRACE_HEIGHT,DHAULI_RADIUS,DHAULI_LOWER_HEIGHT,DHAULI_STAIR_START,DHAULI_STAIR_END,DHAULI_FOOT_LENGTH,DHAULI_CLIMB_START,DHAULI_APPROACH_STEPS,DHAULI_FRONT_STEPS,dhauliAt,dhauliFootAt,dhauliFrontHeight,dhauliTerrainHeight,dhauliPlazaHeight} from './dhauliRoute.js'
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...extra})
 export function makeDhauliScene(parent){
  const root=new THREE.Group();root.name='Dhauli north hill approach and Shanti Stupa';parent.add(root)
@@ -29,6 +29,24 @@ export function makeDhauliScene(parent){
  }
  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(terrainPos,3));tg.setAttribute('color',new THREE.Float32BufferAttribute(terrainColor,3));tg.setIndex(terrainIdx);tg.computeVertexNormals()
  const terrain=new THREE.Mesh(tg,mat(0xffffff,{vertexColors:true}));terrain.name='Copernicus DEM hill with authored visitor path grading';root.add(terrain)
+ // Match the actual triangulated terrain, not a separate continuous
+ // sample of the DEM. Masonry can then meet the visible ground exactly.
+ function renderedHillY(x,z){
+  const u=(x+size/2)/step,v=(z+size/2)/step
+  if(u<0||v<0||u>n||v>n)return gradedTerrain(C.x+x,C.z+z)
+  const i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v)),a=u-i,b=v-j,k=j*(n+1)+i
+  const h0=terrainPos[3*k+1],h1=terrainPos[3*(k+1)+1],h2=terrainPos[3*(k+n+1)+1],h3=terrainPos[3*(k+n+2)+1]
+  return a+b<=1?h0+(h1-h0)*a+(h2-h0)*b:h3+(h2-h3)*(1-a)+(h1-h3)*(1-b)
+ }
+ const masonryPos=[],masonryIdx=[]
+ function masonryQuad(a,b,c,d){
+  const k=masonryPos.length/3;masonryPos.push(...a,...b,...c,...d);masonryIdx.push(k,k+1,k+2,k+1,k+3,k+2)
+ }
+ const beneath=(x,z,y)=>[x,Math.min(y-.12,renderedHillY(x,z)-.12),z]
+ function masonryEdge(a,b){
+  masonryQuad(a,b,beneath(a[0],a[2],a[1]),beneath(b[0],b[2],b[1]))
+ }
+
  // Actual road centerline with smooth supported road surface and field verge
  // outside hill terrain; broad neutral asphalt and narrow shoulder.
  const batches=new Map()
@@ -93,11 +111,20 @@ export function makeDhauliScene(parent){
  for(const p of DHAULI_TREES){const [x,z]=coord(p);veg.add(grounds,'street',x,dhauliTerrainHeight(p.x,p.z),z,5.6,x*.1,true)}
  // Real segmented approach treads on the mapped footway. Wide final
  // staircase and stainless handrails match the public exterior character.
- const stairGeos=[],postPositions=[]
+ const stairGeos=[],postPositions=[],stairFootprints=[]
  function tread(d0,d1,height,half){
   const ps=[dhauliFootAt(d0,-half),dhauliFootAt(d0,half),dhauliFootAt(d1,-half),dhauliFootAt(d1,half)]
   const vertices=ps.flatMap(p=>[p.x-C.x,height,p.z-C.z])
+  stairFootprints.push([ps[0],ps[1],ps[3],ps[2]].map(p=>[p.x-C.x,p.z-C.z]))
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex([0,2,1,1,2,3]);g.computeVertexNormals();stairGeos.push(g)
+  // Conceal exposed undersides without changing any walk surface.
+  // The existing tread and riser meshes are the visible upper faces.
+  const e=ps.map(p=>[p.x-C.x,height-.008,p.z-C.z])
+  masonryEdge(e[0],e[2]);masonryEdge(e[3],e[1])
+  masonryQuad(beneath(e[0][0],e[0][2],e[0][1]),beneath(e[1][0],e[1][2],e[1][1]),beneath(e[2][0],e[2][2],e[2][1]),beneath(e[3][0],e[3][2],e[3][1]))
+  if(d0===0)masonryEdge(e[1],e[0])
+  if(Math.abs(d1-DHAULI_FOOT_LENGTH)<1e-6)masonryEdge(e[2],e[3])
+
  }
  for(let d=0;d<DHAULI_CLIMB_START;d+=.75)tread(d,Math.min(d+.75,DHAULI_CLIMB_START),ph+.08,2.18)
  for(let i=0;i<DHAULI_APPROACH_STEPS;i++){
@@ -115,7 +142,67 @@ export function makeDhauliScene(parent){
   }
  }
  const fx=DHAULI_STAIR_START.x-C.x,ex=DHAULI_STAIR_END.x-C.x,h0=DHAULI_LOWER_HEIGHT,top=DHAULI_TERRACE_HEIGHT,stepW=(ex-fx)/DHAULI_FRONT_STEPS
- ground(grounds,m.step,fx-3.1,0,7,14,h0+.08,'Lower viewing plaza')
+ // The original high rectangle overlapped the climbing visitor
+ // stair: the game allowed walking at the lower tread heights underneath.
+ // Preserve its public footprint while grading the side landing to the
+ // EXISTING walk-height function and cutting the actual stair footprint.
+ const plazaX0=fx-6.6,plazaX1=fx+.4,plazaZ0=-7,plazaZ1=7
+ const area=poly=>poly.reduce((sum,a,i)=>{const b=poly[(i+1)%poly.length];return sum+a[0]*b[1]-b[0]*a[1]},0)*.5
+ const ccw=poly=>area(poly)<0?[...poly].reverse():poly
+ const clips=[...stairFootprints,[[fx,-4.4],[ex,-4.4],[ex,4.4],[fx,4.4]]].map(ccw)
+  .filter(p=>Math.max(...p.map(a=>a[0]))>plazaX0&&Math.min(...p.map(a=>a[0]))<plazaX1&&Math.max(...p.map(a=>a[1]))>plazaZ0&&Math.min(...p.map(a=>a[1]))<plazaZ1)
+ const split=(poly,a,b)=>{
+  const inside=[],outside=[],cross=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+  for(let i=0;i<poly.length;i++){
+   const p=poly[i],q=poly[(i+1)%poly.length],dp=cross(p),dq=cross(q),pin=dp>=-1e-8,qin=dq>=-1e-8
+   ;(pin?inside:outside).push(p)
+   if(pin!==qin){const t=dp/(dp-dq),v=[THREE.MathUtils.lerp(p[0],q[0],t),THREE.MathUtils.lerp(p[1],q[1],t)];inside.push(v);outside.push(v)}
+  }
+  return {inside,outside}
+ }
+ const valid=p=>p.length>=3&&Math.abs(area(p))>1e-7
+ const subtract=(poly,clip)=>{
+  const result=[];let remaining=poly
+  for(let i=0;i<clip.length&&valid(remaining);i++){
+   const {inside,outside}=split(remaining,clip[i],clip[(i+1)%clip.length])
+   if(valid(outside))result.push(outside);remaining=inside
+  }
+  return result
+ }
+ const plazaPos=[],plazaIdx=[],plazaEdges=new Map()
+ const point=([x,z])=>[x,dhauliPlazaHeight(C.x+x),z]
+ const edgeKey=p=>p[0].toFixed(5)+':'+p[2].toFixed(5)
+ // A 0.45m sampling grid follows the graded side landings beside
+ // the unchanged discrete stair treads. Exact footprint subtraction prevents
+ // coplanar floor overlap or an overhead obstruction across the aisle.
+ const nx=Math.ceil((plazaX1-plazaX0)/.45),nz=Math.ceil((plazaZ1-plazaZ0)/.45)
+ for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+  const x=THREE.MathUtils.lerp(plazaX0,plazaX1,i/nx),xx=THREE.MathUtils.lerp(plazaX0,plazaX1,(i+1)/nx),z=THREE.MathUtils.lerp(plazaZ0,plazaZ1,j/nz),zz=THREE.MathUtils.lerp(plazaZ0,plazaZ1,(j+1)/nz)
+  let pieces=[[[x,z],[xx,z],[xx,zz],[x,zz]]]
+  for(const clip of clips){
+   if(Math.max(...clip.map(a=>a[0]))<=x||Math.min(...clip.map(a=>a[0]))>=xx||Math.max(...clip.map(a=>a[1]))<=z||Math.min(...clip.map(a=>a[1]))>=zz)continue
+   pieces=pieces.flatMap(poly=>subtract(poly,clip))
+  }
+  for(const poly of pieces){
+   const p=ccw(poly).map(point),k=plazaPos.length/3;plazaPos.push(...p.flat())
+   for(let i=1;i<p.length-1;i++)plazaIdx.push(k,k+i+1,k+i)
+   for(let n=0;n<p.length;n++){
+    const a=p[n],b=p[(n+1)%p.length],key=[edgeKey(a),edgeKey(b)].sort().join('|')
+    if(edgeKey(a)===edgeKey(b))continue
+    if(plazaEdges.has(key))plazaEdges.delete(key);else plazaEdges.set(key,[a,b])
+   }
+  }
+ }
+ // Only exposed edges get retaining masonry. Interior grid edges are
+ // shared, and the actual stair geometry occupies the removed polygons.
+ for(const [a,b] of plazaEdges.values())masonryEdge([a[0],a[1]-.008,a[2]],[b[0],b[1]-.008,b[2]])
+ const plazaGeometry=new THREE.BufferGeometry()
+ plazaGeometry.setAttribute('position',new THREE.Float32BufferAttribute(plazaPos,3));plazaGeometry.setIndex(plazaIdx);plazaGeometry.computeVertexNormals()
+ const plaza=new THREE.Mesh(plazaGeometry,m.step);plaza.name='Graded lower viewing plaza with clear stair opening';grounds.add(plaza)
+ const masonryGeometry=new THREE.BufferGeometry()
+ masonryGeometry.setAttribute('position',new THREE.Float32BufferAttribute(masonryPos,3));masonryGeometry.setIndex(masonryIdx);masonryGeometry.computeVertexNormals()
+ const masonry=new THREE.Mesh(masonryGeometry,mat(0xa89c89,{side:THREE.DoubleSide}));masonry.name='Continuous grounded stair and plaza retaining masonry';grounds.add(masonry)
+
  for(let i=0;i<DHAULI_FRONT_STEPS;i++){const x=fx+(i+.5)*stepW,h=dhauliFrontHeight(C.x+x)+.08;box(grounds,m.step,x,h0+(h-h0)/2-.16,0,stepW+.018,h-h0+.32,8.8,'Broad monumental stone stair tread')}
  for(const s of [-1,1]){
   for(let i=0;i<DHAULI_FRONT_STEPS;i++){const x=fx+(i+.5)*stepW,y=dhauliFrontHeight(x+C.x)+.08;box(grounds,m.light,x,y+.31,s*4.57,stepW+.02,.62,.36,'Stone front-stair parapet')}
