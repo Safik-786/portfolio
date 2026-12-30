@@ -7,6 +7,7 @@ import {LOCAL_MAP_WIDTH,LOCAL_MAP_HEIGHT,mapTranslation,mapTargetOffset} from '.
 import {odishaToPuri} from './odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from './regional/regionalGateway.js'
 import CityMap from './CityMap.jsx'
+import RegionalTransitMap from './RegionalTransitMap.jsx'
 import DrivingMinimap from './DrivingMinimap.jsx'
 import {puriToOdisha} from './odishaMapCoordinates.js'
 import {prewarmDrivingMap,followDrivingMapGuide,drivingTurnCue,drivingCueText,regionalRailMapPaths} from './drivingMapData.js'
@@ -20,20 +21,21 @@ import './walkingMinimap.css'
 const pts=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const railOutline=METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(p=>p.x+','+p.z).join(' ')
-export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null,drivingMode=undefined}){
+export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null,drivingMode=undefined,flightTarget=null}){
  const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null),regionalCache=useRef(null)
  const destination=selectedDestination===undefined?localDestination:selectedDestination,setDestination=onDestination??setLocalDestination
- const isRegional=Boolean(regionalPosition)
+ const isRegional=Boolean(regionalPosition),activeFlightGuidance=!!(regionalPosition&&travelMode==='air'&&flightTarget)
  const p=regionalPosition?odishaToPuri(regionalPosition):location,x=p.x??0,z=p.z??30,heading=p.heading??0
  const routeX=regionalPosition?PURI_HIGHWAY_GATE.x:Math.round(x/8)*8,routeZ=regionalPosition?PURI_HIGHWAY_GATE.z:Math.round(z/8)*8
  const rx=regionalPosition?Math.round(regionalPosition.x/12)*12:null,rz=regionalPosition?Math.round(regionalPosition.z/12)*12:null
  const route=useMemo(()=>{
-  if(!destination||isRegional&&destination.regionalId){routeCache.current=null;return null}
+  if(activeFlightGuidance||!destination||isRegional&&destination.regionalId){routeCache.current=null;return null}
   const origin={x:routeX,z:routeZ},cached=routeCache.current
   if(cached?.destination.id===destination.id){const remaining=followDrivingRoute(origin,cached);if(remaining)return remaining}
   const next=planDrivingRoute(origin,destination);routeCache.current=next;return next
- },[destination,routeX,routeZ,isRegional])
+ },[destination,routeX,routeZ,isRegional,activeFlightGuidance])
  const regionalGuide=useMemo(()=>{
+  if(activeFlightGuidance){regionalCache.current=null;return null}
   const target=destination?.regionalId??(rx!=null&&destination?'puri-gateway':null)
   if(!target){regionalCache.current=null;return null}
   const origin=rx==null?openRoadTarget('puri-gateway'):{x:rx,z:rz}
@@ -42,7 +44,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
    if(follow)return follow
   }
   const guide=planOpenRoadGuide(origin,target);regionalCache.current={target,guide};return guide
- },[destination,rx,rz])
+ },[destination,rx,rz,activeFlightGuidance])
  // Warm the shared spatial road index during idle time, before the player
  // enters a car; never fetch tiles or rebuild the global network per frame.
  useEffect(()=>{if(typeof window==='undefined')return;const work=()=>prewarmDrivingMap();if(window.requestIdleCallback){const id=window.requestIdleCallback(work,{timeout:2500});return ()=>window.cancelIdleCallback?.(id)}const id=window.setTimeout(work,350);return ()=>window.clearTimeout(id)},[])
@@ -54,6 +56,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
  // Walking/rail/air retain their original maps and destination chooser.
  const driving=travelMode==='road'&&(drivingMode??(location?.driving&&!location?.regionalFoot))
  const regionalWalking=isRegional&&!driving&&travelMode==='road'
+ if(isRegional&&travelMode==='air'&&flightTarget)return <RegionalTransitMap position={regionalPosition} mobile={mobile} mode="air" flightTarget={flightTarget} detail={flightTarget.name+' · '+(flightTarget.distance/1000).toFixed(1)+' km game distance'} detailTitle="Direct virtual destination; arcade world only"/>
  if(driving||regionalWalking){
   const worldPosition=regionalPosition??puriToOdisha({x,z,heading})
   const destinationPoint=destination?.regionalId?regionalMapPoint(destination.regionalId):destination

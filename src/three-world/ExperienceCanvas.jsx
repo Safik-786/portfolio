@@ -6,6 +6,7 @@ import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalFlightRide} from './regional/regionalFlightRide.js'
 import {jetAttitudeInput} from './flightControlsInput.js'
+import {applyFlightViewRange} from './flightCameraPolicy.js'
 import {regionalFlightInput,regionalFlightHud} from './regional/regionalFlightBridge.js'
 import {createRegionalRailRide} from './intercity/regionalRailRide.js'
 import {createPrivateRailRide} from './intercity/privateRailRide.js'
@@ -717,6 +718,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(lastQuality!==prefs.current.quality)size()
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
+        if(!airRide&&transport.zone!=='jet'&&transport.zone!=='airportPassenger')applyFlightViewRange(camera,scene.fog,'ground')
         if(airRide){
           const before=player.clone(),wasFoot=airRide.status().airFoot,m=movementInput(keys,stick,autoRunning,touchSprint),p=airRide.update(dt,regionalFlightInput(keys,stick,m,rideOrbit,wasFoot,flightStick)),u=airRide.status()
           if(wasFoot!==u.airFoot){clearInput();rideOrbit=0;ridePitch=0;intercityGate.reset()}
@@ -727,7 +729,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
            avatar.update(dt,sitting?0:Math.min(5,Math.hypot(player.x-before.x,player.z-before.z)/Math.max(dt,.001)),prefs.current.reducedMotion,sitting,targets?sampleRideTargets(targets.grips,targets.feet,regionalRideCache):null,null)
            const view=airRide.cameraView(rideOrbit,ridePitch,airExterior);camera.position.copy(view.position);focus.copy(view.target);camera.lookAt(focus);avatar.root.visible=u.airFoot||airExterior
           }
-          sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);scene.fog.near=u.airFoot?110:280;scene.fog.far=u.airFoot?950:2500
+          sky.visible=true;sky.renderOrder=-100;sky.position.copy(camera.position);atmosphere.time.value=time*.001;scene.fog.color.setHex(0xa5c4d4);applyFlightViewRange(camera,scene.fog,u.airFoot?'regionalFoot':'regionalFlight')
           light.position.set(player.x,player.y+3.6,player.z);sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)
           if(intercityGate.due(time)){const data=regionalFlightHud(u,{seated:airRide.seated,exterior:airExterior}),key={...data,location:mapHudKey(data.location),airMap:null};if(!equalHudSnapshot(lastAirUi,key)){lastAirUi=key;callbacks.current.onTransport?.(data)}}
           try{renderFrame(time)}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}frame=requestAnimationFrame(loop);return
@@ -947,6 +949,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         sky.position.copy(camera.position);atmosphere.time.value=time*.001
 
         scene.fog.color.setHex(0xa5c4d4);scene.fog.near=insideMetro?90:120;scene.fog.far=insideMetro?310:transport.railwayVisit?480:1320
+        applyFlightViewRange(camera,scene.fog,transport.zone==='jet'||transport.zone==='airportPassenger'?'localFlight':'ground')
         updateRoomVisibility(world.roomShells,world.roomGroups,roomById,current,player.x,player.z)
         light.position.set(player.x,player.y+3.6,player.z)
         sun.position.set(player.x-.5,player.y+3.9,player.z+1.1);sun.target.position.set(player.x,player.y,player.z-2)

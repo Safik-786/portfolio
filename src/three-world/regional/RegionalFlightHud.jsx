@@ -1,6 +1,6 @@
 import {Plane,Navigation,Ticket,CarFront} from 'lucide-react'
 import BbsCityTransitHud from './BbsCityTransitHud.jsx'
-import {FlightControls,FlightInstrumentStrip,FlightToolbar} from '../FlightControls.jsx'
+import {FlightControls,FlightDestinationCue,FlightInstrumentStrip,FlightToolbar} from '../FlightControls.jsx'
 const action='flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#242b33]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary=action+' !bg-[#e9c78b] !text-[#142c26]'
 const labels={PURI:'Puri',BBS:'Bhubaneswar'}
@@ -21,7 +21,8 @@ export default function RegionalFlightHud({state:t,commands,mobile}){
   </>
  }
  return <>
-  <FlightInstrumentStrip speed={t.airSpeed} altitude={t.airAltitude} stage={t.airStage} route={labels[t.airFrom]+' → '+labels[t.airTo]} remaining={t.airRemaining}/>
+  <FlightInstrumentStrip speed={t.airSpeed} altitude={t.airAltitude} stage={t.airStage} route={t.airTarget?labels[t.airFrom]:labels[t.airFrom]+' → '+labels[t.airTo]} remaining={t.airTarget?null:t.airRemaining}/>
+  <FlightDestinationCue target={t.airTarget}/>
   {mobile&&t.airRole==='private'&&<FlightControls commands={commands} throttle={t.airThrottle} landed={t.airLanded??true} autopilot={t.airAutopilot}/>}
   <FlightToolbar regional passenger={t.airRole!=='private'} mobile={mobile} autopilot={t.airAutopilot} canExit={t.airCanExit} commands={commands}/>
  </>

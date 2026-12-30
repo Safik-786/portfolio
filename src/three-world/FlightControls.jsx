@@ -57,6 +57,15 @@ export function FlightInstrumentStrip({speed=0,altitude=0,stage='Taxi',route=nul
   <span className="flight-stage"><small>{style==='sport'?'Asteria':route??'Jet'}</small><strong>{String(stage??'Taxi').replaceAll('-',' ')}</strong>{Number.isFinite(remaining)&&<small>{(remaining/1000).toFixed(1)} km</small>}</span>
  </div>
 }
+export function FlightDestinationCue({target}){
+ const angle=useRef(null);if(!target){angle.current=null;return null}
+ const n=target.relativeDegrees??0,old=angle.current??n
+ angle.current=old+Math.atan2(Math.sin((n-old)*Math.PI/180),Math.cos((n-old)*Math.PI/180))*180/Math.PI
+ return <div className="flight-destination-cue" data-testid="game-flight-destination" role="status" title="Direct virtual game-airport distance; not real-world aviation navigation">
+  <span className="flight-destination-icon" aria-hidden="true"><svg viewBox="0 0 32 32" style={{transform:'rotate('+angle.current+'deg)'}}><circle cx="16" cy="16" r="14" fill="#e9f2ff" stroke="#2a78db" strokeWidth="1.2"/><path d="m16 5 8 17-8-5-8 5Z" fill="#2678df" stroke="#1b57a5" strokeWidth="1" strokeLinejoin="round"/></svg></span>
+  <strong>{target.code==='BBS'?'Bhubaneswar':'Puri'}</strong><span>{target.arrived?'Arrived':(target.distance/1000).toFixed(1)+' km'}</span>
+ </div>
+}
 export function FlightToolbar({regional=false,passenger=false,autopilot=false,canExit=false,commands,mobile}){
  const btn=(label,icon,onClick,opts={})=><button type="button" aria-label={label} title={label+(opts.key&&!mobile?' ('+opts.key+')':'')} aria-pressed={opts.pressed} disabled={opts.disabled} onClick={onClick} className={'flight-toolbar-btn'+(opts.blue?' flight-toolbar-blue':'')+(opts.state?' flight-toolbar-active':'')}>{icon}{opts.text&&<span>{opts.text}</span>}{opts.key&&!mobile&&<kbd>{opts.key}</kbd>}</button>
  return <div className="flight-toolbar" aria-label="Aircraft actions">

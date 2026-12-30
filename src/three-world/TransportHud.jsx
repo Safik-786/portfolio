@@ -5,7 +5,7 @@ import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
 import RegionalTransitMap from './RegionalTransitMap.jsx'
 import {searchMetroDestinations} from './metroFareGate.js'
 import {useState,createElement} from 'react'
-import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,ChevronLeft,ChevronRight,SquareParking,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble,CarFront,Bike} from 'lucide-react'
+import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble,CarFront,Bike} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#242b33]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary='flex items-center justify-center gap-1.5 rounded-lg bg-[#e9c78b] px-3 py-2 text-xs font-semibold text-[#142c26] shadow-md disabled:opacity-40'

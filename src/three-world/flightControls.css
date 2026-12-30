@@ -36,3 +36,10 @@
 @media(max-height:450px) and (orientation:landscape){.flight-controls{--flight-pad:clamp(104px,31dvh,135px);--flight-control-size:clamp(41px,11dvh,51px)}.flight-instrument-strip{top:10px}.flight-instrument-value{padding:7px 9px}.flight-instrument-value strong{font-size:18px}.flight-stage{padding:5px 9px}.flight-power-cluster,.flight-attitude-pad{bottom:14px}.flight-toolbar{bottom:12px}}
 @media(max-width:600px){.flight-instrument-value{padding:6px 7px;gap:3px}.flight-instrument-icon{width:16px;height:16px}.flight-instrument-value strong{font-size:16px}.flight-stage{padding:5px 6px}.flight-toolbar-btn{padding:0 7px;min-width:42px}.flight-toolbar{gap:4px;bottom:88px}.flight-power-cluster{right:10px}.flight-attitude-pad{left:10px}}
 @media(prefers-reduced-motion:reduce){.flight-power-track>span{transition:none}}
+/* Actual fictional destination bearing, separate from cockpit instruments. */
+.flight-destination-cue{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 59px);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid #9ac4f4;border-radius:9px;background:#f7fbffff;color:#244e7c;font:650 12px system-ui;white-space:nowrap;box-shadow:0 3px 12px #0e29434d;pointer-events:none}
+.flight-destination-cue strong{color:#225b9d}.flight-destination-cue>span:last-child{font-variant-numeric:tabular-nums;color:#42698d;border-left:1px solid #c2d8ed;padding-left:7px}
+.flight-destination-icon{width:27px;height:27px;display:grid;place-items:center}.flight-destination-icon svg{width:100%;height:100%;transition:transform 120ms linear}
+@media(max-height:450px) and (orientation:landscape){.flight-destination-cue{top:56px;font-size:11px;padding:4px 8px}.flight-destination-icon{width:23px;height:23px}}
+@media(max-width:600px){.flight-destination-cue{top:58px}}
+@media(prefers-reduced-motion:reduce){.flight-destination-icon svg{transition:none}}

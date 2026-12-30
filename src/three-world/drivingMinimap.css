@@ -30,3 +30,4 @@
 .regional-transit-map-attribution{font-size:10px;color:#586c7c}
 .regional-transit-map-attribution a{text-decoration:underline}
 .regional-status-pill{border:1px solid #cbd5df;background:#fffffff0;color:#263746;border-radius:8px;box-shadow:0 2px 10px #17283b36;backdrop-filter:blur(8px)}
+.regional-transit-expanded{z-index:60}

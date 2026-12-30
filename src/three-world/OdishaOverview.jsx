@@ -110,24 +110,25 @@ function RailStationLayer({camera,compact,nextCode,player,route}){
  return <g>{visible.map(s=>{const side=s.x>left+width*.63?-1:1,near=labels.some(p=>Math.abs(p.z-s.z)<scale*14&&p.side===side&&Math.abs(p.x-s.x)<scale*110),showLabel=(s.code===nextCode)||(!near&&(!compact||!s.referenceOnly));if(showLabel)labels.push({...s,side});return <StationPin key={s.code} station={s} next={s.code===nextCode} scale={scale} showLabel={showLabel} side={side} player={player} route={route}/>})}</g>
 }
 
-export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false,follow=false,driver=false,nextRailCode=null,railRoute='compact',placeTitle=null,className='h-[49dvh] w-full'}){
+export default function OdishaOverview({position,city=false,cityRoute,guide,selected,mode='road',compact=false,follow=false,driver=false,nextRailCode=null,railRoute='compact',placeTitle=null,flightTarget=null,className='h-[49dvh] w-full'}){
  const player=city?puriToOdisha(position):mode==='rail'?railToOdisha(position):position
  const target=selected?.regionalId?REGIONAL_MAP_ENTRIES.find(d=>d.id===selected.regionalId)?.center:city&&selected?puriToOdisha(selected):null
  const [viewport,setViewport]=useState(null),drag=useRef(new Map()),svg=useRef(null)
  const next=driver?(railRoute==='mapped'?mappedStations:railMapStations).find(s=>s.code===nextRailCode):null
- const defaultInitial=extent(fitBounds([player,...(target?[target]:[])]))
+ const flightDestination=mode==='air'?flightTarget:null,focusTarget=next??flightDestination
+ const defaultInitial=extent(fitBounds([player,...(target?[target]:[]),...(flightDestination?[flightDestination]:[])]))
  const initial=driver&&next?[mappedMinX,minZ,mappedMaxX-mappedMinX,maxZ-minZ]:defaultInitial
  const span=mode==='rail'?2400:3600
   // Fit the live train and the next stop together even on the long route.
  // A fixed 12km cap centered between cities could hide the actual train at
  // the start of the 14.4km Nandankanan extension.
- const separation=next?Math.hypot(player.x-next.x,player.z-next.z):0
- const focusSpan=next?Math.max(span,separation*1.45+700):span
- const focusX=next?(player.x+next.x)/2:player.x,focusZ=next?(player.z+next.z)/2:player.z
+ const separation=focusTarget?Math.hypot(player.x-focusTarget.x,player.z-focusTarget.z):0
+ const focusSpan=focusTarget?Math.max(span,separation*1.45+700):span
+ const focusX=focusTarget?(player.x+focusTarget.x)/2:player.x,focusZ=focusTarget?(player.z+focusTarget.z)/2:player.z
  const cameraBounds=compact||follow?[focusX-focusSpan/2,focusZ-focusSpan/2,focusSpan,focusSpan]:(viewport??initial)
  const camera=cameraBounds.join(' ')
  const roadCellX=Math.floor(focusX/256)*256,roadCellZ=Math.floor(focusZ/256)*256
- const localRoads=useMemo(()=>!driver&&(compact||follow)?drivingRoadPaths(drivingRoadWindow({x:roadCellX,z:roadCellZ},focusSpan).segments,focusSpan):[],[driver,compact,follow,roadCellX,roadCellZ,focusSpan])
+ const localRoads=useMemo(()=>mode!=='air'&&!driver&&(compact||follow)?drivingRoadPaths(drivingRoadWindow({x:roadCellX,z:roadCellZ},focusSpan).segments,focusSpan):[],[mode,driver,compact,follow,roadCellX,roadCellZ,focusSpan])
  const zoom=(factor,px=.5,py=.5)=>setViewport(v=>{const a=v??initial,w=Math.max(450,Math.min((driver?mappedMaxX-mappedMinX:fullBounds[2])*1.5,a[2]*factor)),h=w*a[3]/a[2];return [a[0]+(a[2]-w)*px,a[1]+(a[3]-h)*py,w,h]})
  const pointerDown=e=>{if(compact||follow)return;e.currentTarget.setPointerCapture?.(e.pointerId);drag.current.set(e.pointerId,{x:e.clientX,y:e.clientY})}
  const pointerMove=e=>{
@@ -138,13 +139,18 @@ export default function OdishaOverview({position,city=false,cityRoute,guide,sele
   points.set(e.pointerId,next)
  }
  const pointerUp=e=>drag.current.delete(e.pointerId)
+ const iconScale=cameraBounds[3]/(compact?110:260)
 
- return <svg ref={svg} viewBox={camera} preserveAspectRatio="xMidYMid meet" style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&!follow&&zoom(.55)} onWheel={e=>{if(!compact&&!follow)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#f0f2ef]'} aria-label={mode==='rail'?"Connected railway map":"Connected Puri to Bhubaneswar road map"} data-testid="odisha-connected-map">
+ return <svg ref={svg} viewBox={camera} preserveAspectRatio="xMidYMid meet" style={compact?undefined:{touchAction:"none",cursor:"grab"}} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={()=>!compact&&!follow&&zoom(.55)} onWheel={e=>{if(!compact&&!follow)zoom(e.deltaY>0?1.18:.85)}} className={className+' bg-[#f0f2ef]'} aria-label={mode==='air'?"Game flight destination map":mode==='rail'?"Connected railway map":"Connected Puri to Bhubaneswar road map"} data-testid="odisha-connected-map">
   {driver?<><DriverRailNetwork route={railRoute}/><RailStationLayer camera={cameraBounds} compact={compact} nextCode={nextRailCode} player={player} route={railRoute}/></>:<><StaticOdishaNetwork compact={compact}/>{localRoads.map(g=><path key={g.key} d={g.path} fill="none" stroke={g.bridge?'#9dade4':g.kind==='highway'?'#d6be91':'#c6d1d7'} strokeWidth={g.width} strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-local-road"/>)}{mode==='rail'&&compact&&<RailStationLayer camera={cameraBounds} compact nextCode={nextRailCode} player={player} route={railRoute}/>}</>}
   {placeTitle&&(compact||follow)&&<g data-testid="rail-place-in-map"><title>{placeTitle}</title><text x={player.x} y={player.z-cameraBounds[3]*(compact?.20:.11)} textAnchor="middle" fontSize={cameraBounds[3]*(compact?.05:.044)} fontWeight="750" paintOrder="stroke" stroke="#f0f2ef" strokeWidth={cameraBounds[3]*.011} strokeLinejoin="round" fill="#344550" aria-label="Current railway location">{placeTitle.replace(/ Railway Station$/,' Railway')}</text></g>}
   {cityRoute&&<polyline points={poly(cityRoute.points.map(puriToOdisha))} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-city-route"/>}
   {guide?.segments.map((segment,i)=><path key={segment.id+':'+i} d={regionalGuidePath(segment)} fill="none" stroke="#55c7ff" strokeWidth="48" strokeLinecap="round" strokeLinejoin="round" data-testid="odisha-regional-route"/>)}
+  {flightDestination&&<g data-testid="flight-direct-game-route">
+   <path d={'M'+player.x+' '+player.z+'L'+flightDestination.x+' '+flightDestination.z} fill="none" stroke="#f7fbff" strokeWidth={iconScale*4.5} strokeLinecap="round"/><path d={'M'+player.x+' '+player.z+'L'+flightDestination.x+' '+flightDestination.z} fill="none" stroke="#277de3" strokeWidth={iconScale*2.3} strokeDasharray={iconScale*5+' '+iconScale*3.5} strokeLinecap="round"/>
+   <g transform={'translate('+flightDestination.x+' '+flightDestination.z+') scale('+iconScale+')'} data-testid="flight-game-target" data-world-position={flightDestination.x+' '+flightDestination.z}><title>{flightDestination.name+' · direct virtual game distance'}</title><path d="M0 -9 9 0 0 9 -9 0Z" fill="#257be8" stroke="#fff" strokeWidth="1.8"/><circle r="2.5" fill="#fff"/><text textAnchor="middle" y={flightDestination.z<player.z?17:-13} fontSize="9" fontWeight="700" fill="#205fa6" stroke="#f0f2ef" paintOrder="stroke" strokeWidth="2.5">{flightDestination.code==='BBS'?'Bhubaneswar':'Puri'}</text></g>
+  </g>}
   {target&&<circle cx={target.x} cy={target.z} r="120" fill="#55c7ff" stroke="white" strokeWidth="25"/>}
-  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker">{driver&&next?<g transform={`scale(${cameraBounds[3]/(compact?110:260)})`} data-testid="live-train-map-icon"><circle r="9" fill="#168cca" stroke="#fff" strokeWidth="1.5"/><rect x="-4" y="-5.5" width="8" height="10.5" rx="2" fill="white"/><path d="M-2.5 -3H2.5M-2.5 1.5H2.5M-3 5 0 7 3 5" fill="none" stroke="#168cca" strokeWidth="1.2" strokeLinecap="round"/></g>:<g transform={(compact||follow)?(mode==='rail'?"scale(.92)":"scale(.42)"):undefined}><circle r="160"  fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g>}</g>
+  <g data-world-position={player.x+' '+player.z} transform={'translate('+player.x+' '+player.z+') rotate('+(180-(player.heading??0)*180/Math.PI)+')'} data-testid="odisha-player-marker">{mode==='air'&&flightDestination?<g transform={'scale('+iconScale+')'} data-testid="live-aircraft-map-icon"><circle r="9" fill="#1a5fbb" stroke="white" strokeWidth="1.5"/><path d="M0 -8 1.6 -6 1.6 -2 7 1.9 7 3 1.6 1.7 1.6 5 3 6.8 0 6.2 -3 6.8 -1.6 5 -1.6 1.7 -7 3 -7 1.9 -1.6 -2 -1.6 -6Z" fill="#fff" strokeLinejoin="round"/></g>:driver&&next?<g transform={`scale(${cameraBounds[3]/(compact?110:260)})`} data-testid="live-train-map-icon"><circle r="9" fill="#168cca" stroke="#fff" strokeWidth="1.5"/><rect x="-4" y="-5.5" width="8" height="10.5" rx="2" fill="white"/><path d="M-2.5 -3H2.5M-2.5 1.5H2.5M-3 5 0 7 3 5" fill="none" stroke="#168cca" strokeWidth="1.2" strokeLinecap="round"/></g>:<g transform={(compact||follow)?(mode==='rail'?"scale(.92)":"scale(.42)"):undefined}><circle r="160"  fill={mode==='air'?'#af83e5':'#169dcc'} stroke="white" strokeWidth="22"/>{mode==='air'?<path d="M0 -100V100M-88 0H88M-50 -50L50 50M50 -50L-50 50" fill="none" stroke="white" strokeWidth="12" strokeLinecap="round"/>:<path d="M0 -140L85 105L0 48L-85 105Z" fill="white"/>}</g>}</g>
  </svg>
 }
