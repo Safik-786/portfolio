@@ -15,6 +15,7 @@
 - [Diffuse Transmission Plant](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant): original asset Rico Cilliers / Poly Haven, CC0; materials and animation Eric Chadwick, Darmstadt Graphics Group GmbH, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Rendering uses the static mesh and removes the embedded lights.
 - [Kenney potted plant via OpenPlan3D](https://github.com/laanlabs/openPlan3D): CC0, original Kenney asset. Local tabletop plant.
 - [Coconut Palm Tree](https://mint.gg/free-3d-models/coconut-palm-tree), [Potted Kentia Palm](https://mint.gg/free-3d-models/potted-kentia-palm), [Oak Tree](https://mint.gg/free-3d-models/oak-tree), [Boxwood Hedge Section](https://mint.gg/free-3d-models/boxwood-hedge-section): Mint's published CC0 models. Downloaded as self-contained GLBs.
+- [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) — Rico Cilliers, guidance Rob Tuytel, Poly Haven CC0. Adapted mature trunk/branch geometry and bark textures, locally simplified near/far LODs, original green and pink ornamental foliage atlases, root clearance and shared instancing. Watermarked reference imagery was not embedded or modified. Source/bake instructions: scripts/vegetation-source/README.md.
 - Research also reviewed [Shapespark's optimized CC0 plant kits](https://github.com/shapespark/shapespark-assets) and [StarKnightt/island](https://github.com/StarKnightt/island) (MIT). No code/assets copied from those two.
 
 ## Realistic playable avatar

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {MATURE_TREE_ROOT_DIAMETER} from './matureVegetation.js'
 import {BEACH_ROAD_Z,ROAD_HALF,SIDEWALK,CROSS_X,boardwalkX,roadReserved} from './roadLayout.js'
 import {METRO_STATIONS,metroReserved} from './metroLayout.js'
 import {fuelStopReserved} from './fuelStationLayout.js'
@@ -290,6 +291,14 @@ export function makeCoastalLandscape(root,vegetation=null){
   const [x,z]=clusters[i]
   for(let j=0;j<3;j++)palm(x+Math.sin(i*3+j*2.3)*(2.5+j),z+Math.cos(i*2+j*1.7)*(2.5+j),6.8+((i*7+j*3)%5)*.77,i*3+j)
  }
+ // Curated flowering shade trees outside the Saffix reception, away
+ // from the exit ramp, road, parking and lift. Palms remain everywhere else.
+ const botanicalSpots=[[-17,28,6.8,'ornamental'],[-23,18,7.4,'blossom'],[17,18,6.5,'ornamental'],[-18,42,6.6,'blossom'],[20,29,6.2,'ornamental'],[-30,26,7.8,'mature']]
+ for(const [x,z,h,kind] of botanicalSpots){
+  const w=h*MATURE_TREE_ROOT_DIAMETER,r=w*.5+.6
+  if(transportReserved(x,z,r)||roadReserved(x,z,r)||coastalObstacles.some(([a,b,c,d])=>x+r>a&&x-r<b&&z+r>c&&z-r<d))continue
+  vegetation?.add(root,kind,x,worldGroundHeight(x,z),z,h,(x+z)*.19,true);obstacle(x,z,w,w)
+ }
  // Real hedge assets placed in small curated coastal groups instead of spheres.
  for(let i=0;i<26;i++){
   const x=-106+(i*37%212),z=shore(x)-26-(i*13%23)
@@ -372,7 +381,7 @@ export function makeCoastalLandscape(root,vegetation=null){
  // Keep the street trees, grounded and clear of the real road reservation.
  for(const side of [-1,1])for(let k=0;k<18;k+=2){
   const x=side*116-58+k*6.8,z=9.4
-  if(!roadReserved(x,z-84,3))vegetation?.add(cityRoot,'street',x,sampledCoastalHeight(x,z-84),z,4.9+(k%3)*.32,k*.72,true)
+  if(!roadReserved(x,z-84,3)){const kind=k===4?'ornamental':k===10?'mature':k===14?'blossom':'street',h=kind==='street'?4.9+(k%3)*.32:6.8;vegetation?.add(cityRoot,kind,x,sampledCoastalHeight(x,z-84),z,h,k*.72,true);if(kind!=='street')obstacle(x,z-84,h*MATURE_TREE_ROOT_DIAMETER,h*MATURE_TREE_ROOT_DIAMETER)}
  }
  function modernBuilding(x,z,w,d,h,i){
   h=templeSkylineHeight(x,z-84,h)

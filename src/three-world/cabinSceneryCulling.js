@@ -16,7 +16,7 @@ export function createCabinSceneryCulling(root,{exclude=[]}={}){
   // expensive traversal right when a user boards the train.
   const deadline=performance.now()+2.4
   for(let count=0;cursor<pending.length&&(count<3||count<64&&performance.now()<deadline);count++){
-   const o=pending[cursor++];if(excluded.has(o))continue
+   const o=pending[cursor++];if(excluded.has(o)||o.userData.dynamicVegetation)continue
    let b=bounds.get(o);if(!b){box.setFromObject(o);if(box.isEmpty())continue;box.getBoundingSphere(sphere);b={x:sphere.center.x,z:sphere.center.z,r:sphere.radius};bounds.set(o,b)}
    if(!original.has(o))original.set(o,o.visible)
    o.visible=original.get(o)&&Math.hypot(b.x-camera.x,b.z-camera.z)-b.r<range

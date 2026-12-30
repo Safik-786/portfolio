@@ -1,4 +1,5 @@
 import {STATION_SEAT as SEAT} from './stationSeatPose.js'
+import {MATURE_TREE_ROOT_DIAMETER} from './matureVegetation.js'
 import {GRAND_CENTRAL_CIVIC,civicFootprints} from './intercity/railwayCivicLayout.js'
 import {makeIntercityRailYard} from './intercity/intercityStationGeometry.js'
 import {INTERCITY_YARD,INTERCITY_PLATFORMS,INTERCITY_HALL_SEATS} from './intercity/intercityStationLayout.js'
@@ -41,8 +42,23 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  for(let x=-w/2+4;x<w/2;x+=8)box(g,'cream',x,.012,0,.13,.025,d-.2);for(let z=-d/2+4;z<d/2;z+=8)box(g,'cream',0,.014,z,w-.2,.028,.13)}
  function sign(g,text,x,y,z,w=20,h=2.6){box(g,'black',x,y,z,w+.3,h+.3,.14);if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#172f2c';ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#b99b64';ctx.lineWidth=4;ctx.strokeRect(8,8,1008,144);ctx.fillStyle='#fff5e5';ctx.font='600 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,79,960);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.push(t);const geo=new THREE.PlaneGeometry(w,h);geometries.push(geo);const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));mesh.position.set(x,y,z+.08);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.matrix.premultiply(g.matrix);mesh.matrixWorldNeedsUpdate=true;mesh.userData.districtId=districtId;districtRoot.add(mesh)}
  function bench(g,x,z){box(g,'copper',x,.48,z,2.4,.15,.60);box(g,'black',x-.85,.23,z,.12,.46,.45);box(g,'black',x+.85,.23,z,.12,.46,.45);box(g,'copper',x,.85,z-.25,2.4,.55,.11);block(g,x,z,2.5,.7)}
- function tree(g,x,z,i){const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);if(vegetation?.add){vegetation.add(root,'street',p.x,g.position.y,p.z,7.5+i%3,i*.71,true)}else{pillar(g,'copper',x,2.5,z,.19,5);add(g,districtId==='temple'?foliageLow:sphere,'green',x,5.6,z,2,2.8,2)}block(g,x,z,.8,.8)}
- function garden(g,x,z,w,d){box(g,'stone',x,.18,z,w,.36,d);box(g,'grass',x,.365,z,w-.45,.06,d-.45);block(g,x,z,w,d);for(let i=0;i<Math.max(2,Math.floor(d/9));i++)tree(g,x,z-d/2+2.5+i*(d-5)/Math.max(1,Math.floor(d/9)-1),i)}
+ function tree(g,x,z,i){
+  const p=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix),templeTree=districtId==='temple',height=templeTree?8.8+(i%3)*.5:7.5+i%3
+  if(vegetation?.add){
+   // The temple's specimens are planted on the existing raised soil beds.
+   // The actual bark/root footprint shares the collider's ground origin.
+   if(templeTree)vegetation.add(districtRoot,'mature',p.x,g.position.y+.395,p.z,height,i*.71,true)
+   else vegetation.add(root,'street',p.x,g.position.y,p.z,height,i*.71,true)
+  }else{pillar(g,'copper',x,2.5,z,.19,5);add(g,templeTree?foliageLow:sphere,'green',x,5.6,z,2,2.8,2)}
+  const footing=templeTree?height*MATURE_TREE_ROOT_DIAMETER:.8;block(g,x,z,footing,footing)
+ }
+ function garden(g,x,z,w,d){box(g,'stone',x,.18,z,w,.36,d);box(g,'grass',x,.365,z,w-.45,.06,d-.45);block(g,x,z,w,d)
+  if(districtId==='temple'){
+   // A mature canopy requires generous soil space. One centered specimen
+   // per existing compact garden instead of overlapping several trunks.
+   const count=d>=18?2:1;for(let i=0;i<count;i++)tree(g,x,z+(i-(count-1)/2)*8.5,Math.round(Math.abs(x+z))+i)
+  }else for(let i=0;i<Math.max(2,Math.floor(d/9));i++)tree(g,x,z-d/2+2.5+i*(d-5)/Math.max(1,Math.floor(d/9)-1),i)
+ }
  function lamp(g,x,z){pillar(g,'black',x,2.3,z,.105,4.6);add(g,districtId==='temple'?foliageLow:sphere,'amber',x,4.7,z,.32,.34,.32);block(g,x,z,.42,.42)}
  function plazaFurniture(g,w,d){for(const side of [-1,1])for(let z=-d/2+8;z<d/2-2;z+=14){lamp(g,side*(w/2-3),z);if(z%2===0)bench(g,side*(w/2-6),z+3)}}
  function stairs(g,x,z,w,top,steps=5){for(let i=1;i<=steps;i++){const h=top*i/steps,zz=z-(i-.5)*.48;box(g,'stone',x,h/2,zz,w,h,.49);surface(g,x,zz,w,.50,h)}}

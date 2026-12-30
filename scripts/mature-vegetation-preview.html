@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Mature tree asset inspection</title><style>body{margin:0;background:#e8e9e7}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {createMatureVegetation} from '../src/three-world/matureVegetation.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+renderer.setSize(1200,680);renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1
+document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.background=new THREE.Color('#dbe5e9')
+scene.add(new THREE.HemisphereLight(0xfff2db,0x8c7662,1.65));const fill=new THREE.DirectionalLight(0xfff0d6,1.05);fill.position.set(5,8,6);scene.add(fill);const sun=new THREE.DirectionalLight(0xfffaf2,1.6);sun.position.set(-8,15,8);scene.add(sun)
+const camera=new THREE.PerspectiveCamera(34,1200/680,.1,150);camera.position.set(0,10,29);camera.lookAt(0,5,0)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0xb7bd97,roughness:.94}));ground.rotation.x=-Math.PI/2;scene.add(ground)
+const trees=createMatureVegetation();trees.add(scene,'mature',-9,0,0,9.2,.15);trees.add(scene,'blossom',0,0,0,8.8,.15);trees.add(scene,'ornamental',9,0,0,8.4,.15)
+const loop=t=>{trees.update(camera.position,t,{quality:'high',reducedMotion:true});renderer.render(scene,camera);requestAnimationFrame(loop)};requestAnimationFrame(loop)
+</script>
