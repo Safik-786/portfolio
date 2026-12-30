@@ -83,8 +83,8 @@ function budget(r){
 }
 yard.setCoachService(1,'blue',-1);yard.setCoachService(2,'vande',1);yard.setCoachService(3,'private',1)
 const local=budget(root),lift=budget(yard.railLifts.root)
-assert(local.draws<=465&&local.triangles<=183000&&local.instances<7900,'whole visible station without separate trains, conservative maximum')
-assert(lift.draws===36&&lift.triangles===2688,'four stationary shafts batched; moving doors retained')
+assert(local.draws<=461&&local.triangles<=169000&&local.instances<7900,'whole visible station without separate trains, conservative maximum')
+assert(lift.draws===32&&lift.triangles===2688,'four stationary shafts batched; moving doors retained')
 const initialSigns=yard.signs.length
 for(let i=0;i<10;i++){
  const old=yard.coachBoards.get(1),res=new Set()

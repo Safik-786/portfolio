@@ -16,7 +16,7 @@ window.auditRender=(name,w=innerWidth,h=innerHeight)=>{
  return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}
 }
 window.auditGlassCompare=(view,w=915,h=412)=>{
- const glass=new Set();yard.root.traverse(o=>{if(o.isMesh&&o.material.transparent&&o.material.side===THREE.DoubleSide)glass.add(o.material)})
+ const glass=new Set();yard.root.traverse(o=>{if(o.isMesh&&o.material.transparent&&o.material.side===THREE.DoubleSide&&o.material.forceSinglePass)glass.add(o.material)})
  const gl=renderer.getContext(),set=value=>{for(const m of glass)m.forceSinglePass=value}
  set(false);const baseline=window.auditRender(view,w,h),a=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a)
  set(true);const optimized=window.auditRender(view,w,h),b=new Uint8Array(a.length);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b)

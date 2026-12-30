@@ -125,8 +125,11 @@ The BBS side sandstone return wall and interior dado now share their actual
 collision footprints; avatars cannot pass through the visible side lining.
 The elevator landing/cabin margins include the real door and panel thickness.
 All four lift shafts share static material instance batches while their doors
-and cabins still move independently (52 → 36 eligible meshes, unchanged 2,688
-triangles). The detailed BBS yard is hidden after the visitor travels beyond
+and cabins still move independently (52 → 32 eligible meshes, unchanged 2,688
+triangles). The thin 18–21 mm stair/platform balusters use eight smooth
+radial segments rather than twelve, preserving bounds and raycast support.
+Exterior two-pass glass remains intact to preserve its tested appearance;
+only the lift glazing uses a single-pass flag. The detailed BBS yard is hidden after the visitor travels beyond
 780 m and shown again inside 650 m. The lightweight route arrow is attached to
 an independent local-frame group, so distant bus-bay guidance remains visible.
 
@@ -134,8 +137,8 @@ an independent local-frame group, so distant bus-bay guidance remains visible.
 samples and 679 solid collision/fare boundaries, exact resource disposal on
 service changes, retained lift geometry, and zero eligible station meshes
 when far-culled. The complete local BBS yard with three active coach-board
-sets and no separate train meshes has 464 eligible mesh submissions,
-182,147 triangles, 7,824 instances, 95 geometries, 138 materials and 76
+sets and no separate train meshes has 460 eligible mesh submissions,
+168,739 triangles, 7,828 instances, 96 geometries, 138 materials and 76
 textures. Actual submitted render counts are frustum dependent.
 
 The full multimodal journey regression now also asserts the station is
@@ -150,3 +153,16 @@ with Python Playwright installed. This exercises actual components and
 click bindings at 1440×900 desktop, 915×412 and 667×375 mobile landscape,
 and 390×844 portrait (orientation dismissed). Software/browser draw counts
 are not a claim of FPS on a physical phone.
+
+Measured in Chromium software WebGL at 1440×900: exterior 463 draws /
+169,771 triangles, hall 317 / 137,107, platform 208 / 97,554. At 915×412:
+exterior 463 / 169,771, hall 338 / 151,777, platform 225 / 98,114.
+The hidden yard submitted zero draws at both dimensions and restored the
+same retained render resources. Comparing lift-glazing two-pass and
+single-pass renders: exterior pixels identical, platform mean absolute RGB
+channel difference 0.134/255 and 0.572% of pixels differ by more than eight
+levels; five extra transparent draws eliminated. Exterior glass is kept
+two-pass. Actual React browser HUD: 48 viewport/state combinations,
+60 mobile targets at least 44 px, 28 action bindings and zero measured
+joystick/map/viewport button overlaps. These are render/layout measurements,
+not physical-device frame rate.

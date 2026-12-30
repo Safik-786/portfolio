@@ -28,7 +28,7 @@ const palette={
  sandstone:{color:0xc18d5e,roughness:.88},pale:{color:0xe2ba85,roughness:.83},ochre:{color:0xa56f40,roughness:.8},
  inset:{color:0x855435,roughness:.91},heritage:{color:0xcf9a62,roughness:.88},terracotta:{color:0xad6b42,roughness:.88},carvingLight:{color:0xf2d0a1,roughness:.78},dark:{color:0x45555a,roughness:.43,metalness:.35},steel:{color:0xd9e0e0,roughness:.37,metalness:.67},
  shadow:{color:0x75878e,roughness:.48,metalness:.4},bronze:{color:0xc49c62,roughness:.43,metalness:.5},roof:{color:0xeae9de,roughness:.55,metalness:.32},
- glass:{color:0x749fae,roughness:.15,metalness:.2,transparent:true,opacity:.54,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}
+ glass:{color:0x749fae,roughness:.15,metalness:.2,transparent:true,opacity:.54,depthWrite:false,side:THREE.DoubleSide}
 }
 // The flowing canopy geometry is an art surface with a continuous eave,
 // elevated middle arch, and a curving plan silhouette. Supports and mesh

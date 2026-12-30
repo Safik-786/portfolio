@@ -45,12 +45,11 @@ export function makeBbsRailLiftGeometry({sign}={}){
   const cabin=new THREE.Group();cabin.name='Lift actual moving cabin';cabin.position.y=L.low;frame.add(cabin)
   box(cabin,'floor',center,-.09,0,w-.10,.18,L.halfZ*2-.14,'Lift physical cabin floor')
   box(cabin,'dark',center,2.23,0,w-.13,.14,L.halfZ*2-.15,'Lift moving ceiling')
-  box(cabin,'lamp',center,2.14,0,w-.56,.05,.56,'Lift cabin light')
   batch(cabin,'glass',[-L.halfZ+.09,L.halfZ-.09].map(z=>({x:center,y:1.09,z,w:w-.18,h:2.18,d:.045})),'Lift cabin side glazing')
   const rails=[]
   for(const side of [-1,1]){rails.push({x:center,y:1.0,z:side*(L.halfZ-.13),w:w-.46,h:.065,d:.045});for(const x of [center-.8,center+.8])rails.push({x,y:1.0,z:side*(L.halfZ-.08),w:.07,h:.07,d:.10})}
   batch(cabin,'steel',rails,'Lift cabin attached handrails')
-  batch(cabin,'lamp',[{x:center-.67,y:1.20,z:L.halfZ-.12,w:.15,h:.26,d:.045}],'Lift cabin destination buttons')
+  batch(cabin,'lamp',[{x:center,y:2.14,z:0,w:w-.56,h:.05,d:.56},{x:center-.67,y:1.20,z:L.halfZ-.12,w:.15,h:.26,d:.045}],'Lift cabin light and destination panel')
   const cabinDoors=[0,1].map(level=>({level,leaves:[-1,1].flatMap(side=>[0,1].map(i=>{const q={side,i,x:(level===1?L.west+.13:L.east-.13)+(i-.5)*.04,y:1.10,z:side*(i+.5)*L.doorHalf/2,w:.042,h:2.17,d:L.doorHalf/2,index:cabinItems.length};cabinItems.push(q);return q}))}))
   const landingBatch=batch(frame,'door',landingItems,'Lift landing door panels'),cabinBatch=batch(cabin,'door',cabinItems,'Lift moving cabin telescopic door panels')
   return {cabin,doors,cabinDoors,landingBatch,cabinBatch,last:null}
