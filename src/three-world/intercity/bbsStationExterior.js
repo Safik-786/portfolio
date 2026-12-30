@@ -81,7 +81,19 @@ export function makeBbsStationExterior(){
   const v=(z+32)/27.95
   for(let i=0;i<12;i++)beam('dark','Central atrium connected structural rib',central(-1+i/6,v),central(-1+(i+1)/6,v),.15,.20)
  }
+ // The reference-inspired public canopy sweeps outward in a smooth curved
+ // silver shell. The 100% continuous upper skin visually shelters the plaza,
+ // with distinct architectural lattice and a thin capped rounded eave.
+ addMesh(patchGeometry((u,v)=>bbsCanopyPoint(u,v,.14),48,16),'roof','Flowing projecting canopy skin')
+ const under=addMesh(patchGeometry((u,v)=>bbsCanopyPoint(u,v,-.09),48,16),'roof','Continuous sheltered canopy soffit');under.material=mat('pale')
+ const lipPositions=[],lipIdx=[]
+ for(let i=0;i<=64;i++){const u=-1+i/32;lipPositions.push(...bbsCanopyPoint(u,1,.14),...bbsCanopyPoint(u,1,-.13));if(i){const a=2*(i-1);lipIdx.push(a,a+2,a+1,a+1,a+2,a+3)}}
+ const lip=new THREE.BufferGeometry();lip.setAttribute('position',new THREE.Float32BufferAttribute(lipPositions,3));lip.setIndex(lipIdx);lip.computeVertexNormals();addMesh(lip,'steel','Capped curved canopy front eave')
  const C=(u,v,h=-.30)=>bbsCanopyPoint(u,v,h)
+ for(let i=0;i<=24;i++){const u=-1+i/12;for(let j=0;j<10;j++)beam('steel','Canopy continuous longitudinal lattice',[...C(u,j/10)],[...C(u,(j+1)/10)],.13,.17)}
+ for(let j=0;j<=10;j++){const v=j/10;for(let i=0;i<24;i++)beam('steel','Canopy continuous transverse lattice',C(-1+i/12,v),C(-1+(i+1)/12,v),.12,.17)}
+ for(let i=0;i<24;i++)for(let j=0;j<10;j++)if((i+j)%2===0)beam('shadow','Canopy diagonal truss lattice',C(-1+i/12,j/10,-.36),C(-1+(i+1)/12,(j+1)/10,-.36),.085,.09)
+ for(let i=0;i<48;i++)beam('steel','Continuous rounded eave trim',C(-1+i/24,1,-.08),C(-1+(i+1)/24,1,-.08),.21,.21,true)
  // Tree-like structural columns rooted in the preserved entrance boundary,
  // branching from a robust stem to precise nodes on the curved canopy.
  for(const col of BBS_FACADE_COLUMNS){
