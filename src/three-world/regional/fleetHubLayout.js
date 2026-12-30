@@ -40,7 +40,7 @@ function atStop(id,name,routeId,stop,at,inside=()=>false,surfaceY=.08){
 }
 const stop=(list,id)=>list.find(s=>s.id===id)
 const temple=(id,name,park,center,length,at,inside,y)=>atStop(id,name,id,{park,center,distance:length,id},at,inside,y)
-const station=finalize({id:'bbs-railway',name:'Bhubaneswar Railway Station parking',routeId:'old-town',stopId:'bhubaneswar-station',chain:stop(OLD_TOWN_STOPS,'bhubaneswar-station').distance,...bbsTerminalWorld(-21,25),heading:Math.PI,surfaceY:BBS_ACCESS_Y,roadLevel:BBS_ACCESS_Y-.085,roadPoint:bbsTerminalWorld(0,25)})
+const station=finalize({id:'bbs-railway',name:'Bhubaneswar Railway Station parking',routeId:'old-town',stopId:'bhubaneswar-station',chain:stop(OLD_TOWN_STOPS,'bhubaneswar-station').distance,...bbsTerminalWorld(-21,25),heading:Math.PI,surfaceY:BBS_ACCESS_Y+.018,roadLevel:BBS_ACCESS_Y-.085,roadPoint:bbsTerminalWorld(0,25)})
 export const FLEET_HUBS=Object.freeze([
  station,
  finalize({...puriToOdisha(PURI_TEMPLE_FLEET),roadPoint:puriToOdisha(PURI_TEMPLE_FLEET.roadPoint),routeId:'puri',stopId:'jagannath',chain:0,surfaceY:.085,roadLevel:0,localPuri:true}),

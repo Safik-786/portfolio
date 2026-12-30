@@ -53,7 +53,7 @@ function hubGeometry(h){
  const ownedGeometry=[]
  function strip(name,mat,x,y,z,width,height,length){
   if(h.localPuri&&height<.2){const nx=Math.max(1,Math.ceil(width/1.4)),nz=Math.max(1,Math.ceil(length/1.4)),p=[],idx=[]
-   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const xx=x-width/2+width*i/nx,zz=z-length/2+length*j/nz;const yy=puriRoadHeight(h.point(xx,zz))-h.surfaceY+y+height/2;p.push(xx,yy,zz);if(i<nx&&j<nz){const a=i*(nz+1)+j,b=a+nz+1;idx.push(a,a+1,b,b,a+1,b+1)}}
+   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const xx=x-width/2+width*i/nx,zz=z-length/2+length*j/nz;const yy=puriRoadHeight(h.point(xx,zz))-h.surfaceY+y+height/2+.014;p.push(xx,yy,zz);if(i<nx&&j<nz){const a=i*(nz+1)+j,b=a+nz+1;idx.push(a,a+1,b,b,a+1,b+1)}}
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.name=name;root.add(m);ownedGeometry.push(g);return}
   const mesh=new THREE.Mesh(boxGeo,mat);mesh.name=name;mesh.position.set(x,y+(h.localPuri?puriRoadHeight(h.point(x,z))-h.surfaceY:0),z);mesh.scale.set(width,height,length);root.add(mesh)
  }
@@ -72,7 +72,7 @@ function hubGeometry(h){
   const c=document.createElement('canvas');c.width=384;c.height=160;const ctx=c.getContext('2d')
   if(ctx&&typeof ctx.fillText==='function'){
    ctx.fillStyle='#173d34';ctx.fillRect(0,0,384,160);ctx.textAlign='center';ctx.fillStyle='#f4d390';ctx.font='bold 70px Arial';ctx.fillText('P',192,75);ctx.font='bold 24px Arial';ctx.fillText('CARS + MOTORCYCLES',192,126,360)
-   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;const geo=new THREE.PlaneGeometry(1.2,.51),mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});const sign=new THREE.Mesh(geo,mat);sign.position.set(-w-.45,1.9,4);root.add(sign);root.userData.releaseSign=()=>{geo.dispose();mat.dispose();texture.dispose()}
+   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;const geo=new THREE.PlaneGeometry(1.2,.51),mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});const sign=new THREE.Mesh(geo,mat);sign.position.set(-w-.45,1.9+(h.localPuri?puriRoadHeight(h.point(-w-.45,4))-h.surfaceY:0),4);root.add(sign);root.userData.releaseSign=()=>{geo.dispose();mat.dispose();texture.dispose()}
   }
  }
  const releaseSign=root.userData.releaseSign;root.userData.releaseSign=()=>{releaseSign?.();ownedGeometry.forEach(g=>g.dispose())}
