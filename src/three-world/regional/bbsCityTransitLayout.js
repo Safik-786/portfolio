@@ -1,6 +1,7 @@
 // The new city transit system is fictional gameplay infrastructure; all
 // station catchments and the bus itineraries use the existing Odisha
 // metric coordinate system and the already mapped city-road graph.
+import {mappedRouteElevation} from './bbsRoadCorridors.js'
 import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {BBS_STATION_ACCESS_POINTS,bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -69,7 +70,7 @@ export function bbsBusRoute(from,to){
  // Keep motion on the mapped road centerline, easing the vehicle heading
  // over a short wheelbase-length window instead of snapping at each vertex.
  const sample=v=>{v=clamp(v,0,lengths.at(-1));let lo=0,hi=lengths.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(lengths[m]<=v)lo=m;else hi=m}const a=pts[lo],b=pts[hi],t=clamp((v-lengths[lo])/(lengths[hi]-lengths[lo]||1),0,1);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}}
- const route={points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));const p=sample(v),a=sample(v-5),b=sample(v+5);return {...p,y:.13,heading:Math.atan2(b.x-a.x,b.z-a.z)}}}
+ const route={points:pts,stops,length:lengths.at(-1),at(v){v=clamp(v,0,lengths.at(-1));const p=sample(v),a=sample(v-5),b=sample(v+5);const heading=Math.atan2(b.x-a.x,b.z-a.z),rise=mappedRouteElevation({...p,heading});return {...p,y:.13+rise.y,rise:rise.y,grade:rise.grade,heading}}}
  graphPaths.set(key,route);return route
 }
 export function nearestBbsBus(p,range=Infinity){let best=null;for(const s of BBS_BUS_STOPS){const d=dist(p,s.point);if(d<=range&&(!best||d<best.distance))best={station:s,distance:d}}return best}

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createVegetation} from '../vegetation.js'
+import {mappedBridgeAt} from './bbsRoadCorridors.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const m=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...opts})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -22,6 +23,7 @@ export function createOldTownUrban(parent,{origin,at,length,stops,pointBlocked,n
   for(const e of network){
    for(let j=1;j<e.points.length;j++){
     const a=e.points[j-1],b=e.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.01)continue
+    const bridge=mappedBridgeAt((a.x+b.x)/2,(a.z+b.z)/2);if(bridge?.y>.25)continue
     const cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,ang=Math.atan2(-dz,dx),nx=-dz/len,nz=dx/len
     box(side,cx,.010,cz,len+.05,.028,11.4,'Mapped pavement verge',ang)
     box(road,cx,.031,cz,len+.08,.028,7.6,'Mapped asphalt road',ang)

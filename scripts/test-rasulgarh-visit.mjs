@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import {createBbsCityRoadScene} from '../src/three-world/regional/bbsCityRoadScene.js'
+import {mappedRouteElevation} from '../src/three-world/regional/bbsRoadCorridors.js'
 import {RASULGARH_DESTINATION as D,RASULGARH_GATEWAY_DESTINATION as G,RASULGARH_VISIT_STOPS as stops,ESPLANADE_LAYOUT as L,ESPLANADE_WALK,makeRasulgarhScene} from '../src/three-world/regional/rasulgarhVisit.js'
 import {RASULGARH_MALL as M,RASULGARH_HIGHWAY_EXIT,RASULGARH_GATE,rasulgarhAt} from '../src/three-world/regional/rasulgarhRoute.js'
 import {OLD_TOWN_DESTINATION} from '../src/three-world/regional/oldTownVisit.js'
@@ -13,14 +15,14 @@ assert(near(D.returnAt(D.returnLength),G.at(0)))
 const scene=new THREE.Group(),site=makeRasulgarhScene(scene);site.root.updateMatrixWorld(true)
 const mall=site.root.getObjectByName('Nexus Esplanade One · playable luxury shopping mall');assert(mall);assert.equal(mall.userData.referenceSiteAcres,5.06);assert(Math.abs(mall.userData.gameBuildingFootprintSquareMeters-8587.8)<.01);assert(mall.getObjectByName('Continuous sculptural wave canopy'));
 const road=[];site.root.traverse(o=>{if(o.isMesh&&o.name==='Mapped Old Town road surface')road.push(o)})
-const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0)
-for(const [at,length] of [[D.at,D.length],[D.returnAt,D.returnLength],[G.at,G.length]])for(let d=0;d<=length;d+=79){const p=at(d);ray.set(new THREE.Vector3(p.x-M.center.x,2,p.z-M.center.z),down);ray.far=4;assert(ray.intersectObjects(road).length,'connected rendered road '+d)}
+const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),cityRoads=createBbsCityRoadScene(scene,{includeHighway:false})
+for(const [at,length] of [[D.at,D.length],[D.returnAt,D.returnLength],[G.at,G.length]])for(let d=0;d<=length;d+=79){const p=at(d);cityRoads.update(M.center,p);scene.updateMatrixWorld(true);const city=[];cityRoads.root.traverse(o=>{if(o.name==='Connected mapped transit carriageway')city.push(o)});ray.set(new THREE.Vector3(p.x-M.center.x,15,p.z-M.center.z),down);ray.far=20;assert(ray.intersectObjects([...road,...city]).length,'connected rendered road '+d)}
 assert(L.walkable(L.toWorld(0,0).x,L.toWorld(0,0).z,.25,0))
 assert(!L.walkable(L.toWorld(0,0).x,L.toWorld(0,0).z,.25,1))
 assert(L.walkable(L.toWorld(0,0).x,L.toWorld(0,0).z,.25,2))
 assert(!L.walkable(L.toWorld(0,5).x,L.toWorld(0,5).z,.25,2))
 const p=L.toWorld(L.lift.x,L.lift.z)
-site.setLiftPose(11.2,0);assert(Math.abs(site.cabin.position.y-11.2)<.001);site.release()
+site.setLiftPose(11.2,0);assert(Math.abs(site.cabin.position.y-11.2)<.001);cityRoads.release();site.release()
 globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>new Proxy({},{get:(obj,k)=>obj[k]??(()=>{}),set:(obj,k,v)=>(obj[k]=v,true)})})}
 const car=makeCoastalDrive(scene).cars[0],reg=createRegionalDrive(scene,car)
 reg.driver.route='old-town';reg.driver.distance=OLD_TOWN_DESTINATION.exit;reg.driver.branchDistance=OLD_TOWN_DESTINATION.length;reg.driver.stopIndex=OLD_TOWN_DESTINATION.stops.length-1;reg.driver.atParking=true;reg.driver.speed=0

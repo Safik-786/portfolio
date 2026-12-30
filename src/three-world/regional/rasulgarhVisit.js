@@ -55,25 +55,7 @@ function infrastructure(parent){
  const seg=(m,a,b,y,w,h,name)=>{const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);if(l>.01)box(m,(a.x+b.x)/2,y,(a.z+b.z)/2,l+.08,h,w,Math.atan2(-dz,dx),name)}
  for(let i=1;i<ESPLANADE_WALK.length;i++){seg(white,ESPLANADE_WALK[i-1],ESPLANADE_WALK[i],.015,6.2,.10,'Continuous mall visitor walkway')}
  const mid=new THREE.Mesh(cyl,green);mid.name='Landscaped Rasulgarh roundabout center';mid.position.set(S.center.x-origin.x,.11,S.center.z-origin.z);mid.scale.set(8,.22,8);group.add(mid)
- // Flyover is based on mapped raised road centerlines. Deck height and
- // structural details are authored game geometry, not engineering drawings.
- for(const line of S.flyover){
-  let chain=0,lastSupport=-100
-  for(let i=1;i<line.length;i++){
-   const a=line[i-1],b=line[i],len=distance(a,b),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;if(!Number.isFinite(dx))continue
-   seg(stone,a,b,7.25,11.3,.8,'Elevated flyover concrete deck')
-   seg(road,a,b,7.72,10.8,.14,'Flyover asphalt')
-   for(const side of [-1,1]){const u={x:a.x-dz*side*5.5,z:a.z+dx*side*5.5},v={x:b.x-dz*side*5.5,z:b.z+dx*side*5.5};seg(stone,u,v,8.25,.30,.85,'Connected flyover parapet')}
-   for(let d=Math.max(0,lastSupport+32-chain);d<len;d+=32){const x=a.x+dx*d,z=a.z+dz*d
-    if(distance({x,z},S.center)<16)continue
-    const options=[-5.3,5.3,0].map(off=>({x:x-dz*off,z:z+dx*off,off})).filter(p=>rasulgarhRoadDistance(p.x,p.z)>4.5)
-    if(!options.length)continue
-    for(const q of options.slice(0,2)){const p=new THREE.Mesh(cyl,stone);p.name='Grounded rounded flyover pillar';p.position.set(q.x-origin.x,3.35,q.z-origin.z);p.scale.set(.8,6.7,.8);group.add(p)}
-    box(stone,x,6.75,z,2.2,.65,11.1,Math.atan2(-dz,dx),'Solid supported flyover crosshead');lastSupport=chain+d
-   }
-   chain+=len
-  }
- }
+ // Mapped ramps, decks and parapets are owned by the streamed city-road scene.
  const v=typeof window!=='undefined'?createVegetation():{add(){},release(){}}
  for(const x of [-40,-24,24,40])for(const z of [L.hd+13,L.hd+35]){const p=L.toWorld(x,z);if(pathDistance(p.x,p.z,ESPLANADE_WALK)>4&&rasulgarhRoadDistance(p.x,p.z)>5)v.add(group,'street',p.x-origin.x,.03,p.z-origin.z,5.2,x*19+z,true)}
  return {release(){v.release();group.removeFromParent();[stone,road,green,white,steel].forEach(m=>m.dispose());cube.dispose();cyl.dispose()}}

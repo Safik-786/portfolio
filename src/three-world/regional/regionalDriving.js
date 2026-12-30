@@ -11,6 +11,8 @@ import {PURI_MAP_OFFSET,odishaToPuri} from '../odishaMapCoordinates.js'
 import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 import {createRasulgarhShuttle} from './rasulgarhMetro.js'
 import {createBbsCityTransit} from './bbsCityTransit.js'
+import {createBbsCityRoadScene} from './bbsCityRoadScene.js'
+import {nearBbsMappedRoads,mappedRouteElevation} from './bbsRoadCorridors.js'
 import {nearestBbsMetro,bbsTransitWalkable} from './bbsCityTransitLayout.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function makeRegionalDriver(speed=0){
@@ -61,7 +63,7 @@ export function regionalDriverPose(state){
  if(state.freePose)return {...state.freePose}
  const branch=regionalDestination(state.route),p=branch?(state.returning&&branch.returnAt?branch.returnAt:branch.at)(state.branchDistance,state.lateral):highwayAt(state.distance,state.lateral)
  if(branch&&state.returning&&!branch.returnAt)p.heading+=Math.PI
- if(!branch){p.y=.045+highwayElevation(state.distance);p.grade=highwayGrade(state.distance)}
+ if(!branch){p.y=.045+highwayElevation(state.distance);p.grade=highwayGrade(state.distance)}else if(nearBbsMappedRoads(p.x,p.z,0)){const m=mappedRouteElevation(p);p.y=.085+m.y;p.grade=m.grade}
  // Lateral rate rotates the car a small, bounded amount during lane changes.
  return {...p,heading:p.heading-Math.atan2(state.lateralVelocity,Math.max(4,state.speed))}
 }
@@ -74,11 +76,12 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
  driver.lateral=clamp(vehicle.x-PURI_HIGHWAY_GATE.x,-7.15,-2.55)
  root.add(vehicle.rig);vehicle.rig.visible=true
  const backdropPosition=cityBackdrop?.root.position.clone(),streamer=createHighwayStreamer(root,{signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}),profile=driveProfile(vehicle.index),railPreview=createCorridorSidePreview(root,'rail')
- let lastDistance=-Infinity,lastFreeX=Infinity,lastFreeZ=Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null,transit=null
+ let lastDistance=-Infinity,lastFreeX=Infinity,lastFreeZ=Infinity,released=false,site=null,siteId=null,onFoot=false,visitor=null,liftTrip=null,shuttle=null,transit=null,cityRoads=null
  function updatePose(dt=0){
   const p=regionalDriverPose(driver),observer=onFoot&&visitor?visitor:p,chain=onFoot&&(freeDrive||transit?.riding)?nearestHighway(observer.x,observer.z).distance:driver.distance
   if(Math.abs(chain-lastDistance)>16||lastDistance===-Infinity||(freeCar||transit?.riding)&&Math.hypot(observer.x-lastFreeX,observer.z-lastFreeZ)>16){streamer.update(chain,Math.cos(observer.heading??p.heading)>0?-1:1,(freeCar||transit?.riding)?observer:null);railPreview.update(observer,streamer.origin);lastDistance=chain;lastFreeX=observer.x;lastFreeZ=observer.z}
   const origin=streamer.origin
+  if(nearBbsMappedRoads(observer.x,observer.z,500)){if(!cityRoads)cityRoads=createBbsCityRoadScene(root,{includeHighway:false});cityRoads.update(origin,observer)}else if(cityRoads){cityRoads.release();cityRoads=null}
   if(!transit&&nearestBbsMetro(observer,700))transit=createBbsCityTransit(root)
   transit?.update(dt,origin,observer)
   if(cityBackdrop){const visible=driver.route==='highway'&&driver.distance<650;cityBackdrop.root.visible=visible;if(visible)cityBackdrop.root.position.set(backdropPosition.x+PURI_MAP_OFFSET.x-origin.x,backdropPosition.y+cityBackdrop.yOffset,backdropPosition.z+PURI_MAP_OFFSET.z-origin.z)}
@@ -158,7 +161,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   }
   const speed=input.boost?6.2:3.1,dx=input.x??0,dz=input.z??0,l=Math.hypot(dx,dz)||1,scale=Math.min(1,l)*speed
   const carPose=mapCar(),parked={...freeCar,...carPose,halfWidth:vehicle.halfWidth,halfLength:vehicle.halfLength}
-  const allowed=(x,z)=>(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
+  const allowed=(x,z)=>(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){
    const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n
    if(allowed(x,z)){visitor.x=x;visitor.z=z}
@@ -173,7 +176,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
    if(Math.hypot(visitor.x-lastFreeX,visitor.z-lastFreeZ)>16||visitor.routeId&&siteId!==visitor.routeId)updatePose()
   }
   const active=currentStop()
-  return {x:visitor.x-streamer.origin.x,y:level===0&&transit&&bbsTransitWalkable(visitor.x,visitor.z,.25)?transit.groundHeight(visitor.x,visitor.z):active?.walkHeight?.(visitor.x,visitor.z,level)??(visitor.roadY??0)+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:active?.inside?.(visitor.x,visitor.z)??false}
+  return {x:visitor.x-streamer.origin.x,y:level===0&&(visitor.roadY??0)<.4&&transit&&bbsTransitWalkable(visitor.x,visitor.z,.25)?transit.groundHeight(visitor.x,visitor.z):(visitor.roadY??0)>.4&&level===0?(visitor.roadY??0)+.085:active?.walkHeight?.(visitor.x,visitor.z,level)??(visitor.roadY??0)+.08,z:visitor.z-streamer.origin.z,heading:visitor.heading,attire:active?.inside?.(visitor.x,visitor.z)??false}
  }
  const mapCar=()=>regionalDriverPose(driver)
  function board(){if(!onFoot||liftTrip||shuttle?.ride||transit?.riding||visitor.level>0||Math.hypot(visitor.x-mapCar().x,visitor.z-mapCar().z)>4.5)return false;onFoot=false;visitor=null;return true}
@@ -193,9 +196,9 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
    if(loc){driver.route=loc.id;driver.branchDistance=loc.id.startsWith('highway')?0:loc.along;driver.returning=loc.returnPath;driver.distance=loc.id.startsWith('highway')?loc.along:regionalDestination(loc.id)?.exit??driver.distance
     const d=regionalDestination(loc.id),park=closestVisitorStop(loc.id,freeCar.x,freeCar.z);if(park&&d?.stops)driver.stopIndex=Math.max(0,d.stops.findIndex(s=>s.id===park.stopId))
     const p=d?(loc.returnPath&&d.returnAt?d.returnAt:d.at)(loc.along):null
-    const grade=p?.grade??(loc.id==='highway'?highwayGrade(loc.along):0)
+    const grade=loc.mapped?loc.grade:p?.grade??(loc.id==='highway'?highwayGrade(loc.along):0)
     freeCar.roadY=loc.y??0
-    driver.freePose={x:freeCar.x,z:freeCar.z,heading:freeCar.heading,y:p?.y??(.045+freeCar.roadY),grade:grade*Math.cos(freeCar.heading-(p?.heading??highwayAt(loc.along).heading))}
+    driver.freePose={x:freeCar.x,z:freeCar.z,heading:freeCar.heading,y:loc.mapped ? .085+freeCar.roadY : p?.y??(.045+freeCar.roadY),grade:grade*Math.cos(freeCar.heading-(loc.mapped?loc.heading:p?.heading??highwayAt(loc.along).heading))}
     driver.atParking=!!park&&park.distance<7&&Math.abs(freeCar.speed)<.15
    }else driver.freePose={...driver.freePose,x:freeCar.x,z:freeCar.z,heading:freeCar.heading}
    driver.speed=freeCar.speed;driver.arrived=driver.distance>=HIGHWAY_LENGTH-1
@@ -210,6 +213,6 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
  },release(seamless=false){
   if(released)return;released=true
   parent.add(vehicle.rig);const returned=freeCar&&seamless?odishaToPuri(freeCar):null;vehicle.x=returned?.x??PURI_HIGHWAY_GATE.returnX;vehicle.z=returned?.z??PURI_HIGHWAY_GATE.returnZ;vehicle.heading=returned?.heading??PURI_HIGHWAY_GATE.returnHeading;vehicle.speed=returned?.speed??0;vehicle.steer=returned?.steer??0;vehicle.braking=returned?.braking??false
-  site?.release();transit?.release();railPreview.release();streamer.release();root.removeFromParent();if(cityBackdrop)cityBackdrop.root.position.copy(backdropPosition);for(const [o,wasVisible] of hidden)o.visible=wasVisible
+  site?.release();transit?.release();cityRoads?.release();railPreview.release();streamer.release();root.removeFromParent();if(cityBackdrop)cityBackdrop.root.position.copy(backdropPosition);for(const [o,wasVisible] of hidden)o.visible=wasVisible
  }}
 }

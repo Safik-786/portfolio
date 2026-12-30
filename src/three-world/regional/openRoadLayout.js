@@ -8,6 +8,7 @@ import {REGIONAL_DESTINATIONS} from './regionalDestinations.js'
 import {odishaToPuri,puriToOdisha} from '../odishaMapCoordinates.js'
 import {roadClearance as cityRoadClearance} from '../roadLayout.js'
 import {highwayElevation,FLYOVER_JUNCTIONS,SERVICE_HALF,serviceRoadPoint,SERVICE_OFFSET} from './highwayFlyovers.js'
+import {mappedRoadAt,mappedRoadClearance,mappedBridgeAt} from './bbsRoadCorridors.js'
 import {PURI_HIGHWAY_GATE} from './regionalGateway.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const CELL=64
@@ -49,10 +50,10 @@ for(const f of FLYOVER_JUNCTIONS){
 function nearestOnSegment(x,z,s){const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z,t=clamp(((x-s.a.x)*dx+(z-s.a.z)*dz)/(dx*dx+dz*dz||1),0,1),px=s.a.x+t*dx,pz=s.a.z+t*dz;return {distance:Math.hypot(x-px,z-pz),along:s.d0+(s.d1-s.d0)*t,x:px,z:pz}}
 const localSegments=(x,z)=>grid.get(key(Math.floor(x/CELL),Math.floor(z/CELL)))??[]
 export function openRoadClearance(x,z,height=null){
- let best=-80
+ let best=mappedRoadClearance(x,z,height)
  const city=odishaToPuri({x,z})
  if(Math.abs(city.x-PURI_HIGHWAY_GATE.x)<40&&city.z>PURI_HIGHWAY_GATE.z-20&&city.z<PURI_HIGHWAY_GATE.z+130)best=cityRoadClearance(city.x,city.z)
- for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);let value=s.half-p.distance
+ for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;let value=s.half-p.distance
   if(height!=null&&Math.abs((s.id==='highway'?highwayElevation(p.along):0)-height)>.9)continue
   // Round segment endpoints are necessary at junctions, but not across
   // the planted strip. Actual median geometry and physics agree.
@@ -64,18 +65,24 @@ export function openRoadClearance(x,z,height=null){
 }
 export function locateOpenRoad(x,z,preferred=null,height=null){
  let best=null,bestScore=Infinity
- for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(p.distance>s.half+2.2)continue
+ for(const s of localSegments(x,z)){const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;if(p.distance>s.half+2.2)continue
   const y=s.id==='highway'?highwayElevation(p.along):0
   if(height!=null&&Math.abs(y-height)>.9)continue
   const score=p.distance+(preferred&&s.id!==preferred?0.5:0)
   if(score<bestScore){bestScore=score;best={...p,id:s.id,returnPath:s.returnPath,half:s.half,y}}}
+ const mapped=mappedRoadAt(x,z,height,1.2)
+ if(mapped&&(!best||mapped.y>.05||mapped.distance<=best.distance+.3)){
+  const near=parks.reduce((a,b)=>!a||Math.hypot(x-b.x,z-b.z)<Math.hypot(x-a.x,z-a.z)?b:a,null)
+  const district=best?.id&&!best.id.startsWith('highway')?best.id:near?.id??'rasulgarh-district'
+  best={...mapped,id:district,along:best?.along??near?.stop.distance??0,returnPath:best?.returnPath??false,half:mapped.s.half,mapped:true}
+ }
  if(!best){const nearest=parks.reduce((a,b)=>Math.hypot(x-b.x,z-b.z)<(a?Math.hypot(x-a.x,z-a.z):Infinity)?b:a,null);if(nearest&&Math.hypot(x-nearest.x,z-nearest.z)<8)best={id:nearest.id,along:nearest.stop.distance??REGIONAL_DESTINATIONS.find(d=>d.id===nearest.id).length,returnPath:false,distance:Math.hypot(x-nearest.x,z-nearest.z),x:nearest.x,z:nearest.z}}
  return best
 }
 export function openFootClearance(x,z,height=null){
- let best=-100
+ let best=mappedRoadClearance(x,z,height,true)
  for(const s of localSegments(x,z)){
-  const p=nearestOnSegment(x,z,s),y=s.id==='highway'?highwayElevation(p.along):0
+  const p=nearestOnSegment(x,z,s);if(s.id!=='highway'&&mappedBridgeAt(p.x,p.z)?.y>.3)continue;const y=s.id==='highway'?highwayElevation(p.along):0
   if(height!=null&&Math.abs(y-height)>.65)continue
   // Elevated decks are bounded by parapets; on the ground the shoulders
   // and footpath are walkable even when outside the car collision mesh.
