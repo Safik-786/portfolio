@@ -151,7 +151,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
      // slides rearward outside the body and its boarding tread extends
      // toward the adjacent platform only while the doorway is open.
      const low=PRIVATE_CAB_DOOR_Z-PRIVATE_CAB_DOOR_HALF,high=PRIVATE_CAB_DOOR_Z+PRIVATE_CAB_DOOR_HALF
-     for(const [a,b] of [[6.90,low],[high,H-.02]])box(body,'body',x,1.34,(a+b)/2,.12,.84,b-a,false,'Cab side sill')
+     for(const [a,b] of [[6.90,low],[high,H-.43]])box(body,'body',x,1.34,(a+b)/2,.12,.84,b-a,false,'Cab side sill')
      for(const z of [low,high])box(body,'steel',x,2.06,z,.13,2.20,.055,false,'Driver door jamb')
      const panel=new THREE.Group();panel.position.set(side*(INTERCITY_BODY_HALF+.015),0,PRIVATE_CAB_DOOR_Z);panel.name='Working engine cab access door';body.add(panel)
      box(panel,'body',0,1.35,0,.10,.84,PRIVATE_CAB_DOOR_HALF*2-.045,false,'Cab access door lower panel')
@@ -163,7 +163,7 @@ export function makeIntercityTrain(type='blue',{driverCab=false}={}){
      const step=box(body,'steel',side*(INTERCITY_BODY_HALF-.02),INTERCITY_FLOOR-.025,PRIVATE_CAB_DOOR_Z,.10,.05,.94,false,'Retractable engine boarding tread')
      cabDoors.push({panel,step,side,base:PRIVATE_CAB_DOOR_Z,amount:0})
 
-     box(body,'body',x,3.38,8.94,.12,.38,4.08,false,'Cab side header')
+     box(body,'body',x,3.38,(6.90+H-.43)/2,.12,.38,H-.43-6.90,false,'Cab side header')
      for(const z of [7.04,8.7])box(body,'body',x,2.55,z,.14,1.58,.18,false,'Cab structural window pillar')
      for(const z of [9.76])box(body,'glass',x,2.55,z,.055,1.38,1.51,false,'Cab side window')
     }

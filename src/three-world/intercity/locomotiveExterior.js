@@ -27,7 +27,7 @@ export function buildModernLocomotiveFace(body,{privateCab=false,materials:m,hal
  }
  function wrappedCheek(endSide,side){
   const z=halfLength,ring=[[1.33,z+.010],[1.48,z+.010],[1.64,z-.018],[1.79,z-.11],[1.89,z-.24],[1.92,z-.43]],v=[],idx=[]
-  for(const [x,zz] of ring){v.push(side*x,2.01,endSide*zz,side*x,3.66,endSide*zz)}
+  for(const [x,zz] of ring){v.push(side*x,1.89,endSide*zz,side*x,3.88,endSide*zz)}
   for(let i=0;i<ring.length-1;i++){const a=i*2;if(side*endSide>0)idx.push(a,a+2,a+1,a+1,a+2,a+3);else idx.push(a,a+1,a+2,a+1,a+3,a+2)}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(idx);geo.computeVertexNormals();add('body',geo)
  }
