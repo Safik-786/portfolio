@@ -488,7 +488,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
  function parkJetAction(){if(zone!=='jet')return;if(flight.parking)cancelJetPark(flight);else parkJet(flight);publish()}
  const mounted=()=>['train','jet','lift'].includes(zone)
  function walkable(x,z,r=.25){
-  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);if(!railAccessWalkable(railAccess,p.x,p.z,r))return false;return railwayPassage(p.x,p.z,r)||intercityYardWalkable(p.x,p.z,r)}
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);if(!railAccessWalkable(railAccess,p.x,p.z,r))return false;return railwayPassage(p.x,p.z,r)||intercityYardWalkable(p.x,p.z,r,false)}
   const lift=state.lifts[station]
   if(zone==='lift'){
    if(liftTransfer)return false
@@ -530,7 +530,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   if(!inYard)return previous<=INTERCITY_PLATFORM_HEIGHT+.25&&walkable(x,z,r)
   const p=railwayYardLocal(x,z)
   if(!railAccessWalkable(railAccess,p.x,p.z,r))return false
-  if(intercityYardSurface(p.x,p.z,previous,r)!==null)return true
+  if(intercityYardSurface(p.x,p.z,previous,r,false)!==null)return true
   if(Math.abs(previous-INTERCITY_PLATFORM_HEIGHT)<.26&&railwayPassage(p.x,p.z,r))return true
   return false
  }
@@ -543,7 +543,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return clear?[end]:findGroundRoute(start,end,walkable,step)
  }
  function outdoorWalkable(x,z,r=.25){
-  if(railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return railAccessWalkable(railAccess,p.x,p.z,r)&&intercityYardWalkable(p.x,p.z,r)}
+  if(railwayYardReserved(x,z,r)){const p=railwayYardLocal(x,z);return railAccessWalkable(railAccess,p.x,p.z,r)&&intercityYardWalkable(p.x,p.z,r,false)}
   // Walk from the new road-side temple drop-off into the real precinct.
   const temple=district.districts.find(d=>d.id==='temple')
   const inTemple=temple&&Math.abs(x-temple.x)<temple.w/2+2&&Math.abs(z-temple.z)<temple.d/2+2
@@ -552,7 +552,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   return Boolean((inTemple||inDistrict||approach||tourismWalkable(x,z,r)||metroAccessContains(x,z,-r))&&!metro.groundContains(x,z,r)&&!ob.some(b=>inside(x,z,b,r)))
  }
  function onFootHeight(x,z){
-  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z),h=intercityYardSurface(p.x,p.z,player.y-base,0)??intercityYardHeight(p.x,p.z);if(h!==null)return base+h;if(railwayPassage(p.x,p.z,0))return base+INTERCITY_PLATFORM_HEIGHT;return Math.max(base,ground(x,z))}
+  if(zone==='street'&&s().id==='railway'&&railwayYardReserved(x,z,0)){const p=railwayYardLocal(x,z),base=district.districts.find(d=>d.id==='central')?.y??ground(x,z),h=intercityYardSurface(p.x,p.z,player.y-base,0,false)??intercityYardHeight(p.x,p.z);if(h!==null)return base+h;if(railwayPassage(p.x,p.z,0))return base+INTERCITY_PLATFORM_HEIGHT;return Math.max(base,ground(x,z))}
   if(zone==='lift')return state.lifts[station].y
   if(zone==='platform')return s().y+(station===0?(driverBayHeight(x,z)??roofBridgeHeight(x,z)??0):0)
   if(['street','airport'].includes(zone)&&metroLiftCanEnter(state,station,'street')&&

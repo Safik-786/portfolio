@@ -1,3 +1,4 @@
+import {railCounterStaffBlocks} from './intercityStationStaffLayout.js'
 // Fictional Grand Central station: the entrance is preserved at the
 // existing city landmark. A four-platform rail yard fills the rear lot.
 // Local x runs along the tracks; local +z faces the public concourse.
@@ -12,6 +13,7 @@ export const INTERCITY_TRACKS=Array.from({length:3},(_,i)=>Object.freeze({number
 export const INTERCITY_BRIDGE={x:46,halfWidth:1.45,front:-34.8,back:-79.2,height:6.25,stairStart:31.5,stairEnd:44.55,stairHalf:1.32}
 export const INTERCITY_HALL_SEATS=Object.freeze([-1,1].flatMap(s=>[-15,-21].map(z=>({x:s*19,z,w:5.2,d:STATION_SEAT.depth}))))
 export const INTERCITY_HALL_COUNTERS=Object.freeze([-1,1].map(s=>({x:s*17,z:-26,w:8.1,d:1.3})))
+const PURI_HALL_COUNTERS=Object.freeze([-1,1].map(s=>({x:s*18,z:-29,w:14.4,d:1.7})))
 export const INTERCITY_TERMINAL_FORECOURT=Object.freeze({halfWidth:30,front:17,back:-4,height:.24})
 // Four identical ticket kiosks, clear of the counters, bench approaches,
 // and central gate approach. The same measured data drives meshes and proximity.
@@ -59,7 +61,7 @@ export function intercityYardHeight(x,z){
  const f=INTERCITY_TERMINAL_FORECOURT;if(z>f.back&&z<=f.front&&Math.abs(x)<=f.halfWidth)return f.height
  return null
 }
-export function intercityYardWalkable(x,z,r=.25){
+export function intercityYardWalkable(x,z,r=.25,terminal=true){
  const b=INTERCITY_BRIDGE,nearPlatform=INTERCITY_PLATFORMS.some(p=>Math.abs(z-p.z)<=b.stairHalf-r)
  // Continuous stair/deck union preserves the open landing; all closed sides
  // and bridge ends form radius-wide barriers even for the planar planner.
@@ -73,19 +75,20 @@ export function intercityYardWalkable(x,z,r=.25){
  const f=INTERCITY_TERMINAL_FORECOURT
  if(z>f.front-r||z<-32-r||Math.abs(x)>f.halfWidth-r)return false
  if(Math.abs(z+4)<.4+r||Math.abs(z+32)<.4+r){if(Math.abs(x)>9.45-r||[-9.45,-3.15,3.15,9.45].some(j=>Math.abs(x-j)<.27+r))return false}
- if(INTERCITY_TICKET_KIOSKS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_COUNTERS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_SEATS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+.06+r))return false
+ if(railCounterStaffBlocks(x,z,r,terminal))return false
+ if(INTERCITY_TICKET_KIOSKS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||(terminal?INTERCITY_HALL_COUNTERS:PURI_HALL_COUNTERS).some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)||INTERCITY_HALL_SEATS.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+.06+r))return false
  if(z>=-4&&withinCivicFootprint(TERMINAL_CIVIC,x,z,r))return false
  return true
 }
 // Never allow an avatar to move onto a disconnected lower or upper floor.
 // The movement caller applies each supported height after every substep.
-export function intercityYardSurface(x,z,previousY,r=.25){
+export function intercityYardSurface(x,z,previousY,r=.25,terminal=true){
  // Ground beneath the high bridge exists beside each stair. Resolve support
  // by the avatar's previous floor, never by the overhead deck alone.
  const p=platformAt(x,z,r),b=INTERCITY_BRIDGE
  if(p&&Math.abs(previousY-p.height)<.245&&Math.abs(x-b.x)<=b.halfWidth+r+.02&&Math.abs(z-p.z)>b.stairHalf+r)return bridgePierBlocks(x,z,r)?null:p.height
  if(p&&Math.abs(previousY-p.height)<.245&&bridgePierBlocks(x,z,r))return null
- if(!intercityYardWalkable(x,z,r))return null
+ if(!intercityYardWalkable(x,z,r,terminal))return null
  const y=intercityYardHeight(x,z)
  return y===null||Math.abs(y-previousY)>.245?null:y
 }

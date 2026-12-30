@@ -1,3 +1,5 @@
+import {makeCounterStaff} from './counterStaff.js'
+import {PURI_RAIL_COUNTER_STAFF} from './intercity/intercityStationStaffLayout.js'
 import {STATION_SEAT as SEAT} from './stationSeatPose.js'
 import {MATURE_TREE_ROOT_DIAMETER} from './matureVegetation.js'
 import {GRAND_CENTRAL_CIVIC,civicFootprints} from './intercity/railwayCivicLayout.js'
@@ -25,7 +27,7 @@ export const TEMPLE_PLATFORM_HEIGHT=1.8
 const definitions=DISTRICT_DEFINITIONS
 const coord=(s,k)=>Number(s[k])
 export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null}={}){
- const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[],intercityYards=[]
+ const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[],intercityYards=[],staffGroups=[]
  const unitBox=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,16),sphere=new THREE.SphereGeometry(1,16,10),cone=new THREE.ConeGeometry(1,1,16)
  const foliageLow=new THREE.SphereGeometry(1,10,6)
  geometries.push(unitBox,cyl,sphere,cone,foliageLow)
@@ -793,6 +795,10 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
   districtFootprints.push({...rect(g,ax,az,aw,ad),h:g.position.y+ah+.48})
   garden(g,side*53,32,8,10);bench(g,side*20,22);bench(g,side*20,28)
  }
+ // Actual ticket and lounge service desks face the public, with three
+ // dedicated employees on the existing solid concourse floor behind them.
+ const staff=makeCounterStaff(districtRoot,PURI_RAIL_COUNTER_STAFF,{uniform:'rail',name:'Grand Central Railway · ticket and lounge staff'})
+ staff.root.position.copy(g.position);staff.root.rotation.copy(g.rotation);staff.root.userData.districtId='central';staff.mesh.userData.districtId='central';staffGroups.push(staff)
  // Reusable four-platform intercity yard, behind the heritage terminal.
  let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-(yardDepth+.12)/2,INTERCITY_YARD.center,120,Math.max(.03,yardDepth-.12),50)
  const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})
@@ -816,5 +822,5 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  const edge=new THREE.Vector3(0,0,d/2).applyMatrix4(g.matrix);const vx=edge.x-ex,vz=edge.z-ez,len=Math.hypot(vx,vz);if(def.id!=='temple'&&len>0.1&&len<200){const connector=new THREE.Group();const segments=Math.ceil(len/3);for(let i=0;i<segments;i++){const t=(i+.5)/segments,xx=ex+vx*t,zz=ez+vz*t,top=Math.max(heightAt(xx,zz)+.14,THREE.MathUtils.lerp(heightAt(ex,ez)+.16,y,t));if(roadReserved(xx,zz,3.2))continue;connector.position.set(xx,top,zz);connector.rotation.y=Math.atan2(vx,vz);connector.updateMatrix();const thickness=Math.max(.20,top-heightAt(xx,zz)+.12);box(connector,'ivory',0,-thickness/2,0,6,thickness,len/segments+.18);surface(connector,0,0,6,len/segments+.18,0)}}
  }
  for(const {geo,mat,items,districtId} of batches.values()){const mesh=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.userData.districtId=districtId;districtRoot.add(mesh)}
- return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,intercityYards,release(){for(const y of intercityYards)y.release();districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}
+ return {districtRoot,coastalObstacles,coastalSurfaces,districtFootprints,districts,intercityYards,staffGroups,release(){for(const staff of staffGroups)staff.release();for(const y of intercityYards)y.release();districtRoot.removeFromParent();for(const m of Object.values(materials))m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();districtRoot.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.material.dispose()})}}
 }

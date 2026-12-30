@@ -61,3 +61,19 @@ test-railway-civic-and-guardrails.mjs, test-private-bbs-platform-exit.mjs,
 test-intercity-footpaths.mjs and test-intercity-visit.mjs exercise actual
 entry/exit and train flows. test-rail-ticket-proximity-hud.mjs checks the
 conditional bottom action row.
+
+### Staffed railway counters
+The original CC0 MakeHuman/Ara character is baked at a relaxed standing
+pose with meshoptimizer (8,123 body triangles plus a tiny name badge, no
+rigged copies or runtime animation). Three employees occupy the existing
+staffed concourse desks at Puri, Bhubaneswar and the virtual Nandankanan
+terminal. Their shared placement data fixes both feet to the real `.24`
+floor, faces the customer and matches physical collision. One instanced mesh
+per concourse keeps the three role-specific staff to one draw call. Self-
+service ticket kiosks and unattended metro fare gates remain unobstructed;
+no staff are placed in train doors or on public circulation lanes.
+
+`node scripts/test-rail-counter-staff.mjs` checks the actual rendered
+station meshes with eye-height rays, grounded soles, physical desk/NPC
+collisions, ticket proximity, self-service clearance, mobile triangle
+budget and resource release. The staff asset has no external runtime source.
