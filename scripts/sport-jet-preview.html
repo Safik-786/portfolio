@@ -6,7 +6,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:tru
 const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xf3f9ff,0x837f73,2.3));const sun=new THREE.DirectionalLight(0xffefcf,3.8);sun.position.set(8,16,10);scene.add(sun)
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(170,170),new THREE.MeshStandardMaterial({color:0x7f8585,roughness:.95}));ground.rotation.x=-Math.PI/2;scene.add(ground)
 const jet=makeSelectableAirportJet(scene,'sport');Object.assign(jet.flight,{x:0,z:0,y:0,heading:0});jet.update()
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.08,500);camera.position.set(-24,9,24);camera.lookAt(0,2.2,-.2)
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.08,500);camera.position.set(-19,7.6,22);camera.lookAt(0,2.2,-.2)
 renderer.render(scene,camera);document.documentElement.setAttribute('data-ready','true')
 window.showJet=()=>renderer.domElement.toDataURL('image/png')
 </script>

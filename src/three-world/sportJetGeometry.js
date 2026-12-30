@@ -45,6 +45,13 @@ export function makeSportJet(parent,flight=newJet()){
  // Highly legible color fields and curved highlight along the hull belly.
  const stripe=loft(rings.map(([z,rx,ry,y])=>[z,rx*1.006,ry*1.006,y]),20,Math.PI*1.19,Math.PI*1.81)
  mesh(stripe,blue,'Surface-following executive livery')
+ // Continuous sloping twin-line sports livery follows the lower side
+ // contour, including the hinged door skin (paint is clipped with it).
+ for(const [a,b,m] of [[-.18,-.34,blue],[-.08,-.13,orange],[Math.PI+.18,Math.PI+.34,blue],[Math.PI+.08,Math.PI+.13,orange]]){
+  const band=loft(rings.map(([z,rx,ry,y])=>[z,rx*1.008,ry*1.008,y]),8,Math.min(a,b),Math.max(a,b))
+  mesh(band,m,'Surface-following executive livery')
+ }
+
  for(const side of [-1,1]){
   mesh(panel([[side*.96,1.91,4.1],[side*8.8,2.13,-3.9],[side*8.6,2.13,-6.15],[side*4.2,1.98,-5.1],[side*1.03,1.91,-3.7]],.29),white,'Swept recreational wing')
   mesh(panel([[side*6.9,2.287,-3.4],[side*8.8,2.287,-3.9],[side*8.6,2.287,-6.15],[side*6.8,2.287,-5.55]],.025),blue,'Blue sport wing end')
