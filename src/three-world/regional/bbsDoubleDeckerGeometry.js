@@ -114,22 +114,27 @@ export function buildBbsDoubleDecker(parent,{floor,upper,seats,stairBegin,stairE
  })
  p(dark,-1.53,.53,5.58,.34,.15,1.71,'Entry step');p(silver,-1.71,.37,5.58,.35,.10,1.70,'Low boarding threshold')
  // Original vector heritage livery, no copied photographs or artwork.
- function label(w,h,draw,x,y,z,ry){
+ function label(w,h,draw,x,y,z,ry,painted=false){
   if(typeof document==='undefined')return
   const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');if(!ctx?.fillRect)return
   draw(ctx,w,h)
   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;textures.push(texture)
-  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false});materials.push(material)
+  // Heritage paint must share the body's lighting rather than introduce
+  // a separately glowing orange sticker. The destination display stays lit.
+  const material=painted
+   ?new THREE.MeshStandardMaterial({map:texture,alphaTest:.35,roughness:.43,metalness:.12,side:THREE.DoubleSide})
+   :new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false})
+  materials.push(material)
   const o=new THREE.Mesh(new THREE.PlaneGeometry(w/h,1),material);geometries.push(o.geometry);o.position.set(x,y,z);o.rotation.y=ry;root.add(o);return o
  }
  for(const side of [-1,1]){
   const o=label(1024,128,(c,w,h)=>{
-   c.fillStyle='#d44d16';c.fillRect(0,0,w,h);c.fillStyle='#f8d5a0';c.font='bold 54px sans-serif';c.fillText('AMA BUS  •  ODISHA',30,92)
+   c.clearRect(0,0,w,h);c.fillStyle='#f8d5a0';c.font='bold 54px sans-serif';c.fillText('AMA BUS  •  ODISHA',30,92)
    // Stylized heritage skyline and sun-wheel motifs.
    for(let j=0;j<4;j++){const x=730+j*65;c.fillRect(x,82,36,38);for(let k=0;k<5;k++)c.fillRect(x+k*3.4,80-k*11,36-k*6.8,12)}
    c.strokeStyle='#ffe0a9';c.lineWidth=5;c.beginPath();c.arc(650,62,39,0,Math.PI*2);c.stroke();for(let k=0;k<8;k++){const a=k*Math.PI/4;c.beginPath();c.moveTo(650,62);c.lineTo(650+39*Math.cos(a),62+39*Math.sin(a));c.stroke()}
-  },side*1.789,upper+.43,-.45,side*Math.PI/2)
-  if(o)o.scale.set(1.45,.67,1)
+  },side*1.789,upper+.43,-.45,side*Math.PI/2,true)
+  if(o){o.name='Original heritage painted marking';o.scale.set(1.45,.67,1)}
  }
  const screen=label(512,64,(c,w,h)=>{c.fillStyle='#11191c';c.fillRect(0,0,w,h);c.fillStyle='#ffbf55';c.font='bold 36px sans-serif';c.textAlign='center';c.fillText('CITY SERVICE',256,46)},0,3.04,7.407,0)
  if(screen)screen.scale.set(.34,.20,1)
