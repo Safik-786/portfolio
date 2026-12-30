@@ -2,6 +2,7 @@
 // user's manually piloted executive jet; no claim of real airline service.
 import * as THREE from 'three'
 import {AIRPORT_Y} from './airportLayout.js'
+import {buildAirportShuttle} from './airportShuttleGeometry.js'
 export const CHARTER={x:-873,z:-590,heading:Math.PI,floor:1.35}
 export const PILOT_ID=[-787,-533.8],PILOT_GATE=[-823.1,-514]
 export const CHECK_IN=[-804,-533.9],GATE=[-814,-540],CLAIM=[-781,-533]
@@ -108,14 +109,4 @@ export function stepShuttle(s,dt){
  if(s.elapsed>=shuttleLength/5)s.phase=reverse?'waiting':'arrived'
 }
 export function shuttleBlocks(s,x,z,r=.25){const c=Math.cos(s.heading),n=Math.sin(s.heading),dx=x-s.x,dz=z-s.z;return Math.abs(c*dx-n*dz)<1.25+r&&Math.abs(n*dx+c*dz)<3.25+r}
-export function makeAirportShuttle(parent){
- const root=new THREE.Group();root.name='Active airport passenger transfer shuttle';parent.add(root)
- const white=new THREE.MeshStandardMaterial({color:0xe0e7e5}),dark=new THREE.MeshStandardMaterial({color:0x203b46,roughness:.4}),green=new THREE.MeshStandardMaterial({color:0x326459}),chrome=new THREE.MeshStandardMaterial({color:0xbfc9c6,metalness:.5,roughness:.34}),glass=new THREE.MeshStandardMaterial({color:0x5b7889,roughness:.2,metalness:.3})
- const geo=new THREE.BoxGeometry(),box=(m,x,y,z,w,h,d)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(w,h,d);root.add(o);return o}
- box(white,0,1.6,0,2.38,2,6.4);box(glass,0,2.1,0,2.4,.95,6.18);box(green,0,1.29,0,2.42,.32,6.42);box(white,0,2.7,0,2.42,.27,6.44)
- for(const side of [-1,1]){for(const z of [-2.2,-.72,.72,2.2])box(white,side*1.21,2.1,z,.04,.98,.06);for(const z of [-2.05,2.03]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,12),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.07,.38,z);root.add(wheel);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.02,12),chrome);hub.rotation.z=Math.PI/2;hub.position.set(side*1.18,.38,z);root.add(hub)}}
- box(dark,0,.68,3.22,2.2,.25,.14);box(chrome,-.82,1.05,3.23,.35,.17,.06);box(chrome,.82,1.05,3.23,.35,.17,.06)
- const anchor=new THREE.Object3D();anchor.position.set(.4,.9,-.4);root.add(anchor)
- function update(s){root.position.set(s.x,AIRPORT_Y,s.z);root.rotation.y=s.heading;root.updateMatrixWorld(true)}
- return {root,anchor,update}
-}
+export function makeAirportShuttle(parent){return buildAirportShuttle(parent)}

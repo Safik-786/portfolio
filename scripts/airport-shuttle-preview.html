@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Airport transfer coach geometry</title><style>body{margin:0}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeAirportShuttle,createShuttleState} from '../src/three-world/puriPassengerFlight.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.setClearColor(0xa9c9dd);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xeaf4ff,0x888579,2.3));const sun=new THREE.DirectionalLight(0xffeed9,2.8);sun.position.set(-3,10,-7);scene.add(sun)
+const bus=makeAirportShuttle(scene),s=createShuttleState();s.x=0;s.z=0;s.heading=0
+const apron=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x747e86,roughness:.89}));apron.rotation.x=-Math.PI/2;apron.position.y=2.24;scene.add(apron)
+for(let i=-4;i<=4;i++){const line=new THREE.Mesh(new THREE.PlaneGeometry(.022,100),new THREE.MeshBasicMaterial({color:0x565c65}));line.rotation.x=-Math.PI/2;line.position.set(i*5,2.245,0);scene.add(line)}
+const cam=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.05,150)
+window.showBus=(which='front')=>{s.phase=which==='doors'?'waiting':'driving';for(let i=0;i<5;i++)bus.update(s);const views={front:[7.9,4.5,10.2],rear:[-7.4,4.45,-9.8],doors:[-9.2,4.4,2.7],interior:[0,4.15,-2.44]},look=which==='interior'?[0,3.73,2.4]:[0,3.55,0];cam.position.fromArray(views[which]);cam.lookAt(...look);renderer.render(scene,cam);return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}}
+window.showBus();window.ready=true
+</script>
