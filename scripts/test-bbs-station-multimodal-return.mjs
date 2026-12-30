@@ -3,9 +3,19 @@ import * as THREE from 'three'
 import {createPrivateRailRide} from '../src/three-world/intercity/privateRailRide.js'
 import {createRegionalRailRide} from '../src/three-world/intercity/regionalRailRide.js'
 import {BBS_METRO_STATIONS,BBS_BUS_STOPS,bbsBusRoute,bbsBusBayForHeading} from '../src/three-world/regional/bbsCityTransitLayout.js'
+import {bbsTerminalWorld} from '../src/three-world/intercity/bbsStationRoad.js'
+import {BBS_STATION_VISIBILITY} from '../src/three-world/intercity/bbsStationJourneyGuide.js'
 import {REGIONAL_RAIL_LENGTH} from '../src/three-world/regional/regionalRailwayRoute.js'
 const hub=BBS_METRO_STATIONS.find(s=>s.id==='bhubaneswar-station'),neighbor=BBS_METRO_STATIONS[hub.index+1],baramunda=BBS_BUS_STOPS.find(s=>s.id==='baramunda')
 const world=r=>r.status().intercityMap,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const center=bbsTerminalWorld(0,0)
+function assertCityCulling(r){
+ const yard=r.root.getObjectByName('Bhubaneswar Railway Station · four intercity platforms'),d=dist(world(r),center)
+ assert(yard)
+ if(d>BBS_STATION_VISIBILITY.hide){assert(!yard.visible,'real far-city destination culls station');let draws=0;yard.traverseVisible(o=>{if(o.isMesh)draws++});assert.equal(draws,0);assert(r.root.getObjectByName('BBS station guide frame').visible,'independent local arrow frame stays available')}
+ if(d<BBS_STATION_VISIBILITY.show)assert(yard.visible,'real return re-enables same station')
+}
+
 function timed(r,check,label,max=6000,dt=.15){
  for(let n=0;n<max;n++){
   if(check())return
@@ -29,7 +39,7 @@ function metro(r,from,to){
  assert(!r.cityTransitBoard());assert(r.cityTransitScan());timed(r,()=>r.cityTransitStatus()?.canBoard,'metro arrives')
  assert(r.cityTransitBoard());timed(r,()=>r.cityTransitStatus()?.canExit&&r.cityTransitStatus()?.phase==='arrived','metro travels')
  assert(r.cityTransitExit());timed(r,()=>!r.cityTransitStatus()?.riding,'metro street exit')
- assert(dist(world(r),to.anchor)<.12)
+ assert(dist(world(r),to.anchor)<.12);assertCityCulling(r)
 }
 function bus(r,from,to){
  assert.equal(r.cityTransitStatus()?.bus,from.id);assert(r.cityTransitBuy('bus',to.id));assert(r.cityTransitScan())
@@ -40,7 +50,7 @@ function bus(r,from,to){
  assert(r.cityTransitBoard());timed(r,()=>r.cityTransitStatus()?.canExit,'bus travels to requested stop')
  assert(r.cityTransitExit());timed(r,()=>!r.cityTransitStatus()?.riding,'bus disembarks')
  const destination=bbsBusBayForHeading(to.id,route.at(route.length).heading).waiting
- assert(dist(world(r),destination)<.15,'map and avatar arrive at exact bay')
+ assert(dist(world(r),destination)<.15,'map and avatar arrive at exact bay');assertCityCulling(r)
 }
 for(const privateTrain of [true,false]){
  const scene=new THREE.Group(),r=privateTrain?createPrivateRailRide(scene):createRegionalRailRide(scene,{type:'vande',local:{x:-.85,z:-9.15}})

@@ -1,4 +1,4 @@
-import {makeStationGuideArrow} from './bbsStationJourneyGuide.js'
+import {makeStationGuideArrow,bbsStationVisible} from './bbsStationJourneyGuide.js'
 import {fleetGroundAt,fleetReserved} from '../regional/fleetHubLayout.js'
 import {createBbsCityTransit} from '../regional/bbsCityTransit.js'
 import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
@@ -28,7 +28,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
  const switchPreview=makeRailSwitchPreview(root),northStreamer=createNandRailStreamer(root),roadGroup=new THREE.Group(),road=createCorridorSidePreview(roadGroup,'road'),train=makeIntercityTrain('blue',{driverCab:true})
  const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true,runningRails:false}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true,runningRails:false})
  root.add(train.root,puri.root,bbs.root,roadGroup)
- const stationArrow=makeStationGuideArrow(bbs.root)
+ const stationGuideFrame=new THREE.Group();stationGuideFrame.name='BBS station guide frame';root.add(stationGuideFrame);const stationArrow=makeStationGuideArrow(stationGuideFrame)
  const bbsAccessRoad=makeBbsStationRoad(root,{northExtension:true,fleetReserved})
  const drive=createPrivateRailDrive()
  // The Platform 3 alignment is reserved exclusively by this isolated driving
@@ -64,7 +64,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
   if(Math.abs(s.distance-profile.end)<600&&!nandScene)nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true})
   if(nandScene){nandScene.setOrigin(origin);nandScene.root.visible=nearNand}
   if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(profile.pose(Math.min(s.distance,profile.length),1),origin);lastRoad=s.distance;lastOrigin={...origin}}
-  roadGroup.visible=s.distance-profile.length<500;placeTerminal(puri,0,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,profile.length,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-profile.length)<950,p)
+  roadGroup.visible=s.distance-profile.length<500;placeTerminal(puri,0,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,profile.length,inside);stationGuideFrame.position.copy(bbs.root.position);stationGuideFrame.rotation.copy(bbs.root.rotation);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-profile.length)<950,p)
   placeModel(train,PRIVATE_RAIL_TRACK,s.direction,s.distance)
   const travel=(elapsed*420)%(2*profile.length),trafficDirection=travel<profile.length?1:-1,trafficDistance=travel<profile.length?travel:2*profile.length-travel
   traffic.root.visible=Math.abs(s.distance-trafficDistance)<(inside?240:700)
@@ -82,7 +82,7 @@ export function createPrivateRailRide(scene,{keepVisible=[],fleet=null}={}){
     if(arrival){const q=bbsTerminalLocal(arrival.x,arrival.z);visit.relocate(q.x,q.z,arrival.y,arrival.heading)}
    }
    stationArrow.set(visit.foot.code==='BBS'&&!cityTransit?.riding?visit.guideStatus():null,dt);
-   (visit.foot.code==='NAND'?nandTerminal.yard:bbs).setFareGate(visit.access.lane,visit.access.amount);nandScene?.updateAnimals(dt);const f=visit.foot,m=f.code==='NAND'?nandRailLocalToWorld(f.x,f.z):cityTransit?.pose??bbsTerminalWorld(f.x,f.z);if(f.code==='BBS')bbsAccessRoad.setOrigin(origin,true,m);fleet?.sync(root,m,origin);return getPosition()
+   (visit.foot.code==='NAND'?nandTerminal.yard:bbs).setFareGate(visit.access.lane,visit.access.amount);nandScene?.updateAnimals(dt);const f=visit.foot,m=f.code==='NAND'?nandRailLocalToWorld(f.x,f.z):cityTransit?.pose??bbsTerminalWorld(f.x,f.z);if(f.code==='BBS'){bbs.root.visible=visit.access.paid||bbsStationVisible(m,bbs.root.visible);bbsAccessRoad.setOrigin(origin,true,m)};fleet?.sync(root,m,origin);return getPosition()
   }
   elapsed+=Math.max(0,Math.min(.15,dt||0));drive.update(dt,{throttle,brake});render(inside);return getPosition()
  }

@@ -1,4 +1,4 @@
-import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,guideInfo,makeStationGuideArrow} from './bbsStationJourneyGuide.js'
+import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,guideInfo,makeStationGuideArrow,bbsStationVisible} from './bbsStationJourneyGuide.js'
 import {createBbsRailLifts} from './bbsRailLifts.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {fleetGroundAt,fleetReserved} from '../regional/fleetHubLayout.js'
@@ -26,7 +26,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  for(const o of scene.children)if(!preserve.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
  const streamer=createRegionalRailStreamer(root),arrivalYard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true,runningRails:false}),puriYard=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true,runningRails:false})
  root.add(puriYard.root,arrivalYard.root)
- const stationArrow=makeStationGuideArrow(arrivalYard.root)
+ const stationGuideFrame=new THREE.Group();stationGuideFrame.name='BBS station guide frame';root.add(stationGuideFrame);const stationArrow=makeStationGuideArrow(stationGuideFrame)
  const bbsAccessRoad=makeBbsStationRoad(root,{fleetReserved})
  const roadPreview=createCorridorSidePreview(root,'road');let lastRoadPreview=-Infinity,lastPreviewOrigin=null
  let interiorMode=false,visitorGuide=null,sakhiBoarding=null,cityTransit=null,terminalSeat=null
@@ -50,7 +50,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  function render(){
   origin=streamer.update(journey.state.distance,journey.state.trip.direction)
   if(Math.abs(journey.state.distance-lastRoadPreview)>40||lastPreviewOrigin?.x!==origin.x||lastPreviewOrigin?.z!==origin.z){roadPreview.update(extendedRailPose(journey.state.distance,1),origin);lastRoadPreview=journey.state.distance;lastPreviewOrigin={...origin}}
-  yardPose('PURI',puriYard);yardPose('BBS',arrivalYard)
+  yardPose('PURI',puriYard);yardPose('BBS',arrivalYard);stationGuideFrame.position.copy(arrivalYard.root.position);stationGuideFrame.rotation.copy(arrivalYard.root.rotation)
   bbsAccessRoad.setOrigin(origin,foot?.code==='BBS'||Math.abs(journey.state.distance-REGIONAL_RAIL_LENGTH)<950,foot?.code==='BBS'?(cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z)):journey.position())
   positionTrain(train,journey.state.trip.trackIndex,journey.state.trip.direction,journey.state.distance);train.setDoors(journey.state.doors,-1)
   const direction=-journey.state.trip.direction,oppositeDistance=direction<0?Math.max(0,REGIONAL_RAIL_LENGTH-journey.elapsed*475):Math.min(REGIONAL_RAIL_LENGTH,journey.elapsed*475);opposing.root.visible=!foot&&Math.abs(oppositeDistance-journey.state.distance)<(interiorMode?235:800);if(opposing.root.visible){positionTrain(opposing,direction===1?0:2,direction,oppositeDistance);opposing.setDoors(0)}
@@ -173,6 +173,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
     const a=cityTransit.takeArrival();if(a){const q=bbsTerminalLocal(a.x,a.z);foot.x=q.x;foot.z=q.z;foot.y=a.y;foot.heading=a.heading}
    }
   }
+  if(foot?.code==='BBS'){const observer=cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z);arrivalYard.root.visible=terminalAccess.paid||bbsStationVisible(observer,arrivalYard.root.visible)}
   stationArrow.set(currentGuide(),dt)
   // The train and floating origin stay fixed during the city or village visit.
   if(foot?.code!=='SIL'&&!cityTransit)render();if(foot&&['BBS','SIL'].includes(foot.code)){const m=foot.code==='SIL'?sakhiStationWorld(foot.x,foot.z):cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z);fleet?.sync(root,m,origin)}else fleet?.hide();return getPosition()

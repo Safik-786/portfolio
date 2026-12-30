@@ -23,7 +23,7 @@ const material=(name)=>new THREE.MeshStandardMaterial({color:colors[name],roughn
 export function makeIntercityRailYard({name='Grand Central Railway',height=0,parked=true,terminal=false,gated=parked||terminal,platformLabels=null,runningRails=true}={}){
  const root=new THREE.Group();root.name=name+' · four intercity platforms'
  const bbsExterior=terminal&&isBbsStationExterior(name);let exterior=null
- const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[],coachBoards=new Map()
+ let released=false;const mats=new Map(),batches=new Map(),textures=[],geos=[],signs=[],fareGates=[],gateLights=[],coachBoards=new Map()
  const mat=n=>{if(!mats.has(n)){const m=material(n);if(n==='bbsTactile'){const size=32,pixels=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const r=Math.min(Math.hypot(x-15.5,y-7.5),Math.hypot(x-15.5,y-23.5)),v=Math.round(55+190*Math.max(0,1-r/5));const i=(y*size+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}const t=new THREE.DataTexture(pixels,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(560,1);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;m.bumpMap=t;m.bumpScale=.004;textures.push(t)}if(n==='ballast'){const t=makeBallastTexture({repeatX:48,repeatY:4});if(t){m.map=t;m.color.set(0xffffff);textures.push(t)}}mats.set(n,m)}return mats.get(n)}
  function add(geo,n,x,y,z,w,h,d,rx=0,ry=0,rz=0,part=''){
   const key=geo.uuid+n+part;if(!batches.has(key))batches.set(key,{geo,n,part,mat:mat(n),items:[]})
@@ -188,6 +188,7 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
   coachBoards.set(track,{key,groups,service});return true
  }
  function setCoachService(track,type,direction=1){
+  if(released)return false
   if(![1,2,3].includes(track))return false
   if(bbsExterior&&['blue','vande','private'].includes(type))return setBbsCoachService(track,type,direction<0?-1:1)
   if(!['blue','vande'].includes(type)){clearCoachService(track);return false}
@@ -317,5 +318,5 @@ export function makeIntercityRailYard({name='Grand Central Railway',height=0,par
  if(parked)for(const [type,track] of [['blue',1],['vande',2],[bbsExterior?'private':'blue',3]])setCoachService(track,type,1)
  const civic=makeRailwayCivicLandmark(terminal?TERMINAL_CIVIC:GRAND_CENTRAL_CIVIC);if(terminal)civic.root.position.y=INTERCITY_TERMINAL_FORECOURT.height;root.add(civic.root)
  root.position.y=height
- return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
+ return {root,trains,civic,counterStaff,exterior,railLifts,platforms:INTERCITY_PLATFORMS,tracks:INTERCITY_TRACKS,signs,fareGates,setFareGate,setCoachService,clearCoachService,coachBoards,release(){if(released)return;released=true;railLifts?.release();exterior?.release();counterStaff?.release();for(const track of [...coachBoards.keys()])clearCoachService(track);for(const t of trains)t.model.release();civic.release();root.removeFromParent();root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const m of mats.values())m.dispose();for(const m of gateLights)m.dispose();for(const t of textures)t.dispose();for(const g of geos)g.dispose();for(const o of root.children)if(o.isGroup)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.dispose()})}}
 }

@@ -7,7 +7,7 @@ const L=BBS_RAIL_LIFT,center=(L.west+L.east)/2
 const height=level=>level===1?L.high:L.low
 const doorSide=level=>level===1?L.west:L.east
 const atLevel=(y,level)=>Math.abs(y-height(level))<.06
-const inCabin=(p,l,r=.24)=>p.x>=L.west+r+.04&&p.x<=L.east-r-.04&&Math.abs(p.z-l.z)<=L.halfZ-r-.12
+const inCabin=(p,l,r=.24)=>p.x>=L.west+r+.18&&p.x<=L.east-r-.18&&Math.abs(p.z-l.z)<=L.halfZ-r-.12
 function nearDoor(p,l,level){
  const x=doorSide(level),d=level===1?x-p.x:p.x-x
  return atLevel(p.y,level)&&d>=-.10&&d<=1.70&&Math.abs(p.z-l.z)<=1.05
@@ -66,18 +66,17 @@ export function createBbsRailLifts(){
 // undefined means no shaft reservation. null means a real solid barrier, not
 // a reason to fall back to another (possibly lower) platform support.
 export function bbsRailLiftSurface(x,z,y,r=.24,states=null){
- const l=BBS_RAIL_LIFTS.find(l=>Math.abs(z-l.z)<L.halfZ+r&&x>L.west-r&&x<L.east+r)
+ const l=BBS_RAIL_LIFTS.find(l=>Math.abs(z-l.z)<L.halfZ+r&&x>L.west-r-.045&&x<L.east+r+.045)
  if(!l)return undefined
  const s=states?.[l.platform-1]
  const open=s&&s.phase==='open'&&s.door>=.999&&Math.abs(y-s.y)<.245
  if(Math.abs(z-l.z)>L.halfZ-r-.12)return null
- const inner=x>=L.west+r&&x<=L.east-r
+ const innerWest=L.west+r+(open&&s.level===0 ? .17 : 0),innerEast=L.east-r-(open&&s.level===1 ? .17 : 0)
+ const inner=x>=innerWest&&x<=innerEast
  if(inner)return open?s.y:null
  // Lower landing opens east; upper landing opens west. The opposite
  // side and both sides during movement remain solid.
- const side=x<L.west+r?1:0
- if(side===1&&y<L.high-.3&&x<L.west-r+.06)return undefined
- if(side===0&&y<L.low+.3&&x>L.east+r-.06)return undefined
+ const side=x<innerWest?1:0
  if(open&&s.level===side&&Math.abs(z-l.z)<=L.doorHalf-r)return s.y
  return null
 }

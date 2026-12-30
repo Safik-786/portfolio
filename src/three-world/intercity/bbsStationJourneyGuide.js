@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {findGroundRoute} from '../groundPath.js'
 import {INTERCITY_BRIDGE as B,INTERCITY_PLATFORMS as P,INTERCITY_PLATFORM_HEIGHT as Y,INTERCITY_TICKET_KIOSKS,INTERCITY_HALL_COUNTERS,platformAt} from './intercityStationLayout.js'
 import {RAIL_GATE_INNER_Z,RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
+import {bbsTerminalWorld} from './bbsStationRoad.js'
 
 const nearestPlatform=p=>platformAt(p.x,p.z)??P.reduce((a,b)=>Math.abs(a.z-p.z)<Math.abs(b.z-p.z)?a:b)
 const point=p=>[p.x,p.z],distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -52,4 +53,16 @@ export function makeStationGuideArrow(parent){
  const a=new THREE.Mesh(geo,white),b=new THREE.Mesh(geo,blue);for(const o of [a,b]){o.rotation.x=Math.PI/2;o.renderOrder=7;root.add(o)}a.scale.setScalar(1.14);b.position.y=.008
  let heading=null
  return {root,set(info,dt){root.visible=!!info?.marker;if(!root.visible){heading=null;return}root.position.set(info.marker.x,info.marker.y,info.marker.z);heading=heading===null?info.heading:heading+Math.atan2(Math.sin(info.heading-heading),Math.cos(info.heading-heading))*Math.min(1,.2+dt*12);root.rotation.y=heading},release(){root.removeFromParent();geo.dispose();white.dispose();blue.dispose()}}
+}
+
+// Keep the detailed station ready in memory but do not traverse/render its
+// meshes while the player rides through another city district. Hysteresis
+// prevents visibility oscillation at the boundary; the guide has its own
+// lightweight frame and remains available at remote bus bays.
+const bbsCenter=bbsTerminalWorld(0,0)
+export const BBS_STATION_VISIBILITY=Object.freeze({show:650,hide:780})
+export function bbsStationVisible(observer,wasVisible=true){
+ if(!observer)return wasVisible
+ const d=Math.hypot(observer.x-bbsCenter.x,observer.z-bbsCenter.z)
+ return d<=(wasVisible?BBS_STATION_VISIBILITY.hide:BBS_STATION_VISIBILITY.show)
 }

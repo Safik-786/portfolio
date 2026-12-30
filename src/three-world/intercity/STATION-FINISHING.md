@@ -118,3 +118,35 @@ Run `node scripts/test-bbs-station-multimodal-return.mjs` for both complete
 Puri–BBS journeys, metro and Mo Bus round trips, platform-only rejection,
 repurchase, scanner crossing, actual return doorway and private throttle
 driving back to Puri. The new guide does not modify the city bus scheduler.
+
+### Phase 18 — final physical and performance audit
+
+The BBS side sandstone return wall and interior dado now share their actual
+collision footprints; avatars cannot pass through the visible side lining.
+The elevator landing/cabin margins include the real door and panel thickness.
+All four lift shafts share static material instance batches while their doors
+and cabins still move independently (52 → 36 eligible meshes, unchanged 2,688
+triangles). The detailed BBS yard is hidden after the visitor travels beyond
+780 m and shown again inside 650 m. The lightweight route arrow is attached to
+an independent local-frame group, so distant bus-bay guidance remains visible.
+
+`node scripts/test-bbs-station-final-audit.mjs` verifies 2,855 rendered support
+samples and 679 solid collision/fare boundaries, exact resource disposal on
+service changes, retained lift geometry, and zero eligible station meshes
+when far-culled. The complete local BBS yard with three active coach-board
+sets and no separate train meshes has 464 eligible mesh submissions,
+182,147 triangles, 7,824 instances, 95 geometries, 138 materials and 76
+textures. Actual submitted render counts are frustum dependent.
+
+The full multimodal journey regression now also asserts the station is
+physically culled at distant destinations and restored when the player
+returns. BBS-only responsive action controls reserve the real movement
+control area and use 44 px minimum touch targets; the vehicle offer shares
+that action stack. The portrait navigation cue remains clear of the map.
+For real Chromium CSS/layout and WebGL submission checks, start the Vite dev
+server on port 5189, then run
+`CHROMIUM_EXECUTABLE=/path/to/chromium python scripts/test-bbs-station-hud-browser.py`
+with Python Playwright installed. This exercises actual components and
+click bindings at 1440×900 desktop, 915×412 and 667×375 mobile landscape,
+and 390×844 portrait (orientation dismissed). Software/browser draw counts
+are not a claim of FPS on a physical phone.

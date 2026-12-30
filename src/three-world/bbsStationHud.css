@@ -1,0 +1,27 @@
+/* BBS travel controls share the actual movement-control safe area. The
+   left joystick and its run buttons must never be covered by ticket UI. */
+.bbs-station-actions{max-width:min(72vw,720px)}
+.bbs-station-actions-touch{
+  --bbs-movement-clear:calc(max(clamp(2rem,14vw,9rem),env(safe-area-inset-left)) + 156px);
+  right:max(.75rem,env(safe-area-inset-right));
+  bottom:max(.75rem,env(safe-area-inset-bottom));
+  max-width:min(600px,calc(100vw - var(--bbs-movement-clear) - max(.75rem,env(safe-area-inset-right))));
+  gap:6px;
+}
+.bbs-station-actions-touch button,.bbs-station-actions-touch select{
+  min-width:44px;min-height:44px;max-width:100%;
+  touch-action:manipulation;
+}
+.bbs-station-actions-touch select{min-width:0}
+.bbs-station-guide-cue .bbs-guide-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bbs-station-guide-cue .bbs-guide-distance{flex:none;white-space:nowrap}
+.bbs-city-status-cue{max-width:min(50vw,440px);overflow:hidden;text-overflow:ellipsis}
+.bbs-station-guide-cue svg{flex:none;color:#2166b5}
+@media (orientation:portrait) and (max-width:600px){
+  .bbs-station-guide-cue,.bbs-city-status-cue{
+    left:auto;right:max(.75rem,env(safe-area-inset-right));transform:none;translate:none;
+    max-width:calc(100vw - 176px);
+  }
+}
+
+@media (orientation:landscape) and (max-width:720px){.bbs-city-status-cue{left:auto;right:max(.75rem,env(safe-area-inset-right));transform:none;translate:none;max-width:calc(100vw - 196px)}}

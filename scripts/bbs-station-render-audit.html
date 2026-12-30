@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>BBS actual station render budget</title><style>body{margin:0;overflow:hidden}</style>
+<script type="module">
+import * as THREE from 'three'
+import {makeIntercityRailYard} from '../src/three-world/intercity/intercityStationGeometry.js'
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc4dce8);renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(renderer.domElement)
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xf6fafc,0x8c8173,2.15));const sun=new THREE.DirectionalLight(0xffefd4,3.7);sun.position.set(-20,35,35);scene.add(sun)
+const yard=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true,runningRails:false});scene.add(yard.root)
+yard.setCoachService(1,'blue',-1);yard.setCoachService(2,'vande',1);yard.setCoachService(3,'private',1)
+const camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.08,300)
+window.auditRender=(name,w=innerWidth,h=innerHeight)=>{
+ renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();yard.root.visible=name!=='far'
+ if(name==='hall'){camera.position.set(0,2.0,-8);camera.lookAt(-12,2.2,-25)}
+ else if(name==='platform'){camera.position.set(4,2.8,-63);camera.lookAt(30,3.5,-64)}
+ else{camera.position.set(-5,2.0,24);camera.lookAt(0,8,-4)}
+ renderer.render(scene,camera)
+ return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}
+}
+window.auditGlassCompare=(view,w=915,h=412)=>{
+ const glass=new Set();yard.root.traverse(o=>{if(o.isMesh&&o.material.transparent&&o.material.side===THREE.DoubleSide)glass.add(o.material)})
+ const gl=renderer.getContext(),set=value=>{for(const m of glass)m.forceSinglePass=value}
+ set(false);const baseline=window.auditRender(view,w,h),a=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a)
+ set(true);const optimized=window.auditRender(view,w,h),b=new Uint8Array(a.length);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b)
+ let delta=0,changed=0
+ for(let i=0;i<a.length;i+=4){let max=0;for(let j=0;j<3;j++){const d=Math.abs(a[i+j]-b[i+j]);delta+=d;max=Math.max(max,d)}if(max>8)changed++}
+ return {baseline,optimized,meanAbsoluteChannelDelta:delta/(w*h*3),changedPixelsPercent:changed/(w*h)*100}
+}
+window.auditRender('hall');window.ready=true
+</script>
