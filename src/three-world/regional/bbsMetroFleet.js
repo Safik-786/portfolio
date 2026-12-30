@@ -3,6 +3,14 @@ import {makeTrain,cloneServiceTrain} from '../metroGeometry.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t)
 export const BBS_METRO_HEADWAY=48
 export const BBS_METRO_DWELL=22
+// Track 2 physically faces the return direction. The authored three
+// screen doors are at -22/-6/+10 along each platform. Shift the reverse
+// consist's centre by -12 m in route coordinates so its reversed coach
+// offsets land at +10/-6/-22, matching the same physical three doors.
+export const BBS_REVERSE_STOP_SHIFT=-12
+export function bbsMetroRunDistance(routeDistance,track){return track===1?BBS_METRO_LENGTH-routeDistance-BBS_REVERSE_STOP_SHIFT:routeDistance}
+export function bbsMetroServicePoint(runDistance,track){const p=bbsMetroPoint(track===1?BBS_METRO_LENGTH-runDistance:runDistance,track);return track===1?{...p,heading:p.heading+Math.PI,pitch:-p.pitch}:p}
+
 export function makeBbsMetroTimetable(){
  return [0,1].map(track=>{
   const rows=(track===0?BBS_METRO_STATIONS:BBS_METRO_STATIONS.slice().reverse()),stops=[];let clock=0
@@ -53,10 +61,10 @@ export function makeBbsMetroFleet(parent){
   for(const [k] of screens)if(!current.has(k)){const [id,track]=k.split(':');infra.setScreen(id,Number(track),0)}
   for(const [k,r] of current)infra.setScreen(r.stationId,r.track,r.doors)
   screens=current
-  const near=observer?rows.filter(r=>r.id!==selected).map(r=>({r,p:bbsMetroPoint(r.distance,r.track)})).map(v=>({...v,d:Math.hypot(v.p.x-observer.x,v.p.z-observer.z)})).filter(v=>v.d<260).sort((a,b)=>a.d-b.d).slice(0,3):[]
+  const near=observer?rows.filter(r=>r.id!==selected).map(r=>({r,p:bbsMetroServicePoint(bbsMetroRunDistance(r.distance,r.track),r.track)})).map(v=>({...v,d:Math.hypot(v.p.x-observer.x,v.p.z-observer.z)})).filter(v=>v.d<260).sort((a,b)=>a.d-b.d).slice(0,3):[]
   if(near.length&&!template){template=makeTrain(parent,d=>bbsMetroPoint(d,0));template.root.visible=false
-   for(let i=0;i<3;i++){const holder={track:0};const train=cloneServiceTrain(parent,template,d=>{const p=bbsMetroPoint(d,holder.track);return {...p,x:p.x-origin.x,z:p.z-origin.z}});pool.push({train,holder})}}
-  pool.forEach(({train,holder},i)=>{const row=near[i]?.r;train.root.visible=!!row;if(row){holder.track=row.track;train.update({...row,doorSide:row.track===0?1:-1})}})
+   for(let i=0;i<3;i++){const holder={track:0};const train=cloneServiceTrain(parent,template,d=>{const p=bbsMetroServicePoint(d,holder.track);return {...p,x:p.x-origin.x,z:p.z-origin.z}});pool.push({train,holder})}}
+  pool.forEach(({train,holder},i)=>{const row=near[i]?.r;train.root.visible=!!row;if(row){holder.track=row.track;train.update({...row,distance:bbsMetroRunDistance(row.distance,row.track),doorSide:1})}})
  }
  return {update,release(){pool.forEach(p=>p.train.root.removeFromParent());template?.release();pool=[];template=null}}
 }
