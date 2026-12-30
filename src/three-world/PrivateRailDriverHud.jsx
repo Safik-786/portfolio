@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Camera,ArrowRight,RotateCw,LogOut,LocateFixed,X} from 'lucide-react'
+import {Camera,ArrowRight,RotateCw,LogOut,LocateFixed,X,GitBranch,Route,Clock} from 'lucide-react'
 import './railDriverControls.css'
 import OdishaOverview from './OdishaOverview.jsx'
 
@@ -29,16 +29,16 @@ function DriverPedal({commands,input,label,active}){
  return <button type="button" aria-label={label} aria-pressed={!!active} onPointerDown={down} onPointerUp={disengage} onPointerCancel={disengage} onLostPointerCapture={disengage} onKeyDown={keyboard} onKeyUp={keyup} onBlur={disengage} className="rail-driver-brake"><BrakePedalIcon/></button>
 }
 export default function PrivateRailDriverHud({transport:t,commands,mobile}){
- const [expanded,setExpanded]=useState(false),[follow,setFollow]=useState(false)
+ const [expanded,setExpanded]=useState(false),[follow,setFollow]=useState(false),[routeOpen,setRouteOpen]=useState(false)
  useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false);commands.current?.privateRailPower?.(0)},[commands])
  const remaining=Math.max(0,(t.intercityDisplayTotal??t.intercityTotal??0)-(t.intercityDisplayDistance??t.intercityDistance??0))
  const arrived=t.intercityPhase==='arrived'
  const cameraLabel=t.intercityExterior?'Cockpit view':'Exterior view'
  const exitLabel=t.privateRailExitStation==='BBS'?'Exit at Bhubaneswar':t.privateRailExitStation==='NAND'?'Exit at Nandankanan':'Exit at Puri'
- const mapLabel=t.intercityStation==='BBS'?'Bhubaneswar':t.intercityStation==='NAND'?'Nandankanan':t.intercityStation==='PURI'?'Puri':t.intercityPhase==='stationStop'?t.intercityStation==='SIL'?'Sakhigopal':t.intercityStation==='PIPILI'?'Pipili':'Dhauli':t.intercityNext?'Next · '+t.intercityNext:'Railway'
+ const mapLabel=t.intercityStation==='BBS'?'Bhubaneswar':t.intercityStation==='NAND'?'Nandankanan':t.intercityStation==='PURI'?'Puri':t.intercityPhase==='stationStop'?(t.intercityStationName??t.intercityStation):t.intercityNext?'Next · '+t.intercityNext:'Railway'
  return <>
   <div className={panel+' absolute left-3 top-3 z-30 overflow-hidden p-1 '+(expanded?'w-[min(86vw,370px)]':'w-[clamp(94px,20vw,150px)]')}>
-   {expanded?<><div className="flex justify-between gap-2 px-1 pb-1"><button type="button" onClick={()=>setFollow(v=>!v)} aria-label="Follow train on map" aria-pressed={follow} className="rounded border border-white/20 p-1 text-white"><LocateFixed size={16}/></button><button type="button" aria-label="Close railway map" onClick={()=>setExpanded(false)} className="rounded border border-white/20 p-1 text-white"><X size={16}/></button></div><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver nextRailCode={t.intercityNextCode} follow={follow} compact={false} className="max-h-[56vh] w-full"/></>:<button type="button" aria-label="Expand railway map" className="block w-full" onClick={()=>{setFollow(true);setExpanded(true)}}><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver nextRailCode={t.intercityNextCode} compact className="h-[clamp(72px,18vh,118px)] w-full"/></button>}
+   {expanded?<><div className="flex justify-between gap-2 px-1 pb-1"><button type="button" onClick={()=>setFollow(v=>!v)} aria-label="Follow train on map" aria-pressed={follow} className="rounded border border-white/20 p-1 text-white"><LocateFixed size={16}/></button><button type="button" aria-label="Close railway map" onClick={()=>setExpanded(false)} className="rounded border border-white/20 p-1 text-white"><X size={16}/></button></div><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver railRoute={t.privateRailRoute??'compact'} nextRailCode={t.intercityNextCode} follow={follow} compact={false} className="max-h-[56vh] w-full"/></>:<button type="button" aria-label="Expand railway map" className="block w-full" onClick={()=>{setFollow(true);setExpanded(true)}}><OdishaOverview position={t.intercityMap??{x:0,z:0}} mode="rail" driver railRoute={t.privateRailRoute??'compact'} nextRailCode={t.intercityNextCode} compact className="h-[clamp(72px,18vh,118px)] w-full"/></button>}
    <div className="truncate px-1 py-0.5 text-center text-xs font-semibold text-[#f8e7c9]" aria-label="Current railway location">{mapLabel}</div>
    {Number.isFinite(t.intercityNextDisplayDistance)&&!t.intercityStation&&<div className="pb-0.5 text-center text-[10px] font-semibold tabular-nums text-white/85" aria-label="Distance to next station">{(t.intercityNextDisplayDistance/1000).toFixed(1)} km</div>}
   </div>
@@ -49,6 +49,12 @@ export default function PrivateRailDriverHud({transport:t,commands,mobile}){
    <div className="truncate px-1 pb-2 text-center text-sm font-semibold">{t.privateRailStationPrompt.name}</div>
    <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>commands.current?.privateRailChooseStation?.(t.privateRailStationPrompt.code,'stop')} className="rail-station-stop min-h-10 rounded-lg px-2 font-semibold">Stop</button><button type="button" onClick={()=>commands.current?.privateRailChooseStation?.(t.privateRailStationPrompt.code,'skip')} className="rail-station-skip min-h-10 rounded-lg px-2 font-semibold">Skip</button></div>
   </div>}
+  <div className="absolute bottom-[calc(clamp(50px,12vh,74px)+16px)] left-3 z-30">
+   <button type="button" className={button} aria-label="Choose railway route" aria-expanded={routeOpen} title={t.privateRailPendingRoute?'Route change queued':t.privateRailRoute==='mapped'?'Long map-derived route':'Short route'} onClick={()=>setRouteOpen(v=>!v)}><GitBranch size={21}/>{t.privateRailPendingRoute&&<Clock size={12} className="absolute right-0 top-0 text-amber-300"/>}</button>
+   {routeOpen&&<div className="rail-station-prompt absolute bottom-0 left-12 flex gap-2 rounded-xl p-2" role="group" aria-label="Railway route">
+    {[['compact','Short route'],['mapped','Long route']].map(([id,label])=><button type="button" key={id} aria-label={label} title={label} aria-pressed={(t.privateRailPendingRoute??t.privateRailRoute??'compact')===id} onClick={()=>{commands.current?.privateRailSelectRoute?.(id);setRouteOpen(false)}} className={button+' flex-col gap-1 !h-14 !w-20 '+((t.privateRailPendingRoute??t.privateRailRoute??'compact')===id?'!border-amber-300':'')}><Route size={18}/><span className="text-[10px]">{id==='compact'?'Short':'Long'}</span></button>)}
+   </div>}
+  </div>
   <button type="button" className="rail-horn-button absolute bottom-3 left-3 z-30" aria-label="Sound train horn" onClick={()=>commands.current?.privateRailHorn?.()}><TrainHornIcon/></button>
   <div className="absolute bottom-3 right-3 z-30 flex max-w-[64vw] flex-wrap justify-end gap-2">
    <button type="button" className={button} aria-label={cameraLabel} onClick={()=>commands.current?.intercityCamera()}><Camera size={20} aria-hidden="true"/></button>

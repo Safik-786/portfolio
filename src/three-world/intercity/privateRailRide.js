@@ -1,4 +1,3 @@
-import {railDisplayRemaining} from './railDistanceDisplay.js'
 import {createBbsCityTransit} from '../regional/bbsCityTransit.js'
 import {RAIL_GATE_OUTER_Z} from './intercityFareAccess.js'
 import {createPrivateTerminalVisit} from './privateTerminalVisit.js'
@@ -8,12 +7,13 @@ import {createCorridorSidePreview} from '../regional/corridorSideGeometry.js'
 import {REGIONAL_RAIL_LENGTH} from '../regional/regionalRailwayRoute.js'
 import {INTERCITY_CAR_OFFSETS} from './intercityTrainLayout.js'
 import {extendedRailPose} from './intercityJourney.js'
-import {bbsNandRailAt,BBS_NAND_RAIL_END,NAND_RAIL_PARK_APPROACH,nandRailLocalToWorld,nandRailWorldToLocal} from '../regional/nandankananRailRoute.js'
+import {NAND_RAIL_PARK_APPROACH,nandRailLocalToWorld,nandRailWorldToLocal} from '../regional/nandankananRailRoute.js'
 import {nandRailTerminalSurface,createNandRailStreamer,makeNandRailTerminal} from './nandankananRailGeometry.js'
 import {makeNandankananScene,nandWalkable,NAND_PUBLIC_PATH} from '../regional/nandankananVisit.js'
 import {makeIntercityTrain} from './intercityTrainGeometry.js'
 import {makeIntercityRailYard} from './intercityStationGeometry.js'
 import {createRegionalRailStreamer} from './regionalRailGeometry.js'
+import {MAPPED_RAIL_GEOMETRY,makeRailSwitchPreview} from './mappedRailGeometry.js'
 import {createPrivateRailDrive, PRIVATE_RAIL_TRACK, PRIVATE_STATION_TRACK_NUMBER} from './privateRailDrive.js'
 
 const axis=new THREE.Vector3(0,1,0)
@@ -21,7 +21,8 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  const root=new THREE.Group();root.name='Dedicated private Blue Sleeper driving corridor';scene.add(root)
  const keep=new Set([root,...keepVisible]),hidden=[]
  for(const o of scene.children)if(!keep.has(o)&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}
- const streamer=createRegionalRailStreamer(root),northStreamer=createNandRailStreamer(root),roadGroup=new THREE.Group(),road=createCorridorSidePreview(roadGroup,'road'),train=makeIntercityTrain('blue',{driverCab:true})
+ let streamer=createRegionalRailStreamer(root),activeRoute='compact'
+ const switchPreview=makeRailSwitchPreview(root),northStreamer=createNandRailStreamer(root),roadGroup=new THREE.Group(),road=createCorridorSidePreview(roadGroup,'road'),train=makeIntercityTrain('blue',{driverCab:true})
  const puri=makeIntercityRailYard({name:'Grand Central Railway · Puri',parked:false,terminal:true}),bbs=makeIntercityRailYard({name:'Bhubaneswar Railway Station',parked:false,terminal:true})
  root.add(train.root,puri.root,bbs.root,roadGroup)
  const bbsAccessRoad=makeBbsStationRoad(root,{northExtension:true})
@@ -32,7 +33,7 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  let origin={x:0,z:0},lastRoad=-Infinity,lastOrigin=null,elapsed=0,released=false,visit=null,cityTransit=null,nandTerminal=null,nandScene=null
  const q=new THREE.Quaternion(),inv=new THREE.Quaternion(),carQ=new THREE.Quaternion(),vec=new THREE.Vector3()
  function placeModel(model,track,direction,distance){
-  const pose=model===traffic?extendedRailPose:bbsNandRailAt,p=pose(distance,track,direction)
+  const pose=drive.route.pose,p=pose(distance,track,direction)
   q.setFromAxisAngle(axis,p.heading);inv.copy(q).invert()
   model.root.position.set(p.x-origin.x,0,p.z-origin.z);model.root.quaternion.copy(q)
   for(let i=0;i<model.cars.length;i++){
@@ -41,26 +42,27 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   }
   model.updateGangways();model.root.updateWorldMatrix(true,false)
  }
- function placeTerminal(yard,distance,inside){
+ function placeTerminal(yard,distance,routeDistance,inside){
   const p=extendedRailPose(distance,1);yard.root.position.set(p.x+p.nx*57-origin.x,0,p.z+p.nz*57-origin.z)
-  yard.root.rotation.y=p.heading-Math.PI/2;yard.root.visible=Math.abs(drive.state.distance-distance)<(inside?340:720)
+  yard.root.rotation.y=p.heading-Math.PI/2;yard.root.visible=Math.abs(drive.state.distance-routeDistance)<(inside?340:720)
  }
  function render(inside=true){
-  const s=drive.state;train.cockpit?.update(s)
-  const oldOrigin=streamer.update(Math.min(s.distance,REGIONAL_RAIL_LENGTH),s.direction),p=bbsNandRailAt(s.distance,1)
-  origin=s.distance<=REGIONAL_RAIL_LENGTH?oldOrigin:{x:Math.round(p.x/512)*512,z:Math.round(p.z/512)*512}
-  streamer.group.visible=s.distance-REGIONAL_RAIL_LENGTH<1300;streamer.group.position.set(oldOrigin.x-origin.x,0,oldOrigin.z-origin.z)
-  northStreamer.update(s.distance,origin)
-  const nearNand=Math.abs(s.distance-BBS_NAND_RAIL_END)<1200
+  const s=drive.state,profile=drive.route
+  if(activeRoute!==profile.id){streamer.release();activeRoute=profile.id;streamer=createRegionalRailStreamer(root,activeRoute==='mapped'?MAPPED_RAIL_GEOMETRY:undefined);lastRoad=-Infinity}
+  train.cockpit?.update(s)
+  const oldOrigin=streamer.update(Math.min(s.distance,profile.length),s.direction),p=profile.pose(s.distance,1)
+  origin=s.distance<=profile.length?oldOrigin:{x:Math.round(p.x/512)*512,z:Math.round(p.z/512)*512}
+  streamer.group.visible=s.distance-profile.length<1300;streamer.group.position.set(oldOrigin.x-origin.x,0,oldOrigin.z-origin.z)
+  northStreamer.update(profile.northChainage(s.distance),origin);switchPreview.update(profile.id,p,origin)
+  const nearNand=Math.abs(s.distance-profile.end)<1200
   if(nearNand&&!nandTerminal)nandTerminal=makeNandRailTerminal(root,origin)
   if(nandTerminal){nandTerminal.setOrigin(origin);nandTerminal.root.visible=nearNand}
-  if(Math.abs(s.distance-BBS_NAND_RAIL_END)<600&&!nandScene)nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true})
+  if(Math.abs(s.distance-profile.end)<600&&!nandScene)nandScene=makeNandankananScene(root,'zoo-tour',{localOnly:true})
   if(nandScene){nandScene.setOrigin(origin);nandScene.root.visible=nearNand}
-  
-  if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(extendedRailPose(Math.min(s.distance,REGIONAL_RAIL_LENGTH),1),origin);lastRoad=s.distance;lastOrigin={...origin}}
-  roadGroup.visible=s.distance-REGIONAL_RAIL_LENGTH<500;placeTerminal(puri,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-REGIONAL_RAIL_LENGTH)<950)
+  if(Math.abs(s.distance-lastRoad)>40||lastOrigin?.x!==origin.x||lastOrigin?.z!==origin.z){road.update(profile.pose(Math.min(s.distance,profile.length),1),origin);lastRoad=s.distance;lastOrigin={...origin}}
+  roadGroup.visible=s.distance-profile.length<500;placeTerminal(puri,0,0,inside);placeTerminal(bbs,REGIONAL_RAIL_LENGTH,profile.length,inside);bbsAccessRoad.setOrigin(origin,Math.abs(s.distance-profile.length)<950)
   placeModel(train,PRIVATE_RAIL_TRACK,s.direction,s.distance)
-  const travel=(elapsed*420)%(2*REGIONAL_RAIL_LENGTH),trafficDirection=travel<REGIONAL_RAIL_LENGTH?1:-1,trafficDistance=travel<REGIONAL_RAIL_LENGTH?travel:2*REGIONAL_RAIL_LENGTH-travel
+  const travel=(elapsed*420)%(2*profile.length),trafficDirection=travel<profile.length?1:-1,trafficDistance=travel<profile.length?travel:2*profile.length-travel
   traffic.root.visible=Math.abs(s.distance-trafficDistance)<(inside?240:700)
   if(traffic.root.visible)placeModel(traffic,2,trafficDirection,trafficDistance)
  }
@@ -81,13 +83,13 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
   if(visit&&cityTransit?.pose){const p=cityTransit.pose;return {...p,x:p.x-origin.x,z:p.z-origin.z,controlHeading:p.heading,transitRiding:true}}
   if(visit){const f=visit.foot,frame=f.code==='NAND'?nandTerminal.yard.root:bbs.root,p=frame.localToWorld(new THREE.Vector3(f.x,f.y,f.z));return {x:p.x,y:p.y,z:p.z,heading:f.heading,controlHeading:frame.rotation.y}}
   const {car,x,y,z}=train.driverCab,cab=train.cars[car],v=cab.localToWorld(new THREE.Vector3(x,y,z)),s=drive.state
-  const p=bbsNandRailAt(s.distance+s.direction*INTERCITY_CAR_OFFSETS[car],PRIVATE_RAIL_TRACK,s.direction)
+  const p=drive.route.pose(s.distance+s.direction*INTERCITY_CAR_OFFSETS[car],PRIVATE_RAIL_TRACK,s.direction)
   return {x:v.x,y:v.y,z:v.z,heading:p.heading,controlHeading:p.heading}
  }
  function cameraView(orbit=0,pitch=0,exterior=false){
   const p=getPosition(),h=p.heading+orbit,a=THREE.MathUtils.clamp(-pitch,-1.05,.85)
   if(exterior){
-   const s=drive.state,center=bbsNandRailAt(s.distance,PRIVATE_RAIL_TRACK,s.direction),angle=center.heading+Math.PI+Math.PI/3+orbit
+   const s=drive.state,center=drive.route.pose(s.distance,PRIVATE_RAIL_TRACK,s.direction),angle=center.heading+Math.PI+Math.PI/3+orbit
    const target=new THREE.Vector3(center.x-origin.x,2.35,center.z-origin.z)
    const d=64,position=new THREE.Vector3(target.x+Math.sin(angle)*d,Math.max(5,10+Math.sin(pitch)*d*.65),target.z+Math.cos(angle)*d)
    return {position,target}
@@ -106,13 +108,13 @@ export function createPrivateRailRide(scene,{keepVisible=[]}={}){
  }
  function boardReturn(){if(!visit?.canBoard()||cityTransit?.riding)return false;cityTransit?.release();cityTransit=null;visit=null;render();return true}
  function status(){
-  const s=drive.state,p=bbsNandRailAt(s.distance,PRIVATE_RAIL_TRACK,s.direction)
+  const s=drive.state,p=drive.route.pose(s.distance,PRIVATE_RAIL_TRACK,s.direction)
   if(visit){const f=visit.foot,isNand=f.code==='NAND',m=isNand?nandRailLocalToWorld(f.x,f.z):cityTransit?.pose??bbsTerminalWorld(f.x,f.z),name=isNand?'Nandankanan Park Access':'Bhubaneswar Railway Station',cityTransitStatus=cityTransit?.status(m)??null;return {zone:'intercity',intercity:true,privateRailFoot:true,intercityType:'blue',intercityFoot:true,intercityTerminal:f.code,intercityStation:name,stationName:name,intercityPhase:'station',intercitySpeed:0,intercityDistance:drive.legDistance,intercityTotal:drive.legLength,intercityMap:{x:m.x,z:m.z,heading:m.heading??f.heading,distance:s.distance},intercityCanReturn:!cityTransit?.riding&&visit.canBoard(),passengerWalking:true,passengerSeated:!!cityTransitStatus?.seated,intercitySitting:!!cityTransitStatus?.seated,cityTransit:cityTransitStatus,...visit.status(),privateRailParkOutside:isNand&&f.z>18}}
 
-  return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(drive.legDistance),intercityTotal:Math.round(drive.legLength),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityNext:drive.nextStation()?.name,intercityNextCode:drive.nextStation()?.code,intercityNextDisplayDistance:Math.round(railDisplayRemaining(s.distance,drive.nextStation()?.distance??s.distance)),intercityDisplayDistance:Math.round(drive.displayLeg.distance),intercityDisplayTotal:Math.round(drive.displayLeg.total),intercityDistanceKind:drive.displayLeg.kind,privateRailStationPrompt:drive.stationPrompt(),privateRailCanTurn:s.phase==='arrived',privateRailCanContinue:drive.canContinue(),privateRailContinueTarget:s.direction>0?'Nandankanan':'Puri',privateRailCanExit:drive.canDisembark(),privateRailExitStation:drive.atTerminal,privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:drive.atTerminal==='NAND'?1:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
+  return {zone:'intercityDriver',intercity:true,intercityType:'blue',stationName:'Private Blue Sleeper · Platform 3',intercityPhase:s.phase,intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityDistance:Math.round(drive.legDistance),intercityTotal:Math.round(drive.legLength),intercityMap:p,intercityDestination:drive.destination,intercityStation:s.station,intercityStationName:drive.route.stations.find(t=>t.code===s.station)?.name,intercityNext:drive.nextStation()?.name,intercityNextCode:drive.nextStation()?.code,intercityNextDisplayDistance:Math.round(drive.route.remaining(s.distance,drive.nextStation()?.distance??s.distance)),intercityDisplayDistance:Math.round(drive.displayLeg.distance),intercityDisplayTotal:Math.round(drive.displayLeg.total),intercityDistanceKind:drive.displayLeg.kind,privateRailStationPrompt:drive.stationPrompt(),privateRailRoute:drive.route.id,privateRailPendingRoute:drive.pendingRoute,privateRailCanTurn:s.phase==='arrived',privateRailCanContinue:drive.canContinue(),privateRailContinueTarget:s.direction>0?'Nandankanan':'Puri',privateRailCanExit:drive.canDisembark(),privateRailExitStation:drive.atTerminal,privateRailThrottle:s.throttle,privateRailBraking:s.braking,privateRailTrack:drive.atTerminal==='NAND'?1:PRIVATE_STATION_TRACK_NUMBER,privateRailDirection:s.direction,passengerWalking:false,passengerSeated:true}
  }
  render()
  return {root,isPrivate:true,drive,train,traffic,update,getPosition,cameraView,status,get foot(){return visit?.foot??null},disembark,boardReturn,cityTransitStatus:()=>visit?cityTransit?.status(cityTransit.pose??bbsTerminalWorld(visit.foot.x,visit.foot.z))??null:null,
  cityTransitBuy:(mode,to)=>visit&&!visit.access.paid&&cityTransit?.buy(mode,to,bbsTerminalWorld(visit.foot.x,visit.foot.z)),cityTransitScan:()=>visit&&cityTransit?.scan(bbsTerminalWorld(visit.foot.x,visit.foot.z)),cityTransitBoard:()=>visit&&!visit.access.paid&&cityTransit?.board(bbsTerminalWorld(visit.foot.x,visit.foot.z)),cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),
- cityTransitCamera:(orbit,pitch)=>{if(!cityTransit)return null;const u=cityTransit.status(cityTransit.pose);if(u?.riding&&u.mode!=='bus'&&!u.stationVisit&&!['moving','stop','arrived'].includes(u?.phase))return null;const p=cityTransit.camera((cityTransit.pose?.heading??bbs.root.rotation.y)+Math.PI+orbit,pitch);return p?{position:[p.position.x-origin.x,p.position.y,p.position.z-origin.z],target:[p.target.x-origin.x,p.target.y,p.target.z-origin.z]}:null},scanTerminalGate:()=>visit?.scan()??false,guideExit:()=>visit?.access.paid?visit.guideToExit():visit?.guideToCity()??false,guidePark:()=>visit?.foot.code==='NAND'&&!visit.access.paid&&visit.guideWaypoints([...NAND_RAIL_PARK_APPROACH,...NAND_PUBLIC_PATH.slice(1)].map(p=>nandRailWorldToLocal(p.x,p.z))),guideParkReturn:()=>visit?.foot.code==='NAND'&&(visit.access.paid?visit.guideToTrain():visit.guideWaypoints([...NAND_PUBLIC_PATH.slice(1).reverse(),...NAND_RAIL_PARK_APPROACH.slice().reverse()].map(p=>nandRailWorldToLocal(p.x,p.z)).concat([{x:0,z:RAIL_GATE_OUTER_Z}]))),stopGuide:()=>visit?.stopGuide(),chooseStation:(code,choice)=>!visit&&drive.chooseStation(code,choice),continueJourney(){if(visit)return false;const changed=drive.continueJourney();if(changed)render();return changed},controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){if(visit)return false;const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>!visit&&drive.canDisembark(),release(){if(released)return;released=true;cityTransit?.release();train.release();traffic.release();puri.release();bbs.release();bbsAccessRoad.release();road.release();streamer.release();northStreamer.release();nandTerminal?.release();nandScene?.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ cityTransitCamera:(orbit,pitch)=>{if(!cityTransit)return null;const u=cityTransit.status(cityTransit.pose);if(u?.riding&&u.mode!=='bus'&&!u.stationVisit&&!['moving','stop','arrived'].includes(u?.phase))return null;const p=cityTransit.camera((cityTransit.pose?.heading??bbs.root.rotation.y)+Math.PI+orbit,pitch);return p?{position:[p.position.x-origin.x,p.position.y,p.position.z-origin.z],target:[p.target.x-origin.x,p.target.y,p.target.z-origin.z]}:null},scanTerminalGate:()=>visit?.scan()??false,guideExit:()=>visit?.access.paid?visit.guideToExit():visit?.guideToCity()??false,guidePark:()=>visit?.foot.code==='NAND'&&!visit.access.paid&&visit.guideWaypoints([...NAND_RAIL_PARK_APPROACH,...NAND_PUBLIC_PATH.slice(1)].map(p=>nandRailWorldToLocal(p.x,p.z))),guideParkReturn:()=>visit?.foot.code==='NAND'&&(visit.access.paid?visit.guideToTrain():visit.guideWaypoints([...NAND_PUBLIC_PATH.slice(1).reverse(),...NAND_RAIL_PARK_APPROACH.slice().reverse()].map(p=>nandRailWorldToLocal(p.x,p.z)).concat([{x:0,z:RAIL_GATE_OUTER_Z}]))),stopGuide:()=>visit?.stopGuide(),selectRoute:id=>{if(visit)return false;const changed=drive.selectRoute(id);if(changed)render();return changed},bridgeMix:()=>drive.route.bridgeMix(drive.state.distance),chooseStation:(code,choice)=>!visit&&drive.chooseStation(code,choice),continueJourney(){if(visit)return false;const changed=drive.continueJourney();if(changed)render();return changed},controlAt:ray=>train.cockpit?.controlAt(ray)??null,turnAround(){if(visit)return false;const changed=drive.turnAround();if(changed)render();return changed},canExit:()=>!visit&&drive.canDisembark(),release(){if(released)return;released=true;cityTransit?.release();train.release();traffic.release();puri.release();bbs.release();bbsAccessRoad.release();road.release();streamer.release();northStreamer.release();switchPreview.release();nandTerminal?.release();nandScene?.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }
