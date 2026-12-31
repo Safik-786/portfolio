@@ -8,6 +8,9 @@ import {createRegionalDrive,stepRegionalDriver,regionalDriverPose} from '../src/
 const near=(a,b,r=.04)=>Math.hypot(a.x-b.x,a.z-b.z)<r
 assert(near(D.at(0),OLD_TOWN_DESTINATION.park));assert(near(D.returnAt(D.returnLength),OLD_TOWN_DESTINATION.park))
 const scene=new THREE.Group(),site=makeBbiAirportScene(scene);site.root.updateMatrixWorld(true)
+const district=site.root.getObjectByName('City district ground'),floor=site.root.getObjectByName(BBI_PUBLIC_LOBBIES[0].name+' floor')
+assert(district.visible&&floor.visible);site.setAerialView(true);assert(!district.visible&&floor.visible,'aerial scenery keeps actual terminal floor but reveals mapped underlying terrain');site.setAerialView(false);assert(district.visible&&floor.visible)
+
 const roads=[];site.root.traverse(o=>{if(o.isMesh&&o.name==='Mapped Old Town road surface')roads.push(o)})
 const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0)
 for(const [at,len] of [[D.at,D.length],[D.returnAt,D.returnLength]])for(let d=0;d<len;d+=73){const p=at(d);ray.set(new THREE.Vector3(p.x-T1.center.x,2,p.z-T1.center.z),down);ray.far=4;assert(ray.intersectObjects(roads).length,'public rendered road '+d)}

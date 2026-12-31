@@ -91,7 +91,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
    else rail.group.visible=false
    lastRail={x:observer.x,z:observer.z,ox:origin.x,oz:origin.z}
   }
-  if(scenery&&!cityTransit&&dist(observer,bbiHome)<2200){if(!bbiScene&&groundDetail)bbiScene=makeBbiAirportScene(root);if(bbiScene){bbiScene.setOrigin(origin);bbiScene.root.visible=true}}
+  if(scenery&&!cityTransit&&dist(observer,bbiHome)<2200){if(!bbiScene&&groundDetail)bbiScene=makeBbiAirportScene(root);if(bbiScene){bbiScene.setOrigin(origin);bbiScene.setAerialView(!groundDetail&&observer.y>24);bbiScene.root.visible=true}}
   else if(bbiScene)bbiScene.root.visible=false
   // Flight visitors have no pre-existing rail-yard parent. Build the same
   // physically connected canonical BBS station as road/rail visitors when
@@ -300,10 +300,10 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  // rather than causing the first visible GPU upload on the approach.
  function warmArrivalScenery(camera,draw){
   if(!bbiScene||flight.to!=='BBS'||foot||boardingTransition)return false
-  const oldBbi=bbiScene.root.visible,oldAirfield=airfield.root.visible,oldTerrain=terrain.group.visible
-  bbiScene.setOrigin(origin);bbiScene.root.visible=true;airfield.root.visible=true;terrain.group.visible=false
+  const oldBbi=bbiScene.root.visible,oldAirfield=airfield.root.visible,oldTerrain=terrain.group.visible,oldAerial=bbiScene.aerialView
+  bbiScene.setAerialView(false);bbiScene.setOrigin(origin);bbiScene.root.visible=true;airfield.root.visible=true;terrain.group.visible=false
   try{camera.position.set(bbiHome.x-origin.x-160,180,bbiHome.z-origin.z+260);camera.lookAt(bbiHome.x-origin.x+40,0,bbiHome.z-origin.z-110);draw(camera)}
-  finally{bbiScene.root.visible=oldBbi;airfield.root.visible=oldAirfield;terrain.group.visible=oldTerrain}
+  finally{bbiScene.setAerialView(oldAerial);bbiScene.root.visible=oldBbi;airfield.root.visible=oldAirfield;terrain.group.visible=oldTerrain}
   return true
  }
  function cameraView(orbit=0,pitch=0,exterior=false){

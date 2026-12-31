@@ -46,7 +46,7 @@ if(!bbs){
  views={ 'airport-top':{eye:[-875,1025,3800],target:[-875,1025,0],scale:4100},'terminal-eye':{eye:[41,-43,2],target:[1,2,9]},'terminal-aerial':{eye:[86,-95,72],target:[0,0,7],scale:174},'apron-runway':{eye:[-80,-12,4],target:[-54,104,1.5]},'terminal-floor':{eye:[12,-8,1.6],target:[4,-5,.2]},'paving-close':{eye:[-27,29,1.7],target:[-30,32,-.12]} }
 }else{
  const a=BBI_GAME_AIRFIELD,origin={x:a.home.x,z:a.home.z},field=makeBbiGameAirfield(parent),publicScene=makeBbiAirportScene(parent)
- field.setOrigin(origin);publicScene.setOrigin(origin)
+ field.setOrigin(origin);publicScene.setOrigin(origin);if(process.argv[4]==='air')publicScene.setAerialView(true)
  const terrain=makeFlightTerrain(parent),at={x:-4470,z:-13250,y:300}
  for(let i=0;i<26;i++)terrain.update(at,origin,{airborne:true})
  offset=new THREE.Matrix4()
