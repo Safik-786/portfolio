@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {BARAMUNDA_TERMINAL as T} from './baramundaRoute.js'
 import {pointInRing,ringDistance} from './binduSagarGeometry.js'
+import {pavedRect,pavedUnion,pavedPrism} from './oldTownPavedUnion.js'
 const p=T.building.slice(0,-1),precinct=T.precinct.slice(0,-1),origin=T.center
 const edge=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return {x:a.x+dx*t,z:a.z+dz*t,t,distance:Math.hypot(x-a.x-t*dx,z-a.z-t*dz)}}
 const pathDistance=(x,z,pts)=>{let d=Infinity;for(let i=1;i<pts.length;i++)d=Math.min(d,edge(x,z,pts[i-1],pts[i]).distance);return d}
@@ -28,6 +29,22 @@ const amenities=[]
 for(const depth of [11,20,28,36])for(const along of [-10,10]){
  const x=door.x+f.x*along+inward.x*depth,z=door.z+f.z*along+inward.z*depth
  if(pointInRing(x,z,p)&&ringDistance(x,z,p)>3)amenities.push({x,z,kind:depth===11?'ticket':depth===36?'cafe':'seat',along,depth})
+}
+// Existing forecourt squares and public path had the same top height.
+ // Preserve footprints and existing color priority while removing every
+ // overlapping face; coordinates are relative to the mapped terminal center.
+export function baramundaPavingPolygons(){
+ const toLocal=q=>({x:q.x-origin.x,z:q.z-origin.z}),paths=[],tiles=[],whites=[]
+ for(let i=1;i<BARAMUNDA_PUBLIC_PATH.length;i++)paths.push(pavedRect(toLocal(BARAMUNDA_PUBLIC_PATH[i-1]),toLocal(BARAMUNDA_PUBLIC_PATH[i]),8.1,.04))
+ for(let v=1;v<=17;v+=2.4)for(let u=-17;u<=17;u+=2.4){
+  const q={x:door.x+f.x*u-inward.x*v,z:door.z+f.z*u-inward.z*v}
+  if(!pointInRing(q.x,q.z,precinct))continue
+  const c=toLocal(q),a={x:c.x-f.x*1.175,z:c.z-f.z*1.175},b={x:c.x+f.x*1.175,z:c.z+f.z*1.175}
+  ;((Math.round(u/2.4)+Math.round(v/2.4))%2===0?tiles:whites).push(pavedRect(a,b,2.35))
+ }
+ const pathPieces=pavedUnion(paths),tilePieces=pavedUnion([...paths,...tiles]).slice(pathPieces.length)
+ const whitePieces=pavedUnion([...paths,...tiles,...whites]).slice(pathPieces.length+tilePieces.length)
+ return {paths,tiles,whites,pathPieces,tilePieces,whitePieces}
 }
 export function terminalWalkable(x,z,r=.28){
  const inHall=pointInRing(x,z,p),l=local(x,z)
@@ -84,7 +101,12 @@ export function buildBaramundaTerminal(parent,base){
  const icon=frame(-19,2.0,13.25);box(gold,icon.x,icon.y,icon.z,5.5,1.35,.09,head);for(const side of [-1,1]){const w=frame(-19+side*1.75,2.07,12.65);pole(truss,w.x,w.y,w.z,.25,.38)}
  const signP=frame(3,2.0,13.34);sign('ବାବା ସାହେବ ଭୀମରାଓ ଆମ୍ବେଦକର ବସ୍ ଟର୍ମିନାଲ୍',signP.x,signP.y,signP.z,37,1.56,Math.atan2(-inward.x,-inward.z),'#18354e','#f9faf7')
  // Paved pedestrian forecourt and black/white curb rails beside the entry.
- for(let v=1;v<=17;v+=2.4)for(let u=-17;u<=17;u+=2.4){const q=frame(u,v,.035);if(pointInRing(q.x,q.z,precinct))box((Math.round(u/2.4)+Math.round(v/2.4))%2===0?tile:white,q.x,q.y,q.z,2.35,.07,2.35,head)}
+ const paved=baramundaPavingPolygons()
+ for(const [m,pieces,bottom] of [[tile,paved.pathPieces,-.04],[tile,paved.tilePieces,0],[white,paved.whitePieces,0]]){
+  const gs=batches.get(m)||[]
+  for(const p of pieces){const g=pavedPrism(p,.07,bottom);if(g.index.count)gs.push(g);else g.dispose()}
+  batches.set(m,gs)
+ }
  for(const side of [-1,1])for(let i=0;i<11;i++){const q=frame(side*6.8,1+i*1.55,.14);box(i%2?white:asphaltDark,q.x,q.y,q.z,1.25,.24,.30,head)}
  // Mark actual mapped bus circulation lanes and keep boarding aprons broad.
  for(let i=1;i<T.busOnlyRoad.length;i++)segment(white,T.busOnlyRoad[i-1],T.busOnlyRoad[i],.021,.12,.025)
@@ -100,7 +122,7 @@ export function buildBaramundaTerminal(parent,base){
   for(const b of row){if(run.length&&b.x-run.at(-1).x>5.8)cover();run.push(b)}cover()
  }
  sign('BABA SAHEB BHIMRAO AMBEDKAR BUS TERMINAL',door.x-inward.x*1.0,6.3,door.z-inward.z*1.0,29,1.2,Math.atan2(-inward.x,-inward.z))
- for(let i=1;i<BARAMUNDA_PUBLIC_PATH.length;i++)segment(tile,BARAMUNDA_PUBLIC_PATH[i-1],BARAMUNDA_PUBLIC_PATH[i],.015,8.1,.11)
+
  // Numbered marked bays and intercity bus fleet placed off the public
  // walkable lobby. The exact bay positions are game-authored.
  for(const bay of bays){
