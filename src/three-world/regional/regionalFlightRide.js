@@ -296,6 +296,16 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   }else stepRegionalFlight(flight,dt,input)
   render();syncWayfinder(dt);return getPosition()
  }
+ // Upload the previously built destination assets under the existing loader,
+ // rather than causing the first visible GPU upload on the approach.
+ function warmArrivalScenery(camera,draw){
+  if(!bbiScene||flight.to!=='BBS'||foot||boardingTransition)return false
+  const oldBbi=bbiScene.root.visible,oldAirfield=airfield.root.visible,oldTerrain=terrain.group.visible
+  bbiScene.setOrigin(origin);bbiScene.root.visible=true;airfield.root.visible=true;terrain.group.visible=false
+  try{camera.position.set(bbiHome.x-origin.x-160,180,bbiHome.z-origin.z+260);camera.lookAt(bbiHome.x-origin.x+40,0,bbiHome.z-origin.z-110);draw(camera)}
+  finally{bbiScene.root.visible=oldBbi;airfield.root.visible=oldAirfield;terrain.group.visible=oldTerrain}
+  return true
+ }
  function cameraView(orbit=0,pitch=0,exterior=false){
   const p=getPosition(),h=(foot?(p.controlHeading??p.heading):p.heading)+orbit
   if(foot||boardingTransition){
@@ -319,7 +329,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  }
  if(groundStart){const sp=groundPurchase?groundDeparture:groundVisitor;foot={...sp,y:BBI_PUBLIC_LOBBIES[0].walkHeight(),code:'BBS',heading:sp.heading??flight.heading,controlHeading:sp.heading??flight.heading};ticket=groundPurchase&&flight.mode==='passenger';scanned=false;startBbiVisit();returnGuidance=true}
  render()
- return {root,flight,privateJet,get aircraftRoot(){return aircraftRoot},selectAircraft,update,getPosition,cameraView,status,aircraftAudioState:interior=>regionalAircraftAudioFrame(flight,{onFoot:!!foot||!!boardingTransition,interior}),get foot(){return foot},get arrival(){return arrival},get seated(){return !boardingTransition&&(!foot||!!cityTransit?.status(cityTransit.pose??foot)?.seated)},
+ return {root,flight,privateJet,get aircraftRoot(){return aircraftRoot},selectAircraft,update,getPosition,cameraView,warmArrivalScenery,status,aircraftAudioState:interior=>regionalAircraftAudioFrame(flight,{onFoot:!!foot||!!boardingTransition,interior}),get foot(){return foot},get arrival(){return arrival},get seated(){return !boardingTransition&&(!foot||!!cityTransit?.status(cityTransit.pose??foot)?.seated)},
   wayfindingStatus:()=>wayfinder.status(),sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),fleetOffer:()=>foot&&!cityTransit?.riding?fleet?.nearby(foot)??null:null,stopGuide:()=>{guide=[];guideLabel=null},cityTransitStatus:()=>foot?cityTransit?.status(cityTransit.pose??foot)??null:null,requestExit,boardReturn,guideToExit,canLeaveVisit,guideToTerminal,guideToPlane,guideToCounter,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
   cityTransitBuy:(mode,to)=>foot&&cityTransit?.buy(mode,to,foot),cityTransitScan:()=>foot&&cityTransit?.scan(foot),cityTransitBoard:()=>foot&&cityTransit?.board(foot),cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),rideTargets:()=>flight.mode==='private'&&!foot?{grips:privateJet.grips,feet:privateJet.feet}:null,
   release(){if(released)return;released=true;wayfinder.release();destinationBeacon.release();towerLocator.release();fleet?.hide();cityTransit?.release();bbiScene?.release();bbsRailVisit?.road.release();bbsRailVisit?.yard.release();roads?.release();rail?.release();terrain.release();airfield.release();airport.release?.();releaseGeometry(airport.root);releaseGeometry(privateJet.rig);if(charter)releaseGeometry(charter.root);root.removeFromParent();for(const [o,v] of hidden)o.visible=v}

@@ -562,6 +562,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(railPreparing||teleportPreparing)return false
         teleportPreparing=true;clearInput()
         const active=()=>!disposed&&!contextLost&&!document.hidden
+        let remoteWarmed=false
         const view=(offset,restore=false)=>{
           const v=restore?camera:warmCamera.copy(camera,false)
           if(airRide){
@@ -587,7 +588,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         }
         prepareTeleportViews({active,nextFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve)),now:()=>performance.now(),
           move:()=>{if(!move())return false;cabinScenery.update(false,camera.position,performance.now());return true},
-          draw:offset=>view(offset),finish:()=>view(0,true),
+          draw:offset=>{if(!remoteWarmed&&airRide?.warmArrivalScenery){remoteWarmed=true;airRide.warmArrivalScenery(warmCamera.copy(camera,false),v=>{sky.position.copy(v.position);applyFlightViewRange(v,scene.fog,'regionalFlight');renderer.render(scene,v)})}view(offset)},finish:()=>view(0,true),
           progress:(progress,stage)=>callbacks.current.onTeleportPreparing?.({progress,stage})
         }).catch(e=>{if(!disposed)callbacks.current.onError(e?.message||'Destination preparation failed. Reload to try again.')}).finally(()=>{
           teleportPreparing=false;if(disposed)return;clearInput();last=performance.now();simulationCadence.reset();renderCadence.reset();callbacks.current.onTeleportPreparing?.(null)
