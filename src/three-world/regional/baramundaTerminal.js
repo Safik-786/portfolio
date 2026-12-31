@@ -57,6 +57,30 @@ export function baramundaRoofBandPolygons(){
  const outer=offset(-.12),inner=offset(.12)
  return ring.map((q,i)=>{const j=(i+1)%ring.length,poly=[outer[i],outer[j],inner[j],inner[i]];return area(poly)>0?poly:poly.reverse()})
 }
+// Existing low pendant rows, clipped only where the mapped wall would
+// otherwise intersect the housing. Retain the original centered width
+// wherever the full fixture fits. Coordinates remain world-local to T.
+export function baramundaLobbyFixtures(){
+ const result=[]
+ for(let d=14;d<70;d+=9){
+  const x=door.x+inward.x*d,z=door.z+inward.z*d
+  if(!pointInRing(x,z,p))continue
+  const at=a=>({x:x+f.x*a,z:z+f.z*a})
+  const fits=a=>[-.10,.10].every(b=>{const q=at(a),xx=q.x+inward.x*b,zz=q.z+inward.z*b;return pointInRing(xx,zz,p)&&ringDistance(xx,zz,p)>.22})
+  const sideMax=side=>{
+   let lo=0,hi=3.35
+   for(let t=.05;t<=3.35;t+=.05){if(!fits(side*t)){hi=t;break}lo=t}
+   if(hi===3.35&&fits(side*hi))return hi
+   for(let i=0;i<18;i++){const m=(lo+hi)/2;if(fits(side*m))lo=m;else hi=m}
+   return lo
+  }
+  if(!fits(0))continue
+  const left=sideMax(-1),right=sideMax(1),length=left+right
+  if(length<2)continue
+  result.push({d,center:at((right-left)/2),length,hangers:[at(-left+.85),at(right-.85)]})
+ }
+ return result
+}
 export function terminalWalkable(x,z,r=.28){
  const inHall=pointInRing(x,z,p),l=local(x,z)
  if(bays.some(b=>Math.abs(x-b.x)<2.5+r&&Math.abs(z-b.z)<7.3+r))return false
@@ -155,7 +179,22 @@ export function buildBaramundaTerminal(parent,base){
   if(q.kind==='seat'){box(gold,q.x,.47,q.z,3.5,.18,.65,head);box(gold,q.x,.9,q.z+inward.z*.25,3.5,.58,.16,head);for(const s of [-1,1])box(steel,q.x+f.x*s*1.1,.22,q.z+f.z*s*1.1,.12,.44,.48,head)}
   else {box(wood,q.x,.65,q.z,3.4,1.28,1.8,head);box(tile,q.x,1.34,q.z,3.55,.13,1.9,head);sign(q.kind==='cafe'?'UTKAL AROMA':'TICKETS',q.x-inward.x,2.4,q.z-inward.z,3.7,.66,Math.atan2(-inward.x,-inward.z))}
  }
- for(let d=14;d<70;d+=9){const x=door.x+inward.x*d,z=door.z+inward.z*d;if(pointInRing(x,z,p)){box(light,x,4.4,z,6.5,.06,.12,head);box(grey,x,4.55,z,6.7,.18,.18,head)}}
+ // The visible diffuser remains at its original elevation. Its housing
+ // is now seated, and each row ties into the solid ceiling with two
+ // low-poly suspension rods and connection collars. No runtime lights.
+ const fixtureRound=new THREE.CylinderGeometry(1,1,1,8)
+ function fixturePole(mat,q,y,r,h){const g=fixtureRound.clone();g.scale(r,h,r);g.translate(q.x-origin.x,y,q.z-origin.z);const gs=batches.get(mat)||[];gs.push(g);batches.set(mat,gs)}
+ for(const fixture of baramundaLobbyFixtures()){
+  const {center,length,hangers}=fixture
+  box(light,center.x,4.4,center.z,length-.2,.06,.12,head)
+  box(grey,center.x,4.51,center.z,length,.18,.18,head)
+  for(const q of hangers){
+   fixturePole(steel,q,4.62,.07,.06)
+   fixturePole(steel,q,(4.62+13.55)/2,.026,13.55-4.62)
+   fixturePole(steel,q,13.55,.10,.08)
+  }
+ }
+ fixtureRound.dispose()
  for(const [mat,gs] of batches){const g=mergeGeometries(gs),o=new THREE.Mesh(g,mat);o.name='Batched terminal structure';root.add(o);gs.forEach(x=>x.dispose())}
  return {root,bays,release(){released=true;root.removeFromParent();const ge=new Set([cube,round]),ma=new Set(materials),tx=new Set(textures);root.traverse(o=>{if(o.geometry)ge.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){ma.add(m);if(m.map)tx.add(m.map)}});ge.forEach(g=>g.dispose());ma.forEach(m=>m.dispose());tx.forEach(t=>t.dispose())}}
 }
