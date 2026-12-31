@@ -35,6 +35,12 @@ export function nandPavingPolygons(){
  const tilePieces=pavedUnion(tile),all=pavedUnion([...tile,...stone])
  return {tile,stone,tilePieces,stonePieces:all.slice(tilePieces.length)}
 }
+// The old rail already ended at the 31st angular point; supply that
+// missing terminal post without narrowing or extending the existing opening.
+export function nandViewpointRailPoints(){
+ const v=local(NAND_VIEWPOINT.x,NAND_VIEWPOINT.z)
+ return Array.from({length:14},(_,i)=>{const angle=(i+18)*Math.PI/16;return {x:v.x+5.1*Math.cos(angle),z:v.z+5.1*Math.sin(angle),angle}})
+}
 const meadow={x0:-111,x1:-75,z0:-82,z1:-51}
 const inMeadow=(x,z,r=0)=>x>=meadow.x0-r&&x<=meadow.x1+r&&z>=meadow.z0-r&&z<=meadow.z1+r
 const amenities=[{x:-7,z:8,w:4,h:2},{x:-17,z:8,w:4,h:2},{x:-30,z:-12,w:2,h:1.2},{x:-134,z:-91,w:2,h:1.2}]
@@ -81,7 +87,21 @@ export function makeNandankananScene(parent,routeId='zoo-tour',{localOnly=false}
  for(const p of amenities.slice(2)){box(wood,p.x,.46,p.z,p.w,.16,p.h);box(wood,p.x,.85,p.z+.5,p.w,.58,.13);for(const s of [-1,1])box(steel,p.x+s*.7,.23,p.z,.13,.46,.80)}
  // Large lake viewing patio with a safe railing and shaded benches.
  const v=local(NAND_VIEWPOINT.x,NAND_VIEWPOINT.z)
- for(let a=0;a<Math.PI*2;a+=Math.PI/16){const x=v.x+5.1*Math.cos(a),z=v.z+5.1*Math.sin(a);if(z>v.z-1)continue;box(wood,x,.61,z,.13,1.22,.13);const b={x:v.x+5.1*Math.cos(a+Math.PI/16),z:v.z+5.1*Math.sin(a+Math.PI/16)};line(wood,{x,z},b,1.14,.10,.10)}
+ const rail=nandViewpointRailPoints()
+ for(const p of rail){
+  // Seated metal shoe and restrained cap; no floating terminal.
+  box(steel,p.x,.105,p.z,.18,.05,.18,-p.angle)
+  box(wood,p.x,.66,p.z,.13,1.12,.13,-p.angle)
+  box(wood,p.x,1.225,p.z,.165,.035,.165,-p.angle)
+ }
+ for(let i=1;i<rail.length;i++){
+  const a=rail[i-1],b=rail[i],angle=Math.atan2(-(b.z-a.z),b.x-a.x)
+  line(wood,a,b,1.14,.10,.10)
+  line(wood,a,b,.27,.10,.10)
+  // Solid, visually connected infill inside the original rail footprint.
+  // All existing wood/steel geometry remains in the same static batches.
+  for(let k=1;k<8;k++){const t=k/8;box(steel,THREE.MathUtils.lerp(a.x,b.x,t),.705,THREE.MathUtils.lerp(a.z,b.z,t),.026,.83,.035,angle)}
+ }
  sign('KANJIA LAKE · VIEWPOINT',v.x,1.85,v.z+2.8,5.8,.6,0)
  // Real licensed forest trees reused from the project, plus very cheap
  // distant woodland silhouettes to keep mobile rendering bounded.
