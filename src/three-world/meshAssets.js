@@ -35,10 +35,12 @@ export async function readMesh(response,model){
 }
 
 // Share requests across React remounts. Retry failed models on the next entry.
-export function loadMeshes(){
-  return Promise.all(models.map(entry=>entry.pending??=fetch(entry.url)
+export async function loadMeshes({serial=false}={}){
+  const load=entry=>entry.pending??=fetch(entry.url)
     .then(response=>readMesh(response,entry.model))
-    .catch(error=>{entry.pending=null;throw error})))
+    .catch(error=>{entry.pending=null;throw error})
+  if(serial){for(const entry of models)await load(entry);return}
+  await Promise.all(models.map(load))
 }
 
 export function decodeMesh(value,Type=Uint8Array){

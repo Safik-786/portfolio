@@ -1,3 +1,4 @@
+import {isAppleMobile} from './deviceProfile.js'
 import {stationSeatRoot} from './stationSeatPose.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -232,7 +233,7 @@ export function makePlayer() {
     skiFootPlant=detail?captureSkiFootPlant(model,root,soleContacts):null
   }
   function loadLegacy(){if(!released)loader.load(new URL('./assets/casual-man.glb',import.meta.url).href,gltf=>installModel(gltf,false),undefined,()=>{/* visible primitive fallback */})}
-  loader.load(new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
+  loader.load(isAppleMobile()?new URL('./assets/realistic-man-ios.glb',import.meta.url).href:new URL('./assets/realistic-man.glb',import.meta.url).href,gltf=>installModel(gltf,true),undefined,loadLegacy)
   return {root,resetLocomotion,placeStationSeat(seat){const p=stationSeatRoot(seat,model&&model.visible?(realistic?'realistic':'legacy'):'fallback');root.position.set(p.x,p.y,p.z);root.rotation.set(0,p.heading,0)},setTempleAttire,setReligiousAttire,get religiousAttire(){return religiousAttire},get templeAttire(){return religiousAttire==='temple'},update(dt,speed,reduce,seated=false,rideTargets=null,surface=null){
     const state=seated||rideTargets?'Sitting':speed<.08?'Idle':speed>4.45?'Boost':speed>(realistic?(['Run','Boost'].includes(lastState)?2.25:2.65):4.1)?'Run':'Walk'
     lastState=state

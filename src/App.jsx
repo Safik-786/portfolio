@@ -1,3 +1,4 @@
+import {isAppleMobile} from './three-world/deviceProfile.js'
 import { preload } from 'react-dom'
 import GameLoadingScreen from './three-world/GameLoadingScreen.jsx'
 import React, { lazy, Suspense, useEffect } from 'react'
@@ -19,8 +20,8 @@ const PortfolioWorld = lazy(() => {
   const world = import('./three-world/PortfolioWorld.jsx')
   // Start the avatar and lighting while the 3D code downloads, only on /3d.
   const options = { as: 'fetch', crossOrigin: 'anonymous' }
-  preload(new URL('./three-world/assets/realistic-man.glb', import.meta.url).href, options)
-  preload(new URL('./three-world/assets/interior.hdr', import.meta.url).href, options)
+  preload(isAppleMobile()?new URL('./three-world/assets/realistic-man-ios.glb', import.meta.url).href:new URL('./three-world/assets/realistic-man.glb', import.meta.url).href, options)
+  if(!isAppleMobile())preload(new URL('./three-world/assets/interior.hdr', import.meta.url).href, options)
   return world
 })
 

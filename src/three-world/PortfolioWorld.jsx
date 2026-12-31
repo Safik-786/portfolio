@@ -1,3 +1,4 @@
+import {isAppleMobile} from './deviceProfile.js'
 import KeyboardHelp from './KeyboardHelp.jsx'
 import RegionalMap from './regional/RegionalMap.jsx'
 import GameLoadingScreen from './GameLoadingScreen.jsx'
@@ -17,7 +18,7 @@ import VehicleHud from './VehicleHud.jsx'
 import { rooms, roomById, roomItems } from './worldData.js'
 import { newJourney, liftLabel } from './towerJourney.js'
 
-const isTouchDevice=()=>window.matchMedia('(pointer: coarse)').matches||window.innerWidth<768
+const isTouchDevice=()=>isAppleMobile()||window.matchMedia('(pointer: coarse)').matches||window.innerWidth<768
 const isPortrait=()=>window.matchMedia('(orientation: portrait)').matches
 const button='rounded-lg border border-white/15 bg-[#122a24]/95 px-3 py-2 text-xs font-semibold text-white hover:bg-[#285146] focus-visible:outline-2 focus-visible:outline-[#f8e7c9] disabled:opacity-50'
 const card='rounded-xl border border-white/15 bg-[#122a24]/95 shadow-xl backdrop-blur-sm'
@@ -47,7 +48,7 @@ export default function PortfolioWorld() {
   const toggleAudio=()=>{const next=!soundMuted;setSoundMuted(next);commands.current?.muteAudio(next)}
   const roofFloor=journey.phase==='roof'
   const [current,setCurrent]=useState(initial.current),[selected,setSelected]=useState(null),[help,setHelp]=useState(false)
-  const [mobile,setMobile]=useState(isTouchDevice),[portrait,setPortrait]=useState(isPortrait),[landscapeLocked,setLandscapeLocked]=useState(()=>{try{return localStorage.getItem('odisha-landscape-lock')!=='off'}catch{return true}}),[autoRun,setAutoRun]=useState(false),[boostRun,setBoostRun]=useState(false)
+  const [mobile,setMobile]=useState(isTouchDevice),[landscapeLocked,setLandscapeLocked]=useState(()=>{try{return localStorage.getItem('odisha-landscape-lock')==='on'}catch{return false}}),[autoRun,setAutoRun]=useState(false),[boostRun,setBoostRun]=useState(false)
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
   const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
   const [loadProgress,setLoadProgress]=useState({progress:0,stage:'Loading world engine'})
@@ -62,11 +63,10 @@ export default function PortfolioWorld() {
   const pullMove=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>8)suppressPullClick.current=true;p.distance=Math.abs(e.clientX-p.x)>70?0:Math.max(0,e.clientY-p.y);setPullDistance(Math.min(80,p.distance))}
   const pullEnd=e=>{const p=pull.current;if(!p||p.id!==e.pointerId)return;pull.current=null;setPullDistance(0);if(e.type!=='pointerup')suppressPullClick.current=true;if(e.type==='pointerup'&&p.distance>=52)reload()}
   const [quality,setQuality]=useState('auto'),[reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const orientationDismissed=!landscapeLocked
   const lockPreference=useRef(landscapeLocked);lockPreference.current=landscapeLocked
   const autoFullscreen=useRef({portrait:isPortrait(),attempted:false,pending:isTouchDevice(),requesting:false})
   const [full,setFull]=useState(false),[copyStatus,setCopyStatus]=useState(''),[welcome,setWelcome]=useState(initial.current==='entrance')
-  useEffect(()=>{if(help||settingsOpen||(mobile&&portrait&&!orientationDismissed))commands.current?.stop()},[help,settingsOpen,mobile,portrait,orientationDismissed])
+  useEffect(()=>{if(help||settingsOpen)commands.current?.stop()},[help,settingsOpen])
   const room=transportArea?{name:transport.stationName??(transport.zone==='jet'?'Executive Jet':'City Metro'),tagline:'Coastal transport',description:'Explore the city by rail or air.'}:current==='helicopter'?{name:'Emerald Helicopter',tagline:'Scenic coastal flight',description:'Fly around the city and land on the rooftop.'}:current==='helipad'?{name:'Rooftop Helipad',tagline:'Panoramic terrace',description:'Walk the rooftop and enjoy the coastal view.'}:current==='driving'?{name:beach.motorcycle?beach.ski??'Coastal Motorcycle Ride':'Coastal Supercar Drive',tagline:'Scenic driving loop',description:'Explore the coast on the circular boulevard.'}:current==='jetski'?{name:'Jet Ski Adventure',tagline:'Coastal waters',description:'Steer, accelerate and explore the ocean.'}:current==='beach'?{name:'Puri Golden Beach',tagline:'Explore the beach',description:'Walk to the jetty to ride a jet ski.'}:current==='reception'?{name:'Ground Reception',tagline:'The coastal observatory',description:'Call the lift from the illuminated standing circle.'}:current==='lift'?{name:'Observation Lift',tagline:'A panoramic journey',description:'Watch the coast unfold below.'}:roomById[current]||{name:'Central Corridor',tagline:'Choose a room',description:'All seven rooms connect through the central corridor.'}
   const items=roomItems[current]||[]
   const item=selected&&roomItems[selected.room]?.[selected.index]
@@ -85,7 +85,7 @@ export default function PortfolioWorld() {
       enterGameFullscreen(game,{landscape:true}).then(result=>{a.attempted=result.fullscreen;a.pending=!result.fullscreen}).catch(()=>{a.attempted=false;a.pending=true}).finally(()=>{a.requesting=false})
     }
     const fn=()=>{const active=Boolean(document.fullscreenElement);setFull(active);if(!active){unlockGameOrientation();autoFullscreen.current.pending=false;autoFullscreen.current.attempted=true}}
-    const resizeView=()=>{const p=isPortrait(),a=autoFullscreen.current;setMobile(isTouchDevice());setPortrait(p)
+    const resizeView=()=>{const p=isPortrait(),a=autoFullscreen.current;setMobile(isTouchDevice())
       if(p!==a.portrait){a.portrait=p;if(!document.fullscreenElement&&lockPreference.current){a.attempted=false;a.pending=true}}
       tryLandscapeFullscreen()
     }
@@ -169,13 +169,13 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:full?'100%':'100vw',height:full?'100%':mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onRailPreparing={setRailPreparing} onTeleportPreparing={setTeleportPreparing} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||settingsOpen||(mobile&&portrait&&!orientationDismissed)}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onRailPreparing={setRailPreparing} onTeleportPreparing={setTeleportPreparing} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||settingsOpen}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
         <button type="button" className={accent+' mt-4 inline-flex items-center gap-2'} onClick={reload}><RefreshCw size={16}/>Reload 3D</button>
       </div></div>}
-      {!error&&(!ready||mobile&&portrait&&landscapeLocked)&&<GameLoadingScreen progress={ready?100:loadProgress.progress} stage={ready?'Ready to explore':loadProgress.stage} reduced={reduced} onEnter={ready&&mobile&&portrait&&landscapeLocked?landscape:undefined}/>}
+      {!error&&!ready&&<GameLoadingScreen progress={loadProgress.progress} stage={loadProgress.stage} reduced={reduced}/>}
 
       {!error&&(railPreparing||teleportPreparing)&&<GameLoadingScreen progress={teleportPreparing?.progress??15} stage={teleportPreparing?.stage??'Preparing train and station'} reduced={reduced}/>}
       {recovering&&!error&&<div role="status" className="absolute inset-0 z-40 grid place-items-center bg-[#122a24]/95"><div className="text-center text-[#f8e7c9]"><RefreshCw size={24} className="mx-auto mb-3 motion-safe:animate-spin"/><p className="text-sm">Restoring 3D graphics…</p><button type="button" onClick={reload} className={button+' mt-3'}>Reload now</button></div></div>}
@@ -183,7 +183,7 @@ export default function PortfolioWorld() {
         <button type="button" onPointerDown={pullStart} onPointerMove={pullMove} onPointerUp={pullEnd} onPointerCancel={pullEnd} onLostPointerCapture={pullEnd} onClick={e=>{if(e.detail===0||!suppressPullClick.current)reload()}} aria-label="Reload 3D (pull down or tap)" className="flex h-6 w-16 items-start justify-center pt-1 focus-visible:outline-2 focus-visible:outline-white"><span className="h-1 w-9 rounded-full bg-white/70 shadow-sm"/></button>
         {pullDistance>8&&<div className="pointer-events-none absolute left-1/2 top-5 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-[#122a24]/95 px-3 py-1.5 text-xs shadow-lg" style={{transform:'translate(-50%,'+Math.min(44,pullDistance*.6)+'px)'}}><RefreshCw size={14}/>{pullDistance>=52?'Release to reload':'Pull to reload'}</div>}
       </div>}
-      <header className={(mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5")+(ready&&mobile&&portrait&&landscapeLocked?" z-[110]":"")}>
+      <header className={(mobile?"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-2.5":"pointer-events-none absolute left-0 right-0 top-0 flex items-center justify-between gap-2 p-3 sm:p-5")}>
 
         <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
           <button type="button" className="grid size-10 place-items-center rounded-lg border border-slate-300 bg-white/95 text-slate-800 shadow-md backdrop-blur-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#70b9ff]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
@@ -257,17 +257,17 @@ export default function PortfolioWorld() {
         <a href="/3d-asset-credits.txt" target="_blank" rel="noreferrer" className="mt-3 block text-xs text-[#e9c78b] underline">3D asset credits</a>
         {topFloor&&<><button className={button+' mt-3'} onClick={startTour}>Start guided tour</button><button className={button+' ml-2 mt-3'} onClick={stopTour}>Stop tour</button></>}
       </aside>}
-      {ready&&!error&&!transportArea&&beach.helicopter&&mobile&&!help&&!(portrait&&!orientationDismissed)&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
+      {ready&&!error&&!transportArea&&beach.helicopter&&mobile&&!help&&<HelicopterControls commands={commands} disabled={beach.flightParking}/>}
       {boostRun&&!vehicleActive&&!reduced&&!help&&<div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true"><style>{`@keyframes saffix-boost-trail{0%{opacity:0;transform:translateX(-35px) scaleX(.45)}35%{opacity:.44}100%{opacity:0;transform:translateX(35px) scaleX(1.3)}}`}</style>{Array.from({length:8},(_,i)=><span key={i} className="absolute h-px w-[clamp(22px,8vw,105px)] bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{top:(12+i*11)+'%',[i%2?'right':'left']:(i%3)*2+'%',animation:'saffix-boost-trail .62s linear infinite',animationDelay:(i*.11)+'s'}}/>)}</div>}
-      {(!vehicleActive||beach.regionalFoot||(transport.zone==='lift'&&!transport.liftTransfer)||(transport.passengerWalking&&!transport.passengerSeated))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!beach.regionalMetro?.seated&&!beach.regionalCityTransit?.seated&&!settingsOpen&&!(mobile&&portrait&&!orientationDismissed)&&<MobileControls desktop={!mobile} commands={commands} autoRun={autoRun} boostRun={boostRun} boostDisabled={transport.zone==='lift'} disabled={!ready}/>}
+      {(!vehicleActive||beach.regionalFoot||(transport.zone==='lift'&&!transport.liftTransfer)||(transport.passengerWalking&&!transport.passengerSeated))&&!beach.vehicleBusy&&!error&&ready&&!help&&!selected&&!seatInfo?.seated&&!beach.regionalMetro?.seated&&!beach.regionalCityTransit?.seated&&!settingsOpen&&<MobileControls desktop={!mobile} commands={commands} autoRun={autoRun} boostRun={boostRun} boostDisabled={transport.zone==='lift'} disabled={!ready}/>}
       {ready&&!error&&!help&&!['intercity','intercityDriver'].includes(transport.zone)&&<CoastalMap flightTarget={!transport.airFoot?transport.airTarget:null} regionalPosition={transport.regionalFlight||['jet','airportPassenger'].includes(transport.zone)?transport.airMap:beach.regional?beach.regionalMap:null} travelMode={transport.regionalFlight&&transport.airFoot?"road":beach.helicopter?"air":(['jet','regionalFlight','airportPassenger'].includes(transport.zone))?"air":transport.zone==="train"?"rail":"road"} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced} mobile={mobile} compact={transportArea||(!beach.outside&&!beach.helicopter)} stationId={transportArea?transport.stationId:null} nextMetroId={transport.zone==='train'?transport.nextMetroId:null} currentPlace={transport.regionalFlight&&transport.airFoot?'Bhubaneswar Airport':beach.regional?beach.regionalDestination??'NH316':transportArea?room.name:!beach.outside&&!beach.helicopter?room.name+' · '+(journey.floor||'G'):null} location={transportArea?(transport.location??beach):beach} disabled={vehicleActive||transportArea||beach.regional} returnToTower={()=>beach.helicopter?commands.current?.parkHeli():commands.current?.returnToTower()} lookAtTower={()=>commands.current?.lookAtTower()}/>}
       {ready&&!error&&beach.regional&&!help&&<RegionalMap controlsOnly beach={beach} commands={commands} selectedDestination={mapDestination} onDestination={setMapDestination} reducedMotion={reduced}/>}
-      {ready&&!error&&!transportArea&&vehicleActive&&!help&&!(mobile&&portrait&&!orientationDismissed)&&<VehicleHud beach={beach} commands={commands}/>}
+      {ready&&!error&&!transportArea&&vehicleActive&&!help&&<VehicleHud beach={beach} commands={commands}/>}
       {ready&&!error&&transportArea&&["street","airport"].includes(transport.zone)&&(beach.outside||beach.localFleetAvailable)&&!vehicleActive&&!beach.vehicleBusy&&beach.availableCar&&<WorldActionButton primary mobile={mobile} icon={beach.availableMotorcycle?Bike:CarFront} label={beach.availableMotorcycle?'Ride motorcycle':'Drive car'} short={beach.availableMotorcycle?'Ride':'Drive'} className="world-action-standalone" onClick={()=>commands.current?.mountCar()}/>}
-      {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.exitCarPending&&!beach.helicopter&&!help&&!(portrait&&!orientationDismissed)&&<JetSkiControls commands={commands} vehicle={beach.motorcycle?'motorcycle':beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
+      {mobile&&ready&&!error&&!transportArea&&vehicleActive&&!beach.vehicleBusy&&!beach.exitCarPending&&!beach.helicopter&&!help&&<JetSkiControls commands={commands} vehicle={beach.motorcycle?'motorcycle':beach.regional?'regionalCar':beach.driving?'car':'jetski'}/>}
 
       {!vehicleActive&&!beach.vehicleBusy&&!transportArea&&!beach.regional&&<WorldActionBar ready={ready} error={error} beach={beach} journey={journey} topFloor={topFloor} roofFloor={roofFloor} current={current} doorInfo={doorInfo} seatInfo={seatInfo} commands={commands} returnToLift={returnToLift} visit={visit} mobile={mobile}/>}
-      {ready&&!error&&<TransportHud transport={transport} seatInfo={seatInfo} commands={commands} mobile={mobile} hidden={help||(mobile&&portrait&&!orientationDismissed)}/>}
+      {ready&&!error&&<TransportHud transport={transport} seatInfo={seatInfo} commands={commands} mobile={mobile} hidden={help}/>}
       {notice&&transport.zone!=='intercityDriver'&&!help&&!error&&<div role="status" title={notice} className="pointer-events-none absolute bottom-[5rem] right-3 z-30 flex max-w-[min(65vw,280px)] items-center gap-2 rounded-lg border border-white/30 bg-[#202833]/90 px-2.5 py-2 text-xs text-white shadow-md"><span className="shrink-0 text-[#c5dcf7]">{noticeWarning?<AlertCircle size={15} aria-hidden="true"/>:<Navigation size={15} aria-hidden="true"/>}</span><span className={noticeWarning?'':'sr-only'}>{notice}</span></div>}
 
     </div>

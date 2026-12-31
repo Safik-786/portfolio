@@ -1,9 +1,17 @@
+import {isAppleMobile} from './deviceProfile.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createMatureVegetation,MATURE_TREE_KINDS} from './matureVegetation.js'
 
 // Local, reviewed open-licensed assets. Every placement shares geometry,
 // materials and textures. No live CDN or procedural tree fallback.
+const iosAssets={
+ hero:new URL('./assets/potted-polyhaven-ios.glb',import.meta.url).href,
+ kentia:new URL('./assets/potted-kentia-ios.glb',import.meta.url).href,
+ palm:new URL('./assets/palm-coastal-ios.glb',import.meta.url).href,
+ hedge:new URL('./assets/hedge-ios.glb',import.meta.url).href,
+ street:new URL('./assets/street-tree-ios.glb',import.meta.url).href
+}
 const assets={
  hero:new URL('./assets/potted-polyhaven.glb',import.meta.url).href,
  kentia:new URL('./assets/potted-kentia.glb',import.meta.url).href,
@@ -50,7 +58,7 @@ export function createVegetation(){
  function ensure(kind){
   if(states.has(kind))return states.get(kind)
   const state={model:null,pending:[],failed:false};states.set(kind,state)
-  loader.load(assets[kind],gltf=>{
+  loader.load((isAppleMobile()&&iosAssets[kind])||assets[kind],gltf=>{
    if(released){disposeModel(gltf.scene);return}
    try{
     state.model=normalizeVegetation(gltf.scene)

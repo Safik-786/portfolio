@@ -1,3 +1,4 @@
+import {graphicsProfile,boundedPixelRatio} from './deviceProfile.js'
 import {loadMeshes} from './meshAssets.js'
 import {mapHudKey} from './railMapTracking.js'
 import {TELEPORT_LOCATIONS} from './locationDirectory.js'
@@ -78,6 +79,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
   useEffect(()=>{
     const el=host.current
     if(!el)return
+    const profile=graphicsProfile()
     let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,transport,fleet,region=null,intercity=null,airRide=null,railPreparing=false,teleportPreparing=false,frame=0,resize,disposed=false
     let displayedProgress=0,assetFraction=0,geometryReady=false,assetsSettled=false,rendered=false,readySent=false,readyTimer=null,assetDeadline=null,warming=false,warmup=()=>Promise.resolve()
     const stage=(progress,label)=>{if(disposed)return;displayedProgress=Math.max(displayedProgress,Math.min(100,progress));callbacks.current.onProgress?.({progress:displayedProgress,stage:label})}
@@ -89,13 +91,13 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
     const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const cleanups=[],engineAudio=createEngineAudio(),worldAudio=createWorldAudio();cleanups.push(()=>engineAudio.dispose(),()=>worldAudio.dispose())
     async function setup(){try {
-      const meshes=loadMeshes().then(()=>null,error=>error)
+      const meshes=loadMeshes({serial:profile.ios}).then(()=>null,error=>error)
       stage(6,'Preparing graphics');await paint();if(disposed)return
-      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+      renderer=new THREE.WebGLRenderer({antialias:profile.antialias,powerPreference:profile.powerPreference})
       renderer.outputColorSpace=THREE.SRGBColorSpace
       renderer.toneMapping=THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure=1.28
-      renderer.shadowMap.enabled=true
+      renderer.shadowMap.enabled=!profile.ios
       renderer.shadowMap.type=THREE.PCFSoftShadowMap
       renderer.domElement.className='w-full h-full block touch-none outline-none'
       renderer.domElement.tabIndex=0
@@ -127,12 +129,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         }
         softbox(-4,1.8,2.5,1.6,6.0,2.35);softbox(4,1.2,2.0,.52,5.7,3.1);softbox(0,4.8,-.2,4.0,1.35,1.95);softbox(1,-1.7,-4,3.8,2.3,.75)
         const pmrem=new THREE.PMREMGenerator(renderer)
-        try{bronzeReflection?.dispose();bronzeReflection=pmrem.fromScene(reflectionScene,.028,.1,25,{size:128});tower.setReflectionEnvironment(bronzeReflection.texture)}
+        try{bronzeReflection?.dispose();bronzeReflection=pmrem.fromScene(reflectionScene,.028,.1,25,{size:profile.reflectionSize});tower.setReflectionEnvironment(bronzeReflection.texture);if(profile.ios){scene.environment=bronzeReflection.texture;scene.environmentIntensity=.45}}
         finally{pmrem.dispose();dispose(reflectionScene)}
       }catch{/* Standard scene reflections remain available on constrained devices. */}
       };refreshReflection()
             const ambient=new THREE.HemisphereLight(0xfff2db,0x8c7662,1.65);scene.add(ambient)
-      new HDRLoader().load(new URL('./assets/interior.hdr',import.meta.url).href,texture=>{
+      if(!profile.ios)new HDRLoader().load(new URL('./assets/interior.hdr',import.meta.url).href,texture=>{
         if(disposed){texture.dispose();return}
         environment=texture;texture.mapping=THREE.EquirectangularReflectionMapping
         scene.environment=texture;scene.environmentIntensity=.68;ambient.intensity=.85
@@ -733,7 +735,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             listen(renderer.domElement,'pointercancel',()=>drag=null)
       listen(renderer.domElement,'lostpointercapture',()=>drag=null)
       listen(renderer.domElement,'wheel',e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,1.8,4.8)},{passive:false})
-      let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true,touch=window.matchMedia('(pointer: coarse)').matches
+      let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true,touch=profile.ios||window.matchMedia('(pointer: coarse)').matches
       const resolution=createResolutionController()
       let lastActivity=performance.now()
       const simulationCadence=createFrameCadence(),renderCadence=createFrameCadence()
@@ -742,32 +744,34 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       if(diagnostics){perfPanel=document.createElement('div');perfPanel.setAttribute('data-testid','performance-overlay');perfPanel.style.cssText='position:absolute;left:10px;bottom:90px;z-index:45;pointer-events:none;padding:5px 8px;background:#10251ddd;color:white;font:11px monospace;white-space:pre;border-radius:6px';el.appendChild(perfPanel);cleanups.push(()=>perfPanel?.remove())}
       const renderFrame=(time,limit=0)=>{
         if(warming)return false
-        const fps=limit||targetFrameRate({touch,quality:prefs.current.quality})
+        const fps=limit||targetFrameRate({touch,quality:profile.ios?'low':prefs.current.quality})
         // Active frames already passed the simulation timer.
         if(limit){
           resolution.reset()
           if(!renderCadence.due(time,fps))return false
         }else{
           renderCadence.reset()
-          if(prefs.current.quality==='auto'&&resolution.sample(time,fps))size()
+          if(!profile.ios&&prefs.current.quality==='auto'&&resolution.sample(time,fps))size()
         }
         const start=performance.now()
-        vegetation?.update(camera.position,time,{quality:touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});renderer.render(scene,camera);if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
+        vegetation?.update(camera.position,time,{quality:profile.ios||touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});renderer.render(scene,camera);if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
       const pause=()=>{paused=true;engineAudio.pause();worldAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
       const waitForGraphics=()=>{
         callbacks.current.onRecovering?.(true);clearTimeout(recoveryTimer)
         if(!document.hidden)recoveryTimer=setTimeout(()=>{if(contextLost&&!disposed)callbacks.current.onError('The graphics context could not recover. Reload to try again.')},8000)
       }
       cleanups.push(()=>clearTimeout(recoveryTimer))
+      let bufferWidth=0,bufferHeight=0,bufferRatio=0
       const size=()=>{
         const w=el.clientWidth,h=el.clientHeight
         if(!w||!h)return
         const q=prefs.current.quality||'auto'
-        touch=window.matchMedia('(pointer: coarse)').matches
-        resolution.reset()
-        renderer.setDrawingBufferSize(w,h,worldPixelRatio(w,h,devicePixelRatio,touch,q,resolution.scale))
+        touch=profile.ios||window.matchMedia('(pointer: coarse)').matches
+        const ratio=boundedPixelRatio(w,h,worldPixelRatio(w,h,devicePixelRatio,touch,q,resolution.scale),profile)
+        // Avoid needless WebGL drawing-buffer reallocations (especially WebKit).
+        if(w!==bufferWidth||h!==bufferHeight||ratio!==bufferRatio){renderer.setDrawingBufferSize(w,h,ratio);bufferWidth=w;bufferHeight=h;bufferRatio=ratio}
         camera.aspect=w/h;camera.updateProjectionMatrix()
-        renderer.shadowMap.enabled=q!=='low'&&!(q==='auto'&&(w<700||touch))
+        renderer.shadowMap.enabled=!profile.ios&&q!=='low'&&!(q==='auto'&&(w<700||touch))
         lastQuality=q
       }
       resize=new ResizeObserver(size);resize.observe(el);size()
@@ -787,10 +791,11 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         // glazing still renders afterward as usual.
         sky.renderOrder=inReception?10000:-100
         transport.setExteriorVisible(showExterior)
-        transport.updateVisibility(view.position,time,prefs.current.quality)
-        tower.drive.updateVisibility(view.position,car||vehicleDoor?.vehicle,prefs.current.quality)
+        transport.updateVisibility(view.position,time,profile.ios?'low':prefs.current.quality)
+        tower.drive.updateVisibility(view.position,car||vehicleDoor?.vehicle,profile.ios?'low':prefs.current.quality)
       }
       warmup=async()=>{
+        if(profile.ios)return // first live frame is already rendered; avoid four extra memory-heavy views
         if(disposed||contextLost||document.hidden)return
         warming=true
         const initialYaw=yaw,initialPitch=pitch
@@ -824,7 +829,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(disposed||paused||contextLost||document.hidden)return
         if(railPreparing||teleportPreparing){frame=requestAnimationFrame(loop);return}
         if(lastQuality!==prefs.current.quality)size()
-        if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
+        if(!simulationCadence.due(time,targetFrameRate({touch,quality:profile.ios?'low':prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
         if(!airRide&&transport.zone!=='jet'&&transport.zone!=='airportPassenger'){applyFlightViewRange(camera,scene.fog,'ground');worldAudio.updateAircraft(null)}
         if(airRide){

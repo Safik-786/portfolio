@@ -1,3 +1,4 @@
+import {isAppleMobile} from './deviceProfile.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {TOURISM_MARKETS,TOURISM_PARKING,sitePoint} from './tourismLayout.js'
@@ -38,7 +39,7 @@ export function makeTourismGeometry(parent,{heightAt,vegetation=null,loader=new 
   pending.set(kind,[place])
   // Browser asset loader; skipped in Node geometry tests unless injected.
   if(typeof window==='undefined'&&loader instanceof GLTFLoader)return
-  loader.load(assetUrls[kind],gltf=>{if(released){dispose(gltf.scene);return}models.set(kind,gltf.scene);const jobs=pending.get(kind)??[];pending.delete(kind);jobs.forEach(fn=>fn(gltf.scene))},undefined,()=>pending.delete(kind))
+  loader.load(kind==='tea'&&isAppleMobile()?new URL('./assets/tea-ios.glb',import.meta.url).href:assetUrls[kind],gltf=>{if(released){dispose(gltf.scene);return}models.set(kind,gltf.scene);const jobs=pending.get(kind)??[];pending.delete(kind);jobs.forEach(fn=>fn(gltf.scene))},undefined,()=>pending.delete(kind))
  }
  function dispose(model){const geos=new Set(),mats=new Set(),texs=new Set();model.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)texs.add(v)}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());texs.forEach(t=>t.dispose())}
  function stallSign(g,name,isFlower){
