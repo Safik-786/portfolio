@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {buildCaveDeckGeometry} from './caveDeckGeometry.js'
+import {buildCaveStoneMass,caveStoneMassProfile} from './caveStoneMass.js'
 const stoneColors=[0x786d5a,0x95826a,0xa99a80,0x8c795f,0xb6a48c]
 const m=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.94,...extra})
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -57,6 +58,9 @@ export function buildRockCutCave(parent,L,origin){
  }
  const W=L.w,D=L.d
  batches.set(floor,[buildCaveDeckGeometry(L)])
+ // Hidden solid extension under the rear wall; not additional walkable space.
+ const backFace=caveStoneMassProfile(L).wallFront,deckBack=L.courtyard.minZ
+ box(L.id==='rani'?dark:shadow,0,-.08,(deckBack+backFace-.025)/2,W,.24,deckBack-backFace+.025)
  // True unblocked door openings and shallow, dark stone-cut cells behind
  // a supported verandah. Wall sections are separate rather than fake decals.
  if(L.id==='rani'){
@@ -75,7 +79,7 @@ export function buildRockCutCave(parent,L,origin){
   // The upper cells are a visible monument exterior, not arbitrary
   // additional accessible rooms. The stair gives a safe viewing terrace.
   slab(floor,0,-2.5,W+1,8.0,3.85)
-  box(mats[0],0,5.4,-6.5,W,3.0,.8)
+  box(mats[0],0,5.365,-6.5,W,3.07,.8)
   for(const x of [-12,-7,-2,3,8,13]){
    box(shadow,x,4.97,-6.04,2.3,2.15,.07);arch(x,6.04,-5.98,2.7,.45)
    pilaster(x-1.6,3.85,-3.4,2.7,.46)
@@ -84,7 +88,7 @@ export function buildRockCutCave(parent,L,origin){
   const S=L.stair
   for(let i=0;i<L.steps;i++){const z=S.maxZ-(i+.5)*.32,h=(i+1)*3.85/L.steps;box(mats[2],(S.minX+S.maxX)/2,h/2,z,S.maxX-S.minX,h,.323)}box(mats[2],(S.minX+S.maxX)/2,1.925,S.minZ-1,S.maxX-S.minX,3.85,2);for(const x of [S.minX,S.maxX])box(steel,x,4.25,S.minZ-1,.08,.8,2.0)
   // Broad stone mass above and behind the carved levels.
-  for(let i=0;i<12;i++){const x=-13+i*2.36;ell(mats[i%5],x,7.8+Math.sin(i*.58)*.6,-6.2,2.3,1.6,2.0)}
+  batches.get(mats[1]).push(buildCaveStoneMass(L))
  }else{
   const opening=L.id==='hathi'?W*.63:W*.52,front=-.2,hh=L.id==='hathi'?3.15:2.8
   for(const side of [-1,1]){
@@ -92,7 +96,7 @@ export function buildRockCutCave(parent,L,origin){
    box(mats[0],side*(W/2-.35),hh/2,-2.65,.7,hh,5.0)
   }
   box(shadow,0,hh/2,-4.6,W,hh,.7);box(mats[2],0,hh+.40,-2.25,W+1,.80,5.4)
-  for(let i=0;i<12;i++){const x=-W/2+(i+.5)*W/12;ell(mats[i%5],x,hh+1.2+Math.sin(i*.7)*.4,-2.5,W/8,1.3,2.4)}
+  batches.get(mats[1]).push(buildCaveStoneMass(L))
   if(L.id==='hathi'){// Abstract weathered horizontal incised marks, not a fabricated translation.
    box(mats[3],0,hh+.2,front+.7,W*.79,.40,.13)
    for(let i=0;i<30;i++){const x=-W*.36+i*W*.72/29;box(mats[0],x,hh+.2,front+.78,.085,.19,.03,.15*Math.sin(i))}
