@@ -188,7 +188,7 @@ export default function PortfolioWorld() {
         <div ref={settingsPanel} className="pointer-events-auto relative z-[45] ml-auto">
           <button type="button" className="grid size-10 place-items-center rounded-lg border border-slate-300 bg-white/95 text-slate-800 shadow-md backdrop-blur-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#70b9ff]" onClick={()=>setSettingsOpen(v=>!v)} aria-label="Game settings" aria-expanded={settingsOpen} aria-controls="game-settings-menu"><Settings size={19}/></button>
           {settingsOpen&&<nav id="game-settings-menu" aria-label="Game settings menu" className="absolute right-0 top-full mt-1.5 flex w-[132px] flex-col gap-0.5 rounded-xl border border-white/30 bg-[#202833]/95 p-1.5 shadow-xl backdrop-blur-sm">
-            <LocationPicker commands={commands} disabled={!ready||Boolean(error)||vehicleActive||beach.regional||beach.vehicleBusy||journey.moving} menuRow={topMenuRow}/>
+            <LocationPicker commands={commands} disabled={!ready||Boolean(error)||(vehicleActive&&!transport.airCanFastTravel)||beach.regional||beach.vehicleBusy||journey.moving} menuRow={topMenuRow}/>
             <button type="button" className={topMenuRow} onClick={toggleAudio} disabled={!ready} aria-label={soundMuted?"Unmute game sounds":"Mute game sounds"} aria-pressed={soundMuted}>{soundMuted?<VolumeX/>:<Volume2/>}<span>{soundMuted?'Sound off':'Sound on'}</span></button>
             <button type="button" className={topMenuRow} onClick={reload} aria-label="Reload 3D"><RefreshCw/><span>Reload</span></button>
             <button type="button" className={topMenuRow} onClick={()=>{setHelp(v=>!v);setSettingsOpen(false)}} aria-label="Controls and settings"><HelpCircle/><span>Help</span></button>

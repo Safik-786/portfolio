@@ -41,14 +41,15 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  const airfield=makeBbiGameAirfield(root),terrain=makeFlightTerrain(root)
  const roadLayer=new THREE.Group();roadLayer.name='Actual regional highway from air';root.add(roadLayer)
  const roads=scenery?createHighwayStreamer(roadLayer,{behind:1,ahead:2}):null,rail=scenery?createRegionalRailStreamer(root):null
- let bbiScene=null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
+ let bbiScene=null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,guideLabel=null,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
  const path=BBI_GAME_AIRFIELD.walkPath,access=path.at(-1)
  const bbiHome=BBI_GAME_AIRFIELD.home
  const wayfinder=createAirportWayfinding(root,(x,z,r)=>flightGround(x,z,r,foot?.y??BBI_GAME_AIRFIELD.ground)!==null,(x,z)=>flightGround(x,z,0,foot?.y??BBI_GAME_AIRFIELD.ground)??BBI_GAME_AIRFIELD.ground)
  function returnWaypoint(){
-  if(!foot||!returnGuidance||cityTransit?.riding||boardingTransition)return null
+  if(!foot||cityTransit?.riding||boardingTransition)return null
   // At the public concourse follow the real aisle/door waypoints instead of pointing through the outer wall.
-  if(groundStart&&guide.length){const q=guide[0];return {id:'bbi-public-'+Math.round(q.x)+':'+Math.round(q.z),point:[q.x,q.z],label:groundBrowse?'Ticket / pilot counter':flight.mode==='passenger'&&!scanned?'Ticket scanner':'Return aircraft',radius:.7}}
+  if(guideLabel&&guide.length){const q=guide[0];return {id:'bbi-public-'+Math.round(q.x)+':'+Math.round(q.z),point:[q.x,q.z],label:guideLabel,radius:.7}}
+  if(!returnGuidance)return null
   if(flight.mode==='passenger'&&ticket&&!scanned)return {id:'bbi-scan',point:[access.x,access.z],label:'Return flight ticket scanner',radius:1.5}
   if(flight.mode==='passenger'&&!scanned)return null
   const pts=boardingPath().reverse()
@@ -156,28 +157,60 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   return !charter&&privateJet.boarding?[a,{x:bbiHome.x+15,z:a.z},{x:bbiHome.x+15,z:path[0].z},...path.slice(1)]:[a,...path]
  }
  function publicHallExit(){
-  const l=BBI_PUBLIC_LOBBIES[0]
-  if(!l.insidePublic(foot.x,foot.z))return null
-  const p=l.local(foot.x,foot.z);return [l.world(0,p.z),l.door,access]
+  const l=BBI_PUBLIC_LOBBIES.find(l=>l.insidePublic(foot.x,foot.z)||l.walkable(foot.x,foot.z,.25))
+  if(!l)return null
+  const p=l.local(foot.x,foot.z)
+  return l.insidePublic(foot.x,foot.z)?[l.world(0,p.z),l.door,l.path[0]]:[l.path[0]]
+ }
+ function canLeaveVisit(){return !!foot&&!boardingTransition&&!cityTransit?.riding}
+ function atPublicExit(){return !!foot&&BBI_PUBLIC_LOBBIES.some(l=>dist(foot,l.path[0])<5)}
+ // Rejoin the already-authored walkway at its nearest actual segment.
+ // This supports reversing direction half-way along a long corridor.
+ function joinRoute(route,range=3.4){
+  let best=null
+  for(let i=1;i<route.length;i++){
+   const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((foot.x-a.x)*dx+(foot.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),q={x:a.x+dx*t,z:a.z+dz*t},d=dist(foot,q)
+   if(!best||d<best.d)best={d,i,q}
+  }
+  return best&&best.d<range?[best.q,...route.slice(best.i)]:null
+ }
+ function exitRoute(){
+  if(!canLeaveVisit()||atPublicExit())return null
+  const hall=publicHallExit();if(hall)return hall
+  const route=boardingPath()
+  return dist(foot,doorApproach())<18?route:joinRoute(route)
+ }
+ function guideToExit(){
+  if(!canLeaveVisit())return false
+  if(atPublicExit()){guide=[];returnGuidance=false;guideLabel=null;syncWayfinder();return true}
+  const route=exitRoute();if(!route)return false
+  guide=route;guideLabel='Airport exit / public transport';returnGuidance=false;syncWayfinder();return true
  }
  function guideToTerminal(){
-  if(!foot||cityTransit?.riding)return false
-  const hall=publicHallExit();if(hall){guide=hall;return true}
-  const a=doorApproach(),route=boardingPath(),start=dist(foot,a)<18?0:route.reduce((best,p,i)=>dist(foot,p)<dist(foot,route[best])?i:best,0)
-  guide=route.slice(start);return true
+  const route=exitRoute()
+  if(!route||dist(route.at(-1),access)>2)return false
+  if(!guideToExit())return false
+  if(flight.mode==='passenger'&&!scanned&&guide.length)guideLabel=ticket?'Ticket scanner':'Return ticket counter'
+  return true
+ }
+ function canGuideCounter(){
+  if(!groundBrowse||!canLeaveVisit())return false
+  const l=BBI_PUBLIC_LOBBIES[0]
+  return l.insidePublic(foot.x,foot.z)||l.walkable(foot.x,foot.z,.25)||dist(foot,access)<6
  }
  function guideToCounter(){
-  if(!groundBrowse||!foot||cityTransit?.riding)return false
-  const l=BBI_PUBLIC_LOBBIES[0],p=l.local(foot.x,foot.z)
-  if(!l.insidePublic(foot.x,foot.z))return false
-  const q=l.amenities.find(a=>a.type==='counter'),z=q.z-q.d/2-1.2
-  guide=[l.world(0,p.z),l.world(0,z),l.world(q.x,z)];return true
+  if(!canGuideCounter())return false
+  const l=BBI_PUBLIC_LOBBIES[0],p=l.local(foot.x,foot.z),q=l.amenities.find(a=>a.type==='counter'),z=q.z-q.d/2-1.2
+  if(l.insidePublic(foot.x,foot.z))guide=[l.world(0,p.z),l.world(0,z),l.world(q.x,z)]
+  else if(l.walkable(foot.x,foot.z,.25)||dist(foot,access)<6)guide=[access,l.door,l.world(0,z),l.world(q.x,z)]
+  else return false
+  guideLabel='Ticket / pilot counter';syncWayfinder();return true
  }
  function guideToPlane(){
   if(groundBrowse||!foot||cityTransit?.riding||flight.mode==='passenger'&&!scanned)return false
-  const hall=publicHallExit();if(!hall&&Math.min(...path.map(p=>dist(foot,p)))>48)return false
-  const list=boardingPath().reverse(),start=list.reduce((best,p,i)=>dist(foot,p)<dist(foot,list[best])?i:best,0)
-  returnGuidance=true;guide=hall?[...hall,...list]:list.slice(start);if(!charter&&privateJet.boarding){const [x,z]=privateJet.boarding.threshold(flight);guide.push({x,z})}return true
+  const hall=publicHallExit();if(hall&&dist(hall.at(-1),access)>2)return false
+  const list=boardingPath().reverse(),joined=hall?[...hall,...list]:joinRoute(list);if(!joined)return false
+  returnGuidance=true;guideLabel='Return aircraft';guide=joined;if(!charter&&privateJet.boarding){const [x,z]=privateJet.boarding.threshold(flight);guide.push({x,z})}return true
  }
  function buyTicket(){
   if(!foot||flight.mode!=='passenger'||dist(foot,access)>12||ticket)return false
@@ -238,7 +271,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  function walk(dt,input){
   const manual=Math.abs(input.forward??0)+Math.abs(input.side??0)>.04,heading=(input.controlHeading??foot.controlHeading??foot.heading)+(input.orbit??0)
   let dx=0,dz=0
-  if(manual){guide=[];const n=Math.max(1,Math.hypot(input.forward??0,input.side??0)),pace=input.running?5:2.8;dx=(Math.sin(heading)*(input.forward??0)+Math.cos(heading)*(input.side??0))*pace*dt/n;dz=(Math.cos(heading)*(input.forward??0)-Math.sin(heading)*(input.side??0))*pace*dt/n}
+  if(manual){guide=[];guideLabel=null;const n=Math.max(1,Math.hypot(input.forward??0,input.side??0)),pace=input.running?5:2.8;dx=(Math.sin(heading)*(input.forward??0)+Math.cos(heading)*(input.side??0))*pace*dt/n;dz=(Math.cos(heading)*(input.forward??0)-Math.sin(heading)*(input.side??0))*pace*dt/n}
   else if(guide.length){while(guide.length&&dist(foot,guide[0])<.18)guide.shift();if(guide.length){const p=guide[0],d=dist(foot,p),step=Math.min(d,8*dt);dx=(p.x-foot.x)*step/d;dz=(p.z-foot.z)*step/d}}
   const pieces=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.07))
   function move(x,z){if(fleet?.contains(x,z,.25))return false;const h=flightGround(x,z,.25,foot.y);if(h===null||Math.abs(h-foot.y)>.245)return false;foot.x=x;foot.z=z;foot.y=h;return true}
@@ -276,12 +309,12 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   const st=regionalFlightStatus(flight),world=cityTransit?.pose??foot??flight,city=foot?cityTransit?.status(world)??null:null
   return {zone:foot?'regionalAirFoot':'regionalFlight',regionalFlight:true,airRole:flight.mode,aircraftStyle:flight.aircraftStyle,airCanSelectAircraft:canSelectAircraft(),airFoot:!!foot||!!boardingTransition,airBoarding:boardingTransition?.kind??null,airAirport:foot?'BBS':st.airport,airFrom:st.from,airTo:st.to,airAutopilot:st.autopilot,
    airStage:st.stage,airSpeed:st.speedKmh,airAltitude:st.altitude,airThrottle:Math.round(flight.throttle*100)/100,airLanded:flight.landed,airDistance:st.distance,airTotal:st.total,airRemaining:st.remaining,airTarget:!foot&&!boardingTransition?gameFlightTarget(flight):null,airNotice:st.notice,airCanExit:!foot&&!boardingTransition&&st.canExit,airCanReturn:!groundBrowse&&!!foot&&!boardingTransition&&!cityTransit?.riding&&returnNearPlane()&&(flight.mode!=='passenger'||scanned),
-   airNearTicket:!!foot&&dist(foot,access)<12,airPilotId:groundPurchase&&flight.mode==='private',airVisitor:groundBrowse,airCounter:groundBrowse&&!!foot&&!cityTransit?.riding?bbiDepartureCounterAt(foot)?.label??null:null,airTicket:ticket,airScanned:scanned,airGuiding:guide.length>0,airNearPlane:!!foot&&dist(foot,doorApproach())<5,airFleetOffer:foot&&!cityTransit?.riding?fleet?.nearby(foot)?.label??null:null,cityTransit:city,location:{x:world.x,z:world.z,heading:world.heading},airMap:{x:world.x,z:world.z,heading:world.heading}}
+   airNearTicket:!!foot&&dist(foot,access)<12,airPilotId:groundPurchase&&flight.mode==='private',airVisitor:groundBrowse,airCounter:groundBrowse&&!!foot&&!cityTransit?.riding?bbiDepartureCounterAt(foot)?.label??null:null,airTicket:ticket,airScanned:scanned,airGuiding:guide.length>0,airGuideLabel:guide.length?guideLabel:null,airCanFastTravel:canLeaveVisit(),airAtExit:atPublicExit(),airExitAvailable:!!exitRoute(),airCanGuideCounter:canGuideCounter(),airCanGuideTerminal:canLeaveVisit()&&dist(exitRoute()?.at(-1)??{x:Infinity,z:Infinity},access)<2,airNearPlane:!!foot&&dist(foot,doorApproach())<5,airFleetOffer:foot&&!cityTransit?.riding?fleet?.nearby(foot)?.label??null:null,cityTransit:city,location:{x:world.x,z:world.z,heading:world.heading},airMap:{x:world.x,z:world.z,heading:world.heading}}
  }
  if(groundStart){const sp=groundPurchase?groundDeparture:groundVisitor;foot={...sp,y:BBI_PUBLIC_LOBBIES[0].walkHeight(),code:'BBS',heading:sp.heading??flight.heading,controlHeading:sp.heading??flight.heading};ticket=groundPurchase&&flight.mode==='passenger';scanned=false;startBbiVisit();returnGuidance=true}
  render()
  return {root,flight,privateJet,get aircraftRoot(){return aircraftRoot},selectAircraft,update,getPosition,cameraView,status,aircraftAudioState:interior=>regionalAircraftAudioFrame(flight,{onFoot:!!foot||!!boardingTransition,interior}),get foot(){return foot},get arrival(){return arrival},get seated(){return !boardingTransition&&(!foot||!!cityTransit?.status(cityTransit.pose??foot)?.seated)},
-  wayfindingStatus:()=>wayfinder.status(),sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),fleetOffer:()=>foot&&!cityTransit?.riding?fleet?.nearby(foot)??null:null,stopGuide:()=>{guide=[]},cityTransitStatus:()=>foot?cityTransit?.status(cityTransit.pose??foot)??null:null,requestExit,boardReturn,guideToTerminal,guideToPlane,guideToCounter,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
+  wayfindingStatus:()=>wayfinder.status(),sceneryStatus:()=>({terrainTiles:terrain.activeTiles,highwayTiles:roads?.activeTiles?.length??0,railTiles:rail?.activeTiles?.length??0}),fleetOffer:()=>foot&&!cityTransit?.riding?fleet?.nearby(foot)??null:null,stopGuide:()=>{guide=[];guideLabel=null},cityTransitStatus:()=>foot?cityTransit?.status(cityTransit.pose??foot)??null:null,requestExit,boardReturn,guideToExit,canLeaveVisit,guideToTerminal,guideToPlane,guideToCounter,buyTicket,scanTicket,toggleAutopilot(){if(foot||flight.mode!=='private')return false;return flight.autopilot?cancelRegionalAutopilot(flight):engageRegionalAutopilot(flight)},
   cityTransitBuy:(mode,to)=>foot&&cityTransit?.buy(mode,to,foot),cityTransitScan:()=>foot&&cityTransit?.scan(foot),cityTransitBoard:()=>foot&&cityTransit?.board(foot),cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),rideTargets:()=>flight.mode==='private'&&!foot?{grips:privateJet.grips,feet:privateJet.feet}:null,
   release(){if(released)return;released=true;wayfinder.release();destinationBeacon.release();fleet?.hide();cityTransit?.release();bbiScene?.release();bbsRailVisit?.road.release();bbsRailVisit?.yard.release();roads?.release();rail?.release();terrain.release();airfield.release();airport.release?.();releaseGeometry(airport.root);releaseGeometry(privateJet.rig);if(charter)releaseGeometry(charter.root);root.removeFromParent();for(const [o,v] of hidden)o.visible=v}
  }
