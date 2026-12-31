@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {BARAMUNDA_TERMINAL as T} from './baramundaRoute.js'
 import {pointInRing,ringDistance} from './binduSagarGeometry.js'
 import {pavedRect,pavedUnion,pavedPrism} from './oldTownPavedUnion.js'
+import {makeBaramundaLobbyStone,BARAMUNDA_LOBBY_TILE_METERS} from './baramundaLobbyStone.js'
 const p=T.building.slice(0,-1),precinct=T.precinct.slice(0,-1),origin=T.center
 const edge=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return {x:a.x+dx*t,z:a.z+dz*t,t,distance:Math.hypot(x-a.x-t*dx,z-a.z-t*dz)}}
 const pathDistance=(x,z,pts)=>{let d=Infinity;for(let i=1;i<pts.length;i++)d=Math.min(d,edge(x,z,pts[i-1],pts[i]).distance);return d}
@@ -101,7 +102,16 @@ export function buildBaramundaTerminal(parent,base){
  function segment(mat,a,b,y,w,h){const dx=b.x-a.x,dz=b.z-a.z;box(mat,(a.x+b.x)/2,y,(a.z+b.z)/2,Math.hypot(dx,dz)+.04,h,w,Math.atan2(-dz,dx))}
  function sign(text,x,y,z,w,h,heading=0,background='#143f35',foreground='#f8e7c9'){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=120;const ctx=c.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,1024,120);ctx.fillStyle=foreground;ctx.font='600 44px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,60,995);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(x-origin.x,y,z-origin.z);o.rotation.y=heading;o.name=text;root.add(o)}
  surface(precinct,-.015,road,'Mapped terminal grounds')
- surface(p,.08,tile,'Actual building footprint walkable terminal lobby')
+ const lobbySurface=makeBaramundaLobbyStone();materials.push(lobbySurface.material);textures.push(...lobbySurface.textures)
+ const lobbyFloor=surface(p,.08,lobbySurface.material,'Actual building footprint walkable terminal lobby')
+ // ShapeGeometry is in the local building X/-Z plane; align the metric
+ // tile grid to the existing public entrance rather than world axes.
+ const lp=lobbyFloor.geometry.attributes.position,luv=lobbyFloor.geometry.attributes.uv
+ for(let i=0;i<lp.count;i++){
+  const x=lp.getX(i)-(door.x-origin.x),z=-lp.getY(i)-(door.z-origin.z)
+  luv.setXY(i,(x*f.x+z*f.z)/BARAMUNDA_LOBBY_TILE_METERS,(x*inward.x+z*inward.z)/BARAMUNDA_LOBBY_TILE_METERS)
+ }
+ luv.needsUpdate=true
  const h=13.8
  // Close the formerly single-sided roof with a real, shallow slab.
  const roofSlab=new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(p.map(pos)),{depth:.22,steps:1,bevelEnabled:false}),white)
