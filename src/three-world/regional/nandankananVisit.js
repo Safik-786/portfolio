@@ -74,7 +74,22 @@ export function makeNandankananScene(parent,routeId='zoo-tour',{localOnly=false}
  }
  // Main entry pavilion, open central walkway, broad stone plinth, shaded
  // ticketing displays and green canopy styled for a wildlife destination.
- for(const s of [-1,1]){box(stone,.1,2.0,s*4.6,1.0,4.0,1.0);box(white,.1,4.15,s*4.6,1.5,.30,1.5);box(jade,.1,1.9,s*4.6,1.16,1.6,1.16);box(wood,7,2.25,s*4.6,.24,4.5,.24);box(wood,3.6,4.52,s*4.6,7.6,.26,.28)}
+ for(const s of [-1,1]){
+  // The existing post bottoms previously ended 45mm above the terrain;
+  // seat the column and rear post on shallow plinths outside the path.
+  box(stone,.1,-.005,s*4.6,1.14,.10,1.14)
+  box(stone,.1,2.0,s*4.6,1.0,4.0,1.0)
+  box(white,.1,4.15,s*4.6,1.5,.30,1.5)
+  box(white,.1,4.375,s*4.6,1.16,.19,1.16) // seated header bearing; overlaps both members
+  box(jade,.1,1.9,s*4.6,1.16,1.6,1.16)
+  box(stone,7,-.005,s*4.6,.50,.10,.50)
+  box(steel,7,.063,s*4.6,.34,.036,.34)
+  box(wood,7,2.25,s*4.6,.24,4.5,.24)
+  box(wood,3.6,4.57,s*4.6,7.6,.36,.28) // the original soffit is unchanged; roof now supported
+  box(jade,4.0125,4.7525,s*5.305,6.625,.225,.16) // inset fascia: no coplanar roof exterior or end overlaps
+ }
+ box(wood,7,4.57,0,.30,.36,9.46) // rear cross member links both existing posts into the roof
+ box(jade,7.405,4.7525,0,.16,.225,10.77)
  box(jade,.0,4.65,0,1.4,.42,10.7);box(gold,.0,4.95,0,1.7,.18,11.2);box(jade,3.6,4.8,0,7.8,.16,10.8);sign('NANDANKANAN ZOOLOGICAL PARK',.78,4.6,0,10.1,.62)
  for(const p of amenities.slice(0,2)){box(wood,p.x,1.1,p.z,p.w,2.2,p.h);box(jade,p.x,2.55,p.z,p.w+.8,.20,p.h+.6);box(gold,p.x,1.30,p.z-1.02,p.w-.4,.48,.12);sign('VISITOR INFORMATION',p.x,2.15,p.z-1.1,p.w,.44,0)}
  // Measured game visitor trail stays away from both the map lake shore and
