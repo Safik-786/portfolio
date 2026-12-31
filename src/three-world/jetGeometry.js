@@ -9,6 +9,7 @@ import {newJet} from './jetFlight.js'
 import {makeJetCockpit,executiveCockpitPose} from './jetCockpitGeometry.js'
 import {cockpitSideGlazing} from './jetSideGlazing.js'
 import {extendCabinGlazing} from './jetCabinGlazing.js'
+import {makePrivateCabinLights} from './privateCabinLights.js'
 const decode=(s,Type)=>new Type(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
 function geo(d){
  const g=new THREE.BufferGeometry()
@@ -195,9 +196,8 @@ export function makePrivateJet(parent){
  for(const side of [-1,1]){
   box(body,walnut,side*.94,1.85,1.0,.065,.19,8.35,'Continuous rich walnut cabin side trim')
   box(body,bronze,side*.94,1.96,1.0,.068,.024,8.35,'Brushed metallic cabin inlay')
-  box(body,cream,side*.42,3.03,.95,.17,.06,7.55,'Slim passenger ceiling light housing',true)
-  box(body,led,side*.42,2.988,.95,.10,.009,7.46,'Warm continuous overhead cabin lighting')
  }
+ const cabinLights=makePrivateCabinLights(parts.body,cream,led);body.add(cabinLights.housing,cabinLights.diffuser)
  // Real fitted glass cockpit with individual panel geometry and live
  // flight-state instruments, independent from the passenger cabin.
  const cockpit=makeJetCockpit(body,flight)
