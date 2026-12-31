@@ -47,8 +47,8 @@ export function makeBbiGameAirfield(parent){
  const hall=BBI_ARRIVAL_HALL,hw=hall.w/2,hd=hall.d/2,H=17.5
  const whiteSteel=mat(0xe4e9ec,{metalness:.38,roughness:.38}),roofSilver=mat(0xc9d1d6,{metalness:.52,roughness:.41}),seat=mat(0x263c4a,{roughness:.65});mats.push(whiteSteel,roofSilver,seat)
  box(paving.floor,hall.x,G-.056,hall.z,hall.w,.15,hall.d,'Grand arrivals hall solid polished floor')
- for(const x of [-11,0,11])box(steel,hall.x+x,G+.006,hall.z,.025,.012,hall.d-.6,'Polished floor expansion seam')
- for(let z=-20;z<=20;z+=5)box(steel,hall.x,G+.006,hall.z+z,hall.w-.6,.012,.025,'Polished floor expansion seam')
+ for(const x of [-11,0,11])box(steel,hall.x+x,G+.025,hall.z,.025,.012,hall.d-.6,'Polished floor expansion seam')
+ for(let z=-20;z<=20;z+=5)box(steel,hall.x,G+.025,hall.z+z,hall.w-.6,.012,.025,'Polished floor expansion seam')
  // Continuous curved, wide silver roof with separate structural beams.
  const curve=x=>H+4.4*Math.sqrt(Math.max(0,1-(x/(hw+5))**2))
  const v=[],ix=[],n=32
