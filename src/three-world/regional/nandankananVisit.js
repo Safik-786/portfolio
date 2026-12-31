@@ -5,6 +5,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {NAND_ENTRY as O,NAND_PARK,NAND_LAKE,NAND_BOUNDARY,NAND_PEDESTRIAN_APPROACH,NAND_PATHS,NAND_STOPS,NAND_ROAD_NETWORK} from './nandankananRoute.js'
 import {pointInRing,ringDistance} from './binduSagarGeometry.js'
+import {pavedUnion,pavedRect,pavedDisk,pavedPrism} from './oldTownPavedUnion.js'
 import {createOldTownUrban} from './oldTownUrban.js'
 import {createVegetation} from '../vegetation.js'
 import {OLD_TOWN_BBS,OLD_TOWN_EXIT} from './oldTownRoute.js'
@@ -19,6 +20,21 @@ export const NAND_PUBLIC_PATH=[NAND_PARK,...NAND_PEDESTRIAN_APPROACH.flatMap(p=>
 // gallery area. No actual animal enclosure or operational site is mapped.
 export const NAND_FOREST_TRAIL=[O,...[[-23,-3],[-45,-20],[-66,-40],[-66,-91],[-115,-91],[-120,-100],[-140,-98],[-145,-86],[-131,-45],[-103,-43],[-76,-22],[-48,-3],[-31,0],[-23,-3]].map(([x,z])=>world(x,z))]
 export const NAND_VIEWPOINT=world(-140,-98)
+// Original slab footprints: the former separate boxes and twelve-sided
+// cylinders had coincident top faces at every path joint. Keep their exact
+// extent, with tile preferred only where the two paving surfaces overlap.
+function nandPavingFootprints(points,width){
+ const p=points.map(q=>local(q.x,q.z)),out=[]
+ for(let i=1;i<p.length;i++)if(d(p[i-1],p[i])>1e-7)out.push(pavedRect(p[i-1],p[i],width,.04))
+ for(const q of p)out.push(pavedDisk(q,width/2,12))
+ return out
+}
+export function nandPavingPolygons(){
+ const tile=[...nandPavingFootprints(NAND_PUBLIC_PATH,6.4),pavedDisk(local(NAND_VIEWPOINT.x,NAND_VIEWPOINT.z),5.4,12)]
+ const stone=nandPavingFootprints(NAND_FOREST_TRAIL,6.2)
+ const tilePieces=pavedUnion(tile),all=pavedUnion([...tile,...stone])
+ return {tile,stone,tilePieces,stonePieces:all.slice(tilePieces.length)}
+}
 const meadow={x0:-111,x1:-75,z0:-82,z1:-51}
 const inMeadow=(x,z,r=0)=>x>=meadow.x0-r&&x<=meadow.x1+r&&z>=meadow.z0-r&&z<=meadow.z1+r
 const amenities=[{x:-7,z:8,w:4,h:2},{x:-17,z:8,w:4,h:2},{x:-30,z:-12,w:2,h:1.2},{x:-134,z:-91,w:2,h:1.2}]
@@ -43,9 +59,12 @@ export function makeNandankananScene(parent,routeId='zoo-tour',{localOnly=false}
  const path=NAND_PATHS[routeId],ret=NAND_PATHS['zoo-to-station'],all=localOnly?[...NAND_LAKE,...NAND_PUBLIC_PATH,{x:NAND_PARK.x+750,z:NAND_PARK.z+150},{x:NAND_PARK.x+750,z:NAND_PARK.z-150}]:[...path.points,...ret.points,...NAND_LAKE],minX=Math.min(...all.map(q=>q.x))-160,maxX=Math.max(...all.map(q=>q.x))+160,minZ=Math.min(...all.map(q=>q.z))-160,maxZ=Math.max(...all.map(q=>q.z))+160
  shape([{x:minX,z:minZ},{x:maxX,z:minZ},{x:maxX,z:maxZ},{x:minX,z:maxZ}],-.045,earth,'City and forest terrain',NAND_LAKE)
  shape(NAND_LAKE,-.045,water,'Kanjia Lake · mapped shoreline')
- // The path exists as solid surfaces, including continuous rounded joins.
- for(const [points,m,w] of [[NAND_PUBLIC_PATH,tile,6.4],[NAND_FOREST_TRAIL,stone,6.2]]){
-  const p=points.map(q=>local(q.x,q.z));for(let i=1;i<p.length;i++)line(m,p[i-1],p[i],.04,.08,w);for(const q of p)cyl(m,q.x,.04,q.z,w/2,.08)
+ // A disjoint, continuous slab; no coplanar circles or duplicated top
+ // faces, including the crossing of the visitor loop and viewing patio.
+ const paving=nandPavingPolygons()
+ for(const [m,pieces,name] of [[tile,paving.tilePieces,'Nandankanan continuous entrance and patio paving'],[stone,paving.stonePieces,'Nandankanan continuous forest trail paving']]){
+  const geos=pieces.map(p=>pavedPrism(p,.08,0)).filter(g=>{if(g.index.count)return true;g.dispose();return false})
+  if(geos.length){const mesh=new THREE.Mesh(mergeGeometries(geos),m);mesh.name=name;root.add(mesh);geos.forEach(g=>g.dispose())}
  }
  // Main entry pavilion, open central walkway, broad stone plinth, shaded
  // ticketing displays and green canopy styled for a wildlife destination.
@@ -61,7 +80,7 @@ export function makeNandankananScene(parent,routeId='zoo-tour',{localOnly=false}
  box(leaf,(meadow.x0+meadow.x1)/2,.04,(meadow.z0+meadow.z1)/2,meadow.x1-meadow.x0,.07,meadow.z1-meadow.z0);sign('WILDLIFE MEADOW · VIRTUAL EXHIBIT',-94,1.55,-83.2,7.8,.58,0)
  for(const p of amenities.slice(2)){box(wood,p.x,.46,p.z,p.w,.16,p.h);box(wood,p.x,.85,p.z+.5,p.w,.58,.13);for(const s of [-1,1])box(steel,p.x+s*.7,.23,p.z,.13,.46,.80)}
  // Large lake viewing patio with a safe railing and shaded benches.
- const v=local(NAND_VIEWPOINT.x,NAND_VIEWPOINT.z);cyl(tile,v.x,.04,v.z,5.4,.08)
+ const v=local(NAND_VIEWPOINT.x,NAND_VIEWPOINT.z)
  for(let a=0;a<Math.PI*2;a+=Math.PI/16){const x=v.x+5.1*Math.cos(a),z=v.z+5.1*Math.sin(a);if(z>v.z-1)continue;box(wood,x,.61,z,.13,1.22,.13);const b={x:v.x+5.1*Math.cos(a+Math.PI/16),z:v.z+5.1*Math.sin(a+Math.PI/16)};line(wood,{x,z},b,1.14,.10,.10)}
  sign('KANJIA LAKE · VIEWPOINT',v.x,1.85,v.z+2.8,5.8,.6,0)
  // Real licensed forest trees reused from the project, plus very cheap
