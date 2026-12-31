@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as THREE from 'three'
+import {createRegionalFlightRide} from '../src/three-world/regional/regionalFlightRide.js'
 import {acquireAirportAerialGround,airportGroundUV} from '../src/three-world/airportAerialGround.js'
 import {makeAirportCampus} from '../src/three-world/airportCampusGeometry.js'
 import {AIRPORT_Y,RUNWAY,AIRPORT_CAMPUS} from '../src/three-world/airportLayout.js'
@@ -27,6 +28,13 @@ campus.update({x:RUNWAY.x,z:-1800,y:161},1500);o.updateMatrixWorld(true)
 assert(ray.intersectObject(campus.ground).some(h=>Math.abs(h.point.y-AIRPORT_Y)<.03))
 let disposed=0;a.farmland.addEventListener('dispose',()=>disposed++)
 campus.release();a.release();assert.equal(disposed,0);b.release();assert.equal(disposed,1)
+// A regional journey owns additional leases; leaving it must not invalidate
+// the GPU textures retained by the local game airport.
+const localLease=acquireAirportAerialGround();let localDisposals=0
+localLease.turf.addEventListener('dispose',()=>localDisposals++)
+const ride=createRegionalFlightRide(new THREE.Group(),{scenery:false,autopilot:false})
+ride.release();assert.equal(localDisposals,0,'regional exit must not dispose local airport texture')
+localLease.release();assert.equal(localDisposals,1)
 // Browser-path fixture: the baked images replace a tiny placeholder via
 // asynchronous loader rather than generating a 1M-pixel image synchronously.
 globalThis.window={}

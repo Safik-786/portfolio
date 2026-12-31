@@ -10,6 +10,7 @@ import { makeAirport } from '../src/three-world/airportGeometry.js'
 import {makeBbiGameAirfield,makeFlightTerrain} from '../src/three-world/regional/regionalFlightScenery.js'
 import {makeBbiAirportScene,BBI_PUBLIC_LOBBIES} from '../src/three-world/regional/bbiAirportVisit.js'
 import {BBI_GAME_AIRFIELD} from '../src/three-world/regional/regionalFlight.js'
+import {PURI_MAP_OFFSET,puriToOdisha} from '../src/three-world/odishaMapCoordinates.js'
 const req=createRequire(import.meta.url),canvas=req(process.env.AUDIT_CANVAS_MODULE||'@napi-rs/canvas')
 globalThis.HTMLCanvasElement=canvas.Canvas
 globalThis.ImageData=canvas.ImageData
@@ -40,8 +41,9 @@ let offset,views
 if(!bbs){
  const airport=makeAirport(parent,{})
  airport.updateCampusVisibility({x:-1700,z:-1500,y:160},1500);airport.update(0)
+ const terrain=makeFlightTerrain(parent),at=puriToOdisha({x:-1700,z:-1500,y:300});for(let i=0;i<26;i++)terrain.update(at,PURI_MAP_OFFSET,{airborne:true})
  offset=new THREE.Matrix4().makeTranslation(796,-2.25,575)
- views={ 'airport-top':{eye:[-875,1025,3800],target:[-875,1025,0],scale:4100},'terminal-eye':{eye:[41,-43,2],target:[1,2,9]},'terminal-aerial':{eye:[86,-95,72],target:[0,0,7],scale:174},'apron-runway':{eye:[-80,-12,4],target:[-54,104,1.5]},'terminal-floor':{eye:[12,-8,1.6],target:[4,-5,.2]} }
+ views={ 'airport-top':{eye:[-875,1025,3800],target:[-875,1025,0],scale:4100},'terminal-eye':{eye:[41,-43,2],target:[1,2,9]},'terminal-aerial':{eye:[86,-95,72],target:[0,0,7],scale:174},'apron-runway':{eye:[-80,-12,4],target:[-54,104,1.5]},'terminal-floor':{eye:[12,-8,1.6],target:[4,-5,.2]},'paving-close':{eye:[-27,29,1.7],target:[-30,32,-.12]} }
 }else{
  const a=BBI_GAME_AIRFIELD,origin={x:a.home.x,z:a.home.z},field=makeBbiGameAirfield(parent),publicScene=makeBbiAirportScene(parent)
  field.setOrigin(origin);publicScene.setOrigin(origin)

@@ -9,7 +9,7 @@ const trackColor=[155,139,103],hedgeColor=[75,99,54],leveeColor=[109,115,67]
 const palette=[[112,130,69],[126,146,83],[91,115,60],[143,148,87],[151,135,85],[121,142,91],[104,132,75],[170,151,103],[116,119,71]]
 const wrap=(x,n)=>((x%n)+n)%n
 const tau=Math.PI*2
-const configure=(t,name)=>{t.name=name;t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;return t}
+const configure=(t,name)=>{t.name=name;t.userData.airportAerialShared=true;t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;return t}
 const tex=(pixels,size,name)=>configure(new THREE.DataTexture(pixels,size,size),name)
 let cache=null, refs=0
 function build(){

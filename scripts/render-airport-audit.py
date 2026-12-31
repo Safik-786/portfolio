@@ -9,7 +9,14 @@ s.world=bpy.data.worlds.new('Neutral daylight audit');s.world.use_nodes=True;s.w
 sun=bpy.data.lights.new('Audit sun','SUN');sun.energy=2.6;sun.color=(1,.93,.84);sun.angle=.042;light=bpy.data.objects.new('Audit sun',sun);s.collection.objects.link(light);light.rotation_euler=Vector((.7,.35,-1)).to_track_quat('-Z','Y').to_euler()
 d=bpy.data.cameras.new('Inspection camera');c=bpy.data.objects.new('Inspection camera',d);s.collection.objects.link(c);s.camera=c;d.clip_end=10000
 views_file=os.path.join(os.path.dirname(source),'views.json')
-views=json.load(open(views_file)) if os.path.exists(views_file) else {}
+views=json.load(open(views_file)) if os.path.exists(views_file) else {
+ 'airport-top':{'eye':[-875,1025,3800],'target':[-875,1025,0],'scale':3200},
+ 'terminal-eye':{'eye':[41,-43,2],'target':[1,2,9]},
+ 'terminal-aerial':{'eye':[86,-95,72],'target':[0,0,7],'scale':174},
+ 'apron-runway':{'eye':[-80,-12,4],'target':[-54,104,1.5]},
+ 'paving-close':{'eye':[-27,29,1.7],'target':[-30,32,-.12]},
+ 'terminal-floor':{'eye':[12,-8,1.6],'target':[4,-5,.2]}
+}
 for name,view in views.items():
  loc,target,scale=view['eye'],view['target'],view.get('scale')
  if os.environ.get('AUDIT_VIEWS') and name not in os.environ['AUDIT_VIEWS'].split(','):continue

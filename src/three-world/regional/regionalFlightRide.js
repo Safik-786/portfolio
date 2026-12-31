@@ -21,7 +21,7 @@ const point=o=>o.getWorldPosition(new THREE.Vector3())
 function releaseGeometry(group){
  const gs=new Set(),ms=new Set(),ts=new Set()
  group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.isInstancedMesh)o.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)ms.add(m)})
- for(const m of ms){for(const v of Object.values(m))if(v?.isTexture)ts.add(v);m.dispose()}
+ for(const m of ms){for(const v of Object.values(m))if(v?.isTexture&&!v.userData?.airportAerialShared)ts.add(v);m.dispose()}
  gs.forEach(g=>g.dispose());ts.forEach(t=>t.dispose());group.removeFromParent()
 }
 // Standalone regional scene, as in the existing road and rail rides. Keep
