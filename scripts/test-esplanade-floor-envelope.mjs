@@ -8,7 +8,7 @@ const point=(x,z,y)=>{const p=L.toWorld(x,z);return new THREE.Vector3(p.x-L.cent
 let topProbes=0,topMiss=0,underMissing=0,underMismatch=0,voidProbes=0,voidSpill=0,entryProbes=0,entryMissing=0,dra=0,tri=0,closedEdges=0
 const covered=(level,x,z)=>{
  if(Math.abs(x)>L.hw-1||Math.abs(z)>L.hd-1)return false
- if(level===0)return true
+ if(level===0)return !(Math.abs(x-L.lift.x)<2.12&&Math.abs(z-L.lift.z)<2.12)
  if(level===2)return Math.abs(z)>Math.max(7,L.atrium.rz*Math.sqrt(Math.max(0,1-(x/L.atrium.rx)**2)))+.12
  if((x/L.atrium.rx)**2+(z/L.atrium.rz)**2<1.03)return false
  if(Math.abs(x-L.lift.x)<2.12&&Math.abs(z-L.lift.z)<2.12)return false
@@ -41,8 +41,8 @@ for(let level=0;level<4;level++){
  }
  // Explicit preserved voids well within atrium, shaft and track gaps.
  const holes=[]
- if(level>0&&level!==2){
-  for(let x=-L.atrium.rx*.8;x<L.atrium.rx*.8;x+=2.1)for(let z=-L.atrium.rz*.7;z<L.atrium.rz*.7;z+=2.2){if((x/L.atrium.rx)**2+(z/L.atrium.rz)**2<.8)holes.push([x,z])}
+ if(level!==2){
+  if(level>0)for(let x=-L.atrium.rx*.8;x<L.atrium.rx*.8;x+=2.1)for(let z=-L.atrium.rz*.7;z<L.atrium.rz*.7;z+=2.2){if((x/L.atrium.rx)**2+(z/L.atrium.rz)**2<.8)holes.push([x,z])}
   for(const x of [-1.5,0,1.5])for(const z of [-1.5,0,1.5])holes.push([L.lift.x+x,L.lift.z+z])
  }
  if(level===2)for(let x=-L.hw+3;x<L.hw-3;x+=2.3)for(const z of [-6,-5,0,5,6])holes.push([x,z])

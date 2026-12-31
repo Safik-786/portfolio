@@ -112,7 +112,10 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
    const boundary=level===0?[[-hw+1,-hd+1],[-doorHalf,-hd+1],[-doorHalf,-hd],[doorHalf,-hd],[doorHalf,-hd+1],[hw-1,-hd+1],[hw-1,hd-1],[-hw+1,hd-1]]
     :[[-hw+1,-hd+1],[hw-1,-hd+1],[hw-1,hd-1],[-hw+1,hd-1]]
    const shape=new THREE.Shape(boundary.map(([x,z])=>new THREE.Vector2(x,z)))
-   if(level>0){const hole=new THREE.Path();hole.absellipse(0,0,atrium.rx,atrium.rz,0,2*Math.PI,true);shape.holes.push(hole);const shaft=new THREE.Path();const x=lift.x,z=-lift.z;shaft.moveTo(x-2,z-2);shaft.lineTo(x-2,z+2);shaft.lineTo(x+2,z+2);shaft.lineTo(x+2,z-2);shaft.closePath();shape.holes.push(shaft)}
+   if(level>0){const hole=new THREE.Path();hole.absellipse(0,0,atrium.rx,atrium.rz,0,2*Math.PI,true);shape.holes.push(hole)}
+   // The ground slab also has a real elevator shaft. The cabin's moving
+   // floor, rather than a coincident static slab, supports the visitor.
+   const shaft=new THREE.Path(),x=lift.x,z=-lift.z;shaft.moveTo(x-2,z-2);shaft.lineTo(x-2,z+2);shaft.lineTo(x+2,z+2);shaft.lineTo(x+2,z-2);shaft.closePath();shape.holes.push(shaft)
    makeSurface(shape,'Walkable polished public mall floor '+level)
   }
   // A warm champagne perimeter, actual balustrades and exterior shop fronts.
@@ -147,14 +150,16 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
   for(let s of [-1,1])box(ms.bronze,lx,y+2.5,lz+s*2.0,4.05,5,.12,'Bronze lift side frame')
   box(ms.glass,lx+2.0,y+2.5,lz,.12,5,4.0,'Lift glass rear')
   for(const side of [-1,1])box(ms.bronze,lx+side*2.05,y+5.0,lz,.14,.18,4.1,'Lift shaft frame')
-  box(ms.champagne,lx-2.12,y+.075,lz,.25,.15,4.05,'Lift landing threshold')
+  // A seated thin metal sill: 3mm above the landing, with just 5mm
+  // intentional running clearance from the 3.96m moving cabin floor.
+  box(ms.zinc,lx-2.06,y+.071,lz,.15,.024,3.8,'Flush brushed elevator landing sill')
   sign('LIFT · FLOOR '+level,lx-2.12,y+3.9,lz,3.1,.55,-Math.PI/2)
  }
  // Continuous bronze/glass cabin with independent sliding doors. The
  // active car moves inside the shaft and carries the visitor smoothly.
  const cabin=new THREE.Group();cabin.name='Operable bronze-framed glass elevator';cabin.position.set(lift.x,0,lift.z);root.add(cabin)
  const cm=(m,x,y,z,w,h,d,name)=>{const o=new THREE.Mesh(cube,m);o.name=name;o.position.set(x,y,z);o.scale.set(w,h,d);cabin.add(o);return o}
- cm(ms.champagne,0,.01,0,3.86,.14,3.86,'Cabin floor');cm(ms.white,0,3.1,0,3.86,.16,3.86,'Cabin ceiling')
+ cm(ms.champagne,0,.01,0,3.96,.14,3.96,'Cabin floor');cm(ms.white,0,3.1,0,3.86,.16,3.86,'Cabin ceiling')
  for(const s of [-1,1]){cm(ms.glass,0,1.55,s*1.87,3.75,2.9,.09,'Transparent cabin side');for(const x of [-1.85,1.85])cm(ms.bronze,x,1.55,s*1.87,.09,3.1,.09,'Cabin bronze corner post')}
  cm(ms.glass,1.85,1.55,0,.09,2.9,3.76,'Glass cabin rear')
  cm(ms.light,0,2.99,0,2.8,.06,.18,'Cabin ceiling light')
