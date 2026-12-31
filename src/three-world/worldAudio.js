@@ -1,10 +1,12 @@
 import {railAnnouncement,railPlatformNotices,createRailAnnouncements} from './intercity/railAnnouncements.js'
 import {createRecordedIntercityAudio} from './recordedIntercityAudio.js'
 import {createMetroAnnouncements,metroAnnouncementUrl} from './metroAnnouncements.js'
+import {AIRCRAFT_LAYERS,aircraftSoundState,makeAircraftSoundBuffer} from './aircraftAudio.js'
 // Original procedural game sound effects, with continuous state-based pitch and
 // volume. No downloaded audio or music. Each layer is generated once per visit.
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 const tau=Math.PI*2
+const AIRCRAFT_CHANNELS=[['aircraftFan','fan'],['aircraftTurbine','turbine'],['aircraftAir','air'],['aircraftRoll','roll']]
 export function rotorSoundState(flight){
  const rotor=clamp(flight.rotor||0),load=clamp(Math.abs(flight.verticalSpeed||0)/8+Math.abs(flight.speed||0)/45)
  return {rate:.32+.85*rotor,blade:.44*rotor**1.25*(.85+.15*load),turbine:.12*rotor*(.7+.3*load),wind:.12*rotor*load}
@@ -60,7 +62,8 @@ export function makeSoundBuffer(kind,sampleRate=24000){
  return buffer
 }
 export function createWorldAudio(){
- let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null,lastRailPhase=null,lastRailStop=null;const chimes=new Set(),announcementCache=new Map()
+ let ctx=null,parts=null,active=null,muted=false,paused=false,disposed=false,lastMetroStop=null,lastRailPhase=null,lastRailStop=null;
+ let aircraft=null,lastAircraftLanded=null,touchdownAt=-Infinity;const aircraftBank=new Map(),retiringAircraft=new Set();const chimes=new Set(),announcementCache=new Map()
  // Use the existing unlocked AudioContext and master volume, so mobile
  // playback and the global sound toggle behave just like the other SFX.
  const announcements=createMetroAnnouncements({play:playStationAnnouncement}),recordedRail=createRecordedIntercityAudio()
@@ -106,10 +109,64 @@ export function createWorldAudio(){
    ctx.resume().catch(()=>{})
   }catch{ctx?.close().catch(()=>{});ctx=null;parts=null}
  }
- function quiet(){recordedRail.stop();if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction','railBridge'])gain(parts[key].volume,0)}
+ function quiet(){recordedRail.stop();if(parts)for(const key of ['blades','turbine','wind','marine','water','metroMotor','metroRail','metroDoor','railClick','railTraction','railBridge'])gain(parts[key].volume,0)
+  if(aircraft)for(const layer of Object.values(aircraft)){gain(layer.volume,0);layer.targets={}}
+  touchdownAt=-Infinity
+ }
+ // Aircraft buffers are generated once and the four looping nodes are
+ // created only when entering a flight. Walking and other vehicles do not
+ // keep extra processors running. No nodes or buffers are made per frame.
+ function ensureAircraft(){
+  if(aircraft||!parts||!ctx)return
+  let graph={}
+  try{
+   for(const kind of AIRCRAFT_LAYERS){
+    let buffer=aircraftBank.get(kind)
+    if(!buffer){const data=makeAircraftSoundBuffer(kind),b=ctx.createBuffer(1,data.length,24000);b.getChannelData(0).set(data);buffer=b;aircraftBank.set(kind,b)}
+    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),volume=ctx.createGain()
+    source.buffer=buffer;source.loop=true;filter.type=kind==='aircraftAir'?'highpass':'lowpass';filter.frequency.value=1000;filter.Q.value=.55;volume.gain.value=0
+    graph[kind]={source,filter,volume,targets:{}}
+    source.connect(filter);filter.connect(volume);volume.connect(parts.master);source.start()
+   }
+   aircraft=graph
+  }catch{for(const layer of Object.values(graph)){try{layer.source.stop();layer.source.disconnect();layer.filter.disconnect();layer.volume.disconnect()}catch{}}}
+ }
+ function releaseAircraft(immediate=false){
+  if(aircraft){for(const {source,filter,volume} of Object.values(aircraft)){
+   gain(volume,0)
+   const cleanup=()=>{retiringAircraft.delete(cleanup);source.onended=null;source.disconnect();filter.disconnect();volume.disconnect()}
+   retiringAircraft.add(cleanup);source.onended=cleanup
+   try{source.stop(ctx.currentTime+(immediate?0:.32))}catch{cleanup()}
+   if(immediate&&source.onended)cleanup()
+  }aircraft=null}
+  lastAircraftLanded=null;touchdownAt=-Infinity
+ }
+ function aircraftTarget(layer,key,param,target,tolerance,time){
+  if(!Number.isFinite(layer.targets[key])||Math.abs(layer.targets[key]-target)>tolerance){
+   layer.targets[key]=target;ramp(param,target,time)
+  }
+ }
+ function updateAircraft(frame){
+  if(disposed)return
+  if(!frame){if(active==='aircraft')stop();return}
+  if(active!=='aircraft')start('aircraft')
+  const landed=frame.landed===true
+  if(lastAircraftLanded===false&&landed&&Math.abs(frame.speed||0)>7&&!muted&&!paused&&ctx?.state==='running')touchdownAt=ctx.currentTime
+  lastAircraftLanded=landed
+  if(!parts||muted||paused||disposed||ctx.state!=='running')return
+  ensureAircraft();if(!aircraft)return
+  const impact=Number.isFinite(touchdownAt)?Math.exp(-Math.max(0,ctx.currentTime-touchdownAt)*4.4):0
+  const s=aircraftSoundState(frame,impact)
+  for(const [kind,prefix] of AIRCRAFT_CHANNELS){
+   const l=aircraft[kind]
+   aircraftTarget(l,'rate',l.source.playbackRate,s[prefix+'Rate'],.008,.14)
+   aircraftTarget(l,'gain',l.volume.gain,s[prefix+'Gain'],.0018,kind==='aircraftRoll'?.07:.16)
+   aircraftTarget(l,'cutoff',l.filter.frequency,s[prefix+'Cutoff'],12,.16)
+  }
+ }
  function cancelChimes(){for(const voice of chimes){try{voice.stop()}catch{/* already ended */}}chimes.clear()}
- function start(kind){active=kind;unlock();quiet()}
- function stop(){active=null;lastMetroStop=null;quiet()}
+ function start(kind){if(active==='aircraft'&&kind!=='aircraft')releaseAircraft();active=kind;unlock();quiet()}
+ function stop(){if(active==='aircraft')releaseAircraft();active=null;lastMetroStop=null;quiet()}
  function updateHelicopter(flight){
   if(!parts||active!=='helicopter'||muted||paused)return
   const s=rotorSoundState(flight);ramp(parts.blades.source.playbackRate,s.rate,.10);ramp(parts.turbine.source.playbackRate,.60+s.rate*.48,.1)
@@ -171,6 +228,6 @@ export function createWorldAudio(){
  function pause(){paused=true;quiet();cancelChimes();announcements.pause();railPA.pause();if(parts)parts.master.gain.value=0;ctx?.suspend().catch(()=>{})}
  function resume(){paused=false;announcements.resume();railPA.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
  function setMuted(value){muted=!!value;announcements.setMuted(muted);railPA.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
- function dispose(){disposed=true;cancelChimes();recordedRail.dispose();announcements.dispose();railPA.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
- return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateIntercity,playPrivateRailHorn,queueRailPlatform,clearRailPlatform,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
+ function dispose(){disposed=true;releaseAircraft(true);for(const cleanup of retiringAircraft)cleanup();aircraftBank.clear();cancelChimes();recordedRail.dispose();announcements.dispose();railPA.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
+ return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateAircraft,updateIntercity,playPrivateRailHorn,queueRailPlatform,clearRailPlatform,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
 }

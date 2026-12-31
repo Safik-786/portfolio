@@ -8,7 +8,7 @@ globalThis.document={createElement:()=>({width:512,height:256,getContext:()=>new
 THREE.TextureLoader.prototype.load=()=>new THREE.Texture()
 const player=new THREE.Vector3(),avatar={root:new THREE.Group()},scene=new THREE.Group();let ui
 const c=createTransportController({scene,player,avatar,notify(){},stop(){},restoreWalking(){},onState:v=>ui=v,walkTo(){return false}})
-assert(c.teleportTo('airport'));assert.equal(c.regionalFlightSource('passenger'),null)
+assert(c.teleportTo('airport'));assert.equal(c.regionalFlightSource('passenger'),null);assert.equal(c.aircraftAudioState(),null)
 function to(p){
  // Find an actual .5m walking route respecting structural obstacles. Every
  // sampled step is passed through the real controller's movement predicate.
@@ -34,8 +34,11 @@ assert(!c.walkableAirportMovement(-872,-596.5,.25),'elevated edge cannot step th
 const source=c.regionalFlightSource('passenger');assert(source,'paid regional boarding checks ticket, scan and physical stairs')
 assert(c.departRegionalFlight('passenger'));assert.equal(c.zone,'airportPassenger')
 const ride=createRegionalFlightRide(scene,{mode:'passenger',localFlight:source,scenery:false})
-for(let i=0;i<2500&&ride.flight.stage!=='arrived';i++)ride.update(.15)
-assert(ride.status().airCanExit);assert(ride.requestExit())
+assert.equal(c.aircraftAudioState(),null,'regional transfer uses the regional source only');assert.equal(ride.aircraftAudioState(true).mode,'passenger')
+const stages=new Set();let airborne=false
+for(let i=0;i<2500&&ride.flight.stage!=='arrived';i++){ride.update(.15);const a=ride.aircraftAudioState(i%2===0);assert.equal(a.interior,i%2===0);stages.add(a.stage);airborne||=!a.landed}
+assert(airborne&&stages.has('takeoff')&&stages.has('cruise')&&stages.has('rollout'))
+assert(ride.status().airCanExit);assert(ride.requestExit());assert.equal(ride.aircraftAudioState(true),null,'no jet sound on exit stairs')
 for(let i=0;i<200&&!ride.foot;i++)ride.update(.1)
 assert(ride.foot&&ride.guideToTerminal())
 for(let i=0;i<2500&&ride.status().airGuiding;i++)ride.update(.15)
@@ -44,10 +47,10 @@ assert(!ride.boardReturn());assert(ride.buyTicket());assert.equal(ride.wayfindin
 for(let i=0;i<2500&&ride.status().airGuiding;i++)ride.update(.15)
 assert(ride.status().airCanReturn);assert(ride.boardReturn())
 for(let i=0;i<200&&ride.foot;i++)ride.update(.1)
-assert(!ride.foot);assert.equal(ride.wayfindingStatus(),null)
+assert(!ride.foot);assert.equal(ride.wayfindingStatus(),null);assert.equal(ride.aircraftAudioState(true).mode,'passenger')
 for(let i=0;i<3000&&ride.flight.stage!=='arrived';i++)ride.update(.15)
 assert(ride.status().airCanExit);assert(ride.requestExit());const arrival=ride.arrival
-ride.release();assert(c.arriveRegionalFlight(arrival));assert.equal(c.zone,'airport');assert.equal(ui.charter.phase,'claim')
+ride.release();assert(c.arriveRegionalFlight(arrival));assert.equal(c.zone,'airport');assert.equal(ui.charter.phase,'claim');assert.equal(c.aircraftAudioState(),null)
 for(let x=BOARD_POINT[0];x<=STAIR_BOTTOM[0]+.01;x+=.1){assert(c.walkableAirportMovement(x,BOARD_POINT[1],.25));player.set(x,c.onFootHeight(x,BOARD_POINT[1]),BOARD_POINT[1]);c.afterWalk()}
 to(CLAIM);c.airportPassengerAction();assert(!ui.charter.ticket);c.release()
 console.log('Actual Puri paid stairs → BBI airfield/metro → return charter → Puri baggage claim PASS')

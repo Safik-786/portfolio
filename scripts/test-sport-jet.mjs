@@ -31,18 +31,20 @@ position(PILOT_ID);c.goAirportJet();position(PILOT_GATE);c.goAirportJet();assert
 const f={...AIRPORT_HOME,y:AIRPORT_Y,aircraftStyle:'sport'},entry=PILOT_ENTRY
 position(pilotStairBottom(f))
 for(let x=entry.startX-.1;x<=entry.thresholdX+.001;x+=.05){const p=pilotWorld(f,x,entry.z);assert(c.walkableAirportMovement(...p,.25));position(p)}
-c.mountJet();assert.equal(c.zone,'jet')
+c.mountJet();assert.equal(c.zone,'jet');assert.equal(c.aircraftAudioState().style,'sport')
 const source=c.regionalFlightSource('private');assert(source&&source.aircraftStyle==='sport')
 const ride=createRegionalFlightRide(scene,{mode:'private',localFlight:source,scenery:false})
-assert.match(ride.aircraftRoot.name,/Asteria/)
-for(let i=0;i<2500&&ride.flight.stage!=='arrived';i++)ride.update(.15)
-assert(ride.status().airCanExit);assert(ride.requestExit());for(let i=0;i<200&&!ride.foot;i++)ride.update(.1)
+assert.match(ride.aircraftRoot.name,/Asteria/);assert.equal(ride.aircraftAudioState(true).style,'sport')
+const audioStages=new Set();let airborne=false
+for(let i=0;i<2500&&ride.flight.stage!=='arrived';i++){ride.update(.15);const a=ride.aircraftAudioState(false);audioStages.add(a.stage);airborne||=!a.landed}
+assert(airborne&&audioStages.has('takeoff')&&audioStages.has('cruise')&&audioStages.has('rollout'))
+assert(ride.status().airCanExit);assert(ride.requestExit());assert.equal(ride.aircraftAudioState(true),null);for(let i=0;i<200&&!ride.foot;i++)ride.update(.1)
 assert(ride.foot&&ride.status().airCanSelectAircraft)
 assert(ride.selectAircraft('executive'));assert.equal(ride.flight.aircraftStyle,'executive');assert(ride.selectAircraft('sport'));assert.match(ride.aircraftRoot.name,/Asteria/)
 assert(ride.guideToPlane());for(let i=0;i<2500&&ride.status().airGuiding;i++)ride.update(.15)
 assert(ride.status().airCanReturn);assert(ride.boardReturn());for(let i=0;i<180&&ride.foot;i++)ride.update(.1)
-assert(!ride.foot)
+assert(!ride.foot);assert.equal(ride.aircraftAudioState(true).style,'sport')
 for(let i=0;i<2500&&ride.flight.stage!=='arrived';i++)ride.update(.15)
 assert(ride.status().airCanExit);assert(ride.requestExit());assert.equal(ride.arrival.localFlight.aircraftStyle,'sport')
-const a=ride.arrival;ride.release();assert(c.arriveRegionalFlight(a));assert.equal(ui.aircraftStyle,'sport');assert.equal(c.zone,'airport');c.release()
+const a=ride.arrival;ride.release();assert(c.arriveRegionalFlight(a));assert.equal(ui.aircraftStyle,'sport');assert.equal(c.zone,'airport');assert.equal(c.aircraftAudioState(),null);c.release()
 console.log('Asteria pilot gate selection, real stairs and aperture, switches at BBI, fly both ways, actual Puri disembark, executive remains available PASS')

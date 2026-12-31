@@ -730,9 +730,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(lastQuality!==prefs.current.quality)size()
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time
-        if(!airRide&&transport.zone!=='jet'&&transport.zone!=='airportPassenger')applyFlightViewRange(camera,scene.fog,'ground')
+        if(!airRide&&transport.zone!=='jet'&&transport.zone!=='airportPassenger'){applyFlightViewRange(camera,scene.fog,'ground');worldAudio.updateAircraft(null)}
         if(airRide){
           const before=player.clone(),wasFoot=airRide.status().airFoot,m=movementInput(keys,stick,autoRunning,touchSprint),p=airRide.update(dt,regionalFlightInput(keys,stick,m,rideOrbit,wasFoot,flightStick)),u=airRide.status()
+          worldAudio.updateAircraft(airRide.aircraftAudioState(!airExterior))
           if(wasFoot!==u.airFoot){clearInput();rideOrbit=0;ridePitch=0;intercityGate.reset()}
           if(p){
            player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.rotation.set(0,p.heading,0);avatar.setReligiousAttire(null)
@@ -836,7 +837,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')?1:Math.max(0,stick.y),
           steer:aircraftAttitude?.steer??((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x),
           vertical:aircraftAttitude?.vertical??((keys.has('r')?1:0)-(keys.has('f')?1:0)),handbrake:keys.has(' ')}
-        transport.step(dt,transportInput,time);worldAudio.updateMetro(transport.metroAudioState());worldAudio.updateMetroAnnouncement(transport.metroAnnouncementState())
+        transport.step(dt,transportInput,time);worldAudio.updateAircraft(transport.aircraftAudioState());worldAudio.updateMetro(transport.metroAudioState());worldAudio.updateMetroAnnouncement(transport.metroAnnouncementState())
         if(doorLocked&&!car){clearInput();velocity.set(0,0)}
         else if(transport.passengerWalking){const m=movementInput(keys,stick,autoRunning,touchSprint);transport.movePassengerWalk(m.forward,m.side,dt,rideOrbit,m.speed>1.7);velocity.set(0,0);yaw=transport.heading+Math.PI}
         else if(transport.mounted()&&!transport.walkInLift){velocity.set(0,0);yaw=transport.heading+Math.PI}
