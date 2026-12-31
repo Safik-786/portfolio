@@ -144,11 +144,27 @@ export function makeBbiAirportScene(parent){
    const fascia=new THREE.Mesh(vault.fasciaGeometry,fasciaMaterial);fascia.name='Continuous raised silver wave roof fascia';root.add(fascia)
   }else surface(ring,h,roof,l.name+' airport roof',.28)
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,ll=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx)
-   const wall=(p,q,m,y,hh)=>{if(q<=p)return;box(m,a.x+dx*(p+q)/2,y,a.z+dz*(p+q)/2,ll*(q-p),hh,.23,ang)}
+   const wall=(p,q,m,y,hh,thickness=.23)=>{if(q<=p)return;box(m,a.x+dx*(p+q)/2,y,a.z+dz*(p+q)/2,ll*(q-p),hh,thickness,ang)}
    if(i===e.i){wall(0,u-2.7/ll,glass,2.8,5.6);wall(u+2.7/ll,1,glass,2.8,5.6)}else wall(0,1,glass,2.8,5.6)
    wall(0,1,glass,h/2+2.8,h-5.6)
    wall(0,1,white,h-1.15,2.3)
+   // Architectural curtain-wall transoms break the oversized flat glass.
+   // Ground-level sill and toe trim never bridge the actual walk-through.
+   const lowerBands=i===e.i?[[0,u-2.7/ll],[u+2.7/ll,1]]:[[0,1]]
+   for(const [p,q] of lowerBands){
+    if(q<=p)continue
+    wall(p,q,panel,.24,.32,.30);wall(p,q,steel,.48,.09,.30);wall(p,q,steel,2.82,.11,.30)
+   }
+   for(const y of [5.63,9.12,12.62,16.12])if(y<h-2.35)wall(0,1,steel,y,.14,.30)
    for(let d=1.4;d<ll;d+=2.8){if(i===e.i&&Math.abs(d-u*ll)<2.8)continue;const k=d/ll;box(steel,a.x+dx*k,h/2,a.z+dz*k,.14,h-.6,.32,ang)}
+   // Continuous, properly connected entrance jambs and overhead header,
+   // entirely outside the 5.4m clear opening (no new walking obstacle).
+   if(i===e.i){
+    for(const side of [-1,1]){
+     const p=world(side*2.81,0);box(panel,p.x,2.88,p.z,.22,5.60,.38,angle)
+    }
+    const p=world(0,0);box(panel,p.x,5.79,p.z,5.84,.32,.38,angle)
+   }
   }
   // Actual frontage-inspired modular glass and white steel canopy. The
   // cultural display, seating and visitor foyer are entirely game-authored.
@@ -181,7 +197,8 @@ export function makeBbiAirportScene(parent){
   for(const side of [-1,1]){const x=side*signWidth*.37;rib(steel,world(x,-8.60),canopyY(x,-8.60)-support.thickness-.02,world(x,dom?-10.55:-9.18),signY+(dom?1:.75),.10)}
   if(dom){
    sign('ପ୍ରସ୍ଥାନ   |   प्रस्थान   |   DEPARTURE',world(0,-10.6),signY,signWidth,2.0,face,{bg:'#24548c',fg:'#ffffff'})
-   sign('BIJU PATNAIK INTERNATIONAL AIRPORT · T1',world(0,-.26),6.9,Math.min(30,width*.55),1.3,face)
+   const identityWidth=Math.min(30,width*.55),identity=world(0,-.18);box(panel,identity.x,6.9,identity.z,identityWidth+.16,1.38,.14,angle)
+   sign('BIJU PATNAIK INTERNATIONAL AIRPORT · T1',world(0,-.26),6.9,identityWidth,1.3,face)
   }else sign('INTERNATIONAL TERMINAL · T2',world(0,-9.22),signY,signWidth,1.55,face)
   // Interior public concourse: finished 15–19m high hall, open aisle and
   // believable structural ceiling, subdued white stone / silver with warm trim.
@@ -191,6 +208,10 @@ export function makeBbiAirportScene(parent){
   for(const x of [-width/2,width/2])segment(dom?hallWhite:white,world(x,0),world(x,depth),(h-.28)/2,h-.28,.22)
   // A high-finish vertical wall rhythm and attached silver ceiling framing.
   for(let x=-width/2+2;x<width/2-1;x+=4){L(wood,x,5.6,depth-.17,1.8,11,.13);L(lightTrim,x,5.6,depth-.25,.09,11,.07)}
+  // Continuous flush, recessed skirting: no raw wall-floor seams or
+  // expensive repeated floor geometry. Existing public wall footprint.
+  for(const side of [-1,1])L(panel,side*(width/2-.055),.235,depth/2,.11,.31,depth)
+  L(panel,0,.235,depth-.06,width,.31,.12)
   const underside=h-.28,beamY=underside-.38
   if(dom){
    // Deep steel truss arches follow the same 19–24m vaulted surface.
@@ -235,6 +256,14 @@ export function makeBbiAirportScene(parent){
    for(let x=-width/2+3;x<width/2-1;x+=6){L(steel,x,beamY-.86,depth/2,.18,.56,depth);L(light,x,beamY-1.16,depth/2,.34,.065,depth-.75)}
    for(const z of [depth*.26,depth*.52,depth*.78])for(const x of [-width*.22,0,width*.22]){L(steel,x,(beamY-1.10+9.9)/2,z,.045,beamY-1.10-9.9,.045);L(panel,x,9.88,z,3.8,.14,.52);L(light,x,9.785,z,3.65,.05,.36)}
   }
+  // The two large direction boards are wall-mounted, with real backing
+  // plates and brackets. A consistent architectural dividing band finishes
+  // the oversized rear wall without changing its collision envelope.
+  L(hallSteel,0,11.16,depth-.10,width,.23,.17)
+  for(const [y,z,w,hh] of [[6.3,depth-1.25,Math.min(width*.7,32),1.5],[4.6,depth-1.1,Math.min(width*.62,25),.85]]){
+   L(navy,0,y,z+.095,w+.16,hh+.10,.16)
+   for(const x of [-w*.38,w*.38])L(panel,x,y,z+(depth-z)/2,.13,.17,depth-z)
+  }
   sign(dom?'DOMESTIC DEPARTURES  /  ARRIVALS':'INTERNATIONAL DEPARTURES / ARRIVALS',world(0,depth-1.25),6.3,Math.min(width*.7,32),1.5,face,dom?{bg:'#24548c',fg:'#ffffff'}:{})
   sign('PUBLIC SERVICE  •  INFORMATION  •  WAITING',world(0,depth-1.1),4.6,Math.min(width*.62,25),.85,face)
   for(const q of l.amenities){
@@ -247,7 +276,11 @@ export function makeBbiAirportScene(parent){
     L(white,q.x,.57,q.z,q.w-.10,.98,q.d-.12);L(wood,q.x,.61,q.z-.85,q.w-.18,.84,.10);L(panel,q.x,1.1,q.z,q.w,.14,q.d);L(lightTrim,q.x,.22,q.z-.92,q.w-.10,.09,.025)
     L(screen,q.x-.46,1.40,q.z+.13,.60,.40,.085);L(steel,q.x-.46,1.2,q.z+.28,.055,.24,.055)
     L(screen,q.x+.52,1.2,q.z-.25,.43,.025,.22)
-    sign(q.label,world(q.x,q.z+.75),3,2.5,.55,face)
+    // A sign on an integrated double-post desk frame, not a floating label.
+    // All feet remain inside the desk collision rectangle.
+    for(const dx of [-q.w*.42,q.w*.42])L(panel,q.x+dx,1.99,q.z+.70,.07,1.66,.08)
+    L(panel,q.x,3.0,q.z+.75,q.w-.04,.62,.10)
+    sign(q.label,world(q.x,q.z+.69),3,2.5,.55,face)
    }else{
     L(white,q.x,.44,q.z,q.w,.72,q.d);L(wood,q.x,.82,q.z,q.w-.07,.08,q.d-.07)
     if(dom){const p=world(q.x,q.z);plant(p.x,p.z,.82,1.30)}else{L(leaf,q.x,1.36,q.z,1.25,1.08,1.25);L(leaf,q.x-.23,1.75,q.z+.2,.70,.65,.76);L(leaf,q.x+.25,1.62,q.z-.2,.77,.68,.72)}
@@ -259,7 +292,7 @@ export function makeBbiAirportScene(parent){
    const z=11,y=5.45;L(panel,0,y+.36,z,5.5,.14,.28)
    for(const x of [-2.2,2.2]){const top=bbiGrandRoofHeight(x)-1.91;L(hallSteel,x,(top+y+.42)/2,z,.045,top-y-.42,.045)}
    sign('ARRIVALS  /  VISITOR CONCOURSE',world(0,z),y,5.5,.52,face,{bg:'#24548c',fg:'#ffffff'})
-  }else{L(panel,0,4.22,5.2,5.5,.14,.28);sign('ARRIVALS  /  VISITOR CONCOURSE',world(0,5.2),3.9,5.5,.52,face)}
+  }else{L(panel,0,4.22,5.2,5.5,.14,.28);for(const x of [-2.2,2.2])L(steel,x,(underside+4.29)/2,5.2,.05,underside-4.29,.05);sign('ARRIVALS  /  VISITOR CONCOURSE',world(0,5.2),3.9,5.5,.52,face)}
   sign('EXIT  /  CITY ROAD',world(0,1.0),3.9,4.8,.70,face+Math.PI)
  }
  surface(LINK.footprint,12,roof,'Mapped link building roof',.28)

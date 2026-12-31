@@ -14,3 +14,7 @@ The supplied terminal photos guide this fictional game architecture; the 60–80
 | 8 | Polish the existing PBR floor without changing the walking surface or underside. |
 | 9 | Improve planter silhouettes and add front-side landscaping away from the walkable route. |
 | 10 | Inspect source-scene renders, test closed shells and anchored ribs, all public interactions, six game runway arrivals and turns, and performance. |
+
+## Follow-up finish pass
+
+Both fictional BBI public terminal facades now use continuous sill trim, horizontal steel transoms and a framed 5.4 m clear opening. Every service-desk label is attached to a solid panel on two posts within the existing counter footprint. Wall-floor skirting stays within the perimeter; the T2 overhead direction sign has physical ceiling supports. These details reuse the same fourteen material batches, without new dynamic lights, and preserve the current game routes. `test-bbi-facade-finish.mjs` verifies the actual geometry for clear entrances, frame continuity, mounted desk signs and clear counter approaches.
