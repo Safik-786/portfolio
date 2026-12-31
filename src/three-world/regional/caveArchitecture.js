@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {buildCaveDeckGeometry} from './caveDeckGeometry.js'
 import {buildCaveStoneMass,caveStoneMassProfile} from './caveStoneMass.js'
+import {buildRaniStairGeometry,buildRaniStairRailGeometry} from './raniStairFinish.js'
 const stoneColors=[0x786d5a,0x95826a,0xa99a80,0x8c795f,0xb6a48c]
 const m=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.94,...extra})
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -40,7 +41,7 @@ export function buildRockCutCave(parent,L,origin){
  const texSize=96,pixels=new Uint8Array(texSize*texSize*4)
  for(let y=0;y<texSize;y++)for(let x=0;x<texSize;x++){const i=(y*texSize+x)*4,grain=((Math.sin(x*127.1+y*311.7)*43758.5453)%1+1)%1,cloud=.5+.22*Math.sin(x*.11+y*.13)+.14*Math.cos(x*.29-y*.17),value=Math.max(95,Math.min(245,155+55*cloud+26*grain));pixels[i]=pixels[i+1]=pixels[i+2]=value;pixels[i+3]=255}
  const texture=new THREE.DataTexture(pixels,texSize,texSize,THREE.RGBAFormat);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2,2);texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearFilter;texture.needsUpdate=true
- const mats=stoneColors.map(c=>m(c,{map:texture,bumpMap:texture,bumpScale:.045})),dark=m(0x534d40),shadow=m(0x37362e),floor=m(0xada08c),steel=m(0x787d77,{metalness:.5})
+ const mats=stoneColors.map(c=>m(c,{map:texture,bumpMap:texture,bumpScale:.045})),dark=m(0x534d40),shadow=m(0x37362e),floor=m(0xada08c),steel=m(0x787d77,{metalness:.5,roughness:.48})
  const boxGeo=new THREE.BoxGeometry(),sphereGeo=new THREE.SphereGeometry(1,12,8),oct=new THREE.CylinderGeometry(1,1,1,8),batches=new Map()
  function put(geo,mat,x,y,z,w,h,d,heading=0){const g=geo.clone();g.scale(w,h,d);g.rotateY(heading);g.translate(x,y,z);const a=batches.get(mat)||[];a.push(g);batches.set(mat,a)}
  const box=(mat,x,y,z,w,h,d,heading=0)=>put(boxGeo,mat,x,y,z,w,h,d,heading)
@@ -85,8 +86,7 @@ export function buildRockCutCave(parent,L,origin){
    pilaster(x-1.6,3.85,-3.4,2.7,.46)
   }
   box(mats[1],0,7.04,-4.9,W+.8,.68,4.15);carvedBand(0,-3.25,W,6.60)
-  const S=L.stair
-  for(let i=0;i<L.steps;i++){const z=S.maxZ-(i+.5)*.32,h=(i+1)*3.85/L.steps;box(mats[2],(S.minX+S.maxX)/2,h/2,z,S.maxX-S.minX,h,.323)}box(mats[2],(S.minX+S.maxX)/2,1.925,S.minZ-1,S.maxX-S.minX,3.85,2);for(const x of [S.minX,S.maxX])box(steel,x,4.25,S.minZ-1,.08,.8,2.0)
+  batches.get(mats[2]).push(buildRaniStairGeometry(L));batches.set(steel,[buildRaniStairRailGeometry(L)])
   // Broad stone mass above and behind the carved levels.
   batches.get(mats[1]).push(buildCaveStoneMass(L))
  }else{
