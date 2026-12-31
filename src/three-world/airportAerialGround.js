@@ -39,8 +39,11 @@ function build(){
  // Close-trimmed airport turf only, so no crop rows cross the runways.
  const n=256,turf=new Uint8Array(n*n*4)
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const d=3*Math.sin(tau*i/64)+2*Math.sin(tau*j/128)+2.4*Math.sin(tau*(i+j)/256)+(hash(i,j)-.5)*9,k=(j*n+i)*4
-  turf[k]=112+d;turf[k+1]=130+d;turf[k+2]=79+d;turf[k+3]=255
+  // Softly mottled grass with broad dry patches and faint mowing bands,
+  // periodic at the atlas borders but without harsh repeating tile seams.
+  const mac=Math.sin(tau*i/n+1.6*Math.sin(tau*j/n))*Math.sin(tau*j/n)+.5*Math.sin(tau*(i+j)/n)
+  const dry=Math.max(0,mac-.14)*7,mow=2.1*Math.cos(tau*j/32+.6*Math.sin(tau*i/n)),d=mac*5+mow+(hash(i,j)-.5)*8,k=(j*n+i)*4
+  turf[k]=112+d+dry*.6;turf[k+1]=130+d-dry*.7;turf[k+2]=79+d+dry*.45;turf[k+3]=255
  }
  return {farmland:tex(pixels,size,'Rural Odisha agricultural parcels'),turf:tex(turf,n,'Short airfield turf')}
 }

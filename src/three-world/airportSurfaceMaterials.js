@@ -15,7 +15,9 @@ function hash(x,y){let n=Math.imul(x+173,0x45d9f3b)^Math.imul(y+319,0x119de1f3);
 const smooth=t=>t*t*(3-2*t)
 function noise(x,y,grid){const a=x*grid/N,b=y*grid/N,i=Math.floor(a),j=Math.floor(b),u=smooth(a-i),v=smooth(b-j),wrap=n=>((n%grid)+grid)%grid;const h=(k,l)=>hash(wrap(k),wrap(l));return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v}
 function texture(data,srgb=false){const t=new THREE.DataTexture(data,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t}
-function make(profile){
+const rawProfiles=new Map()
+function pixels(profile){
+ if(rawProfiles.has(profile))return rawProfiles.get(profile)
  const albedo=new Uint8Array(N*N*4),normal=new Uint8Array(albedo.length),orm=new Uint8Array(albedo.length)
  const wrap=n=>(n+N)%N
  const height=(x,y)=>{x=wrap(x);y=wrap(y);return (hash(x,y)-.5)*.4+(noise(x,y,32)-.5)*.7+(noise(x,y,8)-.5)*.25}
@@ -26,6 +28,12 @@ function make(profile){
   normal[i]=Math.round(127.5*(1-dx/len));normal[i+1]=Math.round(127.5*(1-dy/len));normal[i+2]=Math.round(127.5*(1+1/len));normal[i+3]=255
   orm[i]=Math.round(249-10*Math.max(0,-height(x,y)));orm[i+1]=Math.round(255*(profile.rough[0]+(profile.rough[1]-profile.rough[0])*noise(x,y,16)));orm[i+2]=0;orm[i+3]=255
  }
+ const result={albedo,normal,orm};rawProfiles.set(profile,result);return result
+}
+function make(profile){
+ // Reuse immutable CPU pixel data between independently owned texture leases.
+ // Re-entering an airport no longer runs all of the procedural noise loops.
+ const {albedo,normal,orm}=pixels(profile)
  const map=texture(albedo,true),normalMap=texture(normal),packed=texture(orm)
  const material=new THREE.MeshStandardMaterial({color:0xffffff,map,normalMap,normalScale:new THREE.Vector2(.55,.55),roughness:1,roughnessMap:packed,aoMap:packed,aoMapIntensity:.6,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
  material.userData.airportTileMeters=profile.tile

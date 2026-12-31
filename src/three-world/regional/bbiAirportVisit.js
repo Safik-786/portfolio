@@ -95,7 +95,7 @@ export function bbiContinuousRibGeometry(rings){
 }
 export function makeBbiAirportScene(parent){
  const root=new THREE.Group();root.name='Bhubaneswar Airport public visitor district';parent.add(root)
- const mat=(c,p={})=>new THREE.MeshStandardMaterial({color:c,roughness:.75,...p}),white=mat(0xe9e8df),glass=mat(0x6999aa,{metalness:.32,roughness:.22}),steel=mat(0xbac5c9,{metalness:.65,roughness:.28}),roof=mat(0x9ca8ae,{metalness:.5}),tile=mat(0xdedbd0,{roughness:.4}),asphalt=mat(0x525b5f),leaf=mat(0x6b885d),gold=mat(0xd5b770),wood=mat(0xa58259),dark=mat(0x163e38),light=new THREE.MeshBasicMaterial({color:0xffedcf})
+ const mat=(c,p={})=>new THREE.MeshStandardMaterial({color:c,roughness:.75,...p}),white=mat(0xe9e8df),glass=mat(0x9bb7c1,{metalness:.12,roughness:.24,transparent:true,opacity:.58,depthWrite:false}),steel=mat(0xbac5c9,{metalness:.65,roughness:.28}),roof=mat(0x9ca8ae,{metalness:.5}),tile=mat(0xdedbd0,{roughness:.4}),asphalt=mat(0x525b5f),leaf=mat(0x6b885d),gold=mat(0xd5b770),wood=mat(0xa58259),dark=mat(0x163e38),light=new THREE.MeshBasicMaterial({color:0xffedcf})
  const stone=makeBaramundaLobbyStone(),floorStone=stone.material,navy=mat(0x29404b,{roughness:.5}),panel=mat(0xabb7bb,{metalness:.25,roughness:.38}),screen=mat(0x192e3a,{roughness:.38}),lightTrim=mat(0xc7a779,{metalness:.45,roughness:.35})
  const materials=[white,glass,steel,roof,tile,asphalt,leaf,gold,wood,dark,light,floorStone,navy,panel,screen,lightTrim],cube=new THREE.BoxGeometry(),batches=new Map(),textures=[...stone.textures],staffPos=[]
  function box(m,x,y,z,w,h,d,angle=0){const g=cube.clone();g.scale(w,h,d);g.rotateY(angle);g.translate(x-origin.x,y,z-origin.z);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g)}
@@ -146,7 +146,11 @@ export function makeBbiAirportScene(parent){
    }
    for(const rung of pair.rungs)rib(steel,rung.a,rung.ay,rung.b,rung.by,.12)
   }
-  sign(dom?'BIJU PATNAIK INTERNATIONAL AIRPORT · T1':'INTERNATIONAL TERMINAL · T2',world(0,-.19),9.3,Math.min(frontSpan,30),1.55,face)
+  // Place the sign in front of the outer ribs, not behind them. Real
+  // suspension rods meet the canopy underside and the sign's upper edge.
+  const signWidth=Math.min(frontSpan-1,30),signY=dom?12.0:10.0
+  for(const side of [-1,1]){const x=side*signWidth*.37;rib(steel,world(x,-8.60),canopyY(x,-8.60)-.24,world(x,-9.18),signY+.75,.10)}
+  sign(dom?'BIJU PATNAIK INTERNATIONAL AIRPORT · T1':'INTERNATIONAL TERMINAL · T2',world(0,-9.22),signY,signWidth,1.55,face)
   // Interior public concourse: finished 15–19m high hall, open aisle and
   // believable structural ceiling, subdued white stone / silver with warm trim.
   const L=(m,x,y,z,w,h,d)=>{const p=world(x,z);box(m,p.x,y,p.z,w,h,d,angle)}

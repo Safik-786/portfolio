@@ -2,15 +2,20 @@ import {makeBbiAirportTower} from './gameAirportTower.js'
 import * as THREE from 'three'
 import {makeAirportPerimeter,BBI_PERIMETER} from '../airportPerimeter.js'
 import {BBI_GAME_AIRFIELD,BBI_RUNWAYS,BBI_RUNWAY_TURNS,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight} from './regionalFlight.js'
+import {makeAirportSurfaceMaterials,airportPavedUV} from '../airportSurfaceMaterials.js'
+import {acquireAirportAerialGround} from '../airportAerialGround.js'
 import {makeVirtualRunwayExpansion} from '../virtualRunwayGeometry.js'
 export {makeFlightTerrain} from './flightLandscape.js'
 
 export function makeBbiGameAirfield(parent){
  const a=BBI_GAME_AIRFIELD,root=new THREE.Group();root.name='Bhubaneswar game runway, airside gates and terminal connection';parent.add(root)
  const origin={x:a.runwayX,z:a.home.z},geo=new THREE.BoxGeometry(),mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.83,...extra})
- const asphalt=mat(0x414b4e),apron=mat(0x707b7c),grass=mat(0x839a72),ivory=new THREE.MeshBasicMaterial({color:0xf7f4e5}),yellow=new THREE.MeshBasicMaterial({color:0xe6be58}),steel=mat(0xb1b9bd,{metalness:.52,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x89b4c5,opacity:.32,transparent:true,depthWrite:false,roughness:.2}),stone=mat(0xe8e0d3),ink=mat(0x183b3a)
- const mats=[asphalt,apron,grass,ivory,yellow,steel,glass,stone,ink],textures=[],G=a.ground
- function box(m,x,y,z,w,h,d,name){const o=new THREE.Mesh(geo,m);o.name=name;o.position.set(x-origin.x,y,z-origin.z);o.scale.set(w,h,d);root.add(o);return o}
+ const paving=makeAirportSurfaceMaterials(),aerial=acquireAirportAerialGround(),asphalt=paving.asphalt,apron=paving.concrete,grass=mat(0xffffff,{map:aerial.turf}),ivory=new THREE.MeshBasicMaterial({color:0xf7f4e5}),yellow=new THREE.MeshBasicMaterial({color:0xe6be58}),steel=mat(0xb1b9bd,{metalness:.52,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x89b4c5,opacity:.32,transparent:true,depthWrite:false,roughness:.2}),stone=paving.walkway,ink=mat(0x183b3a)
+ grass.userData.airportTileMeters=256
+ // Preserve a distinct visible layer where the runway and apron meet.
+ asphalt.polygonOffsetFactor=-4;asphalt.polygonOffsetUnits=-4;paving.floor.polygonOffsetFactor=-3;paving.floor.polygonOffsetUnits=-3
+ const mats=[grass,ivory,yellow,steel,glass,ink],textures=[],G=a.ground
+ function box(m,x,y,z,w,h,d,name){const o=new THREE.Mesh(m.userData.airportTileMeters?airportPavedUV(geo.clone(),m,{x,y,z,w,h,d}):geo,m);o.name=name;o.position.set(x-origin.x,y,z-origin.z);o.scale.set(w,h,d);root.add(o);return o}
  function segment(m,p,q,width,y,name,height=.045){const dx=q.x-p.x,dz=q.z-p.z,o=box(m,(p.x+q.x)/2,y,(p.z+q.z)/2,width,height,Math.hypot(dx,dz)+.08,name);o.rotation.y=Math.atan2(dx,dz);return o}
  const length=a.maxZ-a.minZ,cz=(a.minZ+a.maxZ)/2
  box(grass,a.runwayX+78,G-.055,cz,320,.10,length+70,'Graded airfield with wide shoulders')
@@ -25,7 +30,7 @@ export function makeBbiGameAirfield(parent){
  const lights=new THREE.InstancedMesh(new THREE.BoxGeometry(.21,.19,.21),new THREE.MeshBasicMaterial({color:0xffe9b6}),Math.floor(length/35)*2)
  i=0;for(let k=0;k<Math.floor(length/35);k++)for(const side of [-1,1]){matrix.makeTranslation(a.runwayX-origin.x+side*(a.halfWidth+.7),G+.10,a.minZ-origin.z+12+k*35);lights.setMatrixAt(i++,matrix)}
  lights.computeBoundingSphere();root.add(lights)
- const expansion=makeVirtualRunwayExpansion(root,{runways:BBI_RUNWAYS,turns:BBI_RUNWAY_TURNS,origin,ground:G,asphalt,taxi:apron,shoulder:grass,white:ivory,yellow,light:lights.material})
+ const expansion=makeVirtualRunwayExpansion(root,{runways:BBI_RUNWAYS,turns:BBI_RUNWAY_TURNS,origin,ground:G,asphalt,taxi:apron,shoulder:paving.shoulder,white:ivory,yellow,light:lights.material})
  segment(yellow,{x:a.runwayX,z:a.home.z},{x:a.home.x,z:a.home.z},.20,G+.016,'Taxi center guidance',.011)
  // A real continuous grade-matched ribbon with rounded landing corners.
  // Its footprint equals the capsule union used by the walking predicate.
@@ -34,21 +39,27 @@ export function makeBbiGameAirfield(parent){
  // Filled circular corners and last-mile forecourt seam instead of gaps
  // between rectangular pieces. Stable polygon offset avoids coplanar flicker.
  for(const p of a.walkPath){const k=pathV.length/3;pathV.push(p.x-origin.x,bbiFlightPathHeight(p.x,p.z)+.003,p.z-origin.z);for(let j=0;j<=32;j++){const theta=j*Math.PI/16,x=p.x+Math.cos(theta)*3.5,z=p.z+Math.sin(theta)*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z)+.003,z-origin.z);if(j>0)pathI.push(k,k+j+1,k+j)}}
- const walkwayGeo=new THREE.BufferGeometry();walkwayGeo.setAttribute('position',new THREE.Float32BufferAttribute(pathV,3));walkwayGeo.setIndex(pathI);walkwayGeo.computeVertexNormals();const walkwayMat=stone.clone();walkwayMat.side=THREE.DoubleSide;walkwayMat.polygonOffset=true;walkwayMat.polygonOffsetFactor=-2;walkwayMat.polygonOffsetUnits=-2;mats.push(walkwayMat);const walkway=new THREE.Mesh(walkwayGeo,walkwayMat);walkway.name='Solid continuous graded pedestrian terminal connection';root.add(walkway)
+ const walkwayGeo=new THREE.BufferGeometry();walkwayGeo.setAttribute('position',new THREE.Float32BufferAttribute(pathV,3));walkwayGeo.setIndex(pathI);walkwayGeo.computeVertexNormals();const walkwayMat=stone.clone();walkwayMat.side=THREE.DoubleSide;walkwayMat.polygonOffset=true;walkwayMat.polygonOffsetFactor=-2;walkwayMat.polygonOffsetUnits=-2;airportPavedUV(walkwayGeo,walkwayMat,{x:origin.x,z:origin.z});mats.push(walkwayMat);const walkway=new THREE.Mesh(walkwayGeo,walkwayMat);walkway.name='Solid continuous graded pedestrian terminal connection';root.add(walkway)
  box(stone,a.home.x+9,G-.035,a.home.z+4,34,.07,28,'Arrival walking apron')
  // A distinct game terminal entrance, not a recreation of restricted
  // real airport airside architecture. Open passage through to public T1.
  const hallStart=root.children.length
  const hall=BBI_ARRIVAL_HALL,hw=hall.w/2,hd=hall.d/2,H=17.5
  const whiteSteel=mat(0xe4e9ec,{metalness:.38,roughness:.38}),roofSilver=mat(0xc9d1d6,{metalness:.52,roughness:.41}),seat=mat(0x263c4a,{roughness:.65});mats.push(whiteSteel,roofSilver,seat)
- box(stone,hall.x,G-.025,hall.z,hall.w,.05,hall.d,'Grand arrivals hall solid polished floor')
+ box(paving.floor,hall.x,G-.075,hall.z,hall.w,.15,hall.d,'Grand arrivals hall solid polished floor')
  for(const x of [-11,0,11])box(steel,hall.x+x,G+.006,hall.z,.025,.012,hall.d-.6,'Polished floor expansion seam')
  for(let z=-20;z<=20;z+=5)box(steel,hall.x,G+.006,hall.z+z,hall.w-.6,.012,.025,'Polished floor expansion seam')
  // Continuous curved, wide silver roof with separate structural beams.
  const curve=x=>H+4.4*Math.sqrt(Math.max(0,1-(x/(hw+5))**2))
  const v=[],ix=[],n=32
  for(let k=0;k<=n;k++){const x=-hw-5+(2*hw+10)*k/n;v.push(hall.x+x-origin.x,G+curve(x),hall.z-hd-5-origin.z,hall.x+x-origin.x,G+curve(x),hall.z+hd+5-origin.z);if(k<n){const j=k*2;ix.push(j,j+2,j+1,j+1,j+2,j+3)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();const shell=new THREE.Mesh(g,roofSilver);shell.name='Sweeping silver arrivals roof';root.add(shell);roofSilver.side=THREE.DoubleSide
+ const topCount=v.length/3,top=v.slice(),closed=[]
+ const a0=ix[0]*3,b0=ix[1]*3,c0=ix[2]*3,up=(top[b0+2]-top[a0+2])*(top[c0]-top[a0])-(top[b0]-top[a0])*(top[c0+2]-top[a0+2])>0
+ for(let k=0;k<topCount;k++)v.push(top[k*3],top[k*3+1]-.24,top[k*3+2])
+ const edges=new Map()
+ for(let k=0;k<ix.length;k+=3){const a=ix[k],b=ix[k+(up?1:2)],c=ix[k+(up?2:1)];closed.push(a,b,c,c+topCount,b+topCount,a+topCount);for(const [u,w] of [[a,b],[b,c],[c,a]]){const key=Math.min(u,w)+':'+Math.max(u,w);if(edges.has(key))edges.delete(key);else edges.set(key,[u,w])}}
+ for(const [u,w] of edges.values())closed.push(w,u,u+topCount,w,u+topCount,w+topCount)
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(closed);g.computeVertexNormals();const shell=new THREE.Mesh(g,roofSilver);shell.name='Sweeping silver arrivals roof';root.add(shell)
  const beam=(m,p,q,t,name)=>{const A=new THREE.Vector3(p[0]-origin.x,p[1],p[2]-origin.z),B=new THREE.Vector3(q[0]-origin.x,q[1],q[2]-origin.z),d=B.clone().sub(A),o=new THREE.Mesh(geo,m);o.name=name;o.position.copy(A).addScaledVector(d,.5);o.scale.set(t,d.length(),t);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());root.add(o)}
  for(let z=-hd-5;z<=hd+5;z+=8.8){
   for(let i=0;i<n;i++){const x=-hw-5+(2*hw+10)*i/n,x2=x+(2*hw+10)/n;beam(whiteSteel,[hall.x+x,G+curve(x)-.24,hall.z+z],[hall.x+x2,G+curve(x2)-.24,hall.z+z],.23,'Swept structural roof rib')}
@@ -82,5 +93,5 @@ export function makeBbiGameAirfield(parent){
  }
  const observationTower=makeBbiAirportTower(root,origin)
  const perimeter=makeAirportPerimeter(root,BBI_PERIMETER,{ground:G,origin,name:'Bhubaneswar airport'})
- return {root,perimeter,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){expansion.release();observationTower.release();perimeter.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
+ return {root,perimeter,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){expansion.release();observationTower.release();perimeter.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());paving.release();aerial.release();lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
 }
