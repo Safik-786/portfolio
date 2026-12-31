@@ -51,7 +51,7 @@ if(!bbs){
  for(let i=0;i<26;i++)terrain.update(at,origin,{airborne:true})
  offset=new THREE.Matrix4()
  const lobby=BBI_PUBLIC_LOBBIES[0],pt=(x,z,y)=>{const p=lobby.world(x,z);return [p.x-origin.x,-(p.z-origin.z),y]},p=(x,y,z)=>[x-origin.x,-(z-origin.z),y]
- views={'airport-top':{eye:p(-4465,3000,-13280),target:p(-4465,0,-13280),scale:4000},'terminal-eye':{eye:pt(12,-30,3),target:pt(0,1,10)},'terminal-floor':{eye:pt(0,2,1.8),target:pt(0,lobby.depth-4,5)},'apron-runway':{eye:p(-3830,6,-12587),target:p(-3790,3,-12540)}}
+ views={'airport-top':{eye:p(-4465,3000,-13280),target:p(-4465,0,-13280),scale:4000},'terminal-eye':{eye:pt(12,-30,3),target:pt(0,1,10)},'terminal-wide':{eye:pt(38,-70,5),target:pt(-55,0,12),lens:24},'terminal-floor':{eye:pt(0,12,1.8),target:pt(0,lobby.depth*.69,10),lens:20},'apron-runway':{eye:p(-3830,6,-12587),target:p(-3790,3,-12540)}}
 }
 parent.updateMatrixWorld(true)
 const scene=new THREE.Scene(),matrix=new THREE.Matrix4()

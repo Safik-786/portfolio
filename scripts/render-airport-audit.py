@@ -22,5 +22,5 @@ for name,view in views.items():
  if os.environ.get('AUDIT_VIEWS') and name not in os.environ['AUDIT_VIEWS'].split(','):continue
  c.location=loc;c.rotation_euler=(Vector(target)-c.location).to_track_quat('-Z','Y').to_euler()
  if scale:d.type='ORTHO';d.ortho_scale=scale
- else:d.type='PERSP';d.lens=30
+ else:d.type='PERSP';d.lens=view.get('lens',30)
  s.render.filepath=os.path.join(out,name+'.png');bpy.ops.render.render(write_still=True)
