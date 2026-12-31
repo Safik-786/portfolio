@@ -112,26 +112,60 @@ function makeTrack(root,heightAt){
   if(!buckets.has(key))buckets.set(key,{kind,m,geometry,matrices:[]})
   buckets.get(key).matrices.push(new THREE.Matrix4().compose(v(x,y,z),q,s))
  }
- const segment=(kind,m,a,b,w,h,lift,overlap=.02)=>{
-  const A=v(a.x,a.y+lift,a.z),B=v(b.x,b.y+lift,b.z),len=A.distanceTo(B),center=A.clone().lerp(B,.5)
-  const q=new THREE.Quaternion().setFromUnitVectors(v(0,0,1),B.sub(A).normalize())
-  append(kind,m,cube,center.x,center.y,center.z,q,v(w,h,len+overlap))
+ // Sweep identical end sections instead of rotating independent boxes.
+ // A direction-only quaternion has unconstrained roll (near a southbound
+ // graded span it can rotate the 3.96m deck almost vertically). Adjacent
+ // sections now share exactly the same level cross-section, including the
+ // closed-loop seam and the boundaries between 128m culling buckets.
+ const stripBuckets=new Map()
+ let sweptSections=0
+ function crossSection(p,w,h,lift){
+  const rightX=Math.cos(p.heading)*w/2,rightZ=-Math.sin(p.heading)*w/2,lo=p.y+lift-h/2,hi=p.y+lift+h/2
+  return [[p.x-rightX,lo,p.z-rightZ],[p.x+rightX,lo,p.z+rightZ],[p.x+rightX,hi,p.z+rightZ],[p.x-rightX,hi,p.z-rightZ]]
  }
- const n=Math.ceil(METRO_LENGTH/3.0)
- for(const offset of [0,METRO_TRACK_SEPARATION]){
- for(let i=0;i<n;i++){
-  const d0=i*METRO_LENGTH/n,d1=(i+1)*METRO_LENGTH/n,a=metroPoint(d0,offset),b=metroPoint(d1,offset)
-  segment('Precast viaduct deck',material.concrete,a,b,3.96,.42,-.52)
-  segment('Viaduct central box girder',material.pier,a,b,1.58,.72,-1.04)
-  for(const side of [-1,1]){
-   const p=metroPoint(d0,offset+side*.718),q=metroPoint(d1,offset+side*.718)
-   segment('Continuous polished rail head',material.rail,p,q,.082,.12,-.06)
-   segment('Steel rail flange',material.rail,p,q,.145,.042,-.137)
-   const s0=metroPoint(d0,offset+side*1.82),s1=metroPoint(d1,offset+side*1.82)
-   segment('Guideway raised outer kerb',material.base,s0,s1,.11,.14,-.25)
+ function strip(kind,m,a,b,w,h,lift,stripe){
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,key=kind+':'+Math.floor(x/128)+':'+Math.floor(z/128)
+  if(!stripBuckets.has(key))stripBuckets.set(key,{kind,m,positions:[],indices:[],sections:0,tails:new Map()})
+  const batch=stripBuckets.get(key),A=crossSection(a,w,h,lift),B=crossSection(b,w,h,lift)
+  // Four longitudinal faces; share end vertices on the same continuous
+  // stripe within each cell (but keep hard rectangular profile corners).
+  // The closed loop needs no redundant interior end caps.
+  function ring(points){
+   const i=batch.positions.length/3
+   for(let j=0;j<4;j++)batch.positions.push(...points[j],...points[(j+1)%4])
+   return i
   }
+  const tail=batch.tails.get(stripe)
+  const first=tail?.distance===a.distance?tail.index:ring(A),last=ring(B)
+  for(let j=0;j<4;j++){const i=first+2*j,k=last+2*j;batch.indices.push(i,i+1,k+1,i,k+1,k)}
+  batch.tails.set(stripe,{distance:b.distance,index:last})
+  batch.sections++;sweptSections++
  }
- for(let d=0;d<METRO_LENGTH;d+=1.72){const p=metroPoint(d,offset),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??0),p.heading,0,'YXZ'));append('Rail sleepers',material.tie,cube,p.x,p.y-.201,p.z,q,v(2.57,.12,.20))}
+ const n=Math.ceil(METRO_LENGTH/3.0),distances=[0]
+ // Thin rail heads need an extra midpoint on tight curves; use the same
+ // cross-section subdivision for the deck, girders and kerbs so they match.
+ for(let i=0;i<n;i++){
+  const d0=i*METRO_LENGTH/n,d1=(i+1)*METRO_LENGTH/n,a=metroPoint(d0),b=metroPoint(d1)
+  const turn=Math.abs(Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading)))
+  if(turn>.043||Math.abs(b.pitch-a.pitch)>.03)distances.push((d0+d1)/2)
+  distances.push(d1)
+ }
+ for(const offset of [0,METRO_TRACK_SEPARATION]){
+  for(let i=0;i<distances.length-1;i++){
+   const d0=distances[i],d1=distances[i+1],a=metroPoint(d0,offset),b=metroPoint(d1,offset)
+   strip('Precast viaduct deck',material.concrete,a,b,3.96,.42,-.52,offset)
+   strip('Viaduct central box girder',material.pier,a,b,1.58,.72,-1.04,offset)
+   for(const side of [-1,1]){
+    const gauge=offset+side*.718,p=metroPoint(d0,gauge),q=metroPoint(d1,gauge)
+    strip('Continuous polished rail head',material.rail,p,q,.082,.12,-.06,gauge)
+    strip('Steel rail flange',material.rail,p,q,.145,.042,-.137,gauge)
+    const outer=offset+side*1.82,s0=metroPoint(d0,outer),s1=metroPoint(d1,outer)
+    strip('Guideway raised outer kerb',material.base,s0,s1,.11,.14,-.25,outer)
+   }
+  }
+  // Keep the top of each sleeper at the old rail-flange datum; extend its
+  // underside into the deck to eliminate the former floating 5cm gap.
+  for(let d=0;d<METRO_LENGTH;d+=1.72){const p=metroPoint(d,offset),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(p.pitch??0),p.heading,0,'YXZ'));append('Rail sleepers',material.tie,cube,p.x,p.y-.233,p.z,q,v(2.57,.184,.20))}
  }
  // Distribute the reduced piers evenly around the closed route so the
  // seam does not create a noticeably short spacing at the loop closure.
@@ -171,11 +205,27 @@ function makeTrack(root,heightAt){
   append('Viaduct pier head / clear portal crosshead',material.concrete,cube,cap.x,top-.02,cap.z,q,v(max-min+3.84,.90,3.48))
  }
  let instances=0
+ // A single identity instance per swept cell keeps the exact existing
+ // controller's world-space boundingSphere visibility path, while the
+ // continuous four-sided indexed mesh replaces many individual boxes.
+ for(const {kind,m,positions,indices,sections} of stripBuckets.values()){
+  const geometry=new THREE.BufferGeometry()
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
+  geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere()
+  // Normalized signed-byte normals preserve the gentle curvature while
+  // reducing static buffer memory and first-use GPU upload on mobile.
+  const normals=geometry.getAttribute('normal').array,packed=new Int8Array(normals.length)
+  for(let i=0;i<normals.length;i++)packed[i]=Math.round(THREE.MathUtils.clamp(normals[i],-1,1)*127)
+  geometry.setAttribute('normal',new THREE.Int8BufferAttribute(packed,3,true))
+  const mesh=new THREE.InstancedMesh(geometry,m,1);mesh.name=kind
+  mesh.setMatrixAt(0,new THREE.Matrix4());mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()
+  mesh.userData.sweptSections=sections;layer.add(mesh);instances++
+ }
  for(const {kind,m,geometry,matrices} of buckets.values()){
   const mesh=new THREE.InstancedMesh(geometry,m,matrices.length);mesh.name=kind
   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();layer.add(mesh);instances+=matrices.length
  }
- return {layer,instances,pierFootprints}
+ return {layer,instances,sweptSections,pierFootprints}
 }
 
 function platformScreenDoors(g,center,doorPairs){

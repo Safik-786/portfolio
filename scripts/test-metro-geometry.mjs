@@ -30,7 +30,9 @@ for(const [index,car] of train.cars.entries()){
  else{assert(materials.has('Glossy teal molded metro bench')&&materials.has('Teal triangular passenger grab handle'));assert(!materials.has('Champagne executive upholstery'))}
  assert(!materials.has('Saffron leather upholstery'),'no orange seats')
 }
-assert.ok(track.instances>20000&&track.instances<32000,'mobile batched rail network')
+assert.ok(track.instances>5000&&track.instances<7000,'mobile batched sleepers/piers and swept rail cells')
+assert.ok(track.sweptSections>=Math.ceil(METRO_LENGTH/3)*16&&track.sweptSections<30000,'both tracks and all guideway strips, refined around bends')
+assert.ok(track.layer.children.length<600,'bounded culling buckets')
 assert.ok(track.layer.children.every(o=>o.isInstancedMesh&&o.boundingSphere),'guideway frustum-cullable instancing')
 assert.equal(METRO_PIER_SPACING,176)
 const supports=[...new Set(track.pierFootprints.map(p=>p.d))].sort((a,b)=>a-b)
@@ -117,7 +119,7 @@ for(let d=0;d<METRO_LENGTH;d+=137){
 }
 assert.ok(train.driverGrips.length===2&&train.driverFeet.length===2&&train.passengerSeats.length>30)
 assert.ok(METRO_RAIL_OFFSET===METRO_TRAIN_FLOOR)
-console.log('Metro geometry: all 8 level platforms, exact boarding thresholds and door-side matching, real shaft openings/lift floor, all articulated carriage transforms, '+track.instances+' track instances / '+renderedMeshes+' mesh objects PASS')
+console.log('Metro geometry: all 8 level platforms, exact boarding thresholds and door-side matching, real shaft openings/lift floor, all articulated carriage transforms, '+track.instances+' track instances / '+track.sweptSections+' continuous sections / '+renderedMeshes+' mesh objects PASS')
 
 // Real humanoid seat, hands and feet in the actual driver's cabin.
 const [{GLTFLoader},{MeshoptDecoder},{makePlayer},fs]=await Promise.all([
