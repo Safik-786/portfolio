@@ -51,7 +51,7 @@ export default function PortfolioWorld() {
   const [directory,setDirectory]=useState(()=>!isTouchDevice()&&window.innerWidth>=768),[exhibits,setExhibits]=useState(()=>!isTouchDevice()&&window.innerWidth>=768)
   const [minimap,setMinimap]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('')
   const [loadProgress,setLoadProgress]=useState({progress:0,stage:'Loading world engine'})
-  const [recovering,setRecovering]=useState(false),[railPreparing,setRailPreparing]=useState(false),[notice,setNotice]=useState('')
+  const [recovering,setRecovering]=useState(false),[railPreparing,setRailPreparing]=useState(false),[teleportPreparing,setTeleportPreparing]=useState(null),[notice,setNotice]=useState('')
   const noticeWarning=/unavailable|unsupported|not supported|blocked|stop|occupied|clear|before|rotate|closer|away from|path unavailable/i.test(notice)
   const noticeTimer=useRef(null)
   const setStatus=useCallback(message=>{clearTimeout(noticeTimer.current);setNotice(message||'');if(message)noticeTimer.current=setTimeout(()=>setNotice(''),3300)},[])
@@ -169,7 +169,7 @@ export default function PortfolioWorld() {
   }
   return (
     <div ref={container} className="fixed left-0 top-0 z-[1000] isolate overflow-hidden bg-[#122a24] text-white" style={{width:full?'100%':'100vw',height:full?'100%':mobile?'100dvh':'100vh'}} data-testid="portfolio-3d">
-      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onRailPreparing={setRailPreparing} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||settingsOpen||(mobile&&portrait&&!orientationDismissed)}/>}
+      {!error&&<ExperienceCanvas initialRoom={initial.current} commands={commands} onRoom={onRoom} onSelect={onSelect} onError={onError} onReady={onReady} onProgress={setLoadProgress} onRecovering={setRecovering} onRailPreparing={setRailPreparing} onTeleportPreparing={setTeleportPreparing} onStatus={setStatus} onAutoRun={setAutoRun} onBoostRun={setBoostRun} onJourney={setJourney} onSeat={setSeatInfo} onDoor={setDoorInfo} onBeach={setBeach} onTransport={setTransport} reducedMotion={reduced} quality={quality} overlayOpen={!!selected||help||settingsOpen||(mobile&&portrait&&!orientationDismissed)}/>}
       {error&&<div className="absolute inset-0 flex items-center justify-center bg-[#122a24] px-6"><div className="max-w-xl text-center">
         <Compass size={54} className="mx-auto text-[#e9c78b]"/><h1 className="mt-4 font-serif text-3xl">{room.name}</h1><p className="mt-3 text-white/75">{room.description}</p>
         <p className="mt-4 text-sm text-[#e9c78b]">Interactive graphics unavailable. Room directory and exhibits remain accessible.</p>
@@ -177,7 +177,7 @@ export default function PortfolioWorld() {
       </div></div>}
       {!error&&(!ready||mobile&&portrait&&landscapeLocked)&&<GameLoadingScreen progress={ready?100:loadProgress.progress} stage={ready?'Ready to explore':loadProgress.stage} reduced={reduced} onEnter={ready&&mobile&&portrait&&landscapeLocked?landscape:undefined}/>}
 
-      {railPreparing&&!error&&<div role="status" aria-live="polite" className="absolute inset-0 z-[60] grid place-items-center bg-slate-950/80"><div className="rounded-xl bg-white px-6 py-4 text-center text-slate-900 shadow-xl"><RefreshCw size={23} className="mx-auto mb-2 motion-safe:animate-spin"/><p className="text-sm font-medium">Preparing train and station…</p></div></div>}
+      {!error&&(railPreparing||teleportPreparing)&&<GameLoadingScreen progress={teleportPreparing?.progress??15} stage={teleportPreparing?.stage??'Preparing train and station'} reduced={reduced}/>}
       {recovering&&!error&&<div role="status" className="absolute inset-0 z-40 grid place-items-center bg-[#122a24]/95"><div className="text-center text-[#f8e7c9]"><RefreshCw size={24} className="mx-auto mb-3 motion-safe:animate-spin"/><p className="text-sm">Restoring 3D graphics…</p><button type="button" onClick={reload} className={button+' mt-3'}>Reload now</button></div></div>}
       {mobile&&<div className="absolute top-0 left-1/2 z-50 -translate-x-1/2 select-none touch-none">
         <button type="button" onPointerDown={pullStart} onPointerMove={pullMove} onPointerUp={pullEnd} onPointerCancel={pullEnd} onLostPointerCapture={pullEnd} onClick={e=>{if(e.detail===0||!suppressPullClick.current)reload()}} aria-label="Reload 3D (pull down or tap)" className="flex h-6 w-16 items-start justify-center pt-1 focus-visible:outline-2 focus-visible:outline-white"><span className="h-1 w-9 rounded-full bg-white/70 shadow-sm"/></button>

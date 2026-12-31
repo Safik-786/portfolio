@@ -12,7 +12,7 @@ import {createRegionalRailRide} from './intercity/regionalRailRide.js'
 import {createPrivateRailRide} from './intercity/privateRailRide.js'
 import {updateRoomVisibility} from './roomVisibility.js'
 import {createExteriorVisibility} from './exteriorVisibility.js'
-import {createReceptionVisibility,warmStartupViews} from './startupVisibility.js'
+import {createReceptionVisibility,warmStartupViews,prepareTeleportViews} from './startupVisibility.js'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { makeWorld } from './geometry.js'
@@ -66,16 +66,16 @@ const visible = o => {
   return true
 }
 
-export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport,reducedMotion,quality,overlayOpen=false}) {
-  const host=useRef(null), callbacks=useRef({onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport})
+export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onTeleportPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport,reducedMotion,quality,overlayOpen=false}) {
+  const host=useRef(null), callbacks=useRef({onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onTeleportPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport})
   const prefs=useRef({reducedMotion,quality,overlayOpen})
-  useEffect(()=>{callbacks.current={onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport}},[onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport])
+  useEffect(()=>{callbacks.current={onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onTeleportPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport}},[onRoom,onSelect,onError,onReady,onProgress,onRecovering,onRailPreparing,onTeleportPreparing,onStatus,onAutoRun,onBoostRun,onJourney,onSeat,onDoor,onBeach,onTransport])
   useEffect(()=>{prefs.current={reducedMotion,quality,overlayOpen}},[reducedMotion,quality,overlayOpen])
 
   useEffect(()=>{
     const el=host.current
     if(!el)return
-    let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,transport,fleet,region=null,intercity=null,airRide=null,railPreparing=false,frame=0,resize,disposed=false
+    let renderer,world,tower,scene,avatar,vegetation,environment,bronzeReflection,transport,fleet,region=null,intercity=null,airRide=null,railPreparing=false,teleportPreparing=false,frame=0,resize,disposed=false
     let displayedProgress=0,assetFraction=0,geometryReady=false,assetsSettled=false,rendered=false,readySent=false,readyTimer=null,assetDeadline=null,warming=false,warmup=()=>Promise.resolve()
     const stage=(progress,label)=>{if(disposed)return;displayedProgress=Math.max(displayedProgress,Math.min(100,progress));callbacks.current.onProgress?.({progress:displayedProgress,stage:label})}
     const checkReady=()=>{if(disposed||readySent||!geometryReady||!rendered||!assetsSettled)return;readySent=true;clearTimeout(assetDeadline);stage(98,'Preparing camera views');Promise.resolve().then(warmup).catch(()=>{}).finally(()=>{if(disposed)return;stage(100,'Ready to explore');readyTimer=setTimeout(()=>{if(!disposed)callbacks.current.onReady?.()},350)})}
@@ -513,7 +513,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
          return true},onLiftArrival:()=>worldAudio.arrival(),onAirportStreetExit:()=>{outdoors=true;Object.assign(journey,newJourney(),{height:GROUND_HEIGHT});publishJourney();publishBeach()},walkTo:(end,message,via=[])=>startGroundWalk(via.length?groundRouteVia(end,via):groundRoute(end,transport?.zone==='platform'||transport?.railwayVisit&&/gate|door/i.test(message)? .65:1.2),message,transport?.zone==='platform'||!transport?.zone&&isRoofLanding(journey))
       })
       tower.coastalObstacles.push(...transport.fuelObstacles)
-      const teleportTo=id=>{
+      const teleportDirect=id=>{
         if(airRide||intercity||ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
         if(seated)actSeat()
         if(id.startsWith('station:')||id.startsWith('landmark:')||id==='airport'){
@@ -538,6 +538,29 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!transport.clearZone())return false
         stop();outdoors=nextOutdoors;Object.assign(journey,newJourney(),{phase:nextPhase,floor,height:floor==='G'?GROUND_HEIGHT:height})
         player.set(position[0],height,position[1]);restoreWalking(heading);publishJourney();publishBeach();callbacks.current.onStatus?.('Arrived at your selected location.');return true
+      }
+      const teleportTo=id=>{
+        if(railPreparing||teleportPreparing||airRide||intercity||ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
+        if(!(id==='airport'||id==='airport:bbs'||id.startsWith('station:')||id.startsWith('landmark:')))return teleportDirect(id)
+        teleportPreparing=true;clearInput()
+        const active=()=>!disposed&&!contextLost&&!document.hidden
+        const view=(offset,restore=false)=>{
+          const angle=yaw+offset,d=safeCameraDistance(player.x,player.z,angle,zoom,walkable)
+          const pose=outdoorChasePose(player,angle,pitch,d,zoom),v=restore?camera:warmCamera.copy(camera,false)
+          v.position.set(...pose.position);v.lookAt(...pose.target);if(restore){focus.set(...pose.target);boom=d}
+          avatar.root.position.copy(player);avatar.root.visible=d>.55;world.root.visible=false
+          tower.reception.visible=player.y<20;tower.exterior.visible=true;tower.roof.root.visible=true
+          applyViewVisibility(v,'transport',performance.now())
+          sky.position.copy(v.position);renderer.render(scene,v)
+        }
+        prepareTeleportViews({active,nextFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve)),now:()=>performance.now(),
+          move:()=>{if(!teleportDirect(id))return false;cabinScenery.update(false,camera.position,performance.now());return true},
+          draw:offset=>view(offset),finish:()=>view(0,true),
+          progress:(progress,stage)=>callbacks.current.onTeleportPreparing?.({progress,stage})
+        }).catch(e=>{if(!disposed)callbacks.current.onError(e?.message||'Destination preparation failed. Reload to try again.')}).finally(()=>{
+          teleportPreparing=false;if(disposed)return;clearInput();last=performance.now();simulationCadence.reset();renderCadence.reset();callbacks.current.onTeleportPreparing?.(null)
+        })
+        return true
       }
       const goMetro=()=>{if(isRoofLanding(journey)&&!heli&&!transport.zone)transport.goMetro()}
       const launchRegionalFlight=mode=>{
@@ -726,7 +749,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const loop=time=>{
         frame=0
         if(disposed||paused||contextLost||document.hidden)return
-        if(railPreparing){frame=requestAnimationFrame(loop);return}
+        if(railPreparing||teleportPreparing){frame=requestAnimationFrame(loop);return}
         if(lastQuality!==prefs.current.quality)size()
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time

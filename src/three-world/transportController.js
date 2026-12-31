@@ -338,7 +338,7 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   }
   if(!safe){zone=oldZone;station=oldStation;tell('This destination has no open visiting point.');return false}
   stop();driveRequested=false;pendingLiftEnter=false;leavingRoof=false;state.ticket=null;state.gate=null
-  setPosition(safe,nextZone==='platform'?s().y:ground(safe.x,safe.z));restoreWalking(s().heading);publish();return true
+  setPosition(safe,nextZone==='platform'?s().y:ground(safe.x,safe.z));lastVisibility=-Infinity;restoreWalking(s().heading);publish();return true
  }
  function goMetro(){
   stop();resetFareGate();zone='platform';station=0;leavingRoof=false;driveRequested=false

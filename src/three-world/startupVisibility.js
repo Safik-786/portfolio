@@ -42,3 +42,20 @@ export async function warmStartupViews({draw,nextFrame,active,now,budgetMs=4500}
   }
   return count
 }
+
+// A deliberate location change gets the same running-character cover as
+// initial startup. Progress is tied to actual scene work, not a timer.
+export async function prepareTeleportViews({active,nextFrame,now,move,draw,finish,progress,budgetMs=4200}){
+ progress(5,'Preparing destination')
+ await nextFrame();await nextFrame()
+ if(!active()||!move())return false
+ progress(24,'Preparing local scenery')
+ let drawn=0
+ await warmStartupViews({active,nextFrame,now,budgetMs,draw:offset=>{draw(offset);progress(30+(++drawn)*14,'Preparing destination views')}})
+ if(!active())return false
+ progress(92,'Finishing destination')
+ finish()
+ progress(100,'Ready to explore')
+ await nextFrame()
+ return true
+}
