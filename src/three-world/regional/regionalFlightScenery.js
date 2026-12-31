@@ -1,5 +1,6 @@
 import {makeBbiAirportTower} from './gameAirportTower.js'
 import * as THREE from 'three'
+import {makeAirportPerimeter,BBI_PERIMETER} from '../airportPerimeter.js'
 import {BBI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight} from './regionalFlight.js'
 export {makeFlightTerrain} from './flightLandscape.js'
 
@@ -78,5 +79,6 @@ export function makeBbiGameAirfield(parent){
   if(ctx){ctx.fillStyle='#153e39';ctx.fillRect(0,0,1024,128);ctx.fillStyle='#fff0cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 42px Arial';ctx.fillText('BHUBANESWAR · ARRIVALS / T1 →',512,65);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});mats.push(m);const sign=new THREE.Mesh(new THREE.PlaneGeometry(20,1.6),m);sign.position.set(hall.x-origin.x,G+6.25,hall.z-origin.z-hd-.1);root.add(sign)}
  }
  const observationTower=makeBbiAirportTower(root,origin)
- return {root,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){observationTower.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
+ const perimeter=makeAirportPerimeter(root,BBI_PERIMETER,{ground:G,origin,name:'Bhubaneswar airport'})
+ return {root,perimeter,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){observationTower.release();perimeter.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
 }
