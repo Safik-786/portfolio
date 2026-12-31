@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {buildEsplanadeCanopy,esplanadeCanopyPostTop} from './esplanadeCanopy.js'
 
 // Forum brochure & VMZINC project references: broad cubic building,
  // fluid zinc canopy, ovoid atrium, high-gloss floor and layered balconies.
@@ -40,7 +41,7 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  const root=new THREE.Group();root.name='Nexus Esplanade One · playable luxury shopping mall';root.position.set(layout.center.x-origin.x,0,layout.center.z-origin.z);root.rotation.y=layout.heading;parent.add(root)
  const {hw,hd,atrium,lift,doorHalf}=layout,W=hw*2,D=hd*2,F=MALL_LEVEL_HEIGHT,H=MALL_PUBLIC_FLOORS*F
  root.userData.referenceSiteAcres=5.06;root.userData.gameBuildingFootprintSquareMeters=W*D;root.userData.playableRetailFloors=MALL_PUBLIC_FLOORS
- const ms={porcelain:mat(0xf0eee8,{roughness:.28}),champagne:mat(0xe2d4bc,{roughness:.27}),dark:mat(0x292c2e,{roughness:.43}),glass:mat(0x91abae,{metalness:.2,roughness:.18,transparent:true,opacity:.26}),glazing:mat(0x658691,{metalness:.3,roughness:.24}),zinc:mat(0xb2b6b7,{metalness:.73,roughness:.28}),bronze:mat(0xac8862,{metalness:.58,roughness:.30}),white:mat(0xe1e2e0),canopy:mat(0x30363a,{metalness:.44,roughness:.35,side:THREE.DoubleSide}),panel:mat(0xd0d2d2,{metalness:.44,roughness:.46}),blueglass:mat(0x426a8c,{metalness:.45,roughness:.20}),wood:mat(0x9b7959),green:mat(0x76985b),floor:mat(0xdfd7cb,{roughness:.30}),accent:mat(0x1c4439),light:new THREE.MeshStandardMaterial({color:0xfff4d7,emissive:0xffe3a7,emissiveIntensity:.65}),shop1:mat(0x9f6447),shop2:mat(0x66817f),shop3:mat(0xb6a29c)}
+ const ms={porcelain:mat(0xf0eee8,{roughness:.28}),champagne:mat(0xe2d4bc,{roughness:.27}),dark:mat(0x292c2e,{roughness:.43}),glass:mat(0x91abae,{metalness:.2,roughness:.18,transparent:true,opacity:.26}),glazing:mat(0x658691,{metalness:.3,roughness:.24}),zinc:mat(0xb2b6b7,{metalness:.73,roughness:.28}),bronze:mat(0xac8862,{metalness:.58,roughness:.30}),white:mat(0xe1e2e0),canopy:mat(0xffffff,{metalness:.44,roughness:.35,vertexColors:true,side:THREE.DoubleSide}),panel:mat(0xd0d2d2,{metalness:.44,roughness:.46}),blueglass:mat(0x426a8c,{metalness:.45,roughness:.20}),wood:mat(0x9b7959),green:mat(0x76985b),floor:mat(0xdfd7cb,{roughness:.30}),accent:mat(0x1c4439),light:new THREE.MeshStandardMaterial({color:0xfff4d7,emissive:0xffe3a7,emissiveIntensity:.65}),shop1:mat(0x9f6447),shop2:mat(0x66817f),shop3:mat(0xb6a29c)}
  const cube=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,24),batches=new Map(),textures=[]
  function part(geo,m,x,y,z,w,h,d,angle=0,name='Mall architectural detail'){const g=geo.clone();g.scale(w,h,d);g.rotateY(angle);g.translate(x,y,z);const a=batches.get(m)||[];a.push(g);batches.set(m,a)}
  const box=(m,x,y,z,w,h,d,name,angle=0)=>part(cube,m,x,y,z,w,h,d,angle,name)
@@ -61,10 +62,8 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  sign('NEXUS ESPLANADE',0,6.0,hd+.32,21,1.1)
  // Curved sculptural zinc canopy follows a smooth wave, grounded on
  // cylindrical supports, intentionally distinct from generic box façades.
- const canopyPos=[],canopyIdx=[],n=80
- for(let i=0;i<=n;i++){const x=-hw+1+(W-2)*i/n,curve=Math.cos(x/W*Math.PI*3),y=5.75+.75*curve,ext=5.4+1.6*curve;canopyPos.push(x,y,hd-.3,x,y+.16,hd+ext);if(i<n){const k=i*2;canopyIdx.push(k,k+1,k+2,k+1,k+3,k+2)}}
- const canopyGeo=new THREE.BufferGeometry();canopyGeo.setAttribute('position',new THREE.Float32BufferAttribute(canopyPos,3));canopyGeo.setIndex(canopyIdx);canopyGeo.computeVertexNormals();const canopy=new THREE.Mesh(canopyGeo,ms.canopy);canopy.name='Continuous sculptural wave canopy';root.add(canopy)
- for(let x=-hw+6;x<hw-3;x+=11){const y=5.75+.75*Math.cos(x/W*Math.PI*3);pole(ms.dark,x,y/2,hd+4,.32,y,'Real canopy support column')}
+ const canopyGeo=buildEsplanadeCanopy(W,hd);const canopy=new THREE.Mesh(canopyGeo,ms.canopy);canopy.name='Continuous sculptural wave canopy';root.add(canopy)
+ for(let x=-hw+6;x<hw-3;x+=11){const y=esplanadeCanopyPostTop(W,x);pole(ms.dark,x,y/2,hd+4,.32,y,'Real canopy support column')}
  // Full mall height: upper commercial levels with repeating zinc panels.
  const towerH=H+18
  for(let s of [-1,1]){
