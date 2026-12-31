@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {makeAirportSurfaceMaterials,airportPavedUV} from './airportSurfaceMaterials.js'
 import {AIRPORT_CAMPUS,AIRPORT_FLIGHT_TERRAIN,AIRPORT_Y,AIRPORT_TAXIWAYS,AIRPORT_WEST_SERVICE,AIRPORT_WEST_PLAZA} from './airportLayout.js'
+import {acquireAirportAerialGround,airportGroundUV} from './airportAerialGround.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 // Geometry stays in the existing Puri coordinate frame. This layer is
 // deliberately independent of terminal, shuttle, airline and pilot logic.
@@ -19,7 +20,8 @@ export function makeAirportCampus(parent,{heightAt=worldGroundHeight,paving:shar
  const box=new THREE.BoxGeometry(),dummy=new THREE.Object3D(),mats=[],geos=new Set([box]),batches=[],obstacles=[],surfaces=[]
  const mat=(color,props={})=>{const m=new THREE.MeshStandardMaterial({color,roughness:.9,...props});mats.push(m);return m}
  const surfaceLease=sharedPaving??makeAirportSurfaceMaterials()
- const grass=mat(0x71845c,{polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3}),terrain=mat(0xffffff,{vertexColors:true}),paving=surfaceLease.concrete,trim=mat(0x40535c),cladding=mat(0xc9d0ca),glazing=mat(0x6d8a9a,{roughness:.28,metalness:.25}),roof=mat(0x344646),paint=mat(0xf2d37a,{emissive:0x7a571a,emissiveIntensity:.13,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})
+ const aerial=acquireAirportAerialGround()
+ const grass=mat(0xffffff,{map:aerial.turf,polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3}),terrain=mat(0xffffff,{vertexColors:true,map:aerial.farmland}),paving=surfaceLease.concrete,trim=mat(0x40535c),cladding=mat(0xc9d0ca),glazing=mat(0x6d8a9a,{roughness:.28,metalness:.25}),roof=mat(0x344646),paint=mat(0xf2d37a,{emissive:0x7a571a,emissiveIntensity:.13,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})
  const ground=new THREE.InstancedMesh(box,grass,AIRPORT_GROUND_TILES.length);ground.name='Streamed solid airfield ground tiles';ground.instanceMatrix.setUsage(THREE.DynamicDrawUsage);ground.frustumCulled=false;root.add(ground)
  // Low-poly surrounding terrain extends the old coastal edge; only the
  // current camera neighbourhood is merged into this single mesh. The
@@ -27,12 +29,12 @@ export function makeAirportCampus(parent,{heightAt=worldGroundHeight,paving:shar
  const skirt=new THREE.Mesh(new THREE.BufferGeometry(),terrain);skirt.name='Streamed western and northern terrain extension';root.add(skirt)
  let signature='',active=[],activeSkirt=0,updates=0,released=false
  function makeSkirt(tiles){
-  const vertices=[],colors=[],indices=[],color=new THREE.Color(0x8da56f)
+  const vertices=[],colors=[],uvs=[],indices=[]
   for(const t of tiles){const [, ,w,d]=extent(t),nx=Math.max(1,Math.ceil(w/48)),nz=Math.max(1,Math.ceil(d/48)),start=vertices.length/3
-   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=t.minX+w*i/nx,z=t.minZ+d*j/nz;vertices.push(x,heightAt(x,z),z);const c=colorAt(x,z);colors.push(color.r*c,color.g*c,color.b*c)}
+   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=t.minX+w*i/nx,z=t.minZ+d*j/nz;vertices.push(x,heightAt(x,z),z);const c=colorAt(x,z);colors.push(c,c,c);uvs.push(...airportGroundUV(x,z))}
    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=start+j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;indices.push(a,c,b,b,c,d)}
   }
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo
  }
  function update(camera={x:-796,z:-540,y:3},range=1100){
   if(released)return false
@@ -74,5 +76,5 @@ export function makeAirportCampus(parent,{heightAt=worldGroundHeight,paving:shar
  for(let z=-750;z<=-588;z+=40){mark.push(line(-1091,z,.22,22));mark.push(line(-1070,z+11,42,.22));mark.push(line(-1070,z-11,42,.22))}
  add('West service building walls and observation tower',cladding,walls);add('West service buildings roof bands',roof,roofs);add('West service glazed facade',glazing,glass);add('West service door frames',trim,frames);add('Batched western taxi and apron guidance',paint,mark)
  update()
- return {root,ground,skirt,surfaces,obstacles,update,get stats(){return {groundTiles:active.length,totalGroundTiles:AIRPORT_GROUND_TILES.length,terrainTiles:activeSkirt,updates,staticDraws:batches.length+2}},release(){if(released)return;released=true;root.removeFromParent();ground.dispose();batches.forEach(m=>m.isInstancedMesh&&m.dispose());skirt.geometry.dispose();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());if(!sharedPaving)surfaceLease.release()}}
+ return {root,ground,skirt,surfaces,obstacles,update,get stats(){return {groundTiles:active.length,totalGroundTiles:AIRPORT_GROUND_TILES.length,terrainTiles:activeSkirt,updates,staticDraws:batches.length+2}},release(){if(released)return;released=true;root.removeFromParent();ground.dispose();batches.forEach(m=>m.isInstancedMesh&&m.dispose());skirt.geometry.dispose();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());aerial.release();if(!sharedPaving)surfaceLease.release()}}
 }
