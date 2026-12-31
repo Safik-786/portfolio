@@ -44,7 +44,7 @@ export function makeBbiGameAirfield(parent){
  // A distinct game terminal entrance, not a recreation of restricted
  // real airport airside architecture. Open passage through to public T1.
  const hallStart=root.children.length
- const hall=BBI_ARRIVAL_HALL,hw=hall.w/2,hd=hall.d/2,H=17.5
+ const hall=BBI_ARRIVAL_HALL,hw=hall.w/2,hd=hall.d/2,H=19.4
  const whiteSteel=mat(0xe4e9ec,{metalness:.38,roughness:.38}),roofSilver=mat(0xc9d1d6,{metalness:.52,roughness:.41}),seat=mat(0x263c4a,{roughness:.65});mats.push(whiteSteel,roofSilver,seat)
  box(paving.floor,hall.x,G-.056,hall.z,hall.w,.15,hall.d,'Grand arrivals hall solid polished floor')
  for(const x of [-11,0,11])box(steel,hall.x+x,G+.025,hall.z,.025,.012,hall.d-.6,'Polished floor expansion seam')
@@ -63,6 +63,12 @@ export function makeBbiGameAirfield(parent){
  const beam=(m,p,q,t,name)=>{const A=new THREE.Vector3(p[0]-origin.x,p[1],p[2]-origin.z),B=new THREE.Vector3(q[0]-origin.x,q[1],q[2]-origin.z),d=B.clone().sub(A),o=new THREE.Mesh(geo,m);o.name=name;o.position.copy(A).addScaledVector(d,.5);o.scale.set(t,d.length(),t);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());root.add(o)}
  for(let z=-hd-5;z<=hd+5;z+=8.8){
   for(let i=0;i<n;i++){const x=-hw-5+(2*hw+10)*i/n,x2=x+(2*hw+10)/n;beam(whiteSteel,[hall.x+x,G+curve(x)-.24,hall.z+z],[hall.x+x2,G+curve(x2)-.24,hall.z+z],.23,'Swept structural roof rib')}
+  // Low-density crossbracing strengthens the grand roof silhouette without
+  // adding any floor-level obstruction or individual draw calls.
+  for(let k=0;k<8;k++){const x=-hw-4+(2*hw+8)*k/8,x2=-hw-4+(2*hw+8)*(k+1)/8,ay=G+curve(x)-.65,by=G+curve(x2)-.65
+   beam(steel,[hall.x+x,ay-.88,hall.z+z],[hall.x+x2,by-.88,hall.z+z],.13,'Lower vaulted steel chord')
+   beam(steel,[hall.x+x,ay-(k%2?.88:0),hall.z+z],[hall.x+x2,by-(k%2?0:.88),hall.z+z],.10,'Vault truss diagonal brace')
+  }
   for(const sx of [-1,1]){if(sx<0&&Math.abs(hall.z+z-hall.doorWestZ)<5.1)continue;const px=hall.x+sx*hw;beam(whiteSteel,[px,G, hall.z+z],[px+sx*2.5,G+H*.6,hall.z+z],.40,'Curved exterior support lower');beam(whiteSteel,[px+sx*2.5,G+H*.6,hall.z+z],[px+sx*5,G+H,hall.z+z],.40,'Curved exterior support upper')}
  }
  for(const x of [-18,-9,0,9,18])beam(steel,[hall.x+x,G+curve(x)-.2,hall.z-hd-5],[hall.x+x,G+curve(x)-.2,hall.z+hd+5],.15,'Long roof purlin')
@@ -81,7 +87,7 @@ export function makeBbiGameAirfield(parent){
   box(seat,s.x,G+.57,s.z,s.w,.23,s.d,'Airport bench cushion')
   box(seat,s.x,G+1.0,s.z-.60,s.w,.58,.20,'Airport bench backrest')
  }
- for(const x of [-12,0,12])for(const z of [-16,0,16]){const y=G+curve(x)-.5;beam(steel,[hall.x+x,y,hall.z+z],[hall.x+x,G+9,hall.z+z],.05,'Suspended lighting cable');box(ivory,hall.x+x,G+9,hall.z+z,5.5,.13,.36,'Suspended terminal ceiling luminaire')}
+ for(const x of [-12,0,12])for(const z of [-16,0,16]){const y=G+curve(x)-.5;beam(steel,[hall.x+x,y,hall.z+z],[hall.x+x,G+11.2,hall.z+z],.05,'Suspended lighting cable');box(ivory,hall.x+x,G+11.2,hall.z+z,5.5,.13,.36,'Suspended terminal ceiling luminaire')}
  // All repeating opaque hall ribs, pillars and furniture share a compact
  // material-specific instanced layer, not hundreds of individual draw calls.
  const batches=new Map()

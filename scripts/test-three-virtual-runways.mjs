@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {PURI_RUNWAYS,PURI_RUNWAY_TURNS,RUNWAY,AIRPORT_HOME,AIRPORT_Y,AIRPORT_WEST_SERVICE,AIRPORT_HANGAR,AIRPORT_TERMINAL_ENVELOPE,airportReserved,onRunway,taxiSurface} from '../src/three-world/airportLayout.js'
 import {BBI_RUNWAYS,BBI_RUNWAY_TURNS,BBI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,REGIONAL_AIRFIELDS,regionalRunwayAt,regionalTaxiAt,regionalSafeHeight,createRegionalFlightState,stepRegionalFlight,engageRegionalAutopilot} from '../src/three-world/regional/regionalFlight.js'
 import {newJet,stepJet,parkJet,canExitJet,safeJetY} from '../src/three-world/jetFlight.js'
+import {gameRunwayNumberPaint} from '../src/three-world/virtualRunwayGeometry.js'
 import {makeAirport} from '../src/three-world/airportGeometry.js'
 import {makeBbiGameAirfield} from '../src/three-world/regional/regionalFlightScenery.js'
 import {runwayContains,taxiPathContains,runwayTaxiRoute} from '../src/three-world/virtualRunwayLayout.js'
@@ -64,6 +65,11 @@ test('solid render geometry agrees with all runway centers, edges and rounded ta
    assert(extra);assert(extra.children.length<=6,'bounded static submission count')
    const road=extra.getObjectByName('Two additional solid virtual runways'),taxi=extra.getObjectByName('All rounded physical runway-end taxi connections')
    assert(road&&taxi)
+   const painted=extra.getObjectByName('Additional runway centerlines, edges and threshold markings'),numbers=gameRunwayNumberPaint(runways)
+   assert.deepEqual(painted.userData.gameRunwayNumbers,numbers)
+   assert.equal(new Set(numbers.map(n=>n.runway+'-'+n.end)).size,6,'both endpoints on all three game runways have a painted identification')
+   for(const n of numbers){const r=runways.find(q=>q.id===n.runway);assert(runwayContains(r,n.x,n.z,-3),'paint number lies on physical runway')}
+
    for(const r of runways.slice(1))for(const x of [r.x-r.halfWidth+.15,r.x,r.x+r.halfWidth-.15])for(let z=r.minZ+.15;z<r.maxZ;z+=73){ray.set(new THREE.Vector3(x,r.ground+1,z),down);assert(ray.intersectObject(road,false).length,'paved runway render '+r.id)}
    for(const t of turns)eachPathPoint(t.points,4,p=>{
     ray.set(new THREE.Vector3(p.x,runways[0].ground+1,p.z),down);const hit=ray.intersectObject(taxi,false)[0];assert(hit&&Math.abs(hit.point.y-runways[0].ground)<.03,'solid continuous taxi route '+t.id+' '+p.x+','+p.z)

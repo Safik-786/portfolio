@@ -32,6 +32,17 @@ function solidPath(points,width,height,origin,depth=.09){
 }
 // Additional strips/turns share a handful of static batches; original
 // primary runway remains exactly where its prior geometry and service are.
+// Fictional strip-number paint, not the real airports' runway designations.
+// A few rectangles per glyph join the existing paint batch; no textures,
+// extra draw calls, or collision surfaces.
+export function gameRunwayNumberPaint(runways){
+ const segments={a:[0,2.7,3.1,.48],b:[1.53,1.38,.48,2.46],c:[1.53,-1.38,.48,2.46],d:[0,-2.7,3.1,.48],e:[-1.53,-1.38,.48,2.46],f:[-1.53,1.38,.48,2.46],g:[0,0,3.1,.48]},digits=['bc','abged','abgcd'],marks=[]
+ runways.forEach((r,i)=>{if(i>2)return;for(const side of [1,-1]){
+  const z=side>0?r.minZ+24:r.maxZ-24
+  for(const segment of digits[i]){const [x,dz,w,d]=segments[segment];marks.push({x:r.x+side*(5.5+x),z:z+side*dz,w,d,runway:r.id,end:side>0?'N':'S',number:i+1})}
+ }})
+ return marks
+}
 export function makeVirtualRunwayExpansion(parent,{runways,turns,origin={x:0,z:0},ground,asphalt,taxi,shoulder,white,yellow,light}){
  const root=new THREE.Group();root.name='Additional playable runway strips and continuous rounded taxi links';parent.add(root)
  const owned=[],cube=new THREE.BoxGeometry(),matrix=new THREE.Matrix4(),marks=[],edge=[]
@@ -71,9 +82,10 @@ export function makeVirtualRunwayExpansion(parent,{runways,turns,origin={x:0,z:0
   }flush()
  }
  batch('Rounded taxiway centerline paint',yellow,guidance,false)
+ const numbers=gameRunwayNumberPaint(runways);marks.push(...numbers)
  if(marks.length){
   const g=cube.clone(),m=new THREE.InstancedMesh(g,white,marks.length)
-  m.name='Additional runway centerlines, edges and threshold markings';owned.push(g)
+  m.name='Additional runway centerlines, edges and threshold markings';m.userData.gameRunwayNumbers=numbers;owned.push(g)
   for(let i=0;i<marks.length;i++){const r=marks[i];matrix.makeScale(r.w,.012,r.d);matrix.setPosition(r.x-origin.x,ground+.028,r.z-origin.z);m.setMatrixAt(i,matrix)}
   m.computeBoundingSphere();root.add(m)
  }
