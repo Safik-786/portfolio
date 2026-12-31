@@ -4,6 +4,7 @@ import {toRegionalMeters,toLatLon} from './regionalRoute.js'
 import {KHANDAGIRI_CAVES as K,UDAYAGIRI_CAVES as U,CAVE_PUBLIC_ACCESS as A} from './baramundaRoute.js'
 import elevation from './data/cave-hill-elevation.json' with {type:'json'}
 import {caveLayout,buildRockCutCave} from './caveArchitecture.js'
+import {clipTrailAtCaveDecks} from './caveDeckGeometry.js'
 import {pointInRing,ringDistance} from './binduSagarGeometry.js'
 import {createVegetation} from '../vegetation.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -120,17 +121,29 @@ export function buildCaveHills(parent,origin){
  for(let j=0;j<=Nz;j++)for(let i=0;i<=Nx;i++){const x=minX+(maxX-minX)*i/Nx,z=minZ+(maxZ-minZ)*j/Nz,y=caveTerrainHeight(x,z),dx=caveTerrainHeight(x+2,z)-y,dz=caveTerrainHeight(x,z+2)-y,c=grass.clone().lerp(sand,clamp(Math.hypot(dx,dz)*1.3+.15*Math.sin(x*.14+z*.15),0,1));vertices.push(x-origin.x,y,z-origin.z);colors.push(c.r,c.g,c.b);if(i<Nx&&j<Nz){const k=j*(Nx+1)+i;idx.push(k,k+Nx+1,k+1,k+1,k+Nx+1,k+Nx+2)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();const hills=new THREE.Mesh(g,rock);hills.name='Copernicus DEM hill relief with playable trail cuts';root.add(hills)
  // Each actual trail segment has a rendered paved or carved stone walkway.
- const parts=[]
+ const trailVertices=[],trailIndices=[]
+ function appendTrail(poly){
+  for(const polygon of clipTrailAtCaveDecks(poly,CAVE_LAYOUTS)){
+   const start=trailVertices.length/3
+   for(const p of polygon)trailVertices.push(p.x-origin.x,p.y,p.z-origin.z)
+   const a=polygon[0]
+   for(let i=1;i+1<polygon.length;i++){
+    const b=polygon[i],c=polygon[i+1],ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z
+    if(Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)>1e-8)trailIndices.push(start,start+i,start+i+1)
+   }
+  }
+ }
  for(const s of trailSegments){const dx=(s.b.x-s.a.x)/s.length,dz=(s.b.z-s.a.z)/s.length,w=s.width/2,n=s.steps||Math.ceil(s.length/2)
   for(let i=0;i<n;i++){
    const u=i/n,v=(i+1)/n,ha=segmentHeight(s,u+1e-7)+.04,hb=s.steps?ha:segmentHeight(s,v)+.04
    const a={x:s.a.x+dx*s.length*u,z:s.a.z+dz*s.length*u},b={x:s.a.x+dx*s.length*v,z:s.a.z+dz*s.length*v}
-   const geo=new THREE.BufferGeometry(),pos=[a.x-dz*w-origin.x,ha,a.z+dx*w-origin.z,a.x+dz*w-origin.x,ha,a.z-dx*w-origin.z,b.x-dz*w-origin.x,hb,b.z+dx*w-origin.z,b.x+dz*w-origin.x,hb,b.z-dx*w-origin.z]
-   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex([0,1,2,1,3,2]);geo.computeVertexNormals();parts.push(geo)
-   if(s.steps){const next=segmentHeight(s,v+1e-7)+.04;if(Math.abs(next-hb)>.004){const riser=new THREE.BufferGeometry();riser.setAttribute('position',new THREE.Float32BufferAttribute([b.x-dz*w-origin.x,hb,b.z+dx*w-origin.z,b.x+dz*w-origin.x,hb,b.z-dx*w-origin.z,b.x-dz*w-origin.x,next,b.z+dx*w-origin.z,b.x+dz*w-origin.x,next,b.z-dx*w-origin.z],3));riser.setIndex([0,1,2,1,3,2]);riser.computeVertexNormals();parts.push(riser)}}
+   const left=(p,y)=>({x:p.x-dz*w,y,z:p.z+dx*w}),right=(p,y)=>({x:p.x+dz*w,y,z:p.z-dx*w})
+   appendTrail([left(a,ha),right(a,ha),right(b,hb),left(b,hb)])
+   if(s.steps){const next=segmentHeight(s,v+1e-7)+.04;if(Math.abs(next-hb)>.004)appendTrail([left(b,hb),right(b,hb),right(b,next),left(b,next)])}
   }
  }
- const mesh=new THREE.Mesh(mergeGeometries(parts),pathMat);mesh.name='Continuous actual hill trails and individual stair treads';root.add(mesh);parts.forEach(g=>g.dispose())
+ const trailGeo=new THREE.BufferGeometry();trailGeo.setAttribute('position',new THREE.Float32BufferAttribute(trailVertices,3));trailGeo.setIndex(trailIndices);trailGeo.computeVertexNormals()
+ const mesh=new THREE.Mesh(trailGeo,pathMat);mesh.name='Continuous actual hill trails and individual stair treads';root.add(mesh)
  const models=CAVE_LAYOUTS.map(l=>buildRockCutCave(root,l,origin))
  if(templeCenter){const boxGeo=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,36),box=(mat,x,y,z,w,h,d)=>{const o=new THREE.Mesh(boxGeo,mat);o.position.set(x-origin.x,y,z-origin.z);o.scale.set(w,h,d);root.add(o)}
   box(light,templeCenter.x,templeH+.4,templeCenter.z,22,.8,17)

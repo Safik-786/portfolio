@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {buildCaveDeckGeometry} from './caveDeckGeometry.js'
 const stoneColors=[0x786d5a,0x95826a,0xa99a80,0x8c795f,0xb6a48c]
 const m=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.94,...extra})
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -55,7 +56,7 @@ export function buildRockCutCave(parent,L,origin){
   }
  }
  const W=L.w,D=L.d
- slab(floor,0,(L.courtyard.minZ+L.courtyard.maxZ+4)/2,W+2,L.courtyard.maxZ+4-L.courtyard.minZ,.04);slab(floor,0,L.courtyard.maxZ+2,W+5,4,.04)
+ batches.set(floor,[buildCaveDeckGeometry(L)])
  // True unblocked door openings and shallow, dark stone-cut cells behind
  // a supported verandah. Wall sections are separate rather than fake decals.
  if(L.id==='rani'){
