@@ -27,5 +27,5 @@ for(const [i,l] of BBI_PUBLIC_LOBBIES.entries()){
   }
  }
 }
-assert.equal(ribs,24);assert.equal(capProbes,96);assert.equal(rungs,144)
+assert(ribs>=46&&ribs<=56,'long frontage has repeated paired supports');assert.equal(capProbes,ribs*4);assert.equal(rungs,ribs*6);const spec=bbiCanopyRibSpec(BBI_PUBLIC_LOBBIES[0]);assert(spec.span>170&&spec.span<190);assert(spec.height(spec.minX,-2.4)>=23&&spec.height(spec.minX+spec.span/4,-9)>=18.3)
 console.log({ribs,capProbes,groundProbes,plateProbes,edges,samples,rungEndContacts:rungs,minInsertion:min,maxInsertion:max});site.release();console.log('BBI continuous canopy supports seated to actual closed roof, ground and rung ends; public route kept clear PASS')
