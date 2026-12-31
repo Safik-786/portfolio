@@ -5,6 +5,7 @@ import {railBridgeMix} from './intercity/railBridgeLayout.js'
 import {createCabinSceneryCulling} from './cabinSceneryCulling.js'
 import {worldGroundHeight} from './coastalLandscape.js'
 import {createRegionalFlightRide} from './regional/regionalFlightRide.js'
+import {bbiDepartureCounterAt,BBI_PUBLIC_LOBBIES} from './regional/bbiAirportVisit.js'
 import {jetAttitudeInput} from './flightControlsInput.js'
 import {applyFlightViewRange} from './flightCameraPolicy.js'
 import {regionalFlightInput,regionalFlightHud} from './regional/regionalFlightBridge.js'
@@ -266,7 +267,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const publishBeach=(force=true,time=performance.now())=>{
         if(!beachGate.due(time,force))return
         const vehicle=ride||car,ski=outdoors&&!vehicle?nearestSki(tower.beach.skis,player.x,player.z):null,nearCar=outdoors&&!vehicle&&!vehicleDoor&&(!transport.zone||["street","airport"].includes(transport.zone))?nearestCar(tower.drive.vehicles,player.x,player.z):null,nearFleet=localFleetOffer()
-        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalFreeDrive:!!region?.freeDrive,regionalFoot:!!region?.onFoot,regionalCanBoard:!!region?.canBoard,regionalFleetOffer:region?.nearbyFleet?.label??null,regionalFleetMotorcycle:region?.nearbyFleet?.kind==='motorcycle',regionalCanExit:!!region?.canExit,regionalCanTakeExit:!!region?.canTakeExit,regionalExitRequested:!!region?.driver.exitRequested,regionalRoute:region?.driver.route,regionalDestination:region?.destination?.name,regionalStopId:region?.destination?.id,regionalNextStop:region?.nextStop?.name,regionalNextDistricts:region?.nextDistricts??[],regionalReturnLabel:region?.returnLabel,regionalCanReturn:!!region?.canReturn,regionalLift:region?.liftStatus()??null,regionalMetro:region?(()=>{const m=region.metroStatus();if(!m)return null;const {physicalSpeed,doors,phase,stationStops,announcedStation,announcementId,...ui}=m;return ui})():null,regionalCityTransit:region?.cityTransitStatus()??null,regionalReturning:!!region?.driver.returning,regionalUpcomingId:region?.upcoming?.id,regionalUpcomingName:region?.upcoming?.name,regionalBranchDistance:region?Math.round(region.driver.branchDistance):0,regionalAtParking:!!region?.driver.atParking,regionalAtMerge:!!region?.driver.atMerge,regionalMap:region?(()=>{const p=region.mapPosition();return {x:Math.round(p.x/2)*2,z:Math.round(p.z/2)*2,heading:Math.round(p.heading*12)/12}})():null,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearFleet?.label||nearCar?.label||null,localFleetAvailable:!!nearFleet,availableMotorcycle:(nearFleet??nearCar)?.kind==='motorcycle',motorcycle:car?.kind==='motorcycle',bikeStyle:car?.bikeStyle,riding:!!ride,driving:!!car&&!region?.onFoot,vehicleBusy:!!vehicleDoor,exitCarPending:!!exitCarRequest,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?(car.kind==='motorcycle'?'N':'P'):String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
+        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalFreeDrive:!!region?.freeDrive,regionalFoot:!!region?.onFoot,regionalCanBoard:!!region?.canBoard,regionalAirportCounter:region?.onFoot&&!region.cityTransitStatus()?.riding?bbiDepartureCounterAt(region.mapPosition())?.label??null:null,regionalFleetOffer:region?.nearbyFleet?.label??null,regionalFleetMotorcycle:region?.nearbyFleet?.kind==='motorcycle',regionalCanExit:!!region?.canExit,regionalCanTakeExit:!!region?.canTakeExit,regionalExitRequested:!!region?.driver.exitRequested,regionalRoute:region?.driver.route,regionalDestination:region?.destination?.name,regionalStopId:region?.destination?.id,regionalNextStop:region?.nextStop?.name,regionalNextDistricts:region?.nextDistricts??[],regionalReturnLabel:region?.returnLabel,regionalCanReturn:!!region?.canReturn,regionalLift:region?.liftStatus()??null,regionalMetro:region?(()=>{const m=region.metroStatus();if(!m)return null;const {physicalSpeed,doors,phase,stationStops,announcedStation,announcementId,...ui}=m;return ui})():null,regionalCityTransit:region?.cityTransitStatus()??null,regionalReturning:!!region?.driver.returning,regionalUpcomingId:region?.upcoming?.id,regionalUpcomingName:region?.upcoming?.name,regionalBranchDistance:region?Math.round(region.driver.branchDistance):0,regionalAtParking:!!region?.driver.atParking,regionalAtMerge:!!region?.driver.atMerge,regionalMap:region?(()=>{const p=region.mapPosition();return {x:Math.round(p.x/2)*2,z:Math.round(p.z/2)*2,heading:Math.round(p.heading*12)/12}})():null,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearFleet?.label||nearCar?.label||null,localFleetAvailable:!!nearFleet,availableMotorcycle:(nearFleet??nearCar)?.kind==='motorcycle',motorcycle:car?.kind==='motorcycle',bikeStyle:car?.bikeStyle,riding:!!ride,driving:!!car&&!region?.onFoot,vehicleBusy:!!vehicleDoor,exitCarPending:!!exitCarRequest,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?(car.kind==='motorcycle'?'N':'P'):String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
         if(!equalHudSnapshot(lastBeachUi,data)){lastBeachUi=data;callbacks.current.onBeach?.(data)}
       }
       const startGroundWalk=(route,message,run=false)=>{if(!route.length){callbacks.current.onStatus?.('Path unavailable. Walk using the movement controls.');return false}stop();path=route;moving=true;pathRun=run;lookAt=route.at(-1);callbacks.current.onStatus?.(message);return true}
@@ -516,6 +517,13 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const teleportDirect=id=>{
         if(airRide||intercity||ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
         if(seated)actSeat()
+        if(id==='airport:bbs'){
+          if(region||vehicleDoor)return false
+          stop();clearInput();transport.clearZone();const l=BBI_PUBLIC_LOBBIES[0],point=l.world(0,2.5)
+          airRide=createRegionalFlightRide(scene,{mode:'private',from:'BBS',groundVisitor:{...point,heading:Math.atan2(l.n.x,l.n.z)},autopilot:false,fleet,keepVisible:[avatar.root,sky,sun.target]})
+          avatar.setReligiousAttire(null);airExterior=false;rideOrbit=0;ridePitch=0;lastAirUi=null;outdoors=true;intercityGate.reset();publishBeach()
+          callbacks.current.onTransport?.(regionalFlightHud(airRide.status(),{seated:false,exterior:false}));return true
+        }
         if(id.startsWith('station:')||id.startsWith('landmark:')||id==='airport'){
           const oldOutdoors=outdoors;outdoors=false
           if(!transport.teleportTo(id)){outdoors=oldOutdoors;return false}
@@ -539,28 +547,40 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         stop();outdoors=nextOutdoors;Object.assign(journey,newJourney(),{phase:nextPhase,floor,height:floor==='G'?GROUND_HEIGHT:height})
         player.set(position[0],height,position[1]);restoreWalking(heading);publishJourney();publishBeach();callbacks.current.onStatus?.('Arrived at your selected location.');return true
       }
-      const teleportTo=id=>{
-        if(railPreparing||teleportPreparing||airRide||intercity||ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
-        if(!(id==='airport'||id==='airport:bbs'||id.startsWith('station:')||id.startsWith('landmark:')))return teleportDirect(id)
+      const prepareDestination=move=>{
+        if(railPreparing||teleportPreparing)return false
         teleportPreparing=true;clearInput()
         const active=()=>!disposed&&!contextLost&&!document.hidden
         const view=(offset,restore=false)=>{
-          const angle=yaw+offset,d=safeCameraDistance(player.x,player.z,angle,zoom,walkable)
-          const pose=outdoorChasePose(player,angle,pitch,d,zoom),v=restore?camera:warmCamera.copy(camera,false)
-          v.position.set(...pose.position);v.lookAt(...pose.target);if(restore){focus.set(...pose.target);boom=d}
-          avatar.root.position.copy(player);avatar.root.visible=d>.55;world.root.visible=false
-          tower.reception.visible=player.y<20;tower.exterior.visible=true;tower.roof.root.visible=true
-          applyViewVisibility(v,'transport',performance.now())
+          const v=restore?camera:warmCamera.copy(camera,false)
+          if(airRide){
+            const p=airRide.getPosition(),pose=airRide.cameraView(rideOrbit+offset,ridePitch,airExterior)
+            player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.rotation.set(0,p.heading,0);avatar.root.visible=true
+            v.position.copy(pose.position);v.lookAt(pose.target);if(restore)focus.copy(pose.target)
+            sky.visible=true;sky.renderOrder=-100;scene.fog.color.setHex(0xa5c4d4);applyFlightViewRange(v,scene.fog,'regionalFoot')
+          }else{
+            const angle=yaw+offset,d=safeCameraDistance(player.x,player.z,angle,zoom,walkable)
+            const pose=outdoorChasePose(player,angle,pitch,d,zoom)
+            v.position.set(...pose.position);v.lookAt(...pose.target);if(restore){focus.set(...pose.target);boom=d}
+            avatar.root.position.copy(player);avatar.root.visible=d>.55;world.root.visible=false
+            tower.reception.visible=player.y<20;tower.exterior.visible=true;tower.roof.root.visible=true
+            applyViewVisibility(v,'transport',performance.now())
+          }
           sky.position.copy(v.position);renderer.render(scene,v)
         }
         prepareTeleportViews({active,nextFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve)),now:()=>performance.now(),
-          move:()=>{if(!teleportDirect(id))return false;cabinScenery.update(false,camera.position,performance.now());return true},
+          move:()=>{if(!move())return false;cabinScenery.update(false,camera.position,performance.now());return true},
           draw:offset=>view(offset),finish:()=>view(0,true),
           progress:(progress,stage)=>callbacks.current.onTeleportPreparing?.({progress,stage})
         }).catch(e=>{if(!disposed)callbacks.current.onError(e?.message||'Destination preparation failed. Reload to try again.')}).finally(()=>{
           teleportPreparing=false;if(disposed)return;clearInput();last=performance.now();simulationCadence.reset();renderCadence.reset();callbacks.current.onTeleportPreparing?.(null)
         })
         return true
+      }
+      const teleportTo=id=>{
+        if(railPreparing||teleportPreparing||airRide||intercity||ride||car||heli||vehicleDoor||transport.mounted()||isMovingLift(journey))return false
+        if(!(id==='airport'||id==='airport:bbs'||id.startsWith('station:')||id.startsWith('landmark:')))return teleportDirect(id)
+        return prepareDestination(()=>teleportDirect(id))
       }
       const goMetro=()=>{if(isRoofLanding(journey)&&!heli&&!transport.zone)transport.goMetro()}
       const launchRegionalFlight=mode=>{
@@ -570,6 +590,17 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
        airRide=createRegionalFlightRide(scene,{mode,localFlight:source,fleet,keepVisible:[avatar.root,sky,sun.target]});transport.departRegionalFlight(mode);avatar.setReligiousAttire(null);worldAudio.clearRailPlatform();worldAudio.updateIntercity(null);intercityGate.reset()
        callbacks.current.onTransport?.(regionalFlightHud(airRide.status(),{seated:airRide.seated,exterior:airExterior}));return true
       }
+      const departBbiCounter=mode=>{
+       if(!['private','passenger'].includes(mode))return false
+       const point=airRide?.status().airVisitor&&!airRide.cityTransitStatus()?.riding?airRide.foot:region?.onFoot&&!region.cityTransitStatus()?.riding?region.mapPosition():null
+       if(!bbiDepartureCounterAt(point))return false
+       return prepareDestination(()=>{
+        stop();clearInput();if(airRide){airRide.release();airRide=null}else{region.release();region=null;car=null;engineAudio.stop()}transport.clearZone();airExterior=false;rideOrbit=0;ridePitch=0;lastAirUi=null
+        airRide=createRegionalFlightRide(scene,{mode,from:'BBS',groundDeparture:point,autopilot:false,fleet,keepVisible:[avatar.root,sky,sun.target]})
+        avatar.setReligiousAttire(null);worldAudio.clearRailPlatform();worldAudio.updateIntercity(null);intercityGate.reset();publishBeach()
+        callbacks.current.onTransport?.(regionalFlightHud(airRide.status(),{seated:false,exterior:false}));return true
+       })
+      }
       const exitRegionalFlight=()=>{
        if(!airRide?.requestExit())return false
        const arrival=airRide.arrival
@@ -577,7 +608,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
        if(arrival){airRide.release();airRide=null;lastAirUi=null;transport.arriveRegionalFlight(arrival);publishBeach();publishJourney()}
        return true
       }
-      commands.current={goMetro,teleportTo,regionalFlightStart:launchRegionalFlight,regionalFlightSelectAircraft:style=>airRide?.selectAircraft(style),regionalFlightExit:exitRegionalFlight,regionalFlightReturn:()=>{if(airRide?.boardReturn()){clearInput();rideOrbit=0;ridePitch=0;airExterior=false;intercityGate.reset();return true}return false},regionalFlightAutopilot:()=>{if(airRide?.toggleAutopilot()){clearInput();intercityGate.reset();return true}return false},regionalFlightCamera:()=>{if(airRide){airExterior=!airExterior;rideOrbit=0;ridePitch=0;intercityGate.reset()}},regionalFlightGuideTerminal:()=>{clearInput();return airRide?.guideToTerminal()},regionalFlightGuidePlane:()=>{clearInput();return airRide?.guideToPlane()},regionalFlightTicket:()=>airRide?.buyTicket(),regionalFlightScan:()=>airRide?.scanTicket(),goIntercityTickets:transport.goIntercityTickets,buyIntercityTicket:type=>intercity?.foot?type==='platform'&&intercity.buyPlatformTicket?.():transport.buyIntercityTicket(type),goIntercityPlatform:transport.goIntercityPlatform,goIntercityGate:transport.goIntercityGate,scanIntercityTicket:transport.scanIntercityTicket,intercityBoard:transport.intercityBoard,intercityStart:()=>intercity?.start?.(),intercitySeat:(id)=>{const foot=!!intercity?.foot,ok=intercity?.seat?.(id);if(ok&&foot){clearInput();avatar.resetLocomotion(intercity.status().intercitySitting?'Sitting':undefined)}return ok},intercitySleep:(id)=>intercity?.sleep?.(id),intercityExit:()=>intercity?.requestExit?.(),intercityVisitTemple:()=>{clearInput();intercity?.visitTemple?.()},intercityVisitHighway:()=>{clearInput();intercity?.visitHighway?.()},intercityReturnToStation:()=>{clearInput();intercity?.returnToStation?.()},intercityGuideDoor:()=>{clearInput();intercity?.guideReturnDoor?.()},intercityReturn:()=>{if(intercity?.boardReturn?.()){clearInput();rideOrbit=0;ridePitch=intercity.isPrivate ? .22 : 0;intercityExterior=false;intercityGate.reset();worldAudio.clearRailPlatform()}},intercityCamera:()=>{if(intercity?.isPrivate){intercityExterior=!intercityExterior;rideOrbit=0;ridePitch=intercityExterior?0:.22;return}intercityViewMode=(intercityViewMode+1)%3;intercityExterior=intercityViewMode===2},intercityTerminalScan:()=>intercity?.scanTerminalGate?.(),railLiftAction:()=>{clearInput();return intercity?.railLiftAction?.()},guideRailExit:()=>{clearInput();return intercity?.guideRailExit?.()},guideRailGate:()=>{clearInput();return intercity?.guideRailGate?.()},guideRailTickets:()=>{clearInput();return intercity?.guideRailTickets?.()},buyRailReturnTicket:()=>{clearInput();return intercity?.buyRailReturnTicket?.()},guideCityBay:()=>{clearInput();return intercity?.guideCityBay?.()},privateRailGuideEngine:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();intercity.guideEngine?.()}},privateRailGuideExit:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();if(!intercity.guideExit())callbacks.current.onStatus?.('Walk toward the station exit.')}},intercityBackToCity:()=>{
+      commands.current={goMetro,teleportTo,departBbiCounter,regionalFlightStart:launchRegionalFlight,regionalFlightSelectAircraft:style=>airRide?.selectAircraft(style),regionalFlightExit:exitRegionalFlight,regionalFlightReturn:()=>{if(airRide?.boardReturn()){clearInput();rideOrbit=0;ridePitch=0;airExterior=false;intercityGate.reset();return true}return false},regionalFlightAutopilot:()=>{if(airRide?.toggleAutopilot()){clearInput();intercityGate.reset();return true}return false},regionalFlightCamera:()=>{if(airRide){airExterior=!airExterior;rideOrbit=0;ridePitch=0;intercityGate.reset()}},regionalFlightGuideCounter:()=>{clearInput();return airRide?.guideToCounter()},regionalFlightGuideTerminal:()=>{clearInput();return airRide?.guideToTerminal()},regionalFlightGuidePlane:()=>{clearInput();return airRide?.guideToPlane()},regionalFlightTicket:()=>airRide?.buyTicket(),regionalFlightScan:()=>airRide?.scanTicket(),goIntercityTickets:transport.goIntercityTickets,buyIntercityTicket:type=>intercity?.foot?type==='platform'&&intercity.buyPlatformTicket?.():transport.buyIntercityTicket(type),goIntercityPlatform:transport.goIntercityPlatform,goIntercityGate:transport.goIntercityGate,scanIntercityTicket:transport.scanIntercityTicket,intercityBoard:transport.intercityBoard,intercityStart:()=>intercity?.start?.(),intercitySeat:(id)=>{const foot=!!intercity?.foot,ok=intercity?.seat?.(id);if(ok&&foot){clearInput();avatar.resetLocomotion(intercity.status().intercitySitting?'Sitting':undefined)}return ok},intercitySleep:(id)=>intercity?.sleep?.(id),intercityExit:()=>intercity?.requestExit?.(),intercityVisitTemple:()=>{clearInput();intercity?.visitTemple?.()},intercityVisitHighway:()=>{clearInput();intercity?.visitHighway?.()},intercityReturnToStation:()=>{clearInput();intercity?.returnToStation?.()},intercityGuideDoor:()=>{clearInput();intercity?.guideReturnDoor?.()},intercityReturn:()=>{if(intercity?.boardReturn?.()){clearInput();rideOrbit=0;ridePitch=intercity.isPrivate ? .22 : 0;intercityExterior=false;intercityGate.reset();worldAudio.clearRailPlatform()}},intercityCamera:()=>{if(intercity?.isPrivate){intercityExterior=!intercityExterior;rideOrbit=0;ridePitch=intercityExterior?0:.22;return}intercityViewMode=(intercityViewMode+1)%3;intercityExterior=intercityViewMode===2},intercityTerminalScan:()=>intercity?.scanTerminalGate?.(),railLiftAction:()=>{clearInput();return intercity?.railLiftAction?.()},guideRailExit:()=>{clearInput();return intercity?.guideRailExit?.()},guideRailGate:()=>{clearInput();return intercity?.guideRailGate?.()},guideRailTickets:()=>{clearInput();return intercity?.guideRailTickets?.()},buyRailReturnTicket:()=>{clearInput();return intercity?.buyRailReturnTicket?.()},guideCityBay:()=>{clearInput();return intercity?.guideCityBay?.()},privateRailGuideEngine:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();intercity.guideEngine?.()}},privateRailGuideExit:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();if(!intercity.guideExit())callbacks.current.onStatus?.('Walk toward the station exit.')}},intercityBackToCity:()=>{
         if(!intercity)return
         if(intercity.isPrivate&&['BBS','NAND'].includes(intercity.drive.atTerminal)){
           if(intercity.disembark()){clearInput();rideOrbit=0;ridePitch=CHASE_PITCH;intercityExterior=false;intercityGate.reset();worldAudio.updateIntercity(null);avatar.resetLocomotion();const p=intercity.getPosition();player.set(p.x,p.y,p.z);avatar.root.position.copy(player);avatar.root.visible=true;callbacks.current.onTransport?.({...intercity.status(),location:intercity.status().intercityMap})}

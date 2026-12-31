@@ -1,3 +1,4 @@
+import {bbiPublicInteriorConstraint} from './bbiAirportVisit.js'
 import {updateMotorcyclePose} from '../motorcycleGeometry.js'
 import {createCorridorSidePreview} from './corridorSideGeometry.js'
 import {stepCar,findCarExit,carContains,carApproach,resetCar} from '../roadLayout.js'
@@ -190,7 +191,7 @@ export function createRegionalDrive(scene,vehicle,{keepVisible=[],cityBackdrop=n
   const carPose=mapCar(),parked={...freeCar,...carPose,halfWidth:vehicle.halfWidth,halfLength:vehicle.halfLength}
   const mappedDeck=freeDrive&&level===0?mappedRoadAt(visitor.x,visitor.z,visitor.roadY??0,1.2):null
   const strictDeck=mappedDeck&&mappedSegmentRaised(mappedDeck.s)
-  const allowed=(x,z)=>(strictDeck||level!==0||!fleet?.contains(x,z,.28,vehicle.fleetId))&&(!strictDeck||!!mappedFootSurface(x,z,.28,(visitor.roadY??0)+.08))&&(level!==0||!transit?.blocksFoot(x,z,.28,(visitor.roadY??0)+.08))&&(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&fleetGroundAt(x,z,.28)!==null||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
+  const allowed=(x,z)=>(level!==0||bbiPublicInteriorConstraint(x,z,.28)!==false)&&(strictDeck||level!==0||!fleet?.contains(x,z,.28,vehicle.fleetId))&&(!strictDeck||!!mappedFootSurface(x,z,.28,(visitor.roadY??0)+.08))&&(level!==0||!transit?.blocksFoot(x,z,.28,(visitor.roadY??0)+.08))&&(level!==branch?.metroLevel||shuttle?.ticket||!branch?.metroPaidZone?.(x,z))&&(branch?.walkable?.(x,z,.28,level)||level===0&&fleetGroundAt(x,z,.28)!==null||level===0&&(visitor.roadY??0)<.4&&transit?.walkable(x,z,.28)||freeDrive&&level===0&&!branch?.inside?.(x,z)&&openFootClearance(x,z,visitor.roadY)>.28)&&Math.abs((branch?.walkHeight?.(x,z,level)??.08)-(branch?.walkHeight?.(visitor.x,visitor.z,level)??.08))<=.25&&(level>0||(freeDrive?!carContains(parked,x,z,.25):Math.hypot(x-carPose.x,z-carPose.z)>2.25))
   for(let i=0,n=Math.max(1,Math.ceil(scale*dt/.13));i<n;i++){
    const x=visitor.x+dx/l*scale*dt/n,z=visitor.z+dz/l*scale*dt/n
    if(allowed(x,z)){visitor.x=x;visitor.z=z}

@@ -1,3 +1,4 @@
+import {bbiPublicInteriorConstraint,bbiPublicSurface} from './bbiAirportVisit.js'
 import {bbsStationExteriorBlocks} from '../intercity/bbsStationExterior.js'
 import {bbsTerminalLocal,bbsStationBarrierAt} from '../intercity/bbsStationRoad.js'
 import * as THREE from 'three'
@@ -334,6 +335,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
  function surface(x,z,r=.25,previousY=null){
   if(previousY===null||previousY<.8){const q=bbsTerminalLocal(x,z);if(bbsStationExteriorBlocks(q.x,q.z,r))return null}
   if(blocksFoot(x,z,r,previousY))return null
+  const terminal=bbiPublicInteriorConstraint(x,z,r);if(terminal!==null)return terminal?bbiPublicSurface(x,z,r):null
   const bay=busGround.baySurface(x,z,r);if(bay!==null&&(previousY===null||Math.abs(bay-previousY)<=.245))return bay
   if(previousY!==null&&previousY>.35){
    const h=roadGroundOverride?.(x,z,r)

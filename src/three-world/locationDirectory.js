@@ -10,7 +10,8 @@ export const TELEPORT_LOCATIONS=[
  {id:'pier',name:'Jet Ski Pier',group:'Coast'},
  {id:'fuel',name:'Coastal Energy Gas Station',group:'City landmarks'},
  ...DISTRICT_DEFINITIONS.filter(d=>d.id!=='coastal').map(d=>({id:'landmark:'+d.id,name:d.title,group:'City landmarks'})),
- {id:'airport',name:'Executive Airport · Private Jet',group:'City landmarks'},
+ {id:'airport:bbs',name:'Bhubaneswar · Biju Patnaik Airport',group:'City landmarks'},
+ {id:'airport',name:'Puri Executive Airport · Private Jet',group:'City landmarks'},
  ...METRO_STATIONS.map(s=>({id:'station:'+s.id,name:s.name+' Metro Station',group:'Metro stations'})),
  ...rooms.map(r=>({id:'room:'+r.id,name:r.name,group:'Portfolio rooms'}))
 ]
