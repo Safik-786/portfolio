@@ -42,7 +42,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  const airfield=makeBbiGameAirfield(root),terrain=makeFlightTerrain(root)
  const roadLayer=new THREE.Group();roadLayer.name='Actual regional highway from air';root.add(roadLayer)
  const roads=scenery?createHighwayStreamer(roadLayer,{behind:1,ahead:2}):null,rail=scenery?createRegionalRailStreamer(root):null
- let bbiScene=scenery&&!groundStart?makeBbiAirportScene(root):null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,guideLabel=null,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
+ let bbiScene=scenery?makeBbiAirportScene(root):null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,guideLabel=null,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
  const path=BBI_GAME_AIRFIELD.walkPath,access=path.at(-1)
  const bbiHome=BBI_GAME_AIRFIELD.home
  const wayfinder=createAirportWayfinding(root,(x,z,r)=>flightGround(x,z,r,foot?.y??BBI_GAME_AIRFIELD.ground)!==null,(x,z)=>flightGround(x,z,0,foot?.y??BBI_GAME_AIRFIELD.ground)??BBI_GAME_AIRFIELD.ground)
@@ -74,7 +74,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   airport.root.position.set(PURI_MAP_OFFSET.x-origin.x,0,PURI_MAP_OFFSET.z-origin.z);airport.root.visible=dist(observer,{x:PURI_MAP_OFFSET.x-1700,z:PURI_MAP_OFFSET.z-1600})<2900
   if(airport.root.visible)airport.updateCampusVisibility(odishaToPuri(observer),1230)
   airfield.setOrigin(origin);airfield.root.visible=dist(observer,bbiHome)<2800
-  terrain.update(observer,origin)
+  terrain.update(observer,origin,{airborne:!foot&&!boardingTransition})
   // The flight terrain already renders the exact mapped road/rail vectors.
   // Do not instantiate the heavyweight street/rail-player detail while flying.
   // It is only needed when the player actually leaves the aircraft.
@@ -133,7 +133,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   return cityTransit?.surface(x,z,r,previous)??null
  }
  function startBbiVisit(){
-  bbiScene?.release();bbiScene=null
+  if(bbiScene)bbiScene.root.visible=false
   if(!cityTransit)cityTransit=createBbsCityTransit(root,{districts:true,legacyStationRoad:false,roadGroundOverride:(x,z,r)=>bbiFlightWalkSurface(x,z,r)??bbiPublicSurface(x,z,r)??bbsPublicRailTerminalSurface(x,z,r)??bbsPublicConnectorGround(x,z,r,true),busRise:bbsNorthBridgeBusRise})
   cityTransit.update(0,origin,foot)
  }

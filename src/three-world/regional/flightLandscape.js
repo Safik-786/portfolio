@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {PURI_MAP_OFFSET} from '../odishaMapCoordinates.js'
 import {AIRPORT_CAMPUS} from '../airportLayout.js'
-import {BBI_GAME_AIRFIELD,bbiFlightWalkSurface} from './regionalFlight.js'
+import {BBI_GAME_AIRFIELD,BBI_RUNWAYS,BBI_RUNWAY_TURNS,bbiFlightWalkSurface} from './regionalFlight.js'
 import {bbsTerminalWorld} from '../intercity/bbsStationRoad.js'
 import {HIGHWAY_LENGTH,highwayMapSegment} from './regionalRoute.js'
 import {REGIONAL_RAIL_CENTERLINE} from './regionalRailwayRoute.js'
@@ -51,7 +51,7 @@ function index(){if(indexed)return;indexed=true
 }
 const lineDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 function inAirfield(x,z){const p={x:x-PURI_MAP_OFFSET.x,z:z-PURI_MAP_OFFSET.z};if(AIRPORT_CAMPUS.some(b=>p.x>b.minX-8&&p.x<b.maxX+8&&p.z>b.minZ-8&&p.z<b.maxZ+8))return true
- const a=BBI_GAME_AIRFIELD;return (x>a.runwayX-100&&x<a.runwayX+270&&z>a.minZ-110&&z<a.maxZ+110)||Math.hypot(x-a.publicAccess.x,z-a.publicAccess.z)<120
+ const a=BBI_GAME_AIRFIELD;return BBI_RUNWAYS.some(r=>Math.abs(x-r.x)<r.halfWidth+22&&z>r.minZ-20&&z<r.maxZ+20)||BBI_RUNWAY_TURNS.some(t=>x>t.minX-t.halfWidth-12&&x<t.maxX+t.halfWidth+12&&z>t.minZ-t.halfWidth-12&&z<t.maxZ+t.halfWidth+12)||(x>a.runwayX-100&&x<a.runwayX+270&&z>a.minZ-110&&z<a.maxZ+110)||Math.hypot(x-a.publicAccess.x,z-a.publicAccess.z)<120
 }
 function coast(x){return PURI_MAP_OFFSET.z+113+8*Math.sin((x-PURI_MAP_OFFSET.x)*.022)+2.5*Math.sin((x-PURI_MAP_OFFSET.x)*.067)+1.3*Math.sin((x-PURI_MAP_OFFSET.x)*.16)}
 function urbanity(x,z){return clamp(1-Math.hypot((x-urbanCenter.x)*.83,z-urbanCenter.z)/4300,0,1)}
@@ -146,11 +146,11 @@ export function makeFlightTerrain(parent){
   for(let k=0;k<85;k++){const x=hash(i,j,k+200)*T,z=hash(i,j,k+300)*T,wx=x+x0,wz=z+z0,h=hash(i,j,k+400),grove=Math.sin(wx*.018+wz*.012)*Math.cos(wz*.028),urban=urbanity(wx,wz);if((grove+h*.5<.24&&h<.85)||inAirfield(wx,wz)||waterAt(wx,wz)||inLake(wx,wz)||coast(wx)-wz<23||inDetailedDistrict(wx,wz)||lines.some(l=>lineDistance(wx,wz,l.a,l.b)<l.half+5)||buildings.some(b=>Math.hypot(b.x-x,b.z-z)<Math.max(b.w,b.d)*.8))continue;const r=2+2.7*h;trees.push({x,y:FLIGHT_LAND_Y+r*.91,z,w:r,h:r*1.25,d:r*.93,angle:h*Math.PI,color:[0x405d34,0x55743e,0x637e43,0x6c8b50][Math.floor(h*4)]})}
   batch(cube,white,buildings,'Grounded existing game frontage and rural building massing',parent);batch(roof,roofMat,roofs,'Varied pitched roofs',parent);batch(cube,roofMat,flatRoofs,'Existing ground-city roofs and simple rooftop forms',parent);batch(crown,canopy,trees,'Low-poly orchard and grove canopy',parent)
  }
- function tile(i,j){const o=new THREE.Group(),x0=i*T,z0=j*T,lines=regionalIndex.get(key(i,j))??[],tex=textureFor(i,j,lines,24),mat=new THREE.MeshStandardMaterial({map:tex,roughness:1,transparent:false,depthWrite:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2}),surface=new THREE.Mesh(plane,mat);surface.position.y=FLIGHT_LAND_Y;surface.name='Continuous opaque aerial land/water surface';o.add(surface);group.add(o);return {o,x:x0,z:z0,i,j,lines,tex,mat,vectors:null,detail:null,refined:false}}
+ function tile(i,j){const o=new THREE.Group(),x0=i*T,z0=j*T,lines=regionalIndex.get(key(i,j))??[],tex=textureFor(i,j,lines,12),mat=new THREE.MeshStandardMaterial({map:tex,roughness:1,transparent:false,depthWrite:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2}),surface=new THREE.Mesh(plane,mat);surface.position.y=FLIGHT_LAND_Y;surface.name='Continuous opaque aerial land/water surface';o.add(surface);group.add(o);return {o,x:x0,z:z0,i,j,lines,tex,mat,vectors:null,detail:null,refined:false}}
  const destroyDetail=t=>{if(!t.detail)return;t.detail.traverse(o=>{if(o.isInstancedMesh)o.dispose()});t.detail.removeFromParent();t.detail=null}
  const destroy=t=>{destroyDetail(t);t.o.removeFromParent();t.mat.dispose();t.tex.dispose();t.vectors?.dispose()}
  let prev=''
- function update(world,origin){const ix=Math.floor(world.x/T),iz=Math.floor(world.z/T),r=world.y>100?3:2,signature=key(ix,iz)+':'+r;if(signature!==prev){prev=signature;const a=farGeo.attributes.position,b=farGeo.attributes.color,cx=ix*T+T/2,cz=iz*T+T/2;for(let k=0;k<a.count;k++){const wx=cx+a.getX(k),wz=cz+a.getZ(k),rgb=wz>coast(wx)?seaWater:terrainColor(wx,wz);color.setRGB(clamp(rgb[0],0,255)/255,clamp(rgb[1],0,255)/255,clamp(rgb[2],0,255)/255,THREE.SRGBColorSpace);b.setXYZ(k,color.r,color.g,color.b)}b.needsUpdate=true;const wanted=new Set();for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const k=key(ix+dx,iz+dz);wanted.add(k);if(!tiles.has(k))tiles.set(k,tile(ix+dx,iz+dz))}for(const [k,t] of tiles){if(!wanted.has(k)){destroy(t);tiles.delete(k);continue}if(Math.max(Math.abs(t.i-ix),Math.abs(t.j-iz))>2)destroyDetail(t)}}
+ function update(world,origin,{airborne=false}={}){const ix=Math.floor(world.x/T),iz=Math.floor(world.z/T),r=airborne||world.y>100?3:2,signature=key(ix,iz)+':'+r;if(signature!==prev){prev=signature;const a=farGeo.attributes.position,b=farGeo.attributes.color,cx=ix*T+T/2,cz=iz*T+T/2;for(let k=0;k<a.count;k++){const wx=cx+a.getX(k),wz=cz+a.getZ(k),rgb=wz>coast(wx)?seaWater:terrainColor(wx,wz);color.setRGB(clamp(rgb[0],0,255)/255,clamp(rgb[1],0,255)/255,clamp(rgb[2],0,255)/255,THREE.SRGBColorSpace);b.setXYZ(k,color.r,color.g,color.b)}b.needsUpdate=true;const wanted=new Set();for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const k=key(ix+dx,iz+dz);wanted.add(k);if(!tiles.has(k))tiles.set(k,tile(ix+dx,iz+dz))}for(const [k,t] of tiles){if(!wanted.has(k)){destroy(t);tiles.delete(k);continue}if(Math.max(Math.abs(t.i-ix),Math.abs(t.j-iz))>2)destroyDetail(t)}}
   // Fill every tile immediately at coarse resolution, then refine at most
   // ONE nearby tile per simulation frame, nearest first. This keeps a solid
   // surface throughout a tile crossing, without a high-res upload burst.
