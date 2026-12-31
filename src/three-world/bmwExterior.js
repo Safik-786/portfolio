@@ -1,18 +1,19 @@
 // BMW M4 Competition M Package (CC BY 4.0 by SRT Perfomance), reworked
 // into an open-top 4 Series convertible. The source geometry uses the
 // same deterministic controls, collision and seated player as our cars.
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import data from './assets/bmwConvertibleMeshData.js'
 import {sweepTrim} from './vehicleSurfaces.js'
 import {makeBMWConvertibleRoof} from './bmwConvertibleRoof.js'
 
-function typed(data,Type){return new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)}
+
 function buildGeometry(d){
  const g=new THREE.BufferGeometry()
- g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(typed(d.p,Int16Array),v=>v/10000),3))
- g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(typed(d.n,Int8Array),v=>v/127),3))
- g.setAttribute('uv',new THREE.BufferAttribute(Float32Array.from(typed(d.uv,Int16Array),v=>v/8192),2))
- g.setIndex(new THREE.BufferAttribute(typed(d.i,d.wide?Uint32Array:Uint16Array),1))
+ g.setAttribute('position',new THREE.BufferAttribute(meshFloats(d.p,Int16Array,10000),3))
+ g.setAttribute('normal',new THREE.BufferAttribute(meshFloats(d.n,Int8Array,127),3))
+ g.setAttribute('uv',new THREE.BufferAttribute(meshFloats(d.uv,Int16Array,8192),2))
+ g.setIndex(new THREE.BufferAttribute(decode(d.i,d.wide?Uint32Array:Uint16Array),1))
  g.computeBoundingBox();g.computeBoundingSphere();return g
 }
 function texture(url){

@@ -1,3 +1,4 @@
+import { preload } from 'react-dom'
 import GameLoadingScreen from './three-world/GameLoadingScreen.jsx'
 import React, { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
@@ -14,7 +15,14 @@ import ContactPage from './pages/ContactPage'
 import GridLayoutWrapper from './components/layoutWrapper/LayoutWrapper'
 import bgWatermark from './assets/bg.png'
 
-const PortfolioWorld = lazy(() => import('./three-world/PortfolioWorld.jsx'))
+const PortfolioWorld = lazy(() => {
+  const world = import('./three-world/PortfolioWorld.jsx')
+  // Start the avatar and lighting while the 3D code downloads, only on /3d.
+  const options = { as: 'fetch', crossOrigin: 'anonymous' }
+  preload(new URL('./three-world/assets/realistic-man.glb', import.meta.url).href, options)
+  preload(new URL('./three-world/assets/interior.hdr', import.meta.url).href, options)
+  return world
+})
 
 class WorldErrorBoundary extends React.Component {
   state = { failed: false }

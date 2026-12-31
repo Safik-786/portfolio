@@ -1,15 +1,16 @@
 // Licensed Audi R8 by lotus_overlord, adapted from the original full
 // coachwork model to our mobile game. The independent cockpit and controls
 // are preserved; see scripts/bake-audi.py and ASSET_CREDITS.md.
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import data from './assets/audiMeshData.js'
 import {addAudiConvertibleRoof} from './audiRoof.js'
 
-const decode=(s,Type)=>new Type(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+
 function geometry(d){
  const g=new THREE.BufferGeometry()
- g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(decode(d.p,Int16Array),v=>v/10000),3))
- g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(decode(d.n,Int16Array),v=>v/32767),3))
+ g.setAttribute('position',new THREE.BufferAttribute(meshFloats(d.p,Int16Array,10000),3))
+ g.setAttribute('normal',new THREE.BufferAttribute(meshFloats(d.n,Int16Array,32767),3))
  g.setIndex(new THREE.BufferAttribute(decode(d.i,d.wide?Uint32Array:Uint16Array),1))
  g.computeBoundingBox();g.computeBoundingSphere()
  return g

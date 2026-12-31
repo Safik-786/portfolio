@@ -1,15 +1,16 @@
 // CC BY 4.0 AlexMatei, Rolls Royce Phantom. Original high-poly shape,
 // individually simplified surfaces and bespoke black/gold PBR treatment.
 // See ASSET_CREDITS.md and scripts/bake-phantom.py.
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import data from './assets/phantomMeshData.js'
 import {sweepTrim} from './vehicleSurfaces.js'
 
-function decode(s,T){return new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)}
+
 function geometry(d){
  const g=new THREE.BufferGeometry()
- g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(decode(d.p,Int16Array),v=>v/10000),3))
- g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(decode(d.n,Int16Array),v=>v/32767),3))
+ g.setAttribute('position',new THREE.BufferAttribute(meshFloats(d.p,Int16Array,10000),3))
+ g.setAttribute('normal',new THREE.BufferAttribute(meshFloats(d.n,Int16Array,32767),3))
  g.setIndex(new THREE.BufferAttribute(decode(d.i,Uint32Array),1))
  g.computeBoundingBox();g.computeBoundingSphere();return g
 }

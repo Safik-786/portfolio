@@ -1,10 +1,11 @@
 // Original CC BY 4.0 vehicle mesh by Lexyc16, optimized by WareTrack;
 // adapted to this game's independent cockpit, wheels and driving controls.
 // Source, licence and reproducible bake: scripts/vehicle-source/README.md.
+import {decodeMesh as bytes} from './meshAssets.js'
 import * as THREE from 'three'
 import data from './assets/gwagonMeshData.js'
 
-const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+
 function float(s){return new Float32Array(bytes(s).buffer)}
 function geometry(d){
  const g=new THREE.BufferGeometry()

@@ -1,3 +1,4 @@
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {rodBetween,sweepTrim} from './vehicleSurfaces.js'
@@ -16,9 +17,9 @@ const glass=new THREE.MeshPhysicalMaterial({name:'Smoked racing screen',color:0x
 const headlight=rgb(0xe8f8ff,.1,.25,{emissive:0xacdcec,emissiveIntensity:.55})
 const rearLight=()=>rgb(0xc51321,.12,.19,{emissive:0x450008,emissiveIntensity:.30})
 const amber=rgb(0xc86b0c,.28,.22,{emissive:0x351400})
-const decode=(s,T)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+
 function meshData(d,mat,name){
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(decode(d.p,Int16Array),v=>v/10000),3));g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(decode(d.n,Int16Array),v=>v/32767),3));g.setIndex(new THREE.BufferAttribute(decode(d.i,d.wide?Uint32Array:Uint16Array),1));g.computeBoundingBox();g.computeBoundingSphere()
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(meshFloats(d.p,Int16Array,10000),3));g.setAttribute('normal',new THREE.BufferAttribute(meshFloats(d.n,Int16Array,32767),3));g.setIndex(new THREE.BufferAttribute(decode(d.i,d.wide?Uint32Array:Uint16Array),1));g.computeBoundingBox();g.computeBoundingSphere()
  const o=new THREE.Mesh(g,mat);o.name=name;return o
 }
 function add(parent,g,m,xyz,name){const o=new THREE.Mesh(g,m);o.position.set(...xyz);o.name=name;parent.add(o);return o}

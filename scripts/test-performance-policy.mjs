@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {targetFrameRate,createFrameCadence,createUpdateGate,equalHudSnapshot} from '../src/three-world/performancePolicy.js'
+import {worldPixelRatio,createResolutionController,targetFrameRate,createFrameCadence,createUpdateGate,equalHudSnapshot} from '../src/three-world/performancePolicy.js'
 import {PathHeap} from '../src/three-world/pathHeap.js'
 import {makeColliderProbe,canWalk,findPath} from '../src/three-world/navigation.js'
 import {findGroundRoute} from '../src/three-world/groundPath.js'
@@ -10,6 +10,24 @@ import {makeWorld} from '../src/three-world/geometry.js'
 import {rooms,roomById,roomSpawn} from '../src/three-world/worldData.js'
 import {TOWER_HEIGHT} from '../src/three-world/towerJourney.js'
 assert.equal(targetFrameRate({touch:true,quality:'auto'}),30);assert.equal(targetFrameRate({touch:true,quality:'high'}),60);assert.equal(targetFrameRate({touch:false,quality:'auto'}),60)
+for(const fps of [30,60]){
+ const control=createResolutionController()
+ let t=0
+ const run=(frames,rate)=>{for(let i=0;i<frames;i++)control.sample(t+=1000/rate,fps)}
+ run(fps,fps)
+ t+=1000
+ run(fps,fps)
+ assert.equal(control.scale,1)
+ run(fps*4,fps/2)
+ assert.equal(control.scale,.7)
+ run(fps*8,fps)
+ assert.equal(control.scale,.7)
+ run(fps*20,fps)
+ assert.equal(control.scale,1)
+}
+assert.equal(worldPixelRatio(390,844,3,true,'auto',1),1)
+assert.equal(worldPixelRatio(390,844,3,true,'high',.7),2)
+assert(worldPixelRatio(2560,1440,2,false,'auto',1)<1)
 for(const refresh of [60,90,120,144])for(const target of [10,30,60]){
  const g=createFrameCadence(),dt=1000/refresh;let n=0,previous=-Infinity
  for(let i=0;i<refresh*10;i++){const t=i*dt+Math.sin(i*.577)*.20;if(g.due(t,target)){assert(t>previous);previous=t;n++}}

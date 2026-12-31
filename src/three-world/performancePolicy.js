@@ -30,3 +30,34 @@ export function equalHudSnapshot(a,b){
  for(const k of keys)if(!Object.hasOwn(b,k)||!equalHudSnapshot(a[k],b[k]))return false
  return true
 }
+
+// Limit fill cost on large displays. Explicit quality settings keep their original DPR.
+export function worldPixelRatio(w,h,dpr,touch,quality,scale){
+ if(quality!=='auto')return Math.min(dpr,quality==='low'?1:quality==='high'?2:1.35)
+ const budget=touch?900000:2400000
+ return Math.min(dpr,Math.max(.6,Math.min(touch?1:1.35,Math.sqrt(budget/(w*h)))*scale))
+}
+
+export function createResolutionController(){
+ let scale=1,last=null,start=0,count=0
+ function reset(){last=null;count=0}
+ return {
+  get scale(){return scale},
+  reset,
+  sample(time,fps){
+   if(last===null||time-last>250||time<=last){start=last=time;count=0;return false}
+   last=time
+   count++
+   const elapsed=time-start
+   if(elapsed<2000)return false
+   const rate=count*1000/elapsed
+   // Recover slowly so borderline devices don't repeatedly resize the canvas.
+   const next=rate<fps*.86?Math.max(.7,scale-.15):
+    rate>=fps*.97&&elapsed>=12000?Math.min(1,scale+.15):scale
+   if(rate<fps*.97||elapsed>=12000)reset()
+   if(next===scale)return false
+   scale=next
+   return true
+  }
+ }
+}

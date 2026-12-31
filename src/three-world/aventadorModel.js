@@ -1,19 +1,17 @@
 // Adapted real-time Lamborghini Aventador model by Arion Digital (CC BY 4.0).
 // The original UV atlas, coachwork, lamps, tyres and wheel hubs are preserved;
 // the paint is recoloured Verde Mantis and the geometry adapted to our rig.
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import meshes from './assets/aventador.geometry.js'
 import {installAventadorOpenings} from './aventadorConvertible.js'
 
-function decode(data,Type){
- const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
- return new Type(bytes.buffer)
-}
+
 function meshGeometry(data){
  const geometry=new THREE.BufferGeometry()
- geometry.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(decode(data.p,Int16Array),v=>v/10000),3))
- geometry.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(decode(data.n,Int16Array),v=>v/32767),3))
- geometry.setAttribute('uv',new THREE.BufferAttribute(Float32Array.from(decode(data.uv,Uint16Array),v=>v/65535),2))
+ geometry.setAttribute('position',new THREE.BufferAttribute(meshFloats(data.p,Int16Array,10000),3))
+ geometry.setAttribute('normal',new THREE.BufferAttribute(meshFloats(data.n,Int16Array,32767),3))
+ geometry.setAttribute('uv',new THREE.BufferAttribute(meshFloats(data.uv,Uint16Array,65535),2))
  geometry.setIndex(new THREE.BufferAttribute(decode(data.idx,Uint16Array),1))
  geometry.computeBoundingBox();geometry.computeBoundingSphere()
  return geometry

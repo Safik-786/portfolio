@@ -2,6 +2,7 @@
 // in a bespoke obsidian and champagne-gold scheme with functional undercarriage, cockpit
 // and passenger seating. Geometry is small, synchronous, and independent of
 // the flight simulator so tests use identical in-game body coordinates.
+import {decodeMesh as decode,meshFloats} from './meshAssets.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import data from './assets/jetMeshData.js'
@@ -10,11 +11,11 @@ import {makeJetCockpit,executiveCockpitPose} from './jetCockpitGeometry.js'
 import {cockpitSideGlazing} from './jetSideGlazing.js'
 import {extendCabinGlazing} from './jetCabinGlazing.js'
 import {makePrivateCabinLights} from './privateCabinLights.js'
-const decode=(s,Type)=>new Type(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+
 function geo(d){
  const g=new THREE.BufferGeometry()
- g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(decode(d.p,Int16Array),v=>v/1000),3))
- g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(decode(d.n,Int16Array),v=>v/32767),3))
+ g.setAttribute('position',new THREE.BufferAttribute(meshFloats(d.p,Int16Array,1000),3))
+ g.setAttribute('normal',new THREE.BufferAttribute(meshFloats(d.n,Int16Array,32767),3))
  g.setIndex(new THREE.BufferAttribute(decode(d.i,Uint16Array),1));g.computeBoundingBox();g.computeBoundingSphere();return g
 }
 export function makePrivateJet(parent){
@@ -246,7 +247,7 @@ export function makePrivateJet(parent){
  const camera=new THREE.Object3D();camera.position.set(-.24,2.73,7.30);body.add(camera)
  const cabinCamera=new THREE.Object3D();cabinCamera.position.set(0,2.72,-3.7);body.add(cabinCamera)
  const {grips,feet}=cockpit
- function update(time){
+ function update(){
   cockpit.update()
   rig.position.set(flight.x,flight.y,flight.z);rig.rotation.y=flight.heading
   body.rotation.x=flight.pitch;body.rotation.z=flight.bank

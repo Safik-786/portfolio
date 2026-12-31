@@ -1,3 +1,4 @@
+import {loadMeshes} from './meshAssets.js'
 import {mapHudKey} from './railMapTracking.js'
 import {TELEPORT_LOCATIONS} from './locationDirectory.js'
 import {keyboardMode,createGameKeydown} from './keyboardControls.js'
@@ -38,7 +39,7 @@ import { Sky } from 'three/addons/objects/Sky.js'
 import { roomAt, roomById, roomSpawn, roomHeading } from './worldData.js'
 import { canWalk, findPath, safePoint } from './navigation.js'
 import {findGroundRoute} from './groundPath.js'
-import {targetFrameRate,createFrameCadence,createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
+import {worldPixelRatio,createResolutionController,targetFrameRate,createFrameCadence,createUpdateGate,equalHudSnapshot} from './performancePolicy.js'
 import {createTransportController} from './transportController.js'
 import {religiousAttireAt} from './districtLayout.js'
 import {PURI_HIGHWAY_GATE,atPuriHighwayGate} from './regional/regionalGateway.js'
@@ -88,6 +89,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
     const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const cleanups=[],engineAudio=createEngineAudio(),worldAudio=createWorldAudio();cleanups.push(()=>engineAudio.dispose(),()=>worldAudio.dispose())
     async function setup(){try {
+      const meshes=loadMeshes().then(()=>null,error=>error)
       stage(6,'Preparing graphics');await paint();if(disposed)return
       renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
       renderer.outputColorSpace=THREE.SRGBColorSpace
@@ -105,7 +107,11 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       stage(15,'Building portfolio rooms');await paint();if(disposed)return
       vegetation=createVegetation();world=makeWorld(vegetation)
       world.root.position.y=TOWER_HEIGHT;scene.add(world.root);const exteriorVisibility=createExteriorVisibility(world.root,roomById,TOWER_HEIGHT)
-      stage(30,'Building coastal tower');await paint();if(disposed)return
+      stage(30,'Loading vehicle models');await paint()
+      const meshError=await meshes
+      if(disposed)return
+      if(meshError)throw meshError
+      stage(34,'Building coastal tower')
       tower=makeTower(vegetation);scene.add(tower.root);fleet=createRegionalFleet(tower.drive.vehicles)
       const cabinScenery=createCabinSceneryCulling(tower.coast,{exclude:[tower.drive.group,tower.beach.group].filter(Boolean)})
       // A neutral high-contrast reflection studio for the bronze and glass,
@@ -268,7 +274,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       const publishBeach=(force=true,time=performance.now())=>{
         if(!beachGate.due(time,force))return
         const vehicle=ride||car,ski=outdoors&&!vehicle?nearestSki(tower.beach.skis,player.x,player.z):null,nearCar=outdoors&&!vehicle&&!vehicleDoor&&(!transport.zone||["street","airport"].includes(transport.zone))?nearestCar(tower.drive.vehicles,player.x,player.z):null,nearFleet=localFleetOffer()
-        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalFreeDrive:!!region?.freeDrive,regionalFoot:!!region?.onFoot,regionalCanBoard:!!region?.canBoard,regionalAirportCounter:region?.onFoot&&!region.cityTransitStatus()?.riding?bbiDepartureCounterAt(region.mapPosition())?.label??null:null,regionalFleetOffer:region?.nearbyFleet?.label??null,regionalFleetMotorcycle:region?.nearbyFleet?.kind==='motorcycle',regionalCanExit:!!region?.canExit,regionalCanTakeExit:!!region?.canTakeExit,regionalExitRequested:!!region?.driver.exitRequested,regionalRoute:region?.driver.route,regionalDestination:region?.destination?.name,regionalStopId:region?.destination?.id,regionalNextStop:region?.nextStop?.name,regionalNextDistricts:region?.nextDistricts??[],regionalReturnLabel:region?.returnLabel,regionalCanReturn:!!region?.canReturn,regionalLift:region?.liftStatus()??null,regionalMetro:region?(()=>{const m=region.metroStatus();if(!m)return null;const {physicalSpeed,doors,phase,stationStops,announcedStation,announcementId,...ui}=m;return ui})():null,regionalCityTransit:region?.cityTransitStatus()??null,regionalReturning:!!region?.driver.returning,regionalUpcomingId:region?.upcoming?.id,regionalUpcomingName:region?.upcoming?.name,regionalBranchDistance:region?Math.round(region.driver.branchDistance):0,regionalAtParking:!!region?.driver.atParking,regionalAtMerge:!!region?.driver.atMerge,regionalMap:region?(()=>{const p=region.mapPosition();return {x:Math.round(p.x/2)*2,z:Math.round(p.z/2)*2,heading:Math.round(p.heading*12)/12}})():null,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearFleet?.label||nearCar?.label||null,localFleetAvailable:!!nearFleet,availableMotorcycle:(nearFleet??nearCar)?.kind==='motorcycle',motorcycle:car?.kind==='motorcycle',bikeStyle:car?.bikeStyle,riding:!!ride,driving:!!car&&!region?.onFoot,vehicleBusy:!!vehicleDoor,exitCarPending:!!exitCarRequest,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?(car.kind==='motorcycle'?'N':'P'):String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
+        const flight=tower.roof.heli.flight,approach=helicopterApproach(flight),near=atExit(player.x,player.z),data={regional:!!region,regionalFreeDrive:!!region?.freeDrive,regionalFoot:!!region?.onFoot,regionalCanBoard:!!region?.canBoard,regionalAirportCounter:region?.onFoot&&!region.cityTransitStatus()?.riding?bbiDepartureCounterAt(region.mapPosition())?.label??null:null,regionalFleetOffer:region?.nearbyFleet?.label??null,regionalFleetMotorcycle:region?.nearbyFleet?.kind==='motorcycle',regionalCanExit:!!region?.canExit,regionalCanTakeExit:!!region?.canTakeExit,regionalExitRequested:!!region?.driver.exitRequested,regionalRoute:region?.driver.route,regionalDestination:region?.destination?.name,regionalStopId:region?.destination?.id,regionalNextStop:region?.nextStop?.name,regionalNextDistricts:region?.nextDistricts??[],regionalReturnLabel:region?.returnLabel,regionalCanReturn:!!region?.canReturn,regionalLift:region?.liftStatus()??null,regionalMetro:region?(()=>{const m=region.metroStatus();if(!m)return null;const {physicalSpeed:_speed,doors:_doors,phase:_phase,stationStops:_stops,announcedStation:_station,announcementId:_id,...ui}=m;return ui})():null,regionalCityTransit:region?.cityTransitStatus()??null,regionalReturning:!!region?.driver.returning,regionalUpcomingId:region?.upcoming?.id,regionalUpcomingName:region?.upcoming?.name,regionalBranchDistance:region?Math.round(region.driver.branchDistance):0,regionalAtParking:!!region?.driver.atParking,regionalAtMerge:!!region?.driver.atMerge,regionalMap:region?(()=>{const p=region.mapPosition();return {x:Math.round(p.x/2)*2,z:Math.round(p.z/2)*2,heading:Math.round(p.heading*12)/12}})():null,regionalDistance:region?Math.round(region.driver.distance):0,regionalTotal:region?Math.round(HIGHWAY_LENGTH):0,regionalArrived:!!region?.driver.arrived,helicopter:!!heli,flightAvailable:!heli&&isRoofLanding(journey)&&flight.landed&&Math.hypot(player.x-approach[0],player.z-approach[1])<2.2,flightHeight:heli?Math.round(flight.y):0,flightSpeed:heli?Math.round(Math.abs(flight.speed)*3.6):0,flightDistance:heli?Math.round(padDistance(flight)):0,flightStage:heli?flight.stage:null,flightParking:!!heli&&flight.parking,flightLanded:!!heli&&flight.landed,pilotView:!!heli&&pilotView,outside:outdoors,nearExit:near,doorOpen:tower.beachDoor.target===1,available:ski?.label||null,availableCar:nearFleet?.label||nearCar?.label||null,localFleetAvailable:!!nearFleet,availableMotorcycle:(nearFleet??nearCar)?.kind==='motorcycle',motorcycle:car?.kind==='motorcycle',bikeStyle:car?.bikeStyle,riding:!!ride,driving:!!car&&!region?.onFoot,vehicleBusy:!!vehicleDoor,exitCarPending:!!exitCarRequest,...roofUi(car),ski:vehicle?.label||null,speed:vehicle?Math.round(Math.abs(vehicle.speed)*3.6):0,x:Math.round((heli?.flight.x??vehicle?.x??player.x)/2)*2,z:Math.round((heli?.flight.z??vehicle?.z??player.z)/2)*2,heading:Math.round((heli?.flight.heading??vehicle?.heading??avatar.root.rotation.y)*12)/12,rpm:car?Math.round((car.rpm??800)/100)*100:0,gear:car?(car.speed<-.25?'R':Math.abs(car.speed)<.25?(car.kind==='motorcycle'?'N':'P'):String(car.lastGear??1)):null,dockDistance:outdoors&&!vehicle?Math.round(Math.hypot(player.x-DOCK_X,player.z-(DOCK_END-1))):0}
         if(!equalHudSnapshot(lastBeachUi,data)){lastBeachUi=data;callbacks.current.onBeach?.(data)}
       }
       const startGroundWalk=(route,message,run=false)=>{if(!route.length){callbacks.current.onStatus?.('Path unavailable. Walk using the movement controls.');return false}stop();path=route;moving=true;pathRun=run;lookAt=route.at(-1);callbacks.current.onStatus?.(message);return true}
@@ -728,11 +734,25 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       listen(renderer.domElement,'lostpointercapture',()=>drag=null)
       listen(renderer.domElement,'wheel',e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,1.8,4.8)},{passive:false})
       let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true,touch=window.matchMedia('(pointer: coarse)').matches
+      const resolution=createResolutionController()
+      let lastActivity=performance.now()
       const simulationCadence=createFrameCadence(),renderCadence=createFrameCadence()
       const diagnostics=new URLSearchParams(window.location.search).has('perf')?{frames:0,started:performance.now(),samples:[],last:null}:null
       let perfPanel=null
       if(diagnostics){perfPanel=document.createElement('div');perfPanel.setAttribute('data-testid','performance-overlay');perfPanel.style.cssText='position:absolute;left:10px;bottom:90px;z-index:45;pointer-events:none;padding:5px 8px;background:#10251ddd;color:white;font:11px monospace;white-space:pre;border-radius:6px';el.appendChild(perfPanel);cleanups.push(()=>perfPanel?.remove())}
-      const renderFrame=(time,throttled=false)=>{if(warming)return false;const fps=throttled?10:targetFrameRate({touch,quality:prefs.current.quality});if(!renderCadence.due(time,fps))return false;const start=performance.now();vegetation?.update(camera.position,time,{quality:touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});renderer.render(scene,camera);if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
+      const renderFrame=(time,limit=0)=>{
+        if(warming)return false
+        const fps=limit||targetFrameRate({touch,quality:prefs.current.quality})
+        // Active frames already passed the simulation timer.
+        if(limit){
+          resolution.reset()
+          if(!renderCadence.due(time,fps))return false
+        }else{
+          renderCadence.reset()
+          if(prefs.current.quality==='auto'&&resolution.sample(time,fps))size()
+        }
+        const start=performance.now()
+        vegetation?.update(camera.position,time,{quality:touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});renderer.render(scene,camera);if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
       const pause=()=>{paused=true;engineAudio.pause();worldAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
       const waitForGraphics=()=>{
         callbacks.current.onRecovering?.(true);clearTimeout(recoveryTimer)
@@ -744,8 +764,9 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(!w||!h)return
         const q=prefs.current.quality||'auto'
         touch=window.matchMedia('(pointer: coarse)').matches
-        renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'||(q==='auto'&&touch)?1:q==='high'?2:1.35))
-        renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+        resolution.reset()
+        renderer.setDrawingBufferSize(w,h,worldPixelRatio(w,h,devicePixelRatio,touch,q,resolution.scale))
+        camera.aspect=w/h;camera.updateProjectionMatrix()
         renderer.shadowMap.enabled=q!=='low'&&!(q==='auto'&&(w<700||touch))
         lastQuality=q
       }
@@ -1047,7 +1068,9 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           h.o.rotation.y=prefs.current.reducedMotion?angle:THREE.MathUtils.lerp(h.o.rotation.y,angle,Math.min(1,dt*5))
         }
         const quietOverlay=prefs.current.overlayOpen&&!moving&&!drag&&velocity.lengthSq()<.0025&&!vehicle&&!transport.zone&&!outdoors&&!isMovingLift(journey)
-        try{if(renderFrame(time,quietOverlay)){if(!rendered){rendered=true;checkReady()}if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}
+        if(firstFrame||moving||drag||keys.size||stick.x||stick.y||actualSpeed>.05||vehicle||vehicleDoor||transport.zone||isMovingLift(journey))lastActivity=time
+        const idle=time-lastActivity>4000
+        try{if(renderFrame(time,quietOverlay?10:idle?15:0)){if(!rendered){rendered=true;checkReady()}if(firstFrame){firstFrame=false;callbacks.current.onRecovering?.(false)}}}catch{pause();callbacks.current.onError('Graphics could not resume. Reload to try again.');return}
         frame=requestAnimationFrame(loop)
       }
       const resume=()=>{
