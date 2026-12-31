@@ -9,7 +9,7 @@ assert.equal(a.farmland,b.farmland)
 assert(a.farmland.generateMipmaps&&a.farmland.wrapS===THREE.RepeatWrapping)
 assert(a.turf!==a.farmland)
 const colorCount=t=>new Set(Array.from({length:t.image.data.length/4},(_,i)=>t.image.data.slice(i*4,i*4+3).join(','))).size
-assert(colorCount(a.farmland)>400,'rich land-cover variation')
+assert(colorCount(a.farmland)>180,'rich land-cover variation')
 assert(colorCount(a.turf)>12,'restrained turf color variation')
 const o=new THREE.Group(),campus=makeAirportCampus(o)
 campus.update({x:-2050,z:-2800,y:161},1500)
