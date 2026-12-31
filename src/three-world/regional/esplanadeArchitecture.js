@@ -94,7 +94,12 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
  // ovoid atrium cutout instead of a decorative surface above the void.
  for(let level=0;level<MALL_PUBLIC_FLOORS;level++){
   const y=level*F
-  const makeSurface=(shape,name)=>{const g=new THREE.ShapeGeometry(shape,64),surface=new THREE.Mesh(g,ms.porcelain);surface.rotation.x=-Math.PI/2;surface.position.y=y+.08;surface.name=name;root.add(surface)}
+  const makeSurface=(shape,name)=>{
+   // Preserve the existing walked top and precise voids, but provide
+   // real soffit and vertical slab edges rather than one-sided planes.
+   const g=new THREE.ExtrudeGeometry(shape,{depth:.28,steps:1,bevelEnabled:false,curveSegments:64})
+   const surface=new THREE.Mesh(g,ms.porcelain);surface.rotation.x=-Math.PI/2;surface.position.y=y+.08-.28;surface.name=name;root.add(surface)
+  }
   if(level===2){
    // Real open track corridors. Cut the ovoid atrium out of each retail
    // side, leaving the separate central platform and track beds unobstructed.
@@ -104,7 +109,9 @@ export function buildEsplanadeArchitecture(parent,layout,origin){
     makeSurface(new THREE.Shape(vertices),'Level 2 retail balcony beside open metro corridor')
    }
   }else{
-   const shape=new THREE.Shape([new THREE.Vector2(-hw+1,-hd+1),new THREE.Vector2(hw-1,-hd+1),new THREE.Vector2(hw-1,hd-1),new THREE.Vector2(-hw+1,hd-1)])
+   const boundary=level===0?[[-hw+1,-hd+1],[-doorHalf,-hd+1],[-doorHalf,-hd],[doorHalf,-hd],[doorHalf,-hd+1],[hw-1,-hd+1],[hw-1,hd-1],[-hw+1,hd-1]]
+    :[[-hw+1,-hd+1],[hw-1,-hd+1],[hw-1,hd-1],[-hw+1,hd-1]]
+   const shape=new THREE.Shape(boundary.map(([x,z])=>new THREE.Vector2(x,z)))
    if(level>0){const hole=new THREE.Path();hole.absellipse(0,0,atrium.rx,atrium.rz,0,2*Math.PI,true);shape.holes.push(hole);const shaft=new THREE.Path();const x=lift.x,z=-lift.z;shaft.moveTo(x-2,z-2);shaft.lineTo(x-2,z+2);shaft.lineTo(x+2,z+2);shaft.lineTo(x+2,z-2);shaft.closePath();shape.holes.push(shaft)}
    makeSurface(shape,'Walkable polished public mall floor '+level)
   }
