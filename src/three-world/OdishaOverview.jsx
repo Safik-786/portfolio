@@ -5,6 +5,7 @@ import {BBS_METRO_STATIONS,BBS_METRO_POINTS,BBS_BUS_STOPS,bbsBusRoute} from './r
 import {BBS_STATION_CONNECTOR_POINTS} from './intercity/bbsStationRoad.js'
 import {BYPASS_SLIP_POINTS,BYPASS_ISLAND_OUTLINE} from './highwayJunctionLayout.js'
 import {memo,useMemo,useRef,useState} from 'react'
+import LandmarkGlyph from './LandmarkGlyph.jsx'
 import {roadPoint,ROAD_LENGTH,CITY_STREETS} from './roadLayout.js'
 import {METRO_ROUTE_SAMPLES} from './metroLayout.js'
 import {highwayAt,HIGHWAY_LENGTH,highwayMapSegment} from './regional/regionalRoute.js'
@@ -57,7 +58,7 @@ const StaticOdishaNetwork=memo(function StaticOdishaNetwork({compact}){return <>
 
   <polyline data-testid="bbs-city-metro-map" points={poly(BBS_METRO_POINTS)} fill="none" stroke="#f5a54c" strokeWidth="24" strokeLinejoin="round"/>
   {cityBusRoutes.map((route,i)=><polyline key={i} data-testid="bbs-city-bus-road" points={poly(route.points)} fill="none" stroke="#57b7dc" strokeOpacity=".72" strokeWidth="9" strokeDasharray="65 42" strokeLinejoin="round"/>)}
-  {BBS_METRO_STATIONS.map(s=><circle key={'metro-'+s.id} cx={s.center.x} cy={s.center.z} r="42" fill="#f5a54c" stroke="#f0f2ef" strokeWidth="14"><title>{s.name+' metro station'}</title></circle>)}
+  {BBS_METRO_STATIONS.map(s=><g key={'metro-'+s.id} transform={`translate(${s.center.x} ${s.center.z})`}><title>{s.name+' metro station'}</title><rect x="-65" y="-65" width="130" height="130" rx="25" fill="white" stroke="#d58c3f" strokeWidth="10"/><LandmarkGlyph kind="metro" transform="scale(2.2)"/></g>)}
   {BBS_BUS_STOPS.map(s=><rect key={'bus-'+s.id} x={s.point.x-24} y={s.point.z-24} width="48" height="48" rx="7" fill="#57b7dc" stroke="#f0f2ef" strokeWidth="11"><title>{s.name+' Mo Bus stop'}</title></rect>)}
   <polyline points={poly(northRail)} fill="none" stroke="#718a9b" strokeWidth="28" strokeLinejoin="round" data-testid="nandankanan-rail-extension"/>
   {northStations.map(s=><circle key={s.code} cx={s.x} cy={s.z} r={s.fictional?72:35} fill={s.fictional?"#718a9b":"#90a79c"} stroke="#f0f2ef" strokeWidth="18"><title>{s.name+(s.fictional?" · virtual terminal":" · reference location")}</title></circle>)}

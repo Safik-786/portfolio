@@ -535,7 +535,7 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   return worldPose?{...worldPose}:null
  }
  function status(p){
-  const n=nearest(p),v=stationVisit,station=v?.station,s=ride?BBS_METRO_STATIONS[ride.index]:station,next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,ride.route.travelSeconds(ride.busStart,next.distance)*.82)-ride.time)):null
+  const n=nearest(p),v=stationVisit,station=v?.station,s=ride?BBS_METRO_STATIONS[ride.index]:station,next=ride?.mode==='bus'?ride.route.stops[ride.busStop]:ride?.mode==='metro'&&!['arrived','metro-alight'].includes(ride.phase)?BBS_METRO_STATIONS[ride.index+(ride.track===0?1:-1)]:null,arrivalSeconds=ride?.mode==='bus'&&ride.phase==='moving'&&next?Math.max(0,Math.ceil(Math.max(6,ride.route.travelSeconds(ride.busStart,next.distance)*.82)-ride.time)):null
   if(!ride&&!v&&!ticket&&!n?.metro&&!n?.bus)return null
   const mode=ride?.mode??(v?'metro':ticket?.mode??lastMode),phase=ride?.phase??v?.phase??null
   const track=ticket?.mode==='metro'?ticket.plan.track:0,arrival=ticket?.mode==='metro'&&v?.paid?bbsMetroArrival(ticket.from,track,elapsed):null

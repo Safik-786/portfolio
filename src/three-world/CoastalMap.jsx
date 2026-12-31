@@ -21,7 +21,7 @@ import './walkingMinimap.css'
 const pts=Array.from({length:Math.ceil(ROAD_LENGTH/18)},(_,i)=>roadPoint(i*ROAD_LENGTH/Math.ceil(ROAD_LENGTH/18)))
 const outline=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.z.toFixed(1)).join(' ')+' Z'
 const railOutline=METRO_ROUTE_SAMPLES.filter((_,i)=>i%12===0).map(p=>p.x+','+p.z).join(' ')
-export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null,drivingMode=undefined,flightTarget=null}){
+export default function CoastalMap({location,returnToTower,lookAtTower,disabled,mobile=false,compact=false,currentPlace=null,stationId=null,nextMetroId=null,selectedDestination,onDestination,reducedMotion=false,travelMode="road",regionalPosition=null,drivingMode=undefined,flightTarget=null}){
  const [expanded,setExpanded]=useState(false),[localDestination,setLocalDestination]=useState(null),routeCache=useRef(null),regionalCache=useRef(null)
  const destination=selectedDestination===undefined?localDestination:selectedDestination,setDestination=onDestination??setLocalDestination
  const isRegional=Boolean(regionalPosition),activeFlightGuidance=!!(regionalPosition&&travelMode==='air'&&flightTarget)
@@ -66,7 +66,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
 
 
  const distance=walkingRouteDistance(destination,route,regionalGuide)
- const icons=walkingMiniatures(x,z,stationId),placeTitle=currentPlace||'Puri Golden Beach'
+ const icons=walkingMiniatures(x,z,stationId,travelMode==='rail',nextMetroId),placeTitle=currentPlace||'Puri Golden Beach'
  return <><section className={'walking-minimap'+(mobile?' walking-minimap-mobile':'')} data-testid="persistent-city-minimap" aria-label="Saffix Tower city minimap" title={placeTitle+(destination?' · '+destination.name:'')}>
   <button type="button" className="walking-map-canvas" aria-label="Expand city map" aria-expanded={expanded} onClick={()=>setExpanded(true)}>
    <svg viewBox={viewBox} className="walking-map-svg" aria-label="Map of roads, Puri Golden Beach, Saffix Tower and player" data-testid="following-city-map">
@@ -84,7 +84,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
      <g transform={`translate(${PURI_HIGHWAY_GATE.x} ${PURI_HIGHWAY_GATE.z})`} data-testid="nh316-minimap-gateway"><title>NH316 Bhubaneswar Gateway</title><rect x="-20" y="-20" width="40" height="40" rx="7" fill="#fff" stroke="#a7b8ca" strokeWidth="3"/><path d="M0 10V-9M-8 -1L0 -9L8 -1" fill="none" stroke="#2563a9" strokeWidth="4" strokeLinecap="round"/></g>
      {route&&<><path d={routeSvgPath(route)} fill="none" stroke="#f7fcff" strokeWidth="24" strokeLinejoin="round" strokeLinecap="round"/><path d={routeSvgPath(route)} fill="none" stroke="#287ae9" strokeWidth="15" strokeLinejoin="round" strokeLinecap="round"/><circle cx={destination.x} cy={destination.z} r="19" fill="#287ae9" stroke="white" strokeWidth="5"/></>}
      {regionalGuide&&<path d={connectedRoutePath(regionalGuide)} fill="none" stroke="#287ae9" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round"/>}
-     <g data-testid="walking-landmark-miniatures">{icons.map(m=><g key={m.id} transform={`translate(${m.x} ${m.z})`}><title>{m.name}</title><rect x={-m.size*.48} y={-m.size*.53} width={m.size*.96} height={m.size*1.02} rx={m.size*.22} fill="#fff" fillOpacity=".9" stroke="#ccd6df" strokeWidth="3"/><LandmarkGlyph kind={m.kind} transform={`scale(${m.size/50})`}/></g>)}</g>
+     <g data-testid="walking-landmark-miniatures">{icons.map(m=><g key={m.id} transform={`translate(${m.x} ${m.z})`}><title>{m.name}</title><rect x={-m.size*.48} y={-m.size*.53} width={m.size*.96} height={m.size*1.02} rx={m.size*.22} fill="#fff" fillOpacity=".95" stroke={m.id==='metro:'+nextMetroId?'#287ae9':'#ccd6df'} strokeWidth={m.id==='metro:'+nextMetroId?5:3}/><LandmarkGlyph kind={m.kind} transform={`scale(${m.size/50})`}/></g>)}</g>
     </g>
     {indicator&&<g data-testid="minimap-target-bearing" transform={`translate(${indicator.x} ${indicator.z}) rotate(${indicator.rotation})`}><circle r="22" fill="#287ae9" stroke="#fff" strokeWidth="4"/><path d="M0 -15L11 8L0 4L-11 8Z" fill="#fff"/></g>}
     <g data-testid="minimap-player-marker" data-world-position={`${x} ${z}`} transform={`translate(${width/2} ${height/2}) rotate(${180-heading*180/Math.PI})`}><circle r="32" fill="#287ae9" opacity=".19"/><circle r="24" stroke="#fff" strokeWidth="4" fill="#287ae9"/><path d="M0 -25L15 14L0 8L-15 14Z" fill="#fff" stroke="#205eac" strokeWidth="2.6" strokeLinejoin="round"/></g>
