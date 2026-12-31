@@ -538,8 +538,8 @@ export function createTransportController({scene,player,avatar,vegetation,notify
   jet.selectStyle(style);airport.update(0);publish();return true
  }
  function mountJet(){
-  if(zone!=='airport'||!airport.pilotAccess.verified||!near(player,pilotThreshold(flight),.48)||player.y<flight.y+1.35||!canExitJet(flight)){tell('Walk to the parked private jet.');return}
-  stop();airportJourneyIntent=null;zone='jet';interiorView=false;airport.update(0,0,true);player.copy(wp(jet.anchor));publish()
+  if(zone!=='airport'||!airport.pilotAccess.verified||!near(player,pilotThreshold(flight),.48)||player.y<flight.y+1.35||!canExitJet(flight)){tell('Walk to the parked private jet.');return false}
+  stop();airportJourneyIntent=null;zone='jet';interiorView=true;airport.update(0,0,true);player.copy(wp(jet.anchor));publish();return true
  }
  function exitJet(){
   if(zone!=='jet'||!canExitJet(flight)){tell('Land and park before leaving the jet.');return}

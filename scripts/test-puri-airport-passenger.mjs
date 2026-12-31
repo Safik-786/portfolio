@@ -68,7 +68,7 @@ to(PILOT_GATE);c.goAirportJet();assert(ui.pilot.verified&&c.walkable(-824.4,-514
 const h={...AIRPORT_HOME,y:AIRPORT_Y},bottom=pilotStairBottom(h),entry=PILOT_ENTRY;guide('pilot-stairs',bottom)
 to(bottom);c.mountJet();assert.equal(c.zone,'airport','cannot mount from ground')
 for(let x=entry.startX-.1;x<=entry.thresholdX+.001;x+=.05){const p=pilotWorld(h,x,entry.z);assert(c.walkableAirportMovement(...p,.25),'walkable private stair '+x);player.set(p[0],c.onFootHeight(...p),p[1]);c.afterWalk()}
-assert(player.y>AIRPORT_Y+1.3);c.mountJet();assert.equal(c.zone,'jet','pilot enters from physical threshold');assert.equal(c.airportWayfindingStatus(),null);assert.equal(c.aircraftAudioState().mode,'private');assert(c.aircraftAudioState().landed);c.toggleCamera();assert(c.aircraftAudioState().interior)
+assert(player.y>AIRPORT_Y+1.3);c.mountJet();assert.equal(c.zone,'jet','pilot enters from physical threshold');assert.equal(c.airportWayfindingStatus(),null);assert.equal(c.aircraftAudioState().mode,'private');assert(c.aircraftAudioState().landed);assert(c.aircraftAudioState().interior,'cockpit view is ready immediately');c.toggleCamera();assert(!c.aircraftAudioState().interior);c.toggleCamera();assert(c.aircraftAudioState().interior)
 c.exitJet();assert.equal(c.zone,'airport','disembark onto physical landing');assert.equal(c.aircraftAudioState(),null)
 for(let x=entry.thresholdX;x>=entry.startX-.02;x-=.05){const p=pilotWorld(h,x,entry.z);assert(c.walkableAirportMovement(...p,.25));player.set(p[0],c.onFootHeight(...p),p[1]);c.afterWalk()}
 assert(player.y<AIRPORT_Y+.1)

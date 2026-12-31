@@ -42,7 +42,7 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
  const airfield=makeBbiGameAirfield(root),terrain=makeFlightTerrain(root)
  const roadLayer=new THREE.Group();roadLayer.name='Actual regional highway from air';root.add(roadLayer)
  const roads=scenery?createHighwayStreamer(roadLayer,{behind:1,ahead:2}):null,rail=scenery?createRegionalRailStreamer(root):null
- let bbiScene=null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,guideLabel=null,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
+ let bbiScene=scenery&&!groundStart?makeBbiAirportScene(root):null,bbsRailVisit=null,cityTransit=null,boardingTransition=null,returnGuidance=false,guideLabel=null,origin={x:0,z:0},lastRoad={x:Infinity,z:Infinity},lastRail={x:Infinity,z:Infinity},foot=null,guide=[],released=false,ticket=false,scanned=false,arrival=null
  const path=BBI_GAME_AIRFIELD.walkPath,access=path.at(-1)
  const bbiHome=BBI_GAME_AIRFIELD.home
  const wayfinder=createAirportWayfinding(root,(x,z,r)=>flightGround(x,z,r,foot?.y??BBI_GAME_AIRFIELD.ground)!==null,(x,z)=>flightGround(x,z,0,foot?.y??BBI_GAME_AIRFIELD.ground)??BBI_GAME_AIRFIELD.ground)
@@ -75,18 +75,23 @@ export function createRegionalFlightRide(scene,{mode='private',localFlight=null,
   if(airport.root.visible)airport.updateCampusVisibility(odishaToPuri(observer),1230)
   airfield.setOrigin(origin);airfield.root.visible=dist(observer,bbiHome)<2800
   terrain.update(observer,origin)
-  if(roads&&(dist(observer,lastRoad)>180||lastRoad.ox!==origin.x||lastRoad.oz!==origin.z)){
+  // The flight terrain already renders the exact mapped road/rail vectors.
+  // Do not instantiate the heavyweight street/rail-player detail while flying.
+  // It is only needed when the player actually leaves the aircraft.
+  const groundDetail=!!foot||!!boardingTransition
+  if(!groundDetail){roadLayer.visible=false;if(rail)rail.group.visible=false;lastRoad.x=lastRail.x=Infinity}
+  if(groundDetail&&roads&&(dist(observer,lastRoad)>180||lastRoad.ox!==origin.x||lastRoad.oz!==origin.z)){
    const n=nearestHighway(observer.x,observer.z)
    roadLayer.visible=n.error<2200;if(roadLayer.visible)roads.update(n.distance,flight.to==='BBS'?1:-1,observer)
    lastRoad={x:observer.x,z:observer.z,ox:origin.x,oz:origin.z}
   }
-  if(rail&&(dist(observer,lastRail)>180||lastRail.ox!==origin.x||lastRail.oz!==origin.z)){
+  if(groundDetail&&rail&&(dist(observer,lastRail)>180||lastRail.ox!==origin.x||lastRail.oz!==origin.z)){
    const n=regionalRailwayNearest(observer.x,observer.z)
    if(n.error<2200){const old=rail.update(n.distance,flight.to==='BBS'?1:-1);rail.group.visible=true;rail.group.position.set(old.x-origin.x,0,old.z-origin.z)}
    else rail.group.visible=false
    lastRail={x:observer.x,z:observer.z,ox:origin.x,oz:origin.z}
   }
-  if(scenery&&!cityTransit&&dist(observer,bbiHome)<2200){if(!bbiScene)bbiScene=makeBbiAirportScene(root);bbiScene.setOrigin(origin);bbiScene.root.visible=true}
+  if(scenery&&!cityTransit&&dist(observer,bbiHome)<2200){if(!bbiScene&&groundDetail)bbiScene=makeBbiAirportScene(root);if(bbiScene){bbiScene.setOrigin(origin);bbiScene.root.visible=true}}
   else if(bbiScene)bbiScene.root.visible=false
   // Flight visitors have no pre-existing rail-yard parent. Build the same
   // physically connected canonical BBS station as road/rail visitors when
