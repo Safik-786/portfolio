@@ -38,6 +38,40 @@ export const BBI_VISIT_STOPS=BBI_AIRPORT_STOPS.map(s=>{
  const l=BBI_PUBLIC_LOBBIES.find(l=>l.id===s.id)
  return {...s,name:l?.name??'Airport Square',walkable:l?.walkable??((x,z,r=.28)=>dist({x,z},s.park)<10-r&&roadDistance(x,z)<12),walkHeight:()=>.08,inside:()=>false,publicLobby:l?.inside}
 })
+// Continuous, closed rectangular rib with separate side normals, preserving the
+// authored sweep and fitting all cap corners into the actual triangulated roof.
+export function bbiCanopyRibSpec(l){
+ const domestic=l.id==='biju-patnaik-airport',span=Math.min(domestic?64:36,Math.max(12,l.e.l-1)),rise=domestic?16.8:13.6,nx=Math.ceil(span/2),nz=8
+ const height=(x,z)=>rise+1.65*Math.cos(x/span*Math.PI*2)+1.7*Math.cos((z+2.4)/6.6*Math.PI/2)
+ const top=(x,z)=>{const X=(x+span/2)*nx/span,Z=(z+9)*nz/9,i=Math.min(nx-1,Math.max(0,Math.floor(X))),j=Math.min(nz-1,Math.max(0,Math.floor(Z))),a=X-i,b=Z-j,x0=-span/2+i*span/nx,x1=x0+span/nx,z0=-9+j*9/nz,z1=z0+9/nz
+  const h00=height(x0,z0),h10=height(x1,z0),h01=height(x0,z1),h11=height(x1,z1)
+  return a+b<=1?h00+a*(h10-h00)+b*(h01-h00):h11+(1-a)*(h01-h11)+(1-b)*(h10-h11)
+ }
+ const zAt=t=>-6.3-2.4*Math.sin(t*Math.PI*.7),seat=(x,z)=>top(x,z)-.22+.045,ground=-.045,half=.115
+ const offsets=[[-half,-half],[-half,half],[half,half],[half,-half]]
+ if(l.f.x*l.n.z-l.f.z*l.n.x<0)offsets.reverse()
+ const pairs=[]
+ for(let k=-span/2+2;k<span/2;k+=7.2){if(Math.abs(k)<3.2)continue
+  const ribs=[k-.4,k+.4].map(x=>{
+   const rings=Array.from({length:29},(_,i)=>{const t=i/28,z=zAt(t);return offsets.map(([dx,dz])=>{const p=l.world(x+dx,z+dz);return {x:p.x-origin.x,z:p.z-origin.z,y:ground+(seat(x+dx,zAt(1)+dz)-ground)*t}})})
+   const expanded=.195,clear=[-expanded,0,expanded].every(dx=>[-expanded,0,expanded].every(dz=>{const p=l.world(x+dx,zAt(0)+dz);return !l.walkable(p.x,p.z,0)}))
+   // One original T2 foot borders the unbuffered walking envelope; never widen it.
+   return {x,rings,plateWidth:clear?.39:.23,yAt:t=>ground+(seat(x,zAt(1))-ground)*t}
+  })
+  pairs.push({k,ribs,rungs:Array.from({length:6},(_,i)=>{const t=(i+1)/7;return {a:l.world(ribs[0].x,zAt(t)),b:l.world(ribs[1].x,zAt(t)),ay:ribs[0].yAt(t),by:ribs[1].yAt(t)}})})
+ }
+ return {span,top,zAt,ground,pairs}
+}
+export function bbiContinuousRibGeometry(rings){
+ const v=[],uv=[],ix=[]
+ const point=p=>{v.push(p.x,p.y,p.z)}
+ // Four independently smoothed faces, with coincident sharp vertical edges.
+ for(let j=0;j<4;j++){const k=(j+1)%4,start=v.length/3
+  for(let i=0;i<rings.length;i++){point(rings[i][j]);point(rings[i][k]);uv.push(0,i/(rings.length-1),1,i/(rings.length-1));if(i<rings.length-1){const a=start+2*i;ix.push(a,a+1,a+3,a,a+3,a+2)}}
+ }
+ for(const end of [0,rings.length-1]){const start=v.length/3;for(const p of rings[end])point(p);uv.push(0,0,0,1,1,1,1,0);if(end===0)ix.push(start,start+2,start+1,start,start+3,start+2);else ix.push(start,start+1,start+2,start,start+2,start+3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g
+}
 export function makeBbiAirportScene(parent){
  const root=new THREE.Group();root.name='Bhubaneswar Airport public visitor district';parent.add(root)
  const mat=(c,p={})=>new THREE.MeshStandardMaterial({color:c,roughness:.75,...p}),white=mat(0xe9e8df),glass=mat(0x6999aa,{metalness:.32,roughness:.22}),steel=mat(0xbac5c9,{metalness:.65,roughness:.28}),roof=mat(0x9ca8ae,{metalness:.5}),tile=mat(0xdedbd0,{roughness:.4}),asphalt=mat(0x525b5f),leaf=mat(0x6b885d),gold=mat(0xd5b770),wood=mat(0xa58259),dark=mat(0x163e38),light=new THREE.MeshBasicMaterial({color:0xffedcf})
@@ -75,12 +109,13 @@ export function makeBbiAirportScene(parent){
   for(const [u,w] of edges.values())shell.push(w,u,u+count,w,u+count,w+count)
   const canopy=new THREE.BufferGeometry();canopy.setAttribute('position',new THREE.Float32BufferAttribute(v,3));canopy.setIndex(shell);canopy.computeVertexNormals();const canopyMesh=new THREE.Mesh(canopy,roof);canopyMesh.name='Departure terminal sweeping silver canopy';root.add(canopyMesh)
   function rib(m,a,ay,b,by,t){const A=new THREE.Vector3(a.x-origin.x,ay,a.z-origin.z),B=new THREE.Vector3(b.x-origin.x,by,b.z-origin.z),g=cube.clone(),d=B.clone().sub(A);g.scale(t,d.length(),t);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g)}
-  for(let k=-frontSpan/2+2;k<frontSpan/2;k+=7.2){
-   if(Math.abs(k)<3.2)continue
-   for(const side of [-.40,.40]){
-    for(let i=0;i<14;i++){const t=i/14,u=(i+1)/14,px=k+side,toZ=a=>-6.3-2.4*Math.sin(a*Math.PI*.7),toY=a=>a*canopyY(px,-8.1);rib(white,world(px,toZ(t)),toY(t),world(px,toZ(u)),toY(u),.23)}
+  const support=bbiCanopyRibSpec(l);
+  for(const pair of support.pairs){
+   for(const column of pair.ribs){
+    if(!batches.has(white))batches.set(white,[]);batches.get(white).push(bbiContinuousRibGeometry(column.rings))
+    const p=world(column.x,support.zAt(0));box(steel,p.x,.005,p.z,column.plateWidth,.10,column.plateWidth,angle)
    }
-   for(let i=1;i<=6;i++){const t=i/7,z=-6.3-2.4*Math.sin(t*Math.PI*.7),y=t*canopyY(k,-8.1);rib(steel,world(k-.4,z),y,world(k+.4,z),y,.12)}
+   for(const rung of pair.rungs)rib(steel,rung.a,rung.ay,rung.b,rung.by,.12)
   }
   sign(dom?'BIJU PATNAIK INTERNATIONAL AIRPORT · T1':'INTERNATIONAL TERMINAL · T2',world(0,-.19),9.3,Math.min(frontSpan,30),1.55,face)
   const rearA=world(-width/2,depth),rearB=world(width/2,depth);segment(wood,rearA,rearB,(h-1)/2,h-1,.20)
