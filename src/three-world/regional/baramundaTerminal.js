@@ -46,6 +46,17 @@ export function baramundaPavingPolygons(){
  const whitePieces=pavedUnion([...paths,...tiles,...whites]).slice(pathPieces.length+tilePieces.length)
  return {paths,tiles,whites,pathPieces,tilePieces,whitePieces}
 }
+// A continuous inset wall band, joined with shared mitered corners. The
+// original upper wall/fascia stay in place; this fills their measured
+// vertical gap without layering coplanar exterior surfaces.
+export function baramundaRoofBandPolygons(){
+ const ring=p.map(q=>({x:q.x-origin.x,z:q.z-origin.z}))
+ const area=pts=>pts.reduce((sum,a,i)=>{const b=pts[(i+1)%pts.length];return sum+a.x*b.z-b.x*a.z},0)
+ const sign=Math.sign(area(ring)),normal=(a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);return{x:-dz/l*sign,z:dx/l*sign}}
+ const offset=r=>ring.map((q,i)=>{const a=normal(ring[(i+ring.length-1)%ring.length],q),b=normal(q,ring[(i+1)%ring.length]),k=r/(1+a.x*b.x+a.z*b.z);return{x:q.x+(a.x+b.x)*k,z:q.z+(a.z+b.z)*k}})
+ const outer=offset(-.12),inner=offset(.12)
+ return ring.map((q,i)=>{const j=(i+1)%ring.length,poly=[outer[i],outer[j],inner[j],inner[i]];return area(poly)>0?poly:poly.reverse()})
+}
 export function terminalWalkable(x,z,r=.28){
  const inHall=pointInRing(x,z,p),l=local(x,z)
  if(bays.some(b=>Math.abs(x-b.x)<2.5+r&&Math.abs(z-b.z)<7.3+r))return false
@@ -67,12 +78,18 @@ export function buildBaramundaTerminal(parent,base){
  function sign(text,x,y,z,w,h,heading=0,background='#143f35',foreground='#f8e7c9'){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=120;const ctx=c.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,1024,120);ctx.fillStyle=foreground;ctx.font='600 44px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,60,995);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(x-origin.x,y,z-origin.z);o.rotation.y=heading;o.name=text;root.add(o)}
  surface(precinct,-.015,road,'Mapped terminal grounds')
  surface(p,.08,tile,'Actual building footprint walkable terminal lobby')
- const h=13.8;surface(p,h,white,'Terminal roof')
+ const h=13.8
+ // Close the formerly single-sided roof with a real, shallow slab.
+ const roofSlab=new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(p.map(pos)),{depth:.22,steps:1,bevelEnabled:false}),white)
+ roofSlab.name='Terminal roof';roofSlab.rotation.x=-Math.PI/2;roofSlab.position.y=h-.22;root.add(roofSlab)
+ const roofBands=baramundaRoofBandPolygons()
  for(let i=0;i<p.length;i++){
   const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),heading=Math.atan2(-dz,dx)
   const wall=(u,v,mat,y,hh)=>{const c=(u+v)/2;if(v>u)box(mat,a.x+dx*c,y,a.z+dz*c,l*(v-u),hh,.28,heading)}
   if(i===nearest.i){wall(0,t-4.6/l,glass,2.35,4.7);wall(t+4.6/l,1,glass,2.35,4.7)}else wall(0,1,glass,2.35,4.7)
-  wall(0,1,i===nearest.i?navy:white,8.7,8.0);wall(0,1,silver,13.65,.75)
+  const wallMaterial=i===nearest.i?navy:white
+  wall(0,1,wallMaterial,8.7,8.0);wall(0,1,silver,13.65,.75)
+  const band=pavedPrism(roofBands[i],13.31,12.69),gs=batches.get(wallMaterial)||[];gs.push(band);batches.set(wallMaterial,gs)
   if(i===nearest.i)for(let k=0;k<Math.floor(l/3.3);k++){const u=(k+.5)*3.3/l;if(Math.abs(u-t)*l<9)continue;for(let row=0;row<2;row++)box((row+k)%3===0?navy:(row+k)%3===1?white:glass,a.x+dx*u-inward.x*.21,5.5+row*2,a.z+dz*u-inward.z*.21,3.15,1.85,.08,heading)}
   for(let d=2;d<l-1;d+=3.5){const u=d/l;if(i===nearest.i&&Math.abs(u-t)*l<4.6)continue;box(steel,a.x+dx*u,2.35,a.z+dz*u,.14,4.7,.40,heading);box(grey,a.x+dx*u,9.1,a.z+dz*u,.52,7.4,.55,heading)}
  }
