@@ -56,7 +56,7 @@ export default function CoastalMap({location,returnToTower,lookAtTower,disabled,
  // Walking/rail/air retain their original maps and destination chooser.
  const driving=travelMode==='road'&&(drivingMode??(location?.driving&&!location?.regionalFoot))
  const regionalWalking=isRegional&&!driving&&travelMode==='road'
- if(isRegional&&travelMode==='air'&&flightTarget)return <RegionalTransitMap position={regionalPosition} mobile={mobile} mode="air" flightTarget={flightTarget} detail={flightTarget.name+' · '+(flightTarget.distance/1000).toFixed(1)+' km game distance'} detailTitle="Direct virtual destination; arcade world only"/>
+ if(isRegional&&travelMode==='air'&&flightTarget)return <RegionalTransitMap position={regionalPosition} mobile={mobile} mode="air" reducedMotion={reducedMotion} flightTarget={flightTarget} detail={flightTarget.name+' · '+(flightTarget.distance/1000).toFixed(1)+' km game distance'} detailTitle="Direct virtual destination; arcade world only"/>
  if(driving||regionalWalking){
   const worldPosition=regionalPosition??puriToOdisha({x,z,heading})
   const destinationPoint=destination?.regionalId?regionalMapPoint(destination.regionalId):destination

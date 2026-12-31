@@ -1,3 +1,4 @@
+import {makeAirportRedBeacon,PURI_TOWER_LOCAL} from './regional/gameAirportTower.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {AIRPORT_CAMPUS,AIRPORT_APPROACH,airportApproachSurfaceY,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
@@ -234,6 +235,7 @@ export function makeAirport(parent,options={}){
  cone(ctl,steel,0,24.16,0,.065,.085,3.15,10,'Thin roof antenna')
  for(const y of [23.1,24.01])box(ctl,steel,0,y,0,1.25,.055,.055,'Antenna crossarm')
  cone(ctl,red,0,25.78,0,.22,.22,.29,12,'Red rooftop beacon')
+ const towerBeacon=makeAirportRedBeacon(root,PURI_TOWER_LOCAL)
  for(const side of [-1,1]){box(ctl,steel,side*3.8,21.8,0,.48,.25,.48,'Navigation light fixture');box(ctl,side<0?red:green,side*3.8,21.98,0,.32,.14,.32,'High visibility direction light')}
  obstacle(ctl.position.x,ctl.position.z,7.3,7.3)
 
@@ -335,5 +337,5 @@ export function makeAirport(parent,options={}){
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;readerRed.visible=!pilotAccess.verified;readerGreen.visible=pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());runwayPaintSurface.release();paving.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{towerBeacon.release();employees.release();campus.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());runwayPaintSurface.release();paving.release()},campus,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }
