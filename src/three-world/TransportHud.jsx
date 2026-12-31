@@ -3,19 +3,15 @@ import RegionalFlightHud from './regional/RegionalFlightHud.jsx'
 import {FlightControls,FlightInstrumentStrip,FlightToolbar} from './FlightControls.jsx'
 import BbsCityTransitHud from './regional/BbsCityTransitHud.jsx'
 import PrivateRailDriverHud from './PrivateRailDriverHud.jsx'
+import {MetroDriverPower} from './MetroDriverPower.jsx'
 import RegionalTransitMap from './RegionalTransitMap.jsx'
 import {searchMetroDestinations} from './metroFareGate.js'
-import {useState,createElement} from 'react'
-import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,ChevronUp,ChevronDown,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble,CarFront,Bike} from 'lucide-react'
+import {useState} from 'react'
+import {TrainFront,Ticket,ArrowUpDown,ArrowUp,ArrowDown,LogOut,Plane,Navigation,DoorOpen,Camera,MapPin,Armchair,BedDouble,CarFront,Bike} from 'lucide-react'
 
 const button='flex items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-[#242b33]/95 px-3 py-2 text-xs font-semibold text-white shadow-md disabled:opacity-40'
 const primary='flex items-center justify-center gap-1.5 rounded-lg bg-[#e9c78b] px-3 py-2 text-xs font-semibold text-[#142c26] shadow-md disabled:opacity-40'
 const panel='rounded-xl border border-white/15 bg-[#242b33]/95 text-white shadow-lg backdrop-blur-sm'
-function Hold({Icon,label,k,commands}){
- const down=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);commands.current?.key(k,true)}
- const up=e=>{e.preventDefault();commands.current?.key(k,false)}
- return <button type="button" aria-label={label} title={label} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} className="flex size-[clamp(48px,8vh,72px)] touch-none items-center justify-center rounded-full border-2 border-white/55 bg-black/40 text-white shadow-lg active:bg-[#e9c78b]/70">{createElement(Icon,{size:32})}</button>
-}
 export default function TransportHud({transport,seatInfo,commands,mobile,hidden}){
  const [selected,setSelected]=useState(''),[ticketQuery,setTicketQuery]=useState(''),[railSeatsOpen,setRailSeatsOpen]=useState(false)
  if(!transport?.zone||hidden)return null
@@ -73,7 +69,7 @@ export default function TransportHud({transport,seatInfo,commands,mobile,hidden}
   {t.role==='driver'&&t.mergeWaiting&&!t.doorHint&&<div role="status" className={panel+' pointer-events-none absolute left-1/2 top-14 z-40 -translate-x-1/2 px-3 py-1.5 text-xs text-[#e9c78b]'}>Waiting for clear track</div>}
   {t.role==='driver'&&Boolean(t.doorHint)&&<div key={t.doorHint} role="status" className="pointer-events-none absolute left-1/2 top-14 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e9c78b]/40 bg-[#242b33]/95 px-3 py-1.5 text-xs font-medium text-[#f8e7c9] shadow-lg odisha-metro-door-hint"><style>{`@keyframes odisha-metro-door-hint{0%{opacity:0}12%,83%{opacity:1}100%{opacity:0}}.odisha-metro-door-hint{animation:odisha-metro-door-hint 1.8s ease both}@media(prefers-reduced-motion:reduce){.odisha-metro-door-hint{animation:none}}`}</style>{t.doorHintText??'Please close the doors'}</div>}
   {t.role==='driver'&&['moving','aligning'].includes(t.stage)&&(t.stopDistance<=200||t.canSkip)&&<div className="absolute left-1/2 top-12 z-30 -translate-x-1/2 flex items-center gap-2 rounded-xl bg-[#242b33]/95 px-2.5 py-1 text-xs text-[#e9c78b]"><MapPin size={14}/> {t.stage==='aligning'?'Aligning doors…':`Stop · ${Math.max(0,t.stopDistance)} m`}{t.canSkip&&<button type="button" className={primary+' whitespace-nowrap !py-1.5'} onClick={()=>commands.current?.metroSkip(t.skipTarget)}>Skip station</button>}</div>}
-  {t.role==='driver'&&<div className="absolute bottom-14 right-8 z-30 flex gap-4"><Hold Icon={ChevronDown} k="s" label="Brake train" commands={commands}/><Hold Icon={ChevronUp} k="w" label="Accelerate train" commands={commands}/></div>}
+  {t.role==='driver'&&<MetroDriverPower state={t} commands={commands} mobile={mobile}/>}
   <div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">{t.role==='driver'&&<button className={t.canDoor&&!t.doorsOpen?primary:button} onClick={()=>commands.current?.metroDoors()} disabled={!t.canDoor}><DoorOpen size={16}/>{t.stage==='closing'?'Starting…':t.stage==='opening'?'Opening…':t.stage==='aligning'?'Aligning…':t.doorsOpen?(t.doorWaitSeconds>0?`Boarding · ${t.doorWaitSeconds}s`:'Close doors & start'):'Open doors'}</button>}<button className={button} aria-label={t.role==='driver'?(t.interiorView?'Switch to exterior train view':'Switch to cockpit view'):'Toggle train interior view'} title={t.role==='driver'?(t.interiorView?'Exterior view':'Cockpit view'):'Interior view'} onClick={()=>commands.current?.transportCamera()}><Camera size={17}/>{t.role==='driver'?(t.interiorView?'Exterior':'Cockpit'):t.passengerWalking?(t.passengerCameraMode==='cabin'?'Exterior':t.passengerCameraMode==='exterior'?'First person':'Character'):null}</button>{t.passengerSeat&&<button className={primary} onClick={()=>commands.current?.passengerSeatAction()}><Armchair size={16}/>{t.passengerSeated?'Stand up':'Sit down'}</button>}<button className={primary} disabled={!t.canExit} onClick={()=>commands.current?.metroExit()}><LogOut size={16}/>{t.passengerExitRequested?'Exiting…':t.passengerWalking&&!t.atTicketDestination?'Exit here':'Exit train'}</button></div>
   </>
  if(t.zone==='lift')return <div className={panel+' absolute bottom-5 left-1/2 z-30 max-w-[90vw] -translate-x-1/2 p-3 text-center'}>

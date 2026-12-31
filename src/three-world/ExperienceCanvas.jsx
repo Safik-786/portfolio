@@ -623,6 +623,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
        cityTransitExit:()=>{const ok=airRide?.foot?airRide.cityTransitExit?.():intercity?.foot?intercity.cityTransitExit?.():region?.cityTransitExit();if(ok){clearInput();intercityGate.reset();publishBeach()}},
        cityTransitSeat:()=>{const ok=airRide?.foot?airRide.cityTransitSeat?.():intercity?.foot?intercity.cityTransitSeat?.():region?.cityTransitSeat();if(ok){clearInput();const state=airRide?.foot?airRide.cityTransitStatus?.():intercity?.foot?intercity.cityTransitStatus?.():region?.cityTransitStatus();avatar.resetLocomotion(state?.seated?'Sitting':'Idle');intercityGate.reset();publishBeach()}},
        privateRailSelectRoute:id=>{if(intercity?.isPrivate&&intercity.selectRoute?.(id))intercityGate.reset()},privateRailChooseStation:(code,choice)=>{if(intercity?.isPrivate&&intercity.chooseStation?.(code,choice))intercityGate.reset()},privateRailContinue:()=>{if(intercity?.isPrivate&&intercity.continueJourney()){clearInput();rideOrbit=0;ridePitch=.22;intercityGate.reset()}},privateRailGuideParkReturn:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();intercity.guideParkReturn?.();intercityGate.reset()}},privateRailGuidePark:()=>{if(intercity?.isPrivate&&intercity.foot){clearInput();intercity.guidePark?.();intercityGate.reset()}},privateRailTurn:()=>{if(intercity?.isPrivate&&intercity.turnAround()){clearInput();rideOrbit=0;ridePitch=0}},
+       metroPower:value=>{if(transport.zone==='train'&&!transport.passengerWalking)stick.y=-clamp(Number.isFinite(value)?value:0,0,1)},metroHorn:()=>{if(transport.zone==='train'&&!transport.passengerWalking)worldAudio.playMetroHorn()},
        privateRailPower:value=>{if(intercity?.isPrivate)stick.y=-clamp(Number.isFinite(value)?value:0,0,1)},privateRailHorn:()=>{if(intercity?.isPrivate)worldAudio.playPrivateRailHorn()},
        metroBackToRoof:transport.metroBackToRoof,goTicketMachine:transport.goTicketMachine,metroTicket:transport.metroTicket,metroGate:transport.metroGate,goStationBoarding:transport.goStationBoarding,
        requestMetroDrive:transport.requestMetroDrive,metroBoard:transport.metroBoard,metroExit:transport.metroExit,metroDoors:transport.metroDoors,metroSkip:transport.metroSkip,passengerSeatAction:transport.passengerSeatAction,transportCamera:()=>{rideOrbit=0;ridePitch=0;drag=null;transport.toggleCamera()},goStationLift:transport.goStationLift,metroCallLift:transport.metroCallLift,metroEnterLift:transport.metroEnterLift,
@@ -644,7 +645,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         boost:()=>{if(canRun())commands.current.boost(!touchSprint)},
         autoRun:()=>{if(canRun())commands.current.autoRun(!autoRunning)},
         camera:()=>{if(airRide)commands.current.regionalFlightCamera();else if(intercity)commands.current.intercityCamera();else if(heli)switchPilotView();else commands.current.transportCamera()},
-        horn:()=>commands.current.privateRailHorn(),
+        horn:()=>intercity?.isPrivate?commands.current.privateRailHorn():commands.current.metroHorn(),
         metroDoors:()=>transport.metroDoors(),skipStation:()=>transport.skipNextStation(),
         startJourney:()=>{if(intercity?.status().intercityPhase==='boarding')intercity.start()},
         switchRailRoute:()=>{if(intercity?.isPrivate){const active=intercity.drive.pendingRoute??intercity.drive.route.id;commands.current.privateRailSelectRoute(active==='compact'?'mapped':'compact')}},continueTrain:()=>commands.current.privateRailContinue(),turnTrain:()=>commands.current.privateRailTurn(),roof:()=>toggleConvertibleRoof(),
@@ -662,7 +663,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         getMode:currentKeyboardMode,overlayOpen:()=>prefs.current.overlayOpen,
         onOverlayEscape:()=>{stop();keys.clear()},
         onAction:action=>{worldAudio.unlock();if(action.startsWith('floor'))chooseKeyboardFloor(Number(action.slice(5)));else keyboardActions[action]?.()},
-        onHold:k=>{worldAudio.unlock();if(intercity?.isPrivate&&['s','arrowdown',' '].includes(k))commands.current.privateRailPower(0);if(k!=='shift')setAutoRun(false);keys.add(k)},
+        onHold:k=>{worldAudio.unlock();if(['s','arrowdown',' '].includes(k)){if(intercity?.isPrivate)commands.current.privateRailPower(0);else if(transport.zone==='train'&&!transport.passengerWalking)commands.current.metroPower(0)};if(k!=='shift')setAutoRun(false);keys.add(k)},
       }))
       listen(window,'keyup',e=>keys.delete(e.key.toLowerCase()))
       listen(window,'blur',()=>{stop();drag=null})
@@ -888,7 +889,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         transport.recognizeTowerRoof(isRoofLanding(journey)&&!heli&&!ride&&!car)
         transport.recognizeStreetLift(outdoors&&isGround(journey)&&!heli&&!ride&&!car&&!seated)
         const aircraftAttitude=transport.zone==='jet'?jetAttitudeInput(keys,stick,flightStick):null
-        const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')?1:Math.max(0,stick.y),
+        const transportInput={throttle:keys.has('w')||keys.has('arrowup')?1:Math.max(0,-stick.y),brake:keys.has('s')||keys.has('arrowdown')||(transport.zone==='train'&&!transport.passengerWalking&&keys.has(' '))?1:Math.max(0,stick.y),
           steer:aircraftAttitude?.steer??((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)||stick.x),
           vertical:aircraftAttitude?.vertical??((keys.has('r')?1:0)-(keys.has('f')?1:0)),handbrake:keys.has(' ')}
         transport.step(dt,transportInput,time);worldAudio.updateAircraft(transport.aircraftAudioState());worldAudio.updateMetro(transport.metroAudioState());worldAudio.updateMetroAnnouncement(transport.metroAnnouncementState())

@@ -13,20 +13,24 @@ function BrakePedalIcon(){return <svg data-testid="rail-brake-pedal-icon" viewBo
  <g fill="none" stroke="#bfc5ce" strokeOpacity=".86" strokeWidth="1.2"><rect x="12" y="40" width="32" height="3.5" rx="1.75"/><rect x="12" y="46" width="32" height="3.5" rx="1.75"/></g>
  </svg>}
 // Air-horn trumpet: flared bell, short air inlet and radiating sound waves.
-function TrainHornIcon(){return <svg data-testid="rail-horn-icon" viewBox="0 0 56 48" aria-hidden="true" className="rail-horn-svg">
+export function TrainHornIcon(){return <svg data-testid="rail-horn-icon" viewBox="0 0 56 48" aria-hidden="true" className="rail-horn-svg">
  <path d="M6 20h11c10 0 16-3.5 24-10v28c-8-6.5-14-10-24-10H6z" fill="#d6dbe2" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round"/>
  <path d="M7 20v8m7 0 3 10h7l-2.8-10" fill="#9299a5" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round"/>
  <path d="M41 8c4 2 5 7 5 16s-1 14-5 16V8Z" fill="#353b44" stroke="#e8edf2" strokeWidth="1.5"/>
  <path d="M49 16c2 2 2.7 5 2.7 8s-.7 6-2.7 8M53 11c3.1 4 3.6 8.6 3.6 13s-.5 9-3.6 13" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" transform="translate(-1 0)"/>
  </svg>}
-function DriverPedal({commands,input,label,active}){
- const engage=()=>{commands.current?.privateRailPower?.(0);commands.current?.key(input,true)}
+export function DriverPedal({commands,input,label,active,powerCommand="privateRailPower"}){
+ const engage=()=>{commands.current?.[powerCommand]?.(0);commands.current?.key(input,true)}
  const disengage=()=>commands.current?.key(input,false)
  const down=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);engage()}
  const keyboard=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)engage()}}
  const keyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();disengage()}}
  return <button type="button" aria-label={label} aria-pressed={!!active} onPointerDown={down} onPointerUp={disengage} onPointerCancel={disengage} onLostPointerCapture={disengage} onKeyDown={keyboard} onKeyUp={keyup} onBlur={disengage} className="rail-driver-brake"><BrakePedalIcon/></button>
 }
+export function RailPowerSlider({value,onPower,label="Train power"}){return <div className="rail-driver-accelerator relative flex h-[clamp(100px,30vh,190px)] w-[clamp(42px,10vh,56px)] items-center justify-center overflow-hidden">
+    <div aria-hidden="true" className="absolute inset-y-3 left-2 flex w-1.5 flex-col justify-between">{Array.from({length:8},(_,i)=><span key={i} className={'h-1.5 rounded-sm '+(i<2?'bg-red-400':i<4?'bg-amber-300':'bg-emerald-400')}/>)}</div>
+    <input type="range" min={0} max={1} step={0.125} value={value??0} onChange={e=>onPower(Number(e.currentTarget.value))} aria-label={label} className="rail-power-slider relative ml-2 h-[85%] w-6 touch-none cursor-ns-resize" style={{writingMode:'vertical-lr',direction:'rtl'}}/>
+   </div>}
 export default function PrivateRailDriverHud({transport:t,commands,mobile}){
  const [routeOpen,setRouteOpen]=useState(false)
  useEffect(()=>()=>{commands.current?.key('w',false);commands.current?.key('s',false);commands.current?.privateRailPower?.(0)},[commands])
@@ -58,10 +62,7 @@ export default function PrivateRailDriverHud({transport:t,commands,mobile}){
   </div>
   {<div className={"absolute top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 "+(mobile?"right-3":"right-5")}>
    <DriverPedal commands={commands} input="s" label="Brake" active={t.privateRailBraking}/>
-   <div className="rail-driver-accelerator relative flex h-[clamp(100px,30vh,190px)] w-[clamp(42px,10vh,56px)] items-center justify-center overflow-hidden">
-    <div aria-hidden="true" className="absolute inset-y-3 left-2 flex w-1.5 flex-col justify-between">{Array.from({length:8},(_,i)=><span key={i} className={'h-1.5 rounded-sm '+(i<2?'bg-red-400':i<4?'bg-amber-300':'bg-emerald-400')}/>)}</div>
-    <input type="range" min={0} max={1} step={0.125} value={t.privateRailThrottle??0} onChange={e=>commands.current?.privateRailPower?.(Number(e.currentTarget.value))} aria-label="Train power" className="rail-power-slider relative ml-2 h-[85%] w-6 touch-none cursor-ns-resize" style={{writingMode:'vertical-lr',direction:'rtl'}}/>
-   </div>
+   <RailPowerSlider value={t.privateRailThrottle} onPower={value=>commands.current?.privateRailPower?.(value)}/>
   </div>}
  </>
 }

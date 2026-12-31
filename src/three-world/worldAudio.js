@@ -212,6 +212,7 @@ export function createWorldAudio(){
   if(arrived&&!driving){railPA.enqueue(railSession+':'+train.stationStops,railAnnouncement(train.type,train.direction,train.station));bell([[0,820,.14],[.18,620,.10]])}
   if(prev==='closing'&&train.phase==='moving'&&!recordedRail.playHorn())railwayHorn(train.type)
  }
+ function playMetroHorn(){if(active!=='metro'||muted||paused||!parts||ctx.state!=='running')return false;railwayHorn('vande');return true}
  function playPrivateRailHorn(){if(!privateRailMode||active!=='intercity'||muted||paused||!parts||ctx.state!=='running')return false;if(!recordedRail.playHorn())railwayHorn('blue');return true}
  function railwayHorn(type){if(!parts||muted||paused||ctx.state!=='running')return;const t=ctx.currentTime;for(const hz of type==='blue'?[275,345,415]:[330,415,495]){const osc=ctx.createOscillator(),env=ctx.createGain();osc.type='triangle';osc.frequency.value=hz;env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(.045,t+.10);env.gain.exponentialRampToValueAtTime(.0001,t+.9);osc.connect(env);env.connect(parts.master);chimes.add(osc);osc.onended=()=>{chimes.delete(osc);osc.disconnect();env.disconnect()};osc.start(t);osc.stop(t+.92)}}
  function arrival(){bell([[0,1320,.22],[.17,990,.17]])}
@@ -229,5 +230,5 @@ export function createWorldAudio(){
  function resume(){paused=false;announcements.resume();railPA.resume();if(parts&&!muted){parts.master.gain.value=1;ctx.resume().catch(()=>{})}}
  function setMuted(value){muted=!!value;announcements.setMuted(muted);railPA.setMuted(muted);if(muted){quiet();cancelChimes();if(parts)parts.master.gain.value=0}else{unlock();if(parts)parts.master.gain.value=1}return muted}
  function dispose(){disposed=true;releaseAircraft(true);for(const cleanup of retiringAircraft)cleanup();aircraftBank.clear();cancelChimes();recordedRail.dispose();announcements.dispose();railPA.dispose();announcementCache.clear();if(ctx)ctx.close().catch(()=>{});ctx=null;parts=null;active=null}
- return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateAircraft,updateIntercity,playPrivateRailHorn,queueRailPlatform,clearRailPlatform,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
+ return {unlock,start,stop,updateHelicopter,updateSki,updateMetro,updateAircraft,updateIntercity,playPrivateRailHorn,playMetroHorn,queueRailPlatform,clearRailPlatform,updateMetroAnnouncement:announcements.update,arrival,pause,resume,setMuted,dispose}
 }
