@@ -1,3 +1,4 @@
+import {virtualRunway,taxiRunwayJoin,runwayContains,runwayRectangle,connectedPavementContains} from './virtualRunwayLayout.js'
 // Fictional 999.27-acre gameplay airport campus. Preserve the original
 // terminal and rail/road approaches; extend the safe airfield west/north.
 export const AIRPORT_Y=2.25
@@ -13,7 +14,12 @@ export const AIRPORT_FLIGHT_TERRAIN=Object.freeze([
  Object.freeze({minX:-4200,maxX:-1320,minZ:-1345,maxZ:165}),
  Object.freeze({minX:-4200,maxX:2640,minZ:-4300,maxZ:-1345})
 ])
-export const RUNWAY=Object.freeze({x:-850,minZ:-2530,maxZ:-500,halfWidth:18,y:AIRPORT_Y,width:36,length:2030})
+export const RUNWAY=virtualRunway('PURI-1','PURI',-850,-2530,-500,18,AIRPORT_Y)
+export const PURI_RUNWAYS=Object.freeze([RUNWAY,virtualRunway('PURI-2','PURI',-1530,-2530,-500,18,AIRPORT_Y),virtualRunway('PURI-3','PURI',-2180,-2530,-500,18,AIRPORT_Y)])
+export const PURI_RUNWAY_TURNS=Object.freeze(PURI_RUNWAYS.slice(1).flatMap((b,i)=>[
+ taxiRunwayJoin('puri-north-'+(i+1),PURI_RUNWAYS[i],b,-2555,-1),
+ taxiRunwayJoin('puri-south-'+(i+1),PURI_RUNWAYS[i],b,-486,1)
+]))
 export const AIRPORT_HOME={x:-850,z:-535,heading:Math.PI}
 export const AIRPORT_TERMINAL={x:-796,z:-540,w:44,d:28}
 export const AIRPORT_STATION={x:-769,z:-540,spawn:[-760.5,-520]}
@@ -47,18 +53,10 @@ export function airportReserved(x,z,margin=0){
  if(margin>0)return inside||within(x,z,AIRPORT_BOUNDS,margin)&&edgeDistance(x,z)<=margin
  return inside&&edgeDistance(x,z)>=-margin
 }
-export const onRunway=(x,z,margin=0)=>Math.abs(x-RUNWAY.x)<=RUNWAY.halfWidth+margin&&z>=RUNWAY.minZ-margin&&z<=RUNWAY.maxZ+margin
-const PAVED_RECTS=Object.freeze([rect('runway',RUNWAY.x-RUNWAY.halfWidth,RUNWAY.x+RUNWAY.halfWidth,RUNWAY.minZ,RUNWAY.maxZ),ORIGINAL_TAXI_APRON,...AIRPORT_TAXIWAYS])
-const pavedContains=(x,z,m=0)=>PAVED_RECTS.some(b=>within(x,z,b,m))
-export function taxiSurface(x,z,margin=0){
- // Shrink only the exterior of the entire connected paved union. A wheel
- // crossing an internal strip junction must not hit an invisible seam.
- if(margin>=0)return pavedContains(x,z,margin)
- if(pavedContains(x,z,margin))return true
- const r=-margin;if(!pavedContains(x,z))return false
- for(let i=0;i<8;i++){const a=i*Math.PI/4;if(!pavedContains(x+Math.cos(a)*r,z+Math.sin(a)*r))return false}
- return true
-}
+export const airportRunwayAt=(x,z,margin=0)=>PURI_RUNWAYS.find(r=>runwayContains(r,x,z,margin))??null
+export const onRunway=(x,z,margin=0)=>!!airportRunwayAt(x,z,margin)
+const PAVED_RECTS=Object.freeze([...PURI_RUNWAYS.map(runwayRectangle),ORIGINAL_TAXI_APRON,...AIRPORT_TAXIWAYS])
+export function taxiSurface(x,z,margin=0){return connectedPavementContains(PAVED_RECTS,PURI_RUNWAY_TURNS,x,z,margin)}
 export function canWalkAirport(x,z,obstacles=[],r=.25){
  if(!airportReserved(x,z,-r))return false
  return !obstacles.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r)

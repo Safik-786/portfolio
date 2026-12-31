@@ -1,7 +1,8 @@
 // Fictional, compressed Odisha game flight. This is a virtual airfield and
 // arcade simulation, not operational guidance or a real navigational chart.
 import {puriToOdisha,odishaToPuri} from '../odishaMapCoordinates.js'
-import {AIRPORT_HOME,AIRPORT_Y,RUNWAY,taxiSurface} from '../airportLayout.js'
+import {AIRPORT_HOME,AIRPORT_Y,RUNWAY,PURI_RUNWAYS,PURI_RUNWAY_TURNS,taxiSurface} from '../airportLayout.js'
+import {virtualRunway,taxiRunwayJoin,roundedTaxiPath,runwayContains,runwayRectangle,connectedPavementContains} from '../virtualRunwayLayout.js'
 import {BBI_AIRPORT_T1} from './bbiAirportRoute.js'
 
 const PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t
@@ -11,10 +12,27 @@ export const REGIONAL_FLIGHT_MAX_SPEED=105
 export const REGIONAL_FLIGHT_CEILING=460
 export const PURI_REGIONAL_CHARTER_HOME=Object.freeze(puriToOdisha({x:-873,z:-590,heading:PI}))
 const home=puriToOdisha(AIRPORT_HOME),north=puriToOdisha({x:RUNWAY.x,z:RUNWAY.minZ}),south=puriToOdisha({x:RUNWAY.x,z:RUNWAY.maxZ})
+export const BBI_RUNWAYS=Object.freeze([
+ virtualRunway('BBS-1','BBS',-4030,-13420,-11700,22,.16),
+ // Keep the mapped diagonal public road entirely south of these strips.
+ virtualRunway('BBS-2','BBS',-4650,-14050,-12900,22,.16),
+ virtualRunway('BBS-3','BBS',-4850,-14050,-12900,22,.16)
+])
+export const BBI_RUNWAY_TURNS=Object.freeze([
+ taxiRunwayJoin('bbi-north-primary',BBI_RUNWAYS[0],BBI_RUNWAYS[1],-13445,-1),
+ taxiRunwayJoin('bbi-north-west',BBI_RUNWAYS[1],BBI_RUNWAYS[2],-14075,-1),
+ taxiRunwayJoin('bbi-south-primary',BBI_RUNWAYS[0],BBI_RUNWAYS[1],-12875,1),
+ taxiRunwayJoin('bbi-south-west',BBI_RUNWAYS[1],BBI_RUNWAYS[2],-12875,1),
+ // The original south threshold has its own small rounded turnaround;
+ // eastward passenger apron and real mapped public road are untouched.
+ roundedTaxiPath('bbi-primary-south-turnaround',[{x:-4030,z:-11785},{x:-4030,z:-11675},{x:-4076,z:-11675},{x:-4076,z:-11820},{x:-4030,z:-11820}],{radius:22,halfWidth:11.5})
+])
+const regionalPuriRunways=Object.freeze(PURI_RUNWAYS.map(r=>{const a=puriToOdisha({x:r.x,z:r.minZ}),b=puriToOdisha({x:r.x,z:r.maxZ});return virtualRunway(r.id,r.airportId,a.x,a.z,b.z,r.halfWidth,r.ground)}))
+const regionalPuriTurns=Object.freeze(PURI_RUNWAY_TURNS.map(t=>{const points=Object.freeze(t.points.map(p=>Object.freeze(puriToOdisha(p))));return Object.freeze({...t,points,minX:points.reduce((a,p)=>Math.min(a,p.x),Infinity),maxX:points.reduce((a,p)=>Math.max(a,p.x),-Infinity),minZ:points.reduce((a,p)=>Math.min(a,p.z),Infinity),maxZ:points.reduce((a,p)=>Math.max(a,p.z),-Infinity)})}))
 // The BBI terminal and public road coordinates are existing game map data.
 // The adjacent north/south runway and apron are invented game infrastructure.
 export const BBI_GAME_AIRFIELD=Object.freeze({
- id:'BBS',name:'Bhubaneswar Airport',ground:.16,runwayX:-4030,minZ:-13420,maxZ:-11700,halfWidth:22,
+ id:'BBS',name:'Bhubaneswar Airport',ground:.16,runwayX:-4030,minZ:-13420,maxZ:-11700,halfWidth:22,runways:BBI_RUNWAYS,turns:BBI_RUNWAY_TURNS,
  home:{x:-3790,z:-12540,heading:PI/2},apron:{minX:-4048,maxX:-3742,minZ:-12660,maxZ:-12485},
  publicAccess:BBI_AIRPORT_T1.publicApproach,
  // A fenced pedestrian connection skirts the mapped terminal footprint.
@@ -24,18 +42,16 @@ export const BBI_GAME_AIRFIELD=Object.freeze({
 // walking floor, with open west and north portals aligned to the old route.
 export const BBI_ARRIVAL_HALL=Object.freeze({x:BBI_GAME_AIRFIELD.home.x+47,z:BBI_GAME_AIRFIELD.home.z-12,w:44,d:52,height:22,doorWestZ:BBI_GAME_AIRFIELD.walkPath[0].z,doorNorthX:BBI_GAME_AIRFIELD.walkPath[1].x})
 export const BBI_ARRIVAL_SEATING=Object.freeze([-1,1].flatMap(side=>[-9,0,9].map(dz=>Object.freeze({x:BBI_ARRIVAL_HALL.x+side*14,z:BBI_ARRIVAL_HALL.z+dz,w:5.5,d:1.55}))))
-export const PURI_GAME_AIRFIELD=Object.freeze({id:'PURI',name:'Puri Executive Airport',ground:AIRPORT_Y,runwayX:north.x,minZ:north.z,maxZ:south.z,halfWidth:RUNWAY.halfWidth,home:{...home,heading:AIRPORT_HOME.heading}})
+export const PURI_GAME_AIRFIELD=Object.freeze({id:'PURI',name:'Puri Executive Airport',ground:AIRPORT_Y,runwayX:north.x,minZ:north.z,maxZ:south.z,halfWidth:RUNWAY.halfWidth,runways:regionalPuriRunways,turns:regionalPuriTurns,home:{...home,heading:AIRPORT_HOME.heading}})
 export const REGIONAL_AIRFIELDS=Object.freeze({PURI:PURI_GAME_AIRFIELD,BBS:BBI_GAME_AIRFIELD})
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function regionalRunwayAt(x,z,margin=0){
- return Object.values(REGIONAL_AIRFIELDS).find(a=>Math.abs(x-a.runwayX)<=a.halfWidth+margin&&z>=a.minZ-margin&&z<=a.maxZ+margin)??null
-}
+const allRunways=Object.freeze(Object.values(REGIONAL_AIRFIELDS).flatMap(a=>a.runways))
+export function regionalRunwayAt(x,z,margin=0){return allRunways.find(r=>runwayContains(r,x,z,margin))??null}
+const BBI_PAVED_RECTS=Object.freeze([...BBI_RUNWAYS.map(runwayRectangle),BBI_GAME_AIRFIELD.apron])
 export function regionalTaxiAt(x,z,margin=0){
  const puri=odishaToPuri({x,z})
  if(taxiSurface(puri.x,puri.z,margin))return PURI_GAME_AIRFIELD
- const b=BBI_GAME_AIRFIELD,a=b.apron
- if(regionalRunwayAt(x,z,margin)===b||x>=a.minX-margin&&x<=a.maxX+margin&&z>=a.minZ-margin&&z<=a.maxZ+margin)return b
- return null
+ return connectedPavementContains(BBI_PAVED_RECTS,BBI_RUNWAY_TURNS,x,z,margin)?BBI_GAME_AIRFIELD:null
 }
 const lineDistance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 // The old airside walkway ends at the mapped public T1 exterior road.
@@ -56,11 +72,12 @@ export function bbiFlightWalkSurface(x,z,r=.25){
  return path.slice(1).some((b,i)=>lineDistance(x,z,path[i],b)<3.5-r)?bbiFlightPathHeight(x,z):null
 }
 export function regionalSafeHeight(x,z){
- for(const a of Object.values(REGIONAL_AIRFIELDS)){
-  const d=Math.hypot(Math.max(0,Math.abs(x-a.runwayX)-a.halfWidth-15),Math.max(0,a.minZ-450-z,z-a.maxZ-450))
-  if(d<150)return a.ground+mix(1.5,130,smooth(d/150))
+ let height=138
+ for(const a of allRunways){
+  const d=Math.hypot(Math.max(0,Math.abs(x-a.x)-a.halfWidth-15),Math.max(0,a.minZ-450-z,z-a.maxZ-450))
+  if(d<150)height=Math.min(height,a.ground+mix(1.5,130,smooth(d/150)))
  }
- return 138
+ return height
 }
 export const regionalFlightCanExit=s=>{const a=regionalTaxiAt(s.x,s.z,.4);return !!a&&!s.autopilot&&s.landed&&s.speed<.4&&Math.abs(s.verticalSpeed)<.05&&distance(s,a.id==='PURI'&&s.mode==='passenger'?PURI_REGIONAL_CHARTER_HOME:a.home)<8}
 export const regionalFlightAirfield=s=>regionalTaxiAt(s.x,s.z,.5)?.id??null
@@ -134,7 +151,15 @@ export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborn
  const p=pathBuilder(p0);p.samples[0].landed=!airborne;p.samples[0].stage=airborne?'cruise':'takeoff'
  const direction=to==='BBS'?-1:1
  if(!airborne){
-  if(from==='BBS'){
+  const runway=start?a.runways.find(r=>runwayContains(r,start.x,start.z,-1)):null
+  if(runway&&runway!==a.runways[0]){
+   // The private jet may depart a secondary virtual strip it has already
+   // taxied onto. Keep its real start pose and the declared runway datum.
+   const rollZ=direction<0?Math.max(runway.minZ+85,p0.z-265):Math.min(runway.maxZ-85,p0.z+265)
+   if(Math.abs(rollZ-p0.z)<110)throw Error('Virtual runway departure has insufficient ground path')
+   p.straight(pt(runway.x,rollZ,a.ground),{stage:'takeoff',limit:44,landed:true})
+   p.straight(pt(runway.x,direction<0?runway.minZ-520:runway.maxZ+520,182),{stage:'climb',limit:74,altitude:'linear'})
+  }else if(from==='BBS'){
    const x=a.runwayX,g=a.ground
    // Apron loop and taxi to runway heading south; all turns remain on
    // the declared apron and runway surfaces.
@@ -186,7 +211,8 @@ export function engageRegionalAutopilot(s,to=s.to){
   const a=REGIONAL_AIRFIELDS[at],nearHome=distance(s,a.home)<8||s.mode==='passenger'&&at==='PURI'&&!!regionalTaxiAt(s.x,s.z,0)
   if(!nearHome){
    const runway=regionalRunwayAt(s.x,s.z,-1),north=to==='BBS'
-   if(!runway||Math.abs(angle(s.heading-(north?PI:0)))>.28||at==='BBS'){s.notice='Line up at the airport departure stand to engage autopilot';return false}
+   const remaining=runway?(north?s.z-runway.minZ:runway.maxZ-s.z):0
+   if(!runway||Math.abs(angle(s.heading-(north?PI:0)))>.28||remaining<195||at==='BBS'&&runway===a.runways[0]){s.notice='Line up at the airport departure stand to engage autopilot';return false}
   }
   s.from=at
  }
@@ -225,7 +251,7 @@ function manual(s,dt,input){
  const covered=x>-7000&&x<5200&&z>-14700&&z<2100&&(s.landed?regionalTaxiAt(x,z,-1):regionalSafeHeight(x,z)<=s.y+.22||regionalSafeHeight(x,z)<=regionalSafeHeight(s.x,s.z)+.02)
  if(covered){s.x=x;s.z=z}else {s.speed=approach(s.speed,s.landed?0:28,dt*10);if(s.landed)s.throttle=0}
  s.bank=approach(s.bank,s.landed?0:turn*.28,dt*.9);s.pitch=approach(s.pitch,s.landed?0:-vertical*.15,dt*.45);s.gear=approach(s.gear,s.landed||s.y<20?1:0,dt*.48)
- if(s.landed&&s.speed<.4){s.stage='arrived';s.speed=0}
+ if(s.landed&&s.speed<.4&&wanted<.4){s.stage='arrived';s.speed=0}
  else if(s.landed)s.stage='taxi'
  s.wheelSpin+=s.speed*dt
 }

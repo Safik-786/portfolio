@@ -1,7 +1,8 @@
 import {makeAirportRedBeacon,PURI_TOWER_LOCAL} from './regional/gameAirportTower.js'
+import {makeVirtualRunwayExpansion} from './virtualRunwayGeometry.js'
 import * as THREE from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {AIRPORT_CAMPUS,AIRPORT_APPROACH,airportApproachSurfaceY,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
+import {AIRPORT_CAMPUS,AIRPORT_APPROACH,airportApproachSurfaceY,AIRPORT_Y,AIRPORT_TERMINAL,AIRPORT_HANGAR,AIRPORT_STATION,RUNWAY,PURI_RUNWAYS,PURI_RUNWAY_TURNS,airportReserved,airportGroundY,canWalkAirport,taxiSurface} from './airportLayout.js'
 import {makeCharterPlane,createCharterState,stepCharter,charterSurface,charterBlocks,makeAirportShuttle,createShuttleState,stepShuttle,SHUTTLE_ROUTE,PILOT_GATE} from './puriPassengerFlight.js'
 import {pilotStairSurface} from './privateJetBoarding.js'
 import {makeCounterStaff} from './counterStaff.js'
@@ -59,6 +60,7 @@ export function makeAirport(parent,options={}){
  for(const end of [RUNWAY.minZ+9,RUNWAY.maxZ-9])for(let j=0;j<12;j++)runwayPaint.push([RUNWAY.x+(j-5.5)*2.65,end,1.18,7.4])
  const runwayPaintSurface=makeRunwayPaint(runwayPaint,AIRPORT_Y+.030)
  runwayGroup.add(runwayPaintSurface.mesh)
+ const expansion=makeVirtualRunwayExpansion(runwayGroup,{runways:PURI_RUNWAYS,turns:PURI_RUNWAY_TURNS,ground:AIRPORT_Y,asphalt,taxi:apron,shoulder:paving.shoulder,white,yellow,light:blue})
  // Broad taxi/parking apron contiguous with south end, yellow taxi line.
  slab('Western executive taxi shoulder',apron,-874,-558.5,12,123,AIRPORT_Y+.011)
  slab('Eastern executive taxi apron',apron,-825.5,-558.5,13,123,AIRPORT_Y+.011)
@@ -339,5 +341,5 @@ export function makeAirport(parent,options={}){
  let lastCharter='',lastShuttle=''
  function update(time,dt=0,pilotOccupied=false){gateBar.visible=!pilotAccess.verified;readerRed.visible=!pilotAccess.verified;readerGreen.visible=pilotAccess.verified;jet.update(time);jet.boarding.update(pilotOccupied);stepCharter(charterState,dt);stepShuttle(shuttleState,dt);const c=[charterState.phase,charterState.elapsed].join(':'),s=[shuttleState.phase,shuttleState.elapsed].join(':');if(c!==lastCharter){charter.update(charterState);lastCharter=c}if(s!==lastShuttle){shuttle.update(shuttleState);lastShuttle=s}}
  update(0)
- return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{towerBeacon.release();employees.release();campus.release();perimeter.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());runwayPaintSurface.release();paving.release()},campus,perimeter,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
+ return {root,group:root,pilotAccess,get pilotBoarding(){return jet.boarding},pilotGateBlocks:(x,z,r)=>!pilotAccess.verified&&Math.abs(x+824.4)<.06+r&&Math.abs(z+514)<1.5+r,release:()=>{towerBeacon.release();employees.release();campus.release();perimeter.release();architecture.release();pilotWalkway.release();rampGeo.dispose();rampMat.dispose();pavedGeos.forEach(g=>g.dispose());runwayPaintSurface.release();expansion.release();paving.release()},campus,perimeter,architecture,detail,updateCampusVisibility,jet,charter,charterState,shuttle,shuttleState,surfaceY:(x,z)=>(pilotAccess.verified?pilotStairSurface(jet.flight,x,z):null)??charterSurface(charterState,x,z)??AIRPORT_Y,charterBlocks:(x,z,r)=>charterBlocks(charterState,x,z,r),obstacles,surfaces,stationSpawn:AIRPORT_STATION.spawn,update,canWalk:(x,z,r=.25)=>canWalkAirport(x,z,obstacles,r)}
 }

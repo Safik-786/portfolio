@@ -1,7 +1,8 @@
 import {makeBbiAirportTower} from './gameAirportTower.js'
 import * as THREE from 'three'
 import {makeAirportPerimeter,BBI_PERIMETER} from '../airportPerimeter.js'
-import {BBI_GAME_AIRFIELD,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight} from './regionalFlight.js'
+import {BBI_GAME_AIRFIELD,BBI_RUNWAYS,BBI_RUNWAY_TURNS,BBI_ARRIVAL_HALL,BBI_ARRIVAL_SEATING,bbiFlightPathHeight} from './regionalFlight.js'
+import {makeVirtualRunwayExpansion} from '../virtualRunwayGeometry.js'
 export {makeFlightTerrain} from './flightLandscape.js'
 
 export function makeBbiGameAirfield(parent){
@@ -24,6 +25,7 @@ export function makeBbiGameAirfield(parent){
  const lights=new THREE.InstancedMesh(new THREE.BoxGeometry(.21,.19,.21),new THREE.MeshBasicMaterial({color:0xffe9b6}),Math.floor(length/35)*2)
  i=0;for(let k=0;k<Math.floor(length/35);k++)for(const side of [-1,1]){matrix.makeTranslation(a.runwayX-origin.x+side*(a.halfWidth+.7),G+.10,a.minZ-origin.z+12+k*35);lights.setMatrixAt(i++,matrix)}
  lights.computeBoundingSphere();root.add(lights)
+ const expansion=makeVirtualRunwayExpansion(root,{runways:BBI_RUNWAYS,turns:BBI_RUNWAY_TURNS,origin,ground:G,asphalt,taxi:apron,shoulder:grass,white:ivory,yellow,light:lights.material})
  segment(yellow,{x:a.runwayX,z:a.home.z},{x:a.home.x,z:a.home.z},.20,G+.016,'Taxi center guidance',.011)
  // A real continuous grade-matched ribbon with rounded landing corners.
  // Its footprint equals the capsule union used by the walking predicate.
@@ -80,5 +82,5 @@ export function makeBbiGameAirfield(parent){
  }
  const observationTower=makeBbiAirportTower(root,origin)
  const perimeter=makeAirportPerimeter(root,BBI_PERIMETER,{ground:G,origin,name:'Bhubaneswar airport'})
- return {root,perimeter,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){observationTower.release();perimeter.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
+ return {root,perimeter,setOrigin(o){root.position.set(origin.x-o.x,0,origin.z-o.z)},release(){expansion.release();observationTower.release();perimeter.release();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry!==geo)o.geometry?.dispose()});geo.dispose();mats.forEach(m=>m.dispose());lights.material.dispose();textures.forEach(t=>t.dispose());root.removeFromParent()}}
 }
