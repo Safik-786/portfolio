@@ -57,13 +57,14 @@ export function FlightInstrumentStrip({speed=0,altitude=0,stage='Taxi',route=nul
   <span className="flight-stage"><small>{style==='sport'?'Asteria':route??'Jet'}</small><strong>{String(stage??'Taxi').replaceAll('-',' ')}</strong>{Number.isFinite(remaining)&&<small>{(remaining/1000).toFixed(1)} km</small>}</span>
  </div>
 }
-export function FlightDestinationCue({target}){
+export function FlightDestinationCue({target,arrivalRunwayId,canSelectArrival=false,onSelectArrival}){
  const angle=useRef(null);if(!target){angle.current=null;return null}
  const n=target.relativeDegrees??0,old=angle.current??n
  angle.current=old+Math.atan2(Math.sin((n-old)*Math.PI/180),Math.cos((n-old)*Math.PI/180))*180/Math.PI
  return <div className="flight-destination-cue" data-testid="game-flight-destination" role="status" title="Direct virtual game-airport distance; not real-world aviation navigation">
   <span className="flight-destination-icon" aria-hidden="true"><svg viewBox="0 0 32 32" style={{transform:'rotate('+angle.current+'deg)'}}><circle cx="16" cy="16" r="14" fill="#e9f2ff" stroke="#2a78db" strokeWidth="1.2"/><path d="m16 5 8 17-8-5-8 5Z" fill="#2678df" stroke="#1b57a5" strokeWidth="1" strokeLinejoin="round"/></svg></span>
   <strong>{target.code==='BBS'?'Bhubaneswar':'Puri'}</strong><span>{target.arrived?'Arrived':(target.distance/1000).toFixed(1)+' km'}</span>
+  {arrivalRunwayId&&!target.arrived&&<select className="flight-arrival-select" aria-label="Game arrival runway" title={canSelectArrival?'Choose a playable arrival runway':'Arrival runway locked for this leg'} value={arrivalRunwayId} disabled={!canSelectArrival} onChange={e=>onSelectArrival?.(e.target.value)}>{[1,2,3].map(n=><option key={n} value={target.code+'-'+n}>RWY {n}</option>)}</select>}
  </div>
 }
 export function FlightToolbar({regional=false,passenger=false,autopilot=false,canExit=false,commands,mobile}){

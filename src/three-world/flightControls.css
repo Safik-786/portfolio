@@ -43,3 +43,6 @@
 @media(max-height:450px) and (orientation:landscape){.flight-destination-cue{top:56px;font-size:11px;padding:4px 8px}.flight-destination-icon{width:23px;height:23px}}
 @media(max-width:600px){.flight-destination-cue{top:58px}}
 @media(prefers-reduced-motion:reduce){.flight-destination-icon svg{transition:none}}
+
+/* Small native game runway chooser; accessible on touch without another HUD card. */
+.flight-arrival-select{pointer-events:auto;touch-action:manipulation;cursor:pointer;font:700 11px system-ui;color:#244e7c;background:#e9f2ff;border:1px solid #a7c8e9;border-radius:5px;min-height:30px;padding:3px 3px}.flight-arrival-select:disabled{opacity:.72;cursor:default}.flight-arrival-select:focus-visible{outline:2px solid #1769ce;outline-offset:2px}

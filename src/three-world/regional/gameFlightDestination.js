@@ -8,7 +8,7 @@ export function gameFlightTarget(state){
  if(!airport||!Number.isFinite(state?.x)||!Number.isFinite(state?.z))return null
  const home=airport.id==='PURI'&&state.mode==='passenger'?PURI_REGIONAL_CHARTER_HOME:airport.home
  const x=home.x,z=home.z,dx=x-state.x,dz=z-state.z,distance=Math.hypot(dx,dz),bearing=Math.atan2(dx,dz),relative=angle(bearing-(state.heading??0))
- return {code:airport.id,name:airport.name,x,z,y:airport.ground+36,distance:Math.round(distance),relativeDegrees:Math.round(relative*180/Math.PI),arrived:state.stage==='arrived'&&distance<9}
+ return {code:airport.id,name:airport.name,arrivalRunwayId:airport.runways.find(r=>r.id===state.arrivalRunwayId)?.id??null,x,z,y:airport.ground+36,distance:Math.round(distance),relativeDegrees:Math.round(relative*180/Math.PI),arrived:state.stage==='arrived'&&distance<9}
 }
 // The world uses a floating origin. Clamp only the apparent marker depth
 // so it stays visible inside the game's camera draw range; its direction

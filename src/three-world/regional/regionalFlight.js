@@ -99,7 +99,19 @@ function pathBuilder(start){
  function straight(end,options){
   const a=samples.at(-1);curve(end,{x:mix(a.x,end.x,1/3),z:mix(a.z,end.z,1/3)},{x:mix(a.x,end.x,2/3),z:mix(a.z,end.z,2/3)},options)
  }
- return {samples,curve,straight}
+ // Follow existing rounded virtual taxiway centerlines without generating
+ // a fresh spline across their paved corners.
+ function polyline(points,y,options){
+  for(const end of points){
+   const a=samples.at(-1),len=distance(a,end);if(len<.001)continue
+   const n=Math.max(1,Math.ceil(len/3))
+   for(let i=1;i<=n;i++){
+    const x=mix(a.x,end.x,i/n),z=mix(a.z,end.z,i/n),prev=samples.at(-1)
+    samples.push({x,z,y,d:prev.d+Math.hypot(x-prev.x,z-prev.z,y-prev.y),...options})
+   }
+  }
+ }
+ return {samples,curve,straight,polyline}
 }
 function finishRoute(samples){
  // Anticipate slow taxi bends, touchdown and final parking, rather than
@@ -144,9 +156,64 @@ function approachPuri(path,passenger=false){
   path.straight(pt(h.x,h.z,g),{stage:'taxi-in',limit:7,landed:true})
  }else if(distance(path.samples.at(-1),a.home)>1)path.straight(pt(a.home.x,a.home.z,g),{stage:'taxi-in',limit:9,landed:true})
 }
-export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborne=false,mode='private'}={}){
+// These paths are original, compressed game motions. They reuse the
+// rendered virtual taxi links and terminate at the same playable stands.
+const arrivalRunway=(a,id)=>a.runways.find(r=>r.id===id)??a.runways[0]
+const taxiOptions={stage:'taxi-in',limit:11,landed:true}
+const secondaryGate=(a,r)=>a.id==='BBS'?pt(r.x,r.maxZ+420,132):pt(r.x,r.minZ-580,108)
+function followLink(path,a,id,{park=null}={}){
+ const link=a.turns.find(t=>t.id===id),last=path.samples.at(-1)
+ const points=distance(last,link.points[0])<=distance(last,link.points.at(-1))?link.points:[...link.points].reverse()
+ if(distance(last,points[0])>.001)path.straight(pt(points[0].x,points[0].z,a.ground),taxiOptions)
+ if(park){
+  const cut=points.length-1
+  path.polyline([...points.slice(1,cut),park],a.ground,taxiOptions)
+ }else path.polyline(points.slice(1),a.ground,taxiOptions)
+}
+function reverseGameStrip(path,r){
+ const {x}=r,g=r.ground,z=path.samples.at(-1).z,rad=Math.min(8,r.halfWidth*.36),c=rad*.552
+ // Rounded game-only low-speed turn entirely inside the rendered strip.
+ // The incoming motion is northward and the outgoing motion southward.
+ path.curve(pt(x+rad,z-rad,g),{x,z:z-c},{x:x+rad-c,z:z-rad},{...taxiOptions,limit:4})
+ path.curve(pt(x+2*rad,z,g),{x:x+rad+c,z:z-rad},{x:x+2*rad,z:z-c},{...taxiOptions,limit:4})
+ path.curve(pt(x,z+52,g),{x:x+2*rad,z:z+17},{x,z:z+35},taxiOptions)
+}
+function secondaryArrival(path,a,r){
+ const g=a.ground,north=a.id==='BBS',x=r.x,index=a.runways.indexOf(r)
+ // Same stylized arrival animation as primary; the selected game strip
+ // stays authoritative from the first ground contact onward.
+ if(north){
+  path.straight(secondaryGate(a,r),{stage:'cruise',limit:94})
+  path.straight(pt(x,r.maxZ+160,38),{stage:'descent',limit:45,altitude:'linear'})
+  path.straight(pt(x,r.maxZ-65,g),{stage:'approach',limit:31,altitude:'flare'})
+  path.straight(pt(x,index===1?-13375:-13295,g),{stage:'rollout',limit:22,landed:true})
+  if(index===2){
+   reverseGameStrip(path,r)
+   followLink(path,a,'bbi-south-west')
+  }
+  followLink(path,a,'bbi-north-primary')
+  const p=a.runwayX
+  path.straight(pt(p,-12590,g),taxiOptions)
+  path.curve(pt(p+43,-12540,g),{x:p,z:-12560},{x:p+16,z:-12540},{...taxiOptions,limit:8})
+  path.straight(pt(a.home.x,a.home.z,g),taxiOptions)
+ }else{
+  path.straight(secondaryGate(a,r),{stage:'cruise',limit:94})
+  path.straight(pt(x,r.minZ-180,38),{stage:'descent',limit:45,altitude:'linear'})
+  path.straight(pt(x,r.minZ+65,g),{stage:'approach',limit:31,altitude:'flare'})
+  path.straight(pt(x,r.maxZ-56,g),{stage:'rollout',limit:28,landed:true})
+  if(index===1)followLink(path,a,'puri-south-1',{park:a.home})
+  else{
+   followLink(path,a,'puri-south-2')
+   const second=a.runways[1]
+   path.straight(pt(second.x,second.maxZ-150,g),taxiOptions)
+   reverseGameStrip(path,second)
+   followLink(path,a,'puri-south-1',{park:a.home})
+  }
+ }
+}
+export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborne=false,mode='private',arrivalRunwayId=null}={}){
  if(from===to||!REGIONAL_AIRFIELDS[from]||!REGIONAL_AIRFIELDS[to])throw Error('Unknown game flight route')
- const a=REGIONAL_AIRFIELDS[from],b=REGIONAL_AIRFIELDS[to]
+ const a=REGIONAL_AIRFIELDS[from],b=REGIONAL_AIRFIELDS[to],r=arrivalRunway(b,mode==='passenger'?null:arrivalRunwayId)
  const p0=start?{x:start.x,y:start.y,z:start.z}:{...a.home,y:a.ground}
  const p=pathBuilder(p0);p.samples[0].landed=!airborne;p.samples[0].stage=airborne?'cruise':'takeoff'
  const direction=to==='BBS'?-1:1
@@ -184,21 +251,22 @@ export function makeRegionalFlightRoute(from,to,{start=null,heading=null,airborn
   }
  }
  const last=p.samples.at(-1)
- const gate=to==='BBS'?pt(b.runwayX,-11380,132):pt(b.runwayX,b.minZ-580,108)
+ const gate=r===b.runways[0]?(to==='BBS'?pt(b.runwayX,-11380,132):pt(b.runwayX,b.minZ-580,108)):secondaryGate(b,r)
  // Preserve heading at an airborne autopilot rejoin. Main turn is a
  // single long cubic, followed by a straight, aligned runway approach.
  const href=Number.isFinite(heading)&&airborne?heading:direction===-1?PI:0
  const end=pt(gate.x,gate.z-direction*1100,210)
  const d=Math.max(100,distance(last,end)),len=Math.min(1750,d*.33)
  p.curve(end,{x:last.x+Math.sin(href)*len,z:last.z+Math.cos(href)*len},{x:end.x,z:end.z-direction*len},{stage:'cruise',limit:REGIONAL_FLIGHT_MAX_SPEED})
- if(to==='BBS')approachBbi(p);else approachPuri(p,mode==='passenger')
- return finishRoute(p.samples)
+ if(r!==b.runways[0])secondaryArrival(p,b,r);else if(to==='BBS')approachBbi(p);else approachPuri(p,mode==='passenger')
+ return {...finishRoute(p.samples),arrivalRunwayId:r.id}
 }
-export function createRegionalFlightState({mode='private',from='PURI',localFlight=null,autopilot=true}={}){
+export function createRegionalFlightState({mode='private',from='PURI',localFlight=null,autopilot=true,arrivalRunwayId=null}={}){
  const a=REGIONAL_AIRFIELDS[from],raw=localFlight&&from==='PURI'?puriToOdisha(localFlight):{...a.home,y:a.ground}
  const s={mode:mode==='passenger'?'passenger':'private',aircraftStyle:localFlight?.aircraftStyle==='sport'?'sport':'executive',from,to:from==='PURI'?'BBS':'PURI',x:raw.x,z:raw.z,y:raw.y??a.ground,heading:raw.heading??a.home.heading,
   speed:Math.max(0,raw.speed??0),verticalSpeed:raw.verticalSpeed??0,landed:raw.landed??true,throttle:raw.throttle??0,bank:raw.bank??0,pitch:raw.pitch??0,gear:raw.gear??1,wheelSpin:raw.wheelSpin??0,noseSteer:0,
   stage:'taxi',autopilot:false,distance:0,total:0,route:null,trip:0,notice:'Ready at '+a.name}
+ s.arrivalRunwayId=arrivalRunway(REGIONAL_AIRFIELDS[s.to],s.mode==='private'?arrivalRunwayId:null).id
  if(autopilot||s.mode==='passenger')engageRegionalAutopilot(s)
  return s
 }
@@ -216,8 +284,26 @@ export function engageRegionalAutopilot(s,to=s.to){
   }
   s.from=at
  }
- s.to=to;s.route=makeRegionalFlightRoute(s.from,to,{start:s,heading:s.heading,airborne:!s.landed,mode:s.mode})
+ s.to=to;s.arrivalRunwayId=arrivalRunway(REGIONAL_AIRFIELDS[to],s.mode==='private'?s.arrivalRunwayId:null).id;s.route=makeRegionalFlightRoute(s.from,to,{start:s,heading:s.heading,airborne:!s.landed,mode:s.mode,arrivalRunwayId:s.arrivalRunwayId})
  s.distance=0;s.total=s.route.length;s.autopilot=true;s.stage=s.landed?'takeoff':'cruise';s.notice='Autopilot engaged · '+REGIONAL_AIRFIELDS[to].name;return true
+}
+// Selection is an optional game UI choice. Lock it once the aircraft is
+// near the destination so the existing arrival never jumps or restarts.
+export function canSelectRegionalArrival(s){
+ if(s.mode!=='private'||!REGIONAL_AIRFIELDS[s.to]||s.stage==='arrived')return false
+ const a=REGIONAL_AIRFIELDS[s.to]
+ if(s.landed)return regionalFlightAirfield(s)!==s.to&&(!s.autopilot||s.distance<.01&&s.speed<.01)
+ return Math.min(...a.runways.map(r=>Math.hypot(s.x-r.x,s.z-(r.minZ+r.maxZ)/2)))>3600&&(!s.autopilot||s.stage==='cruise')
+}
+export function selectRegionalArrival(s,id){
+ const a=REGIONAL_AIRFIELDS[s.to],r=a?.runways.find(r=>r.id===id)
+ if(!r||!canSelectRegionalArrival(s))return false
+ if(s.arrivalRunwayId===id)return true
+ const previous=s.arrivalRunwayId
+ s.arrivalRunwayId=id
+ if(s.autopilot&&!engageRegionalAutopilot(s,s.to)){s.arrivalRunwayId=previous;return false}
+ s.notice='Game arrival runway '+(a.runways.indexOf(r)+1)
+ return true
 }
 export function cancelRegionalAutopilot(s){
  if(s.mode==='passenger'||!s.autopilot)return false
@@ -282,5 +368,5 @@ export function stepRegionalFlight(s,dt,input={}){
  return s
 }
 export function regionalFlightStatus(s){
- return {mode:s.mode,stage:s.stage,autopilot:s.autopilot,from:s.from,to:s.to,speedKmh:Math.round(s.speed*3.6),altitude:Math.round(s.y),distance:Math.round(s.distance),total:Math.round(s.total),remaining:Math.round(Math.max(0,s.total-s.distance)),canExit:regionalFlightCanExit(s),airport:regionalFlightAirfield(s),notice:s.notice}
+ return {mode:s.mode,stage:s.stage,autopilot:s.autopilot,from:s.from,to:s.to,speedKmh:Math.round(s.speed*3.6),altitude:Math.round(s.y),distance:Math.round(s.distance),total:Math.round(s.total),remaining:Math.round(Math.max(0,s.total-s.distance)),canExit:regionalFlightCanExit(s),arrivalRunwayId:s.arrivalRunwayId,canSelectArrival:canSelectRegionalArrival(s),airport:regionalFlightAirfield(s),notice:s.notice}
 }

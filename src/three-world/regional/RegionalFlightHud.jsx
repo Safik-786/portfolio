@@ -24,7 +24,7 @@ export default function RegionalFlightHud({state:t,commands,mobile}){
  }
  return <>
   <FlightInstrumentStrip speed={t.airSpeed} altitude={t.airAltitude} stage={t.airStage} route={t.airTarget?labels[t.airFrom]:labels[t.airFrom]+' → '+labels[t.airTo]} remaining={t.airTarget?null:t.airRemaining}/>
-  <FlightDestinationCue target={t.airTarget}/>
+  <FlightDestinationCue target={t.airTarget} arrivalRunwayId={t.airRole==='private'?t.airArrivalRunwayId:null} canSelectArrival={t.airCanSelectArrival} onSelectArrival={id=>commands.current?.regionalFlightSelectArrival?.(id)}/>
   {mobile&&t.airRole==='private'&&<FlightControls commands={commands} throttle={t.airThrottle} landed={t.airLanded??true} autopilot={t.airAutopilot}/>}
   <FlightToolbar regional passenger={t.airRole!=='private'} mobile={mobile} autopilot={t.airAutopilot} canExit={t.airCanExit} commands={commands}/>
  </>
