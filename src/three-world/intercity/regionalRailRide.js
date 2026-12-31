@@ -1,4 +1,4 @@
-import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,guideInfo,makeStationGuideArrow,bbsStationVisible} from './bbsStationJourneyGuide.js'
+import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,stationPublicDetour,guideInfo,makeStationGuideArrow,bbsStationVisible} from './bbsStationJourneyGuide.js'
 import {createBbsRailLifts} from './bbsRailLifts.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {fleetGroundAt,fleetReserved} from '../regional/fleetHubLayout.js'
@@ -29,9 +29,13 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  const stationGuideFrame=new THREE.Group();stationGuideFrame.name='BBS station guide frame';root.add(stationGuideFrame);const stationArrow=makeStationGuideArrow(stationGuideFrame)
  const bbsAccessRoad=makeBbsStationRoad(root,{fleetReserved})
  const roadPreview=createCorridorSidePreview(root,'road');let lastRoadPreview=-Infinity,lastPreviewOrigin=null
- let interiorMode=false,visitorGuide=null,sakhiBoarding=null,cityTransit=null,terminalSeat=null
+ let interiorMode=false,visitorGuide=null,sakhiBoarding=null,cityTransit=null,preparedCity=null,terminalSeat=null
+ // Prepare in the explicit rail boarding/setup transition, not a walking
+ // frame. The city root remains detached, so the train scene never draws it.
+ function prepareCity(){if(preparedCity)return;const p=bbsTerminalWorld(0,-5),holder=new THREE.Group();preparedCity=createBbsCityTransit(holder,{districts:true,railwayStreaming:true});preparedCity.prepareAt({x:Math.round(p.x/512)*512,z:Math.round(p.z/512)*512},p);preparedCity.root.removeFromParent()}
+ function activateCity(){prepareCity();cityTransit=preparedCity;preparedCity=null;root.add(cityTransit.root)}
  const railLifts=createBbsRailLifts()
- const terminalAccess=createRailAccess(),returnBoarding=createRailBoarding();let returnDoors=[],returnGuide=[],guideLabel=null
+ const terminalAccess=createRailAccess(),returnBoarding=createRailBoarding();let returnDoors=[],returnGuide=[],guideLabel=null,stallTime=0,replanCooldown=0
  let journey=createIntercityJourney(type,from,to),train=makeIntercityTrain(type),returnTrain=null,foot=null,exitRequested=false,origin={x:0,z:0},released=false
  if(local)journey.state.local=recoverTrainPosition(type,local,{doors:false,side:-1})
  root.add(train.root);const opposing=makeIntercityTrain(type==='blue'?'vande':'blue');root.add(opposing.root)
@@ -104,7 +108,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   const isBbs=foot.code==='BBS'
   if(isBbs&&bbsStationExteriorBlocks(x,z,.24))return null
   const map=isBbs?bbsTerminalWorld(x,z):null
-  if(map&&!terminalAccess.paid&&(fleet?.contains(map.x,map.z,.24)||cityTransit?.blocksFoot(map.x,map.z,.24,previousY)))return null
+  if(map&&!terminalAccess.paid&&(fleet?.contains(map.x,map.z,.24)||(cityTransit??preparedCity)?.blocksFoot(map.x,map.z,.24,previousY)))return null
   const lift=isBbs?railLifts.surface(x,z,previousY,.24):undefined
   if(lift!==undefined)return terminalAccess.paid?lift:null
   const y=isBbs&&Math.abs(previousY-INTERCITY_PLATFORM_HEIGHT)<.24&&railDoorPassage(returnBoarding,x,z,.24,railReturnAuthorized(),!!returnTrain)?INTERCITY_PLATFORM_HEIGHT:intercityYardSurface(x,z,previousY,.24)
@@ -113,7 +117,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   const next=(fleet?fleetGroundAt(map.x,map.z,.24):null)??bbsFlatPublicGround(map.x,map.z,.24)??cityTransit?.surface(map.x,map.z,.24,previousY)??null
   return next!==null&&Math.abs(previousY-next)<=.245?next:null
  }
- const startGuide=(path,label)=>{if(!path.length)return false;returnGuide=path.map(([x,z])=>({x,z}));guideLabel=label;return true}
+ const startGuide=(path,label)=>{if(!path.length)return false;returnGuide=path.map(([x,z])=>({x,z}));guideLabel=label;stallTime=0;replanCooldown=0;return true}
  const currentGuide=()=>foot?.code==='BBS'&&!cityTransit?.riding?guideInfo(foot,returnGuide.map(q=>[q.x,q.z]),guideLabel,terminalSupport):null
  const nearPublicRail=()=>!!foot&&Math.abs(foot.x)<60&&foot.z>=-31&&foot.z<55
  function guideRailExit(){if(foot?.code!=='BBS'||terminalSeat||cityTransit?.riding||!terminalAccess.paid&&!nearPublicRail())return false;return terminalAccess.paid?startGuide(bbsExitGatePath(foot,terminalSupport),'Station exit scanner'):startGuide(stationStreetPath(foot,[0,29],terminalSupport),'Metro entrance')}
@@ -150,24 +154,28 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
     const {closed,door,amount}=stepRailBoarding(returnBoarding,dt,{doors:returnDoors,point:foot,authorized:railReturnAuthorized(),stopped:true})
     const setDoor=(d,a)=>{if(!d)return;if(returnTrain.setPassengerDoor)returnTrain.setPassengerDoor(a,d.side,d.trainZ);else returnTrain.setDoors(a,d.side)}
     if(closed)setDoor(closed,0);if(door)setDoor(door,amount)
-    if(Math.abs(forward)+Math.abs(side)>.04)returnGuide=[]
+    if(Math.abs(forward)+Math.abs(side)>.04){returnGuide=[];stallTime=0;replanCooldown=0}
     else if(returnGuide.length){
      while(returnGuide.length&&Math.hypot(returnGuide[0].x-foot.x,returnGuide[0].z-foot.z)<.12)returnGuide.shift()
      if(returnGuide.length){const q=returnGuide[0],d=Math.hypot(q.x-foot.x,q.z-foot.z),length=Math.min(d,(guideLabel==='Board return train'?2.6:4.5)*dt);dx=(q.x-foot.x)*length/d;dz=(q.z-foot.z)*length/d}
     }
    }
    if(foot.code==='BBS'){if(railLifts.step(dt,foot)){dx=0;dz=0;returnGuide=[]}arrivalYard.railLifts?.set(railLifts.states)}
-   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05))
+   const fromX=foot.x,fromZ=foot.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05))
    const terminal=foot.code==='BBS'?arrivalYard:puriYard
    const opened=stepRailAccess(terminalAccess,dt);terminal.setFareGate(terminalAccess.lane,terminalAccess.amount)
    if(opened&&foot.code==='BBS')startGuide([[terminalAccess.lane,terminalAccess.mode==='entry'?RAIL_GATE_INNER_Z:RAIL_GATE_OUTER_Z]],'Walk through open gate')
    const move=(x,z)=>{const y=terminalSupport(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(terminalAccess,x,z);return true}
    for(let i=0;i<n;i++){const x=foot.x+dx/n,z=foot.z+dz/n;if(!move(x,z)&&!move(x,foot.z))move(foot.x,z)}
-   if(Math.hypot(dx,dz)>.001)foot.heading=p.rotation+Math.atan2(dx,dz)
+   const movedX=foot.x-fromX,movedZ=foot.z-fromZ,moved=Math.hypot(movedX,movedZ);if(moved>.001)foot.heading=p.rotation+Math.atan2(movedX,movedZ)
+   if(foot.code==='BBS'&&!terminalAccess.paid&&terminalAccess.phase==='closed'&&returnGuide.length&&guideLabel!=='Walk through open gate'){
+    replanCooldown=Math.max(0,replanCooldown-dt);stallTime=moved>.001?0:stallTime+dt
+    if(stallTime>=.45&&replanCooldown===0){const revised=stationPublicDetour(foot,returnGuide.map(q=>[q.x,q.z]),terminalSupport);if(revised.length)returnGuide=revised.map(([x,z])=>({x,z}));replanCooldown=1.2;stallTime=0}
+   }else stallTime=0
    if(foot.code==='BBS'&&returnTrain&&railDoorCrossed(returnBoarding,foot,railReturnAuthorized(),true,.24)){finishBoardReturn();return getPosition()}
   }
   if(foot?.code==='BBS'&&!terminalAccess.paid){
-   if(!cityTransit&&foot.z>=-5)cityTransit=createBbsCityTransit(root,{districts:true})
+   if(!cityTransit&&foot.z>=-5)activateCity()
    if(cityTransit){const h=(cityTransit.pose?.heading??terminalPose('BBS').rotation)+orbit,n=Math.max(1,Math.hypot(forward,side)),x=(Math.sin(h)*forward+Math.cos(h)*side)/n,z=(Math.cos(h)*forward-Math.sin(h)*side)/n
     cityTransit.update(dt,origin,cityTransit.pose??bbsTerminalWorld(foot.x,foot.z),{x,z})
     const a=cityTransit.takeArrival();if(a){const q=bbsTerminalLocal(a.x,a.z);foot.x=q.x;foot.z=q.z;foot.y=a.y;foot.heading=a.heading}
@@ -176,7 +184,7 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
   if(foot?.code==='BBS'){const observer=cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z);arrivalYard.root.visible=terminalAccess.paid||bbsStationVisible(observer,arrivalYard.root.visible)}
   stationArrow.set(currentGuide(),dt)
   // The train and floating origin stay fixed during the city or village visit.
-  if(foot?.code!=='SIL'&&!cityTransit)render();if(foot&&['BBS','SIL'].includes(foot.code)){const m=foot.code==='SIL'?sakhiStationWorld(foot.x,foot.z):cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z);fleet?.sync(root,m,origin)}else fleet?.hide();return getPosition()
+  if(!foot)render();else if(foot.code==='BBS')bbsAccessRoad.setOrigin(origin,true,cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z));if(foot&&['BBS','SIL'].includes(foot.code)){const m=foot.code==='SIL'?sakhiStationWorld(foot.x,foot.z):cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z);fleet?.sync(root,m,origin)}else fleet?.hide();return getPosition()
  }
  function nearTerminalSeat(){
   if(terminalSeat)return terminalSeat
@@ -241,8 +249,9 @@ export function createRegionalRailRide(scene,{type='vande',keepVisible=[],local=
  function fleetOffer(){if(!foot||!['BBS','SIL'].includes(foot.code)||foot.code==='BBS'&&terminalAccess.paid||cityTransit?.riding)return null;const m=foot.code==='SIL'?sakhiStationWorld(foot.x,foot.z):bbsTerminalWorld(foot.x,foot.z);return fleet?.nearby({...m,y:foot.y})??null}
  function status(){const s=journey.state,f=journey.nearFurniture(),silFoot=foot?.code==='SIL',map=extendedRailPose(s.distance,s.trip.trackIndex,s.trip.direction);if(silFoot)Object.assign(map,sakhiStationWorld(foot.x,foot.z));else if(foot?.code==='BBS')Object.assign(map,cityTransit?.pose??bbsTerminalWorld(foot.x,foot.z),{heading:cityTransit?.pose?.heading??foot.heading});const city=!terminalAccess.paid?cityTransit?.status(map)??null:null;const display=railDisplayLeg(s.trip.from.distance,s.trip.to.distance,s.distance);return {intercityDisplayDistance:Math.round(display.distance),intercityDisplayTotal:Math.round(display.total),intercityDistanceKind:display.kind,intercity:true,intercityType:type,intercityFoot:!!foot,stationGuide:currentGuide(),railReturnAuthorized:railReturnAuthorized(),railStationNearby:foot?.code==='BBS'&&!terminalAccess.paid&&!cityTransit?.riding&&Math.abs(foot.x)<60&&foot.z>=-31&&foot.z<55,railLift:foot?.code==='BBS'&&terminalAccess.paid&&!terminalSeat?railLifts.status(foot):null,intercityTerminal:foot?.code??null,intercityDistance:Math.round(Math.abs(s.distance-s.trip.from.distance)),intercityTotal:Math.round(s.trip.length),intercitySpeed:Math.round(s.physicalSpeed*3.6),intercityPhase:s.phase,intercityStation:s.station?.name??null,intercityService:railAnnouncement(type,s.trip.direction,s.station?.code??s.trip.to.code,s.phase==='boarding'),intercityNext:journey.next?.name??null,intercityDestination:s.trip.to.name,cityTransit:city,intercitySitting:!!terminalSeat||!!city?.seated||!foot&&(s.furniture?.kind==='seat'||s.furniture?.kind==='recline'),intercitySleeping:s.furniture?.kind==='sleep',intercityFurniture:!!f&&!foot,intercityCoach:f?f.car+1:null,intercitySeatNumber:s.furniture?.number??null,intercityFurnitureOptions:foot?[]:journey.nearbyFurniture().map(o=>({id:o.id,kind:o.kind,number:o.number,label:o.label})),intercityCanSleep:!!f&&!foot&&type==='blue',intercityCanExit:canRequestExit(),intercityExitRequested:exitRequested,intercityCanReturn:nearReturn(),intercityNearReturnConsist:!!foot&&!terminalSeat&&foot.code==='BBS'&&railReturnAuthorized()&&nearRailConsist(returnDoors,foot),intercityReturnDoorOpening:!!returnBoarding.door&&returnBoarding.amount<.999,intercityWaitingSeat:!!nearTerminalSeat(),intercityNearTicket:nearTerminalTicket(),intercityTerminalTicket:terminalAccess.ticket?.type??null,intercityTerminalGateNearby:!!foot&&!silFoot&&railGateNearby(terminalAccess,foot.x,foot.z),intercityTerminalGateMoving:terminalAccess.phase!=='closed',intercityTerminalGatePaid:terminalAccess.paid,intercityTerminalCanLeave:!!foot&&!silFoot&&!terminalAccess.paid&&foot.z>=-30.9,intercityVisitAvailable:silFoot,intercityVisitTarget:visitorGuide?.target??null,intercityVisitLabel:visitorGuide?{temple:'Walking to Sakhigopal Temple',highway:'Walking to NH316',station:'Returning to the same train'}[visitorGuide.target]:null,intercityVisitorInsideTemple:silFoot&&sakhiVisitorInsideTemple(foot.x,foot.z),intercityMap:map,fleetOffer:fleetOffer()?.label??null,fleetMotorcycle:fleetOffer()?.kind==='motorcycle'}}
  render()
+ if(to==='BBS')prepareCity()
  return {root,fleetOffer,get foot(){return foot},get journey(){return journey},update,getPosition,passengerCamera,status,start:()=>journey.start(),seat:(id)=>foot?toggleTerminalSeat():journey.choose('seat',id),buyPlatformTicket,buyRailReturnTicket,guideRailExit,guideRailGate,guideRailTickets,guideCityBay,railLiftAction(){if(foot?.code!=='BBS'||!terminalAccess.paid||terminalSeat)return false;const ok=railLifts.action(foot);if(ok)returnGuide=[];return ok},sleep:(id)=>journey.choose(type==='blue'?'sleep':'recline',id),requestExit(){if(!canRequestExit())return false;if(journey.state.station?.code==='SIL'&&!journey.held&&!journey.holdAtStation())return false;exitRequested=true;return true},visitTemple:()=>guideVisitor('temple'),visitHighway:()=>guideVisitor('highway'),returnToStation:()=>guideVisitor('station'),boardReturn,guideReturnDoor,cityTransitStatus:()=>foot?.code==='BBS'&&!terminalAccess.paid?cityTransit?.status(cityTransit.pose??bbsTerminalWorld(foot.x,foot.z))??null:null,
  cityTransitBuy:(mode,to)=>foot?.code==='BBS'&&!terminalAccess.paid&&cityTransit?.buy(mode,to,bbsTerminalWorld(foot.x,foot.z)),
  cityTransitScan:()=>{if(foot?.code!=='BBS'||terminalAccess.paid)return false;const ok=cityTransit?.scan(bbsTerminalWorld(foot.x,foot.z));if(ok)guideCityBay();return ok},cityTransitBoard:()=>{if(foot?.code!=='BBS'||terminalAccess.paid)return false;const ok=cityTransit?.board(bbsTerminalWorld(foot.x,foot.z));if(ok)returnGuide=[];return ok},cityTransitExit:()=>cityTransit?.exit(),cityTransitSeat:()=>cityTransit?.seat(),
- cityTransitCamera:(orbit,pitch)=>{if(!cityTransit?.riding)return null;const u=cityTransit.status(cityTransit.pose);if(!u?.stationVisit&&!['moving','stop','arrived'].includes(u?.phase))return null;const p=cityTransit.camera((cityTransit.pose?.heading??0)+Math.PI+orbit,pitch);return p?{position:[p.position.x-origin.x,p.position.y,p.position.z-origin.z],target:[p.target.x-origin.x,p.target.y,p.target.z-origin.z]}:null},scanTerminalGate(){const ok=!terminalSeat&&!!foot&&foot.code!=='SIL'&&requestRailGate(terminalAccess,foot.x,foot.z);if(ok)returnGuide=[];return ok},canLeaveTerminal(){return !!foot&&foot.code!=='SIL'&&!terminalAccess.paid&&foot.z>=-30.9},release(){if(released)return;released=true;fleet?.hide();cityTransit?.release();train.release();opposing.release();returnTrain?.release();stationArrow.release();arrivalYard.release();puriYard.release();bbsAccessRoad.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
+ cityTransitCamera:(orbit,pitch)=>{if(!cityTransit?.riding)return null;const u=cityTransit.status(cityTransit.pose);if(!u?.stationVisit&&!['moving','stop','arrived'].includes(u?.phase))return null;const p=cityTransit.camera((cityTransit.pose?.heading??0)+Math.PI+orbit,pitch);return p?{position:[p.position.x-origin.x,p.position.y,p.position.z-origin.z],target:[p.target.x-origin.x,p.target.y,p.target.z-origin.z]}:null},scanTerminalGate(){const ok=!terminalSeat&&!!foot&&foot.code!=='SIL'&&requestRailGate(terminalAccess,foot.x,foot.z);if(ok)returnGuide=[];return ok},canLeaveTerminal(){return !!foot&&foot.code!=='SIL'&&!terminalAccess.paid&&foot.z>=-30.9},release(){if(released)return;released=true;fleet?.hide();cityTransit?.release();preparedCity?.release();train.release();opposing.release();returnTrain?.release();stationArrow.release();arrivalYard.release();puriYard.release();bbsAccessRoad.release();roadPreview.release();streamer.release();root.removeFromParent();for(const [o,v] of hidden)o.visible=v}}
 }

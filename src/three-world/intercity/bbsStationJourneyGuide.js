@@ -8,6 +8,21 @@ const nearestPlatform=p=>platformAt(p.x,p.z)??P.reduce((a,b)=>Math.abs(a.z-p.z)<
 const point=p=>[p.x,p.z],distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const flat=(start,end,support,y)=>findGroundRoute(start,end,(x,z)=>support(x,z,y)!==null,.45)
 export function stationStreetPath(foot,target,support){return flat(point(foot),target,support,foot.y)}
+// Bounded public-only recovery after the original planned path is blocked
+// by a moving coach. Never change the fare gate, obstacle or support solver.
+// A short candidate path is recomputed with an explicit work ceiling.
+export function stationPublicDetour(foot,path,support){
+ if(!path.length)return []
+ const target=path.at(-1),start=point(foot)
+ // Rejoin an original waypoint that is within the local search window.
+ let end=0
+ for(let i=0;i<path.length;i++){if(distance(start,path[i])<=18)end=i;else break}
+ const goal=path[end]??target
+ if(distance(start,goal)<.12||distance(start,goal)>18)return []
+ const detour=findGroundRoute(start,goal,(x,z)=>distance(start,[x,z])<=20&&support(x,z,foot.y)!==null,.5,.11,420)
+ return detour.length?[...detour,...path.slice(end+1)]:[]
+}
+
 // Build a staged path across actual stairs/deck. Never ask the flat planner
 // to cross a track at platform height or traverse a raised bridge from below.
 export function bbsPaidPlatformPath(foot,target,support){

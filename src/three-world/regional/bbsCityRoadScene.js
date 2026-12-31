@@ -52,9 +52,9 @@ export function bbsCityRoadGround(x,z,r=.25,previousY=null,legacyStationRoad=tru
  }
  return null
 }
-export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
+export function createBbsCityRoadScene(parent,{includeHighway=true,incremental=false}={}){
  indexTiles();const root=new THREE.Group();root.name='Streamed connected public city roads and terrain';parent.add(root)
- const frontage=createBbsStreetFrontage(root)
+ const frontage=createBbsStreetFrontage(root,{incremental})
  const highwayRoot=new THREE.Group();highwayRoot.name='Shared NH316 highway and grade-separated junctions';root.add(highwayRoot)
  const highway=includeHighway?createHighwayStreamer(highwayRoot,{behind:1,ahead:1,signs:REGIONAL_DESTINATIONS.filter(d=>!d.connectedOnly).map(d=>({id:d.id,name:d.name,exit:d.exit}))}):null
  const box=new THREE.BoxGeometry(),disk=new THREE.CylinderGeometry(1,1,1,16),plane=new THREE.PlaneGeometry(TILE,TILE)
@@ -194,17 +194,24 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
   }
   batches.clear();return group
  }
- let lastHighway=null,lastObserver=null,lastNear=null,lastTile=null,lastOrigin=null,lastDetailCell=null
- function update(origin,observer){
+ let lastHighway=null,lastObserver=null,lastNear=null,lastTile=null,lastOrigin=null,lastDetailCell=null,center=null,wanted=new Set(),pending=[]
+ function update(origin,observer,prime=false){
   if(!observer)return
-  frontage.update(origin,observer)
-  const x=Math.floor(observer.x/TILE),z=Math.floor(observer.z/TILE),tile=key(x,z),changed=lastTile!==tile
-  if(changed){const wanted=new Set()
-   for(let i=x-2;i<=x+2;i++)for(let j=z-2;j<=z+2;j++){const k=key(i,j);wanted.add(k);if(!active.has(k))active.set(k,make(i,j))}
-   for(const [k,m] of active)if(!wanted.has(k)){m.removeFromParent();m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});active.delete(k)}
-   lastTile=tile
+  frontage.update(origin,observer,prime)
+  const rawX=Math.floor(observer.x/TILE),rawZ=Math.floor(observer.z/TILE),margin=incremental?48:0
+  if(!center||observer.x<center.x*TILE-margin||observer.x>=(center.x+1)*TILE+margin||observer.z<center.z*TILE-margin||observer.z>=(center.z+1)*TILE+margin)center={x:rawX,z:rawZ}
+  const {x,z}=center,tile=key(x,z),changed=lastTile!==tile
+  if(changed){wanted=new Set();pending=[]
+   for(let i=x-2;i<=x+2;i++)for(let j=z-2;j<=z+2;j++){const k=key(i,j);wanted.add(k);if(!active.has(k))pending.push({i,j,k})}
+   pending.sort((a,b)=>Math.hypot((a.i+.5)*TILE-observer.x,(a.j+.5)*TILE-observer.z)-Math.hypot((b.i+.5)*TILE-observer.x,(b.j+.5)*TILE-observer.z));lastTile=tile
   }
-  const detailCell=key(Math.floor(observer.x/48),Math.floor(observer.z/48));if(changed||detailCell!==lastDetailCell){lastDetailCell=detailCell;for(const m of active.values()){const dx=Math.max(m.userData.x-observer.x,0,observer.x-(m.userData.x+TILE)),dz=Math.max(m.userData.z-observer.z,0,observer.z-(m.userData.z+TILE)),near=Math.hypot(dx,dz)<105;for(const o of m.children)if(o.userData.nearDetail)o.visible=near}}
+  // Nearby walking terrain remains covered by the prewarmed 5×5 ring.
+  // On a new cell, fill only one missing outer tile per simulation update.
+  // Keep the old ring until the replacement is complete.
+  const count=incremental&&!prime?Math.min(1,pending.length):pending.length
+  for(let n=0;n<count;n++){const q=pending.shift(),m=make(q.i,q.j);active.set(q.k,m);m.position.set(m.userData.x-origin.x,0,m.userData.z-origin.z)}
+  if(!pending.length)for(const [k,m] of active)if(!wanted.has(k)){m.removeFromParent();m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});active.delete(k)}
+  const detailCell=key(Math.floor(observer.x/48),Math.floor(observer.z/48));if(changed||count||detailCell!==lastDetailCell){lastDetailCell=detailCell;for(const m of active.values()){const dx=Math.max(m.userData.x-observer.x,0,observer.x-(m.userData.x+TILE)),dz=Math.max(m.userData.z-observer.z,0,observer.z-(m.userData.z+TILE)),near=Math.hypot(dx,dz)<105;for(const o of m.children)if(o.userData.nearDetail)o.visible=near}}
   if(changed||!lastOrigin||lastOrigin.x!==origin.x||lastOrigin.z!==origin.z){for(const m of active.values())m.position.set(m.userData.x-origin.x,0,m.userData.z-origin.z);lastOrigin={x:origin.x,z:origin.z}}
   if(!lastObserver||Math.hypot(observer.x-lastObserver.x,observer.z-lastObserver.z)>32){lastNear=nearestHighway(observer.x,observer.z);lastObserver={x:observer.x,z:observer.z}}
   const near=lastNear;highwayRoot.visible=!!highway&&near.error<1250
@@ -213,5 +220,5 @@ export function createBbsCityRoadScene(parent,{includeHighway=true}={}){
    highwayRoot.position.set(lastHighway.origin.x-origin.x,0,lastHighway.origin.z-origin.z)
   }
  }
- return {root,update,get activeTiles(){return active.size},get frontageStats(){return frontage.stats},release(){frontage.release();highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
+ return {root,update,get activeTiles(){return active.size},get pendingTiles(){return pending.length},get frontageStats(){return frontage.stats},release(){frontage.release();highway?.release();for(const m of active.values())m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.roadJointFinish)o.geometry.dispose()});root.removeFromParent();[box,disk,plane].forEach(g=>g.dispose());[asphalt,pavement,line,concrete,curb,yellow,steel,lamp,...grass].forEach(m=>m.dispose());active.clear()}}
 }

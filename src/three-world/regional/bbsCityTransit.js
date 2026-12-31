@@ -298,13 +298,13 @@ function createAmbientBusFleet(root,busGround){
    b.root.position.set(p.x-origin.x,q.y,p.z-origin.z);b.root.rotation.set(-q.pitch,p.heading,q.roll,'YXZ');b.setWheelSupport(q.wheels);b.setDoors(+p.doors);b.setRoll(s.roll)
   }
  }
- return {update,blocksFoot(x,z,r,y){return slots.some(s=>(y===null||y===undefined||y>=s.supportY-.3&&y<s.supportY+5.9)&&footInBus(s.p,x,z,r))},poses:()=>slots.map(s=>({...s.p,id:s.v.id,y:s.supportY})),release(){pool.forEach(b=>b.release());slots.length=0}}
+ return {update,prepare(){while(pool.length<3){const b=createBus(root,true);b.root.visible=false;pool.push(b)}},blocksFoot(x,z,r,y){return slots.some(s=>(y===null||y===undefined||y>=s.supportY-.3&&y<s.supportY+5.9)&&footInBus(s.p,x,z,r))},poses:()=>slots.map(s=>({...s.p,id:s.v.id,y:s.supportY})),release(){pool.forEach(b=>b.release());slots.length=0}}
 }
-export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0,legacyStationRoad=true}={}){
+export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=null,busRise=()=>0,legacyStationRoad=true,railwayStreaming=false}={}){
  const root=new THREE.Group();root.name='Bhubaneswar citywide transit service';parent.add(root)
  const heightAt=(x,z)=>roadGroundOverride?.(x,z,.25)??bbsCityRoadGround(x,z,.25,null,legacyStationRoad)??.16
  const busGround=createBbsBusGround({roadGroundOverride,busRise,legacyStationRoad})
- const infra=makeInfrastructure(root,{heightAt,busGround}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busGround),cityRoads=districts?createBbsCityRoadScene(root):null
+ const infra=makeInfrastructure(root,{heightAt,busGround}),metroFleet=makeBbsMetroFleet(root),bus=createBus(root),fleet=createAmbientBusFleet(root,busGround),cityRoads=districts?createBbsCityRoadScene(root,{incremental:railwayStreaming}):null
  let origin={x:0,z:0},observer=null,train=null,ride=null,ticket=null,lastMode='metro',lastArrival=null,worldPose=null,selected=null,elapsed=0,stationVisit=null
  const metroSeats=passengerSeatLocations()
  let districtScene=null,activeDistrict=null,reservedPose=null
@@ -503,6 +503,10 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
   }
  }
  function finish(p,s){lastArrival={...p,stationId:s.id,district:s.district};ride=null;ticket=null;worldPose=null}
+ // Rail boarding/setup prepares static scenery and reusable vehicle meshes.
+ // No timetable ticks, tickets, service reservations or passenger pose are
+ // changed here; the prepared root can stay detached until public entry.
+ function prepareAt(nextOrigin,p){origin=nextOrigin;infra.updateOrigin(origin,p);cityRoads?.update(origin,p,true);metroFleet.prepare();fleet.prepare()}
  function update(dt,nextOrigin,p,input={}){
   origin=nextOrigin??origin;observer=p??observer;dt=clamp(Number(dt)||0,0,.15);elapsed+=dt
   if(stationVisit){const v=stationVisit;v.update(dt,input);worldPose=v.pose();if(v.finished){stationVisit=null;finish(worldPose,v.station)}}
@@ -540,5 +544,5 @@ export function createBbsCityTransit(parent,{districts=false,roadGroundOverride=
    canBoard:ticket?.mode==='metro'?!!(ticket.scanned&&v?.paid&&v.ready&&!ride&&v.atBoard(track)&&arrival?.train):!!ticket?.scanned&&!ride&&n?.bus?.id===ticket.from&&busReady(p),
    canScan:ticket?.mode==='metro'?!!(!ticket.scanned&&v?.ready&&!ride):!!ticket&&!ticket.scanned&&!ride&&n?.bus?.id===ticket.from}
  }
- return{root,update,status,metroWayfindingStatus:()=>metroGuide.status(),busTraffic:()=>fleet.poses(),buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,infrastructureBlocked:(x,z,r=.25)=>infra.groundBlocked(x,z,r),walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){metroGuide.release();districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
+ return{root,update,prepareAt,status,metroWayfindingStatus:()=>metroGuide.status(),busTraffic:()=>fleet.poses(),buy:prepare,scan,board,exit,seat,camera,get riding(){return !!ride||!!stationVisit},get pose(){return worldPose},takeArrival(){const a=lastArrival;lastArrival=null;return a},blocksFoot,infrastructureBlocked:(x,z,r=.25)=>infra.groundBlocked(x,z,r),walkable:(x,z,r,y=null)=>surface(x,z,r,y)!==null,groundHeight:(x,z,y=null)=>surface(x,z,.25,y)??.16,surface,districtAt,release(){metroGuide.release();districtScene?.release();train?.release();metroFleet.release();bus.release();fleet.release();cityRoads?.release();infra.release();root.removeFromParent()}}
 }

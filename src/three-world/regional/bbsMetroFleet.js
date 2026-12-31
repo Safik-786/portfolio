@@ -54,6 +54,9 @@ export function bbsMetroArrival(stationId,track,time){
 // lazily created; all train bodies share existing geometry and materials.
 export function makeBbsMetroFleet(parent){
  let template=null,pool=[],origin={x:0,z:0},screens=new Map()
+ function prepare(){if(template)return;template=makeTrain(parent,d=>bbsMetroPoint(d,0));template.root.visible=false
+  for(let i=0;i<3;i++){const holder={track:0},train=cloneServiceTrain(parent,template,d=>{const p=bbsMetroServicePoint(d,holder.track);return {...p,x:p.x-origin.x,z:p.z-origin.z}});train.root.visible=false;pool.push({train,holder})}
+ }
  function update(time,offset,observer,selected,infra){
   origin=offset;const rows=bbsMetroFleetAt(time)
   const current=new Map()
@@ -62,9 +65,8 @@ export function makeBbsMetroFleet(parent){
   for(const [k,r] of current)infra.setScreen(r.stationId,r.track,r.doors)
   screens=current
   const near=observer?rows.filter(r=>r.id!==selected).map(r=>({r,p:bbsMetroServicePoint(bbsMetroRunDistance(r.distance,r.track),r.track)})).map(v=>({...v,d:Math.hypot(v.p.x-observer.x,v.p.z-observer.z)})).filter(v=>v.d<260).sort((a,b)=>a.d-b.d).slice(0,3):[]
-  if(near.length&&!template){template=makeTrain(parent,d=>bbsMetroPoint(d,0));template.root.visible=false
-   for(let i=0;i<3;i++){const holder={track:0};const train=cloneServiceTrain(parent,template,d=>{const p=bbsMetroServicePoint(d,holder.track);return {...p,x:p.x-origin.x,z:p.z-origin.z}});pool.push({train,holder})}}
+  if(near.length)prepare()
   pool.forEach(({train,holder},i)=>{const row=near[i]?.r;train.root.visible=!!row;if(row){holder.track=row.track;train.update({...row,distance:bbsMetroRunDistance(row.distance,row.track),doorSide:1})}})
  }
- return {update,release(){pool.forEach(p=>p.train.root.removeFromParent());template?.release();pool=[];template=null}}
+ return {update,prepare,release(){pool.forEach(p=>p.train.root.removeFromParent());template?.release();pool=[];template=null}}
 }

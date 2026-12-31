@@ -165,11 +165,11 @@ function createSigns(){
  return {texture,geometries,material:new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide})}
 }
 const rgb=(color,roughness=.8,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
-export function createBbsStreetFrontage(parent){
+export function createBbsStreetFrontage(parent,{incremental=false}={}){
  const root=new THREE.Group();root.name='Streamed Bhubaneswar street frontage';parent.add(root)
  const cube=new THREE.BoxGeometry(),signs=createSigns(),mat={wall:rgb(0xffffff),plinth:rgb(0xffffff,.96),glass:rgb(0xffffff,.25,.22),trim:rgb(0xffffff,.5),roof:rgb(0xffffff,.85),canopy:rgb(0xffffff,.7),door:rgb(0xffffff,.65),sign:rgb(0xffffff,.8)}
  const tiles=new Map(),tmp=new THREE.Object3D(),color=new THREE.Color()
- let lastTile=null,lastDetail=null,lastOrigin=null,disposed=false
+ let lastTile=null,lastDetail=null,lastOrigin=null,disposed=false,center=null,wanted=new Set(),pending=[]
  function build(i,j){
   const buildings=frontageTileLayout(i,j),group=new THREE.Group(),batches=new Map()
   group.name='City frontage tile '+key(i,j);group.userData={x:i*FRONTAGE_TILE,z:j*FRONTAGE_TILE,buildingCount:buildings.length,buildings};root.add(group)
@@ -261,24 +261,23 @@ export function createBbsStreetFrontage(parent){
   return group
  }
  function drop(group){group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});group.removeFromParent()}
- function update(origin,observer){
+ function update(origin,observer,prime=false){
   if(disposed||!observer)return
-  const x=Math.floor(observer.x/FRONTAGE_TILE),z=Math.floor(observer.z/FRONTAGE_TILE),k=key(x,z),changed=k!==lastTile
-  if(changed){
-   const wanted=new Set()
-   for(let i=x-FRONTAGE_RADIUS;i<=x+FRONTAGE_RADIUS;i++)for(let j=z-FRONTAGE_RADIUS;j<=z+FRONTAGE_RADIUS;j++){
-    const id=key(i,j);wanted.add(id);if(!tiles.has(id))tiles.set(id,build(i,j))
-   }
-   for(const [id,g] of tiles)if(!wanted.has(id)){drop(g);tiles.delete(id)}
-   lastTile=k
+  const tx=Math.floor(observer.x/FRONTAGE_TILE),tz=Math.floor(observer.z/FRONTAGE_TILE),margin=incremental?48:0
+  if(!center||observer.x<center.x*FRONTAGE_TILE-margin||observer.x>=(center.x+1)*FRONTAGE_TILE+margin||observer.z<center.z*FRONTAGE_TILE-margin||observer.z>=(center.z+1)*FRONTAGE_TILE+margin)center={x:tx,z:tz}
+  const {x,z}=center,k=key(x,z),changed=k!==lastTile
+  if(changed){wanted=new Set();pending=[]
+   for(let i=x-FRONTAGE_RADIUS;i<=x+FRONTAGE_RADIUS;i++)for(let j=z-FRONTAGE_RADIUS;j<=z+FRONTAGE_RADIUS;j++){const id=key(i,j);wanted.add(id);if(!tiles.has(id))pending.push({i,j,id})}
+   pending.sort((a,b)=>Math.hypot((a.i+.5)*FRONTAGE_TILE-observer.x,(a.j+.5)*FRONTAGE_TILE-observer.z)-Math.hypot((b.i+.5)*FRONTAGE_TILE-observer.x,(b.j+.5)*FRONTAGE_TILE-observer.z));lastTile=k
   }
+  const count=incremental&&!prime?Math.min(1,pending.length):pending.length
+  for(let n=0;n<count;n++){const q=pending.shift(),g=build(q.i,q.j);tiles.set(q.id,g);g.position.set(g.userData.x-origin.x,0,g.userData.z-origin.z)}
+  if(!pending.length)for(const [id,g] of tiles)if(!wanted.has(id)){drop(g);tiles.delete(id)}
   const detail=key(Math.floor(observer.x/36),Math.floor(observer.z/36))
-  if(changed||detail!==lastDetail){lastDetail=detail;for(const g of tiles.values()){
-   for(const o of g.children)if(o.userData.frontageDetail){const c=o.userData.detailCell,dx=Math.max(c.x-observer.x,0,observer.x-(c.x+DETAIL_CELL)),dz=Math.max(c.z-observer.z,0,observer.z-(c.z+DETAIL_CELL));o.visible=Math.hypot(dx,dz)<FRONTAGE_DETAIL_RANGE}
-  }}
+  if(changed||count||detail!==lastDetail){lastDetail=detail;for(const g of tiles.values())for(const o of g.children)if(o.userData.frontageDetail){const c=o.userData.detailCell,dx=Math.max(c.x-observer.x,0,observer.x-(c.x+DETAIL_CELL)),dz=Math.max(c.z-observer.z,0,observer.z-(c.z+DETAIL_CELL));o.visible=Math.hypot(dx,dz)<FRONTAGE_DETAIL_RANGE}}
   if(changed||!lastOrigin||origin.x!==lastOrigin.x||origin.z!==lastOrigin.z){lastOrigin={x:origin.x,z:origin.z};for(const g of tiles.values())g.position.set(g.userData.x-origin.x,0,g.userData.z-origin.z)}
  }
- return {root,update,get activeTiles(){return tiles.size},get buildingCount(){return [...tiles.values()].reduce((n,g)=>n+g.userData.buildingCount,0)},get stats(){
+ return {root,update,get activeTiles(){return tiles.size},get pendingTiles(){return pending.length},get buildingCount(){return [...tiles.values()].reduce((n,g)=>n+g.userData.buildingCount,0)},get stats(){
   let batches=0,visibleBatches=0,instances=0,visibleInstances=0
   for(const g of tiles.values())for(const o of g.children){batches++;instances+=o.count;if(o.visible){visibleBatches++;visibleInstances+=o.count}}
   return {tiles:tiles.size,buildings:this.buildingCount,batches,visibleBatches,instances,visibleInstances}

@@ -1,4 +1,4 @@
-import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,guideInfo} from './bbsStationJourneyGuide.js'
+import {bbsPaidPlatformPath,bbsExitGatePath,bbsEntryGatePath,bbsTicketGuidePath,stationStreetPath,stationPublicDetour,guideInfo} from './bbsStationJourneyGuide.js'
 import {createBbsRailLifts,bbsRailLiftSurface} from './bbsRailLifts.js'
 import {bbsStationExteriorBlocks} from './bbsStationExterior.js'
 import {INTERCITY_BRIDGE as BRIDGE,INTERCITY_PLATFORMS,INTERCITY_PLATFORM_HEIGHT,INTERCITY_YARD,intercityYardSurface,platformAt,intercityTicketNearby,intercityWaitingSeats} from './intercityStationLayout.js'
@@ -18,7 +18,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
  const boarding={x,z,y:INTERCITY_PLATFORM_HEIGHT},doorState=createRailBoarding()
  if(boardingDoor)Object.assign(doorState,{door:boardingDoor,amount:1,target:1})
  const lifts=code==='BBS'?createBbsRailLifts():null
- const foot={code,...boarding,heading};let guide=[],guideLabel=null,boardRequested=false,seated=null
+ const foot={code,...boarding,heading};let guide=[],guideLabel=null,boardRequested=false,seated=null,stallTime=0,replanCooldown=0
  const support=(x,z,y=foot.y)=>{
   const lift=lifts?.surface(x,z,y,RADIUS);if(lift!==undefined)return access.paid?lift:null
   if(code==='BBS'&&bbsStationExteriorBlocks(x,z,RADIUS))return null
@@ -33,7 +33,7 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   return next!==null&&Math.abs(next-y)<=.245?next:null
  }
  const railAuthorized=()=>access.paid&&(code!=='BBS'||access.ticket?.type==='private')
- const startGuide=(path,label)=>{if(!path.length)return false;guide=path;guideLabel=label;return true}
+ const startGuide=(path,label)=>{if(!path.length)return false;guide=path;guideLabel=label;stallTime=0;replanCooldown=0;return true}
  const move=(x,z)=>{const y=support(x,z);if(y===null)return false;foot.x=x;foot.z=z;foot.y=y;completeRailCrossing(access,x,z);return true}
  function guideToExit(){
   if(seated||!access.paid)return false
@@ -65,11 +65,15 @@ export function createPrivateTerminalVisit({x,z,heading=0,rotation=0,externalSur
   dt=Math.min(.1,Math.max(0,dt||0));if(lifts?.step(dt,foot)){guide=[];return foot}if(boardingDoor)stepRailBoarding(doorState,dt,{doors:[boardingDoor],point:foot,authorized:railAuthorized(),stopped:true});const opened=stepRailAccess(access,dt);if(opened)guideThroughGate()
   const n=Math.max(1,Math.hypot(forward,side)),manual=Math.abs(forward)+Math.abs(side)>.04
   let dx=(Math.sin(orbit)*forward+Math.cos(orbit)*side)*pace*dt/n,dz=(Math.cos(orbit)*forward-Math.sin(orbit)*side)*pace*dt/n
-  if(manual)guide=[]
+  if(manual){guide=[];stallTime=0;replanCooldown=0}
   else if(guide.length){while(guide.length&&Math.hypot(guide[0][0]-foot.x,guide[0][1]-foot.z)<.10)guide.shift();if(guide.length){const [x,z]=guide[0],d=Math.hypot(x-foot.x,z-foot.z),s=Math.min(d,7.5*dt);dx=(x-foot.x)*s/d;dz=(z-foot.z)*s/d}}
   const fromX=foot.x,fromZ=foot.z,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.07))
   for(let i=0;i<steps;i++){const x=foot.x+dx/steps,z=foot.z+dz/steps;if(!move(x,z)&&!move(x,foot.z))move(foot.x,z)}
-  const movedX=foot.x-fromX,movedZ=foot.z-fromZ;if(Math.hypot(movedX,movedZ)>.0001)foot.heading=rotation+Math.atan2(movedX,movedZ)
+  const movedX=foot.x-fromX,movedZ=foot.z-fromZ,moved=Math.hypot(movedX,movedZ);if(moved>.0001)foot.heading=rotation+Math.atan2(movedX,movedZ)
+  if(code==='BBS'&&!manual&&!access.paid&&access.phase==='closed'&&guide.length&&guideLabel!=='Walk through open gate'){
+   replanCooldown=Math.max(0,replanCooldown-dt);stallTime=moved>.001?0:stallTime+dt
+   if(stallTime>=.45&&replanCooldown===0){const revised=stationPublicDetour(foot,guide,support);if(revised.length)guide=revised;replanCooldown=1.2;stallTime=0}
+  }else stallTime=0
   return foot
  }
  function nearSeat(){
