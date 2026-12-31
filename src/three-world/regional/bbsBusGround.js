@@ -30,9 +30,8 @@ export function createBbsBusGround({roadGroundOverride=null,busRise=()=>0,legacy
   if(m)return onVerge(m.y+BBS_ROAD_SURFACE_TOP)
   if(foot)return onVerge(foot.y)
   const old=bbsCityRoadGround(x,z,0,expected+.08,legacyStationRoad)
-  // Fallback walking collision intentionally uses an .08m datum; its
-  // actual streamed asphalt mesh has top .007m. Tyres use the mesh.
-  if(finite(old))return onVerge(Math.abs(old-.08)<1e-5?.007:old)
+  // Walking and tyres now share the actual streamed connector surface.
+  if(finite(old))return onVerge(old)
   const ground=onVerge(-Infinity);return finite(ground)?ground:null
  }
  for(const bay of all){

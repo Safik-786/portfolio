@@ -8,7 +8,25 @@ import {bbsMappedRoadSegments,bbsJunctionFinishes,mappedRoadAt,mappedRoadClearan
 import {bbsRoadJointFinishes,bbsRoadMarkingBounds,jointWedges,jointSurfaceY,ROAD_JOINT_TOP,PAVEMENT_JOINT_TOP,ROAD_JOINT_SHOULDER} from './bbsRoadFinishing.js'
 import {bbsStationRoadContains,bbsForecourtContains,BBS_ACCESS_Y,bbsStationBarrierAt,bbsStationParkingSurface,bbsStationLandscapeSurface} from '../intercity/bbsStationRoad.js'
 
-const TILE=384,tiles=new Map(),radius=7.6,key=(x,z)=>x+':'+z
+const TILE=384,tiles=new Map(),key=(x,z)=>x+':'+z
+// The fallback road graph is used beyond the mapped-road footprint. Its
+// geometry, walk collision and bus wheel heights must use the same values.
+const FALLBACK_HALF=4.8,FALLBACK_SHOULDER=2.8,FALLBACK_RADIUS=FALLBACK_HALF+FALLBACK_SHOULDER
+const FALLBACK_ASPHALT_TOP=.007,FALLBACK_PAVEMENT_TOP=-.0125
+const FALLBACK_CELL=64,fallbackCells=new Map(),fallbackEnds=new Set()
+function indexFallback(s){
+ // A shared endpoint belongs to exactly one tile, so crossing a streaming
+ // seam cannot stack two identical coplanar caps.
+ for(const p of [s.a,s.b]){
+  const k=key(p.x,p.z);if(!fallbackEnds.has(k)){
+   fallbackEnds.add(k);cell(Math.floor(p.x/TILE),Math.floor(p.z/TILE)).joints.push(p)
+  }
+ }
+ const r=FALLBACK_RADIUS
+ for(let x=Math.floor((Math.min(s.a.x,s.b.x)-r)/FALLBACK_CELL);x<=Math.floor((Math.max(s.a.x,s.b.x)+r)/FALLBACK_CELL);x++)for(let z=Math.floor((Math.min(s.a.z,s.b.z)-r)/FALLBACK_CELL);z<=Math.floor((Math.max(s.a.z,s.b.z)+r)/FALLBACK_CELL);z++){
+  const k=key(x,z);if(!fallbackCells.has(k))fallbackCells.set(k,[]);fallbackCells.get(k).push(s)
+ }
+}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function cell(x,z){const k=key(x,z);if(!tiles.has(k))tiles.set(k,{edges:[],joints:[],finishJoints:[],crossings:[]});return tiles.get(k)}
 let indexed=false
@@ -32,7 +50,7 @@ for(const {a,b} of BBS_CITY_ROAD_EDGES){
  const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/18))
  for(let i=0;i<n;i++){
   const p={x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n},q={x:a.x+(b.x-a.x)*(i+1)/n,z:a.z+(b.z-a.z)*(i+1)/n},x=Math.floor((p.x+q.x)/2/TILE),z=Math.floor((p.z+q.z)/2/TILE)
-  if(![p,{x:(p.x+q.x)/2,z:(p.z+q.z)/2},q].every(v=>mappedRoadAt(v.x,v.z,null,-1))) {cell(x,z).edges.push(colored({a:p,b:q,half:4.8,fallback:true}));cell(x,z).joints.push(p,q)}
+  if(![p,{x:(p.x+q.x)/2,z:(p.z+q.z)/2},q].every(v=>mappedRoadAt(v.x,v.z,null,-1))) {const s=colored({a:p,b:q,half:FALLBACK_HALF,fallback:true});cell(x,z).edges.push(s);indexFallback(s)}
  }
 }
 for(const s of bbsMappedRoadSegments()){const i=Math.floor((s.a.x+s.b.x)/2/TILE),j=Math.floor((s.a.z+s.b.z)/2/TILE);cell(i,j).edges.push(colored(s))}
@@ -45,12 +63,16 @@ export function bbsCityRoadGround(x,z,r=.25,previousY=null,legacyStationRoad=tru
  const parking=legacyStationRoad?(bbsStationParkingSurface(x,z,r)??bbsStationLandscapeSurface(x,z,r)):null;if(parking!==null&&(previousY===null||Math.abs(previousY-parking)<=.245))return parking
  indexTiles();if(legacyStationRoad&&(bbsForecourtContains(x,z,r)||bbsStationRoadContains(x,z,r))&&(previousY===null||Math.abs(previousY-BBS_ACCESS_Y)<=.245))return BBS_ACCESS_Y
  const mapped=mappedFootSurface(x,z,r,previousY);if(mapped)return mapped.y
- if(previousY!==null&&previousY>.325)return null
- const a=Math.floor(x/TILE),b=Math.floor(z/TILE)
- for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
-  for(const s of tiles.get(key(i,j))?.edges??[])if(s.fallback&&nearestSegment(x,z,s.a,s.b)<radius-r)return .08
+ // Only nearby fallback segments: avoid repeatedly scanning all mapped
+ // roads in nine entire 384m tiles during each character/camera probe.
+ if(previousY!==null&&previousY>FALLBACK_ASPHALT_TOP+.245)return null
+ let distance=Infinity
+ for(const s of fallbackCells.get(key(Math.floor(x/FALLBACK_CELL),Math.floor(z/FALLBACK_CELL)))??[]){
+  distance=Math.min(distance,nearestSegment(x,z,s.a,s.b))
  }
- return null
+ if(distance>=FALLBACK_RADIUS-r)return null
+ const y=distance<=FALLBACK_HALF?FALLBACK_ASPHALT_TOP:FALLBACK_PAVEMENT_TOP
+ return previousY===null||Math.abs(previousY-y)<=.245?y:null
 }
 export function createBbsCityRoadScene(parent,{includeHighway=true,incremental=false}={}){
  indexTiles();const root=new THREE.Group();root.name='Streamed connected public city roads and terrain';parent.add(root)
@@ -128,7 +150,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true,incremental=f
     // Avoid pillars in the lower carriageway; support at bounded intervals.
     if(y>1.4&&Math.floor(s.along/30)!==Math.floor((s.along+len)/30)&&mappedRoadClearance(x,z,0)<-.5){add(box,concrete,x,y/2-.18,z,1.7,y-.36,1.8,ang);add(box,concrete,x,y-.62,z,half*1.45,.38,1.3,ang)}
    }else{
-    groundStrip(pavement,half+(s.fallback?2.8:1.65),-.0125,.045)
+    groundStrip(pavement,half+(s.fallback?FALLBACK_SHOULDER:1.65),FALLBACK_PAVEMENT_TOP,.045)
     if(!s.fallback&&main)for(const side of [-1,1]){
      marked(curb,side*(half+1.5),.003,.13,.09)
      const k=s.along??0
@@ -138,7 +160,7 @@ export function createBbsCityRoadScene(parent,{includeHighway=true,incremental=f
      }
     }
    }
-   groundStrip(asphalt,half,.007,.046)
+   groundStrip(asphalt,half,FALLBACK_ASPHALT_TOP,.046)
    for(const side of [-1,1])marked(line,side*(half-.29),.018,.075,.012)
    if(!s.oneway&&half>=3.4||s.oneway&&half>=4.2){
     const k=s.along??0
@@ -188,7 +210,16 @@ export function createBbsCityRoadScene(parent,{includeHighway=true,incremental=f
     if(mappedRoadClearance(q.x,q.z,0)<-.15)add(box,yellow,q.x,.062,q.z,.88,.009,2.45,ang,0,true)
    }
   }
-  const seen=new Set();for(const p of data.joints){const k=p.x+':'+p.z;if(seen.has(k))continue;seen.add(k);const h=p.half??4.8,base=p.mapped ? .072 : 0;add(disk,pavement,p.x,base-.037,p.z,h+1.6,.034,h+1.6);add(disk,asphalt,p.x,base-.0195,p.z,h,.041,h)}
+  // Fill the complete fallback support capsule at a bend/end. A sixteen-
+  // sided disk is inflated only enough for its *inscribed* radius to match
+  // the collision width; the top sits 1mm below the strip to avoid z-fight.
+  const seen=new Set(),diskScale=1/Math.cos(Math.PI/16)
+  for(const p of data.joints){
+   const k=p.x+':'+p.z;if(seen.has(k))continue;seen.add(k)
+   const edge=FALLBACK_RADIUS*diskScale,lane=FALLBACK_HALF*diskScale
+   add(disk,pavement,p.x,FALLBACK_PAVEMENT_TOP-.001-.017,p.z,edge,.034,edge)
+   add(disk,asphalt,p.x,FALLBACK_ASPHALT_TOP-.001-.0205,p.z,lane,.041,lane)
+  }
   for(const {geo,m,items,detail} of batches.values()){
    const mesh=new THREE.InstancedMesh(geo,m,items.length);mesh.name=m===asphalt?'Connected mapped transit carriageway':m===pavement?'Walkable transit pavement':m===concrete?'Mapped flyover deck supports and parapets':m===steel||m===lamp?'Street lighting and parapet trim':'Road lane markings';items.forEach((a,k)=>mesh.setMatrixAt(k,a));mesh.computeBoundingSphere();mesh.userData.nearDetail=detail;group.add(mesh)
   }
