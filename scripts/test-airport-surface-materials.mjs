@@ -47,6 +47,11 @@ const bbi=makeBbiGameAirfield(scene)
 for(const name of ['Long north/south game runway','Connected taxiway and aircraft arrival stand','Grand arrivals hall solid polished floor','Solid continuous graded pedestrian terminal connection']){
  const mesh=bbi.root.getObjectByName(name);assert(mesh, name);assert(mesh.material.map&&mesh.material.normalMap&&mesh.material.roughnessMap, name);assert(mesh.geometry.attributes.uv.array.every(Number.isFinite),name)
 }
+bbi.root.updateMatrixWorld(true)
+const top=name=>new THREE.Box3().setFromObject(bbi.root.getObjectByName(name)).max.y
+assert(top('Connected taxiway and aircraft arrival stand')>top('Long north/south game runway'))
+assert(top('Arrival walking apron')>top('Connected taxiway and aircraft arrival stand'))
+assert(top('Grand arrivals hall solid polished floor')>top('Connected taxiway and aircraft arrival stand'))
 const roof=bbi.root.getObjectByName('Sweeping silver arrivals roof').geometry,edgeCounts=new Map(),index=roof.index.array
 for(let i=0;i<index.length;i+=3)for(const [u,v] of [[index[i],index[i+1]],[index[i+1],index[i+2]],[index[i+2],index[i]]]){const key=[Math.min(u,v),Math.max(u,v)].join(':');edgeCounts.set(key,(edgeCounts.get(key)||0)+1)}
 assert([...edgeCounts.values()].every(n=>n===2),'arrival roof is watertight, no paper-flat free edges')

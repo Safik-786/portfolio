@@ -19,8 +19,8 @@ export function makeBbiGameAirfield(parent){
  function segment(m,p,q,width,y,name,height=.045){const dx=q.x-p.x,dz=q.z-p.z,o=box(m,(p.x+q.x)/2,y,(p.z+q.z)/2,width,height,Math.hypot(dx,dz)+.08,name);o.rotation.y=Math.atan2(dx,dz);return o}
  const length=a.maxZ-a.minZ,cz=(a.minZ+a.maxZ)/2
  box(grass,a.runwayX+78,G-.055,cz,320,.10,length+70,'Graded airfield with wide shoulders')
- box(asphalt,a.runwayX,G-.020,cz,a.halfWidth*2,.04,length,'Long north/south game runway')
- box(apron,(a.apron.minX+a.apron.maxX)/2,G-.021,(a.apron.minZ+a.apron.maxZ)/2,a.apron.maxX-a.apron.minX,.042,a.apron.maxZ-a.apron.minZ,'Connected taxiway and aircraft arrival stand')
+ box(asphalt,a.runwayX,G-.012,cz,a.halfWidth*2,.04,length,'Long north/south game runway')
+ box(apron,(a.apron.minX+a.apron.maxX)/2,G-.010,(a.apron.minZ+a.apron.maxZ)/2,a.apron.maxX-a.apron.minX,.042,a.apron.maxZ-a.apron.minZ,'Connected taxiway and aircraft arrival stand')
  const count=Math.ceil(length/36),marks=new THREE.InstancedMesh(geo,ivory,count+18),matrix=new THREE.Matrix4()
  function mark(i,x,z,w,d){matrix.makeScale(w,.012,d);matrix.setPosition(x-origin.x,G+.012,z-origin.z);marks.setMatrixAt(i,matrix)}
  let i=0;for(let k=0;k<count;k++)mark(i++,a.runwayX,a.minZ+18+k*(length-36)/(count-1),.38,18)
@@ -34,19 +34,19 @@ export function makeBbiGameAirfield(parent){
  segment(yellow,{x:a.runwayX,z:a.home.z},{x:a.home.x,z:a.home.z},.20,G+.016,'Taxi center guidance',.011)
  // A real continuous grade-matched ribbon with rounded landing corners.
  // Its footprint equals the capsule union used by the walking predicate.
- const pathV=[],pathI=[],addQuad=(p,q)=>{const dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||1,nx=dz/l,nz=-dx/l,k=pathV.length/3;for(const v of [p,q])for(const s of [-1,1]){const x=v.x+s*nx*3.5,z=v.z+s*nz*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z),z-origin.z)}pathI.push(k,k+2,k+1,k+1,k+2,k+3)}
+ const pathV=[],pathI=[],addQuad=(p,q)=>{const dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||1,nx=dz/l,nz=-dx/l,k=pathV.length/3;for(const v of [p,q])for(const s of [-1,1]){const x=v.x+s*nx*3.5,z=v.z+s*nz*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z)+.012,z-origin.z)}pathI.push(k,k+2,k+1,k+1,k+2,k+3)}
  for(let j=1;j<a.walkPath.length;j++){const p=a.walkPath[j-1],q=a.walkPath[j],n=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/2));for(let i=0;i<n;i++)addQuad({x:p.x+(q.x-p.x)*i/n,z:p.z+(q.z-p.z)*i/n},{x:p.x+(q.x-p.x)*(i+1)/n,z:p.z+(q.z-p.z)*(i+1)/n})}
  // Filled circular corners and last-mile forecourt seam instead of gaps
  // between rectangular pieces. Stable polygon offset avoids coplanar flicker.
- for(const p of a.walkPath){const k=pathV.length/3;pathV.push(p.x-origin.x,bbiFlightPathHeight(p.x,p.z)+.003,p.z-origin.z);for(let j=0;j<=32;j++){const theta=j*Math.PI/16,x=p.x+Math.cos(theta)*3.5,z=p.z+Math.sin(theta)*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z)+.003,z-origin.z);if(j>0)pathI.push(k,k+j+1,k+j)}}
+ for(const p of a.walkPath){const k=pathV.length/3;pathV.push(p.x-origin.x,bbiFlightPathHeight(p.x,p.z)+.015,p.z-origin.z);for(let j=0;j<=32;j++){const theta=j*Math.PI/16,x=p.x+Math.cos(theta)*3.5,z=p.z+Math.sin(theta)*3.5;pathV.push(x-origin.x,bbiFlightPathHeight(x,z)+.015,z-origin.z);if(j>0)pathI.push(k,k+j+1,k+j)}}
  const walkwayGeo=new THREE.BufferGeometry();walkwayGeo.setAttribute('position',new THREE.Float32BufferAttribute(pathV,3));walkwayGeo.setIndex(pathI);walkwayGeo.computeVertexNormals();const walkwayMat=stone.clone();walkwayMat.side=THREE.DoubleSide;walkwayMat.polygonOffset=true;walkwayMat.polygonOffsetFactor=-2;walkwayMat.polygonOffsetUnits=-2;airportPavedUV(walkwayGeo,walkwayMat,{x:origin.x,z:origin.z});mats.push(walkwayMat);const walkway=new THREE.Mesh(walkwayGeo,walkwayMat);walkway.name='Solid continuous graded pedestrian terminal connection';root.add(walkway)
- box(stone,a.home.x+9,G-.035,a.home.z+4,34,.07,28,'Arrival walking apron')
+ box(stone,a.home.x+9,G-.015,a.home.z+4,34,.07,28,'Arrival walking apron')
  // A distinct game terminal entrance, not a recreation of restricted
  // real airport airside architecture. Open passage through to public T1.
  const hallStart=root.children.length
  const hall=BBI_ARRIVAL_HALL,hw=hall.w/2,hd=hall.d/2,H=17.5
  const whiteSteel=mat(0xe4e9ec,{metalness:.38,roughness:.38}),roofSilver=mat(0xc9d1d6,{metalness:.52,roughness:.41}),seat=mat(0x263c4a,{roughness:.65});mats.push(whiteSteel,roofSilver,seat)
- box(paving.floor,hall.x,G-.075,hall.z,hall.w,.15,hall.d,'Grand arrivals hall solid polished floor')
+ box(paving.floor,hall.x,G-.056,hall.z,hall.w,.15,hall.d,'Grand arrivals hall solid polished floor')
  for(const x of [-11,0,11])box(steel,hall.x+x,G+.006,hall.z,.025,.012,hall.d-.6,'Polished floor expansion seam')
  for(let z=-20;z<=20;z+=5)box(steel,hall.x,G+.006,hall.z+z,hall.w-.6,.012,.025,'Polished floor expansion seam')
  // Continuous curved, wide silver roof with separate structural beams.
