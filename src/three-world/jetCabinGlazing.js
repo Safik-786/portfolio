@@ -1,3 +1,4 @@
+import {hullSampler} from './hullSampler.js'
 // Additional genuinely cut oval cabin windows, fitted to the licensed
 // curved fuselage. No decal planes obstruct the interior or nose cockpit.
 import * as THREE from 'three'
@@ -48,9 +49,9 @@ export function extendCabinGlazing(body,glass){
  function geometry(data){const p=[],n=[],ix=[],seen=new Map();for(let i=0;i<data.p.length;i+=3){const key=[...data.p.slice(i,i+3),...data.n.slice(i,i+3)].map(v=>Math.round(v*1e5)).join(',');let k=seen.get(key);if(k===undefined){k=p.length/3;seen.set(key,k);p.push(...data.p.slice(i,i+3));n.push(...data.n.slice(i,i+3))}ix.push(k)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(ix);g.computeBoundingBox();g.computeBoundingSphere();return g}
  // The original fuselage is the projection surface for the fine perimeter
  // trim. The 18-sided outline follows exactly the opening in the cut shell.
- const ref=new THREE.Mesh(body,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),ray=new THREE.Raycaster();ref.updateMatrixWorld(true)
- const point=(side,z,y)=>{ray.set(new THREE.Vector3(side*3,y,z),new THREE.Vector3(-side,0,0));const h=ray.intersectObject(ref,false)[0];return h?{p:h.point.clone().add(new THREE.Vector3(side*.006,0,0)),n:new THREE.Vector3(side,0,0)}:null}
+ const sampleHull=hullSampler(body,THREE.DoubleSide),ray=new THREE.Raycaster()
+ const point=(side,z,y)=>{ray.set(new THREE.Vector3(side*3,y,z),new THREE.Vector3(-side,0,0));const h=sampleHull(ray.ray);return h?{p:h.clone().add(new THREE.Vector3(side*.006,0,0)),n:new THREE.Vector3(side,0,0)}:null}
  for(const {z,side} of windows)for(let i=0;i<STEPS;i++){const a=2*Math.PI*i/STEPS,b=2*Math.PI*(i+1)/STEPS,pts=[point(side,z+RZ*Math.cos(a),CY+RY*Math.sin(a)),point(side,z+(RZ+.026)*Math.cos(a),CY+(RY+.026)*Math.sin(a)),point(side,z+(RZ+.026)*Math.cos(b),CY+(RY+.026)*Math.sin(b)),point(side,z+RZ*Math.cos(b),CY+RY*Math.sin(b))];if(pts.every(Boolean))emit(rims,pts)}
- ref.material.dispose()
+
  return {body:geometry(shell),glass:geometry(panes),rim:geometry(rims)}
 }

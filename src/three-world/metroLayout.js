@@ -159,9 +159,16 @@ export function metroPoint(distance,lateral=0){
 // A track reservation for scenery placement. True horizontal closest
 // distance to each short segment, not just to station marker circles.
 export function metroTrackDistance(x,z){
- let best=Infinity
+ return closestTrack(x,z,Infinity)
+}
+function closestTrack(x,z,best){
  for(let i=0;i<samples.length-1;i+=5){
   const a=samples[i],b=samples[Math.min(samples.length-1,i+5)],dx=b.x-a.x,dz=b.z-a.z
+  // Even the second track can extend only one track separation
+  // beyond this segment's bounds. Reject distant samples before sqrt.
+  const limit=best+METRO_TRACK_SEPARATION+1e-8
+  if(x<Math.min(a.x,b.x)-limit||x>Math.max(a.x,b.x)+limit||
+     z<Math.min(a.z,b.z)-limit||z>Math.max(a.z,b.z)+limit)continue
   const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1)
   best=Math.min(best,Math.hypot(x-a.x-dx*t,z-a.z-dz*t))
   // Reserve the real second guideway as well as the original alignment.
@@ -170,7 +177,7 @@ export function metroTrackDistance(x,z){
  }
  return best
 }
-export const metroReserved=(x,z,margin=5)=>metroTrackDistance(x,z)<margin
+export const metroReserved=(x,z,margin=5)=>closestTrack(x,z,margin)<margin
 export function nearestMetroStation(x,z,range=Infinity){
  let best=null,d=range
  for(const s of METRO_STATIONS){const p=metroStreetPoint(s),q=Math.hypot(p.x-x,p.z-z);if(q<d){best=s;d=q}}

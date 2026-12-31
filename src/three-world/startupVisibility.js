@@ -30,13 +30,13 @@ export function createReceptionVisibility({groundHeight,exitZ,exitHalf}) {
 // loading cover. A real render warms geometry, textures and shaders, even
 // without KHR_parallel_shader_compile. Yield between views and stop before
 // the cover is removed, so no probe can overwrite the live camera frame.
-export async function warmStartupViews({draw,nextFrame,active,now,budgetMs=4500}) {
+export async function warmStartupViews({draw,nextFrame,active,now,budgetMs=4500,angles=[0,-Math.PI/2,Math.PI/2,Math.PI],required=1}) {
   const start=now()
   let count=0
-  for(const offset of [0,-Math.PI/2,Math.PI/2,Math.PI]) {
-    if(!active() || (count>0&&now()-start>=budgetMs)) break
+  for(const offset of angles) {
+    if(!active() || (count>=required&&now()-start>=budgetMs)) break
     await nextFrame()
-    if(!active() || (count>0&&now()-start>=budgetMs)) break
+    if(!active() || (count>=required&&now()-start>=budgetMs)) break
     draw(offset)
     count++
   }

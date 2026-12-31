@@ -20,26 +20,44 @@ export const heightAt=(x,z)=>{
  const foundation=Math.exp(-((x/12)**2+((z-30)/13)**2))
  return THREE.MathUtils.lerp(-.22+smooth(-2,8,inland)*.34,base,smooth(3,22,inland))*(1-foundation)-.20*foundation
 }
+// Nearby road, terrain and collision probes repeatedly sample the same
+// triangles. Keep a bounded cache of their exact double-precision corners.
+function cellSampler(width,dx,dz,sample){
+ const keys=new Int32Array(1024).fill(-1),corners=new Float64Array(4096)
+ return (ix,iz,x0,z0,fx,fz)=>{
+  const key=iz*width+ix,slot=key&1023,i=slot*4
+  if(keys[slot]!==key){
+   corners[i]=sample(x0,z0)
+   corners[i+1]=sample(x0,z0+dz)
+   corners[i+2]=sample(x0+dx,z0+dz)
+   corners[i+3]=sample(x0+dx,z0)
+   keys[slot]=key
+  }
+  const a=corners[i],b=corners[i+1],c=corners[i+2],d=corners[i+3]
+  return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
+ }
+}
+const nearSample=cellSampler(260,1400/260,1000/250,heightAt)
 // Exact triangular interpolation of the near terrain mesh: the avatar
 // follows the rendered sand rather than the unsampled height function.
 export function sampledCoastalHeight(x,z){
  const dx=1400/260,dz=1000/250,gx=THREE.MathUtils.clamp((x+700)/dx,0,260),gz=THREE.MathUtils.clamp((z+817)/dz,0,250)
  const ix=Math.min(259,Math.floor(gx)),iz=Math.min(249,Math.floor(gz)),fx=gx-ix,fz=gz-iz
  const x0=-700+ix*dx,z0=-817+iz*dz
- const a=heightAt(x0,z0),b=heightAt(x0,z0+dz),c=heightAt(x0+dx,z0+dz),d=heightAt(x0+dx,z0)
- return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
+ return nearSample(ix,iz,x0,z0,fx,fz)
 }
 // Exact sampling on the expanded far terrain for station streets, support
 // columns and the airport approach; never clamp distant players to the
 // nearest edge of the original detailed beach surface.
 const farTerrainY=(x,z)=>heightAt(x,z)-THREE.MathUtils.lerp(.75,.04,smooth(0,40,Math.max(Math.abs(x)-700,-817-z)))
+const farSample=cellSampler(132,2640/132,1510/76,farTerrainY)
 export function worldGroundHeight(x,z){
  if(x>=-700&&x<=700&&z>=-817&&z<=183)return sampledCoastalHeight(x,z)
  if((x<-1320||z<-1345)&&airportTerrainExtension(x,z))return farTerrainY(x,z)
  const dx=2640/132,dz=1510/76,gx=THREE.MathUtils.clamp((x+1320)/dx,0,132),gz=THREE.MathUtils.clamp((z+1345)/dz,0,76)
  const ix=Math.min(131,Math.floor(gx)),iz=Math.min(75,Math.floor(gz)),fx=gx-ix,fz=gz-iz
- const x0=-1320+ix*dx,z0=-1345+iz*dz,a=farTerrainY(x0,z0),b=farTerrainY(x0,z0+dz),c=farTerrainY(x0+dx,z0+dz),d=farTerrainY(x0+dx,z0)
- return fx+fz<=1?a+(d-a)*fx+(b-a)*fz:c+(b-c)*(1-fx)+(d-c)*(1-fz)
+ const x0=-1320+ix*dx,z0=-1345+iz*dz
+ return farSample(ix,iz,x0,z0,fx,fz)
 }
 const transportReserved=(x,z,margin=0)=>tourismReserved(x,z,margin)||metroAccessContains(x,z,margin)||fuelStopReserved(x,z,margin)||districtReserved(x,z,margin)||metroReserved(x,z,margin+3.5)||METRO_STATIONS.some(s=>s.id!=='tower'&&Math.hypot(x-s.x,z-s.z)<margin+70)||airportReserved(x,z,margin)||(x>-910-margin&&x<-735+margin&&z>-1100-margin&&z<-470+margin)
 export function makeCoastalLandscape(root,vegetation=null){
@@ -73,7 +91,7 @@ export function makeCoastalLandscape(root,vegetation=null){
   const c=wet.clone().lerp(sand,smooth(-1,8,dist)).lerp(dune,smooth(15,32,dist)).lerp(grass,smooth(32,56,dist))
   c.multiplyScalar(.94+.06*Math.sin(x*.31+z*.17));colors.push(c.r,c.g,c.b)
  }
- position.needsUpdate=true;terrainGeometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrainGeometry.computeVertexNormals();root.add(new THREE.Mesh(terrainGeometry,terrainMat))
+ position.needsUpdate=true;terrainGeometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrainGeometry.computeVertexNormals();const terrainMesh=new THREE.Mesh(terrainGeometry,terrainMat);terrainMesh.userData.sectionedGround=true;root.add(terrainMesh)
  // Far terrain underlays the detailed beach mesh, extending the land without
  // changing its existing shoreline, villas or restaurant. The two meshes
  // overlap below the original surface to avoid a visible seam.

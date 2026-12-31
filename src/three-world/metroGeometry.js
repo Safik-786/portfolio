@@ -380,7 +380,7 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
  }
  const groundFootprints=[]
  const half=METRO_PLATFORM_LENGTH/2,edge=METRO_PLATFORM_EDGE,out=METRO_PLATFORM_OUTER
- const xMid=(edge+out)/2,shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=METRO_LIFT_SHAFT_HALF,shaftDepth=METRO_LIFT_SHAFT_DEPTH
+ const shaftX=METRO_LIFT_LATERAL,shaftZ=METRO_LIFT_OFFSET,shaftHalf=METRO_LIFT_SHAFT_HALF,shaftDepth=METRO_LIFT_SHAFT_DEPTH
  const jointVertices=[],jointIndices=[]
  const jointQuad=(x0,x1,z0,z1)=>{
   if(x1<=x0||z1<=z0)return
@@ -457,7 +457,6 @@ export function makeStation(parent,station,index,heightAt,{city=false,stationLis
 
  const reverseStop=stopMarker.clone(true);reverseStop.name='Exact Track 2 front stop marker';reverseStop.position.set(METRO_TRACK_SEPARATION,0,(alignedReverse?CAR_OFFSETS[0]-METRO_CARRIAGE_LENGTH/2:TRACK2_STOP_ALONG-METRO_STOP_MARK_OFFSET));reverseStop.rotation.y=Math.PI;g.add(reverseStop)
  // Outer glazed barrier, with the tower-side connector opening left clear.
- const outerSpans=roofBridge?[[-half,0],[8,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]:[[-half,shaftZ-shaftDepth],[shaftZ+shaftDepth,half]]
  for(const [a,b] of [[-half,half]])outerBarrier(g,METRO_TRACK_SEPARATION+2.46,a,b)
  for(const side of [-1,1]){
   const z=side*half
@@ -1228,12 +1227,12 @@ export function cloneServiceTrain(parent,template,pointAt){
  }
  return {root,cars,update}
 }
-export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
+export function makeMetro(parent,{terrainHeight=sampledCoastalHeight,progressive=false}={}){
  const root=new THREE.Group();root.name='Saffix Puri elevated metropolitan rail network';parent.add(root)
  const track=makeTrack(root,terrainHeight),stations=METRO_STATIONS.map((s,i)=>makeStation(root,s,i,terrainHeight)),train=makeTrain(root,metroDriverPoint),driverBay=makeDriverBay(root,terrainHeight)
  const forwardService=FLEET_SERVICES[0],reverseService=FLEET_SERVICES[1],forwardTrain=makeTrain(root,DUAL_TRACKS[0].point),reverseTrain=makeTrain(root,DUAL_TRACKS[1].point)
  forwardTrain.root.visible=false;reverseTrain.root.visible=false
- const forwardExteriors=Array.from({length:forwardService.trainCount},()=>cloneServiceTrain(root,forwardTrain,DUAL_TRACKS[0].point)),reverseExteriors=Array.from({length:reverseService.trainCount},()=>cloneServiceTrain(root,reverseTrain,DUAL_TRACKS[1].point))
+ const forwardExteriors=progressive?[]:Array.from({length:forwardService.trainCount},()=>cloneServiceTrain(root,forwardTrain,DUAL_TRACKS[0].point)),reverseExteriors=progressive?[]:Array.from({length:reverseService.trainCount},()=>cloneServiceTrain(root,reverseTrain,DUAL_TRACKS[1].point))
  let reverseSnapshot=[],forwardSnapshot=[]
  const screenState=stations.map(()=>[-1,-1])
  function updateFleet(elapsed,selectedId=null,camera=null,forwardOverride=null,inside=false){
@@ -1241,7 +1240,19 @@ export function makeMetro(parent,{terrainHeight=sampledCoastalHeight}={}){
   for(const [rows,model,pool,line] of [[forwardSnapshot,forwardTrain,forwardExteriors,DUAL_TRACKS[0]],[reverseSnapshot,reverseTrain,reverseExteriors,DUAL_TRACKS[1]]]){
    const chosen=rows.find(t=>t.id===selectedId);model.root.visible=!!chosen
    if(chosen)model.update({...chosen,doorSide:1})
-   for(let i=0;i<pool.length;i++){const t=rows[i],clone=pool[i];if(!t){clone.root.visible=false;continue}const p=line.point(t.distance);clone.root.visible=t.id!==selectedId&&(!camera||Math.hypot(p.x-camera.x,p.z-camera.z)<(inside?125:360));if(clone.root.visible)clone.update({...t,doorSide:1})}
+   // A consist is interchangeable. Reuse hidden clones before allocating
+   // another, preserving the service IDs and the exact timetable poses.
+   let used=0
+   for(const t of rows){
+    if(t.id===selectedId)continue
+    const p=line.point(t.distance)
+    if(camera&&Math.hypot(p.x-camera.x,p.z-camera.z)>=(inside?125:360))continue
+    const clone=pool[used]??=cloneServiceTrain(root,model,line.point)
+    clone.root.visible=true
+    clone.update({...t,doorSide:1})
+    used++
+   }
+   for(let i=used;i<pool.length;i++)pool[i].root.visible=false
   }
   for(let i=0;i<stations.length;i++){const f=forwardSnapshot.find(t=>t.station===i)?.doors??0,r=reverseSnapshot.find(t=>t.station===i)?.doors??0,previous=screenState[i];if(previous[0]!==f){stations[i].setScreen(f);previous[0]=f}if(previous[1]!==r){stations[i].setReverseScreen(r);previous[1]=r}}
   return reverseSnapshot

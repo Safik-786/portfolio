@@ -38,7 +38,7 @@ export function makeCoastalDrive(root){
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);geo.computeVertexNormals()
   // Normalize winding without relying on the traversal direction.
   material.side=THREE.DoubleSide
-  const mesh=new THREE.Mesh(geo,material);mesh.name=name;group.add(mesh);return mesh
+  const mesh=new THREE.Mesh(geo,material);mesh.name=name;mesh.userData.sectionedGround=indices.length>15000;group.add(mesh);return mesh
  }
  // Sidewalks share the grade and are deliberately drivable. The thin
  // curb stripe is visual only, not a raised collision barrier.

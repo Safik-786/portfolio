@@ -1,3 +1,4 @@
+import {hullSampler} from './hullSampler.js'
 // CC BY source executive aircraft silhouette by RBG_illustrations, reskinned
 // in a bespoke obsidian and champagne-gold scheme with functional undercarriage, cockpit
 // and passenger seating. Geometry is small, synchronous, and independent of
@@ -122,14 +123,14 @@ export function makePrivateJet(parent){
  const cylinder=(g,m,x,y,z,r,h)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),m);o.position.set(x,y,z);g.add(o);return o}
  // Apply narrow raised paint graphics to the genuine curved fuselage via
  // surface raycasts. The stripes follow the nose/tail taper, never float.
- const ray=new THREE.Raycaster();rig.updateMatrixWorld(true)
+ const ray=new THREE.Raycaster(),sampleHull=hullSampler(parts.body.geometry,parts.body.material.side)
  // Surface conforming two-line gold belt, turning upward toward the tail
  // cone and down toward the nose. Real hull hit points are used rather
  // than projecting a floating image; cutDoorAperture trims these meshes too.
  gold.polygonOffset=true;gold.polygonOffsetFactor=-4;gold.polygonOffsetUnits=-4
  function surfacePoint(side,y,z,offset=.008){
-  ray.set(new THREE.Vector3(side*4,y,z),new THREE.Vector3(-side,0,0));const h=ray.intersectObject(parts.body,false)[0]
-  return h?new THREE.Vector3(h.point.x+side*offset,y,z):null
+  ray.set(new THREE.Vector3(side*4,y,z),new THREE.Vector3(-side,0,0));const h=sampleHull(ray.ray)
+  return h?new THREE.Vector3(h.x+side*offset,y,z):null
  }
  function beltY(z){return 2.065+Math.max(0,-5.0-z)*.115-Math.max(0,z-9.6)*.095}
  function stripe(side,delta,height,z0,z1){
@@ -182,7 +183,7 @@ export function makePrivateJet(parent){
  for(let i=0;i<=62;i++){
   const z=THREE.MathUtils.lerp(-4.27,6.24,i/62),y=deckY(z)
   ray.set(new THREE.Vector3(4,y,z),new THREE.Vector3(-1,0,0))
-  const hit=ray.intersectObject(parts.body,false)[0],half=Math.min(.89,Math.max(.30,(hit?hit.point.x:.6)-.023))
+  const hit=sampleHull(ray.ray),half=Math.min(.89,Math.max(.30,(hit?hit.x:.6)-.023))
   deckVertices.push(-half,y,z,half,y,z);carpetVertices.push(-.25,y+.009,z,.25,y+.009,z)
   if(i<62){const a=2*i;deckIndices.push(a,a+2,a+1,a+1,a+2,a+3);carpetIndices.push(a,a+2,a+1,a+1,a+2,a+3)}
  }

@@ -27,7 +27,7 @@ export const TEMPLE_HALL_SCALE_X=1.35,TEMPLE_HALL_SCALE_Z=1.23
 export const TEMPLE_PLATFORM_HEIGHT=1.8
 const definitions=DISTRICT_DEFINITIONS
 const coord=(s,k)=>Number(s[k])
-export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null}={}){
+export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,vegetation=null,progressive=false}={}){
  const coastalObstacles=[],coastalSurfaces=[],districtFootprints=[],districts=[],materials={},geometries=[],textures=[],intercityYards=[],staffGroups=[]
  const unitBox=new THREE.BoxGeometry(),cyl=new THREE.CylinderGeometry(1,1,1,16),sphere=new THREE.SphereGeometry(1,16,10),cone=new THREE.ConeGeometry(1,1,16)
  const foliageLow=new THREE.SphereGeometry(1,10,6)
@@ -804,7 +804,7 @@ export function makeDistrictGeometry(root,stations,{heightAt=terrainHeight,veget
  staff.root.position.copy(g.position);staff.root.rotation.copy(g.rotation);staff.root.userData.districtId='central';staff.mesh.userData.districtId='central';staffGroups.push(staff)
  // Reusable four-platform intercity yard, behind the heritage terminal.
  let yardBottom=g.position.y-.5;for(let x=-60;x<=60;x+=6)for(let z=INTERCITY_YARD.back;z<=INTERCITY_YARD.front;z+=5){const q=new THREE.Vector3(x,0,z).applyMatrix4(g.matrix);yardBottom=Math.min(yardBottom,heightAt(q.x,q.z)-.2)}const yardDepth=g.position.y-yardBottom;box(g,'railStone',0,-(yardDepth+.12)/2,INTERCITY_YARD.center,120,Math.max(.03,yardDepth-.12),50)
- const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y})
+ const yard=makeIntercityRailYard({name:'Grand Central Railway',height:g.position.y,deferStock:progressive})
  yard.root.position.x=g.position.x;yard.root.position.z=g.position.z;yard.root.rotation.y=g.rotation.y;yard.root.userData.districtId='central';districtRoot.add(yard.root);intercityYards.push(yard)
  for(const o of civicFootprints(GRAND_CENTRAL_CIVIC))block(g,o.x,o.z,o.w,o.d)
  for(const p of INTERCITY_PLATFORMS)surface(g,0,p.z,p.halfLength*2,p.width,p.height)

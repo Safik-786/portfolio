@@ -77,7 +77,16 @@ export function makeTower(vegetation=null){
    }
    box(reception,plaster,6,3.65,EXIT_Z,.18,.7,EXIT_HALF*2)
   }
-  for(let i=0;i<39;i++){const z=24.85+i*.26;if(side<0||Math.abs(z-EXIT_Z)>EXIT_HALF+.12)box(reception,wood,side*5.72,1.95,z,.06,3.8,.07)}
+  // Repeated solid wood battens share a draw and a shadow submission.
+  const battens=new THREE.InstancedMesh(cube,wood,39)
+  const transform=new THREE.Matrix4().makeScale(.06,3.8,.07)
+  battens.count=0
+  for(let i=0;i<39;i++){
+   const z=24.85+i*.26
+   if(side<0||Math.abs(z-EXIT_Z)>EXIT_HALF+.12)battens.setMatrixAt(battens.count++,transform.setPosition(side*5.72,1.95,z))
+  }
+  battens.castShadow=true;battens.receiveShadow=true
+  reception.add(battens)
   box(reception,portalPanel,side*4.12,2,36,3.74,4,.16)
   box(reception,bronze,side*2.22,1.55,36,.15,3.1,.20)
   box(reception,portalPanel,side*2.33,1.5,35.88,.035,2.85,.035)
@@ -157,6 +166,12 @@ export function makeTower(vegetation=null){
  for(const side of [-1,1]){
   box(reception,wood,side*2.9,3.82,30,4.8,.13,11,true)
   box(reception,glow,side*.55,3.71,30,.065,.045,10.5)
+ }
+ // Draw solid walls before distant scenery so hidden fragments fail the
+ // depth test early. Leave glass and other transparent surfaces in order.
+ for(const mesh of reception.children){
+  if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.depthWrite)
+   mesh.renderOrder=mesh.material===plaster?-1:-2
  }
  // Ground-floor beach access: framed, transparent double sliding doors.
  const beachDoor={target:0,amount:0,panels:[]}
@@ -314,7 +329,7 @@ export function makeTower(vegetation=null){
  textPlane(exterior,['SAFFIX TOWER','COASTAL OBSERVATORY'],0,TOWER_HEIGHT-3.1,13.94,5.8,1.6,Math.PI)
  const roof=makeRoofDeck(root);roof.heli=makeHelicopter(roof.root)
  const coastalScene=makeCoastalLandscape(coast,vegetation),beach=makeBeachAdventure(coast),drive=makeCoastalDrive(coast)
- return {root,reception,cab,coast,shaft,exterior,roof,colliders,seats,doors,callRing,interiorMarker,beachDoor,beach,drive,coastalObstacles:coastalScene.coastalObstacles,skylineFootprints:coastalScene.skylineFootprints,coastalSurfaces:coastalScene.coastalSurfaces,updateBeachDoor(dt){beachDoor.amount+=Math.sign(beachDoor.target-beachDoor.amount)*Math.min(Math.abs(beachDoor.target-beachDoor.amount),dt*3.7);for(const {side,g} of beachDoor.panels)g.position.z=EXIT_Z+side*EXIT_HALF*(.5+beachDoor.amount)},setReflectionEnvironment(texture){for(const material of [bronze,satinBronze,railMat,blackTrim,doorMat,glass,cabinStone]){material.envMap=texture;material.needsUpdate=true}},release(){released=true;coastalScene.release()},update(j,time,{drive:animateDrive=true,beach:animateBeach=true,heli:animateHeli=true}={}){
+ return {root,reception,cab,coast,shaft,exterior,roof,colliders,seats,doors,callRing,interiorMarker,beachDoor,beach,drive,coastalObstacles:coastalScene.coastalObstacles,skylineFootprints:coastalScene.skylineFootprints,coastalSurfaces:coastalScene.coastalSurfaces,updateBeachDoor(dt){beachDoor.amount+=Math.sign(beachDoor.target-beachDoor.amount)*Math.min(Math.abs(beachDoor.target-beachDoor.amount),dt*3.7);for(const {side,g} of beachDoor.panels)g.position.z=EXIT_Z+side*EXIT_HALF*(.5+beachDoor.amount)},setReflectionEnvironment(texture){for(const material of [bronze,satinBronze,railMat,blackTrim,doorMat,glass,cabinStone]){material.envMap=texture;material.needsUpdate=true}},release(){released=true;coastalScene.release();for(const o of reception.children)if(o.isInstancedMesh)o.dispose()},update(j,time,{drive:animateDrive=true,beach:animateBeach=true,heli:animateHeli=true}={}){
   cab.position.y=j.height
   for(const {side,mesh} of doors)mesh.position.x=side*(DOOR_HALF_WIDTH/2+j.doors*DOOR_HALF_WIDTH)
   cabSeam.visible=j.doors<.002

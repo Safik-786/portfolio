@@ -1,3 +1,4 @@
+import {createPlantCulling} from './plantCulling.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createMatureVegetation,MATURE_TREE_KINDS} from './matureVegetation.js'
@@ -28,6 +29,7 @@ export function normalizeVegetation(scene){
  return normalized
 }
 export function createVegetation(){
+ const culling=createPlantCulling()
  const loader=new GLTFLoader(),states=new Map(),mature=createMatureVegetation({loader});let released=false
  const transform=(r)=>new THREE.Matrix4().compose(new THREE.Vector3(r.x,r.y,r.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),r.angle),new THREE.Vector3(r.height,r.height,r.height))
  function placeIndoor(model,r){
@@ -44,7 +46,7 @@ export function createVegetation(){
    const inst=new THREE.InstancedMesh(part.geometry,part.material,placements.length)
    inst.name='Open-source vegetation: '+placements[0].kind
    for(let i=0;i<placements.length;i++)inst.setMatrixAt(i,transform(placements[i]).multiply(part.matrixWorld))
-   inst.computeBoundingBox();inst.computeBoundingSphere();inst.castShadow=false;inst.receiveShadow=false;parent.add(inst)
+   inst.computeBoundingBox();inst.computeBoundingSphere();inst.castShadow=false;inst.receiveShadow=false;parent.add(inst);culling.add(inst)
   })
  }
  function ensure(kind){
@@ -61,12 +63,12 @@ export function createVegetation(){
   },undefined,()=>{state.failed=true;state.pending=[]})
   return state
  }
- return {add(parent,kind,x,y,z,height,angle=0,outdoor=false){
+ return {cull:culling.update,add(parent,kind,x,y,z,height,angle=0,outdoor=false){
   if(released||height<=0)return
   if(MATURE_TREE_KINDS.includes(kind)){mature.add(parent,kind,x,y,z,height,angle);return}
   if(!assets[kind])return
   const r={parent,kind,x,y,z,height,angle,outdoor},state=ensure(kind)
   if(state.model){if(outdoor)batchOutdoor(state.model,[r]);else placeIndoor(state.model,r)}
   else if(!state.failed)state.pending.push(r)
- },update(camera,time,settings){mature.update(camera,time,settings)},release(){released=true;mature.release();for(const s of states.values()){s.pending=[];if(s.model)disposeModel(s.model)}states.clear()}}
+ },update(camera,time,settings){mature.update(camera,time,settings)},release(){released=true;culling.clear();mature.release();for(const s of states.values()){s.pending=[];if(s.model)disposeModel(s.model)}states.clear()}}
 }

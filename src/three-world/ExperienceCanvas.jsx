@@ -1,3 +1,7 @@
+import {renderWorld,queueVisiblePrograms} from './worldLighting.js'
+import {createReceptionCulling} from './receptionCulling.js'
+import {createWorldStream} from './worldStream.js'
+import {WorldScene} from './WorldScene.js'
 import {loadMeshes} from './meshAssets.js'
 import {mapHudKey} from './railMapTracking.js'
 import {TELEPORT_LOCATIONS} from './locationDirectory.js'
@@ -101,11 +105,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       renderer.domElement.tabIndex=0
       renderer.domElement.setAttribute('aria-label','Third-person 3D portfolio. Use WASD or arrows to walk, Shift to run, drag to orbit and scroll to zoom.')
       el.appendChild(renderer.domElement)
-      scene=new THREE.Scene()
+      scene=new WorldScene()
       scene.background=new THREE.Color(0xb8d6e6)
       scene.fog=new THREE.Fog(0xe2d8ca,28,75)
       stage(15,'Building portfolio rooms');await paint();if(disposed)return
-      vegetation=createVegetation();world=makeWorld(vegetation)
+      vegetation=createVegetation()
+      world=makeWorld(vegetation)
       world.root.position.y=TOWER_HEIGHT;scene.add(world.root);const exteriorVisibility=createExteriorVisibility(world.root,roomById,TOWER_HEIGHT)
       stage(30,'Loading vehicle models');await paint()
       const meshError=await meshes
@@ -510,9 +515,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         if(best){stop();callbacks.current.onSelect(best.userData.hotspot)}
         else callbacks.current.onStatus?.('Move closer to an exhibit or use the room directory.')
       }
-      stage(62,'Building Odisha city and metro');await paint();if(disposed)return
+      const stream=createWorldStream();cleanups.push(stream.clear)
+      stage(62,'Preparing city routes');await paint();if(disposed)return
       transport=createTransportController({
-        scene,player,avatar,vegetation,coastalObstacles:tower.coastalObstacles,skylineFootprints:tower.skylineFootprints??[],
+        scene,stream,player,avatar,vegetation,coastalObstacles:tower.coastalObstacles,skylineFootprints:tower.skylineFootprints??[],
         notify:message=>callbacks.current.onStatus?.(message),stop,restoreWalking,
         onState:data=>{if(!intercity&&data.intercityStation)worldAudio.queueRailPlatform(['blue','vande'].includes(data.intercityTicket)?data.intercityTicket:null);if(lastRailArea&&!data.intercityStation)queueMicrotask(()=>{if(!intercity)worldAudio.clearRailPlatform()});lastRailArea=!!data.intercityStation;if(data.zone==='train'&&data.role==='driver'&&lastTransportZone!=='train'){rideOrbit=0;ridePitch=0;drag=null}lastTransportZone=data.zone;if(!intercity&&!airRide)callbacks.current.onTransport?.(data)},onIntercityBoard:(type,local)=>{if(intercity||railPreparing)return false;stop();clearInput();railPreparing=true;callbacks.current.onRailPreparing?.(true)
          // Paint the explicit rail transition once before expensive offscreen
@@ -521,6 +527,24 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
          return true},onLiftArrival:()=>worldAudio.arrival(),onAirportStreetExit:()=>{outdoors=true;Object.assign(journey,newJourney(),{height:GROUND_HEIGHT});publishJourney();publishBeach()},walkTo:(end,message,via=[])=>startGroundWalk(via.length?groundRouteVia(end,via):groundRoute(end,transport?.zone==='platform'||transport?.railwayVisit&&/gate|door/i.test(message)? .65:1.2),message,transport?.zone==='platform'||!transport?.zone&&isRoofLanding(journey))
       })
       tower.coastalObstacles.push(...transport.fuelObstacles)
+      const openings=createReceptionCulling(receptionVisibility.portals,GROUND_HEIGHT)
+      cleanups.push(openings.dispose)
+      const exteriorRoots=[tower.coast,...transport.exteriorRoots]
+      let receptionView=null
+      // Three has updated the camera and object matrices before this hook.
+      scene.onBeforeRender=(_renderer,_scene,view)=>{
+        openings.filterMeshes(exteriorRoots)
+        vegetation.cull(view,openings.accepts)
+        if(!rendered||warming)queueVisiblePrograms(renderer,scene,view)
+      }
+      const drawView=view=>{
+        // Skip occluded stations and trains before the scene graph updates.
+        try{
+          openings.prepare(view,view===receptionView,null,transport.metroScenery)
+          renderWorld(renderer,scene,view)
+        }finally{openings.restore();receptionView=null}
+      }
+
       const canTeleportFromAirVisit=id=>!!airRide?.canLeaveVisit()&&TELEPORT_LOCATIONS.some(q=>q.id===id)
       const teleportDirect=id=>{
         if(intercity||ride||car||heli||vehicleDoor||isMovingLift(journey)||(!airRide&&transport.mounted())||(airRide&&!canTeleportFromAirVisit(id)))return false
@@ -590,11 +614,11 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             tower.reception.visible=player.y<20;tower.exterior.visible=true;tower.roof.root.visible=true
             applyViewVisibility(v,'transport',performance.now())
           }
-          sky.position.copy(v.position);renderer.render(scene,v)
+          sky.position.copy(v.position);renderWorld(renderer,scene,v)
         }
         prepareTeleportViews({active,nextFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve)),now:()=>performance.now(),
           move:()=>{if(!move())return false;cabinScenery.update(false,camera.position,performance.now());return true},
-          draw:offset=>{if(!remoteWarmed&&airRide?.warmArrivalScenery){remoteWarmed=true;airRide.warmArrivalScenery(warmCamera.copy(camera,false),v=>{sky.position.copy(v.position);applyFlightViewRange(v,scene.fog,'regionalFlight');renderer.render(scene,v)})}view(offset)},finish:()=>view(0,true),
+          draw:offset=>{if(!remoteWarmed&&airRide?.warmArrivalScenery){remoteWarmed=true;airRide.warmArrivalScenery(warmCamera.copy(camera,false),v=>{sky.position.copy(v.position);applyFlightViewRange(v,scene.fog,'regionalFlight');renderWorld(renderer,scene,v)})}view(offset)},finish:()=>view(0,true),
           progress:(progress,stage)=>callbacks.current.onTeleportPreparing?.({progress,stage})
         }).catch(e=>{if(!disposed)callbacks.current.onError(e?.message||'Destination preparation failed. Reload to try again.')}).finally(()=>{
           teleportPreparing=false;if(disposed)return;clearInput();last=performance.now();simulationCadence.reset();renderCadence.reset();callbacks.current.onTeleportPreparing?.(null)
@@ -735,7 +759,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
       listen(renderer.domElement,'wheel',e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.006,1.8,4.8)},{passive:false})
       let paused=false,contextLost=false,rebuildReflection=false,recoveryTimer=0,firstFrame=true,touch=window.matchMedia('(pointer: coarse)').matches
       const resolution=createResolutionController()
-      let lastActivity=performance.now()
+      let lastActivity=performance.now(),pendingResize=false
       const simulationCadence=createFrameCadence(),renderCadence=createFrameCadence()
       const diagnostics=new URLSearchParams(window.location.search).has('perf')?{frames:0,started:performance.now(),samples:[],last:null}:null
       let perfPanel=null
@@ -749,23 +773,30 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
           if(!renderCadence.due(time,fps))return false
         }else{
           renderCadence.reset()
-          if(prefs.current.quality==='auto'&&resolution.sample(time,fps))size()
+          if(readySent&&prefs.current.quality==='auto'&&resolution.sample(time,fps))pendingResize=true
         }
-        const start=performance.now()
-        vegetation?.update(camera.position,time,{quality:touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});renderer.render(scene,camera);if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
+        // Reallocating the drawing buffer mid-drag causes a visible hitch.
+        if(pendingResize&&!drag)size()
+        const start=diagnostics?performance.now():0
+        vegetation?.update(camera.position,time,{quality:touch&&prefs.current.quality==='auto'?'low':prefs.current.quality,reducedMotion:prefs.current.reducedMotion});drawView(camera)
+        if(diagnostics){const now=performance.now();diagnostics.frames++;if(diagnostics.last!==null)diagnostics.samples.push(time-diagnostics.last);diagnostics.last=time;if(now-diagnostics.started>=1000){const f=diagnostics.frames*1000/(now-diagnostics.started),p95=diagnostics.samples.slice().sort((a,b)=>a-b)[Math.floor(diagnostics.samples.length*.95)]??0;perfPanel.textContent=`FPS ${f.toFixed(1)} / ${fps} · p95 ${p95.toFixed(1)}ms\nCalls ${renderer.info.render.calls} · triangles ${renderer.info.render.triangles.toLocaleString()}\nRender CPU ${(now-start).toFixed(1)}ms · DPR ${renderer.getPixelRatio().toFixed(2)}`;diagnostics.started=now;diagnostics.frames=0;diagnostics.samples=[]}}return true}
       const pause=()=>{paused=true;engineAudio.pause();worldAudio.pause();stop();drag=null;cancelAnimationFrame(frame);frame=0;clearTimeout(recoveryTimer)}
       const waitForGraphics=()=>{
         callbacks.current.onRecovering?.(true);clearTimeout(recoveryTimer)
         if(!document.hidden)recoveryTimer=setTimeout(()=>{if(contextLost&&!disposed)callbacks.current.onError('The graphics context could not recover. Reload to try again.')},8000)
       }
       cleanups.push(()=>clearTimeout(recoveryTimer))
+      const drawingSize=new THREE.Vector2()
       const size=()=>{
         const w=el.clientWidth,h=el.clientHeight
         if(!w||!h)return
         const q=prefs.current.quality||'auto'
         touch=window.matchMedia('(pointer: coarse)').matches
         resolution.reset()
-        renderer.setDrawingBufferSize(w,h,worldPixelRatio(w,h,devicePixelRatio,touch,q,resolution.scale))
+        pendingResize=false
+        const ratio=worldPixelRatio(w,h,devicePixelRatio,touch,q,resolution.scale)
+        renderer.getSize(drawingSize)
+        if(drawingSize.x!==w||drawingSize.y!==h||renderer.getPixelRatio()!==ratio)renderer.setDrawingBufferSize(w,h,ratio)
         camera.aspect=w/h;camera.updateProjectionMatrix()
         renderer.shadowMap.enabled=q!=='low'&&!(q==='auto'&&(w<700||touch))
         lastQuality=q
@@ -777,6 +808,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         const showExterior=inReception
           ?receptionVisibility.show(view,{fullyInside:true})
           :exteriorVisibility.show(view,current,{fullyInside:onFootInside&&journey.phase==='complete',shadows:renderer.shadowMap.enabled})
+        receptionView=inReception&&showExterior?view:null
         tower.coast.visible=showExterior
         // The atmosphere is an expensive full-screen shader. An opaque
         // interior with no visible exterior cannot show it.
@@ -786,6 +818,7 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         // fragments before running the atmosphere shader. Transparent
         // glazing still renders afterward as usual.
         sky.renderOrder=inReception?10000:-100
+        if(showExterior)stream.prepare(view,inReception)
         transport.setExteriorVisible(showExterior)
         transport.updateVisibility(view.position,time,prefs.current.quality)
         tower.drive.updateVisibility(view.position,car||vehicleDoor?.vehicle,prefs.current.quality)
@@ -795,7 +828,10 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
         warming=true
         const initialYaw=yaw,initialPitch=pitch
         try{
+          // The live view has already rendered. Cover the first drag in
+          // both directions before spending remaining time on wider turns.
           await warmStartupViews({
+            angles:[-.25,.25,-.52,.52,-Math.PI/2,Math.PI/2,Math.PI],required:4,
             active:()=>!disposed&&!contextLost&&!document.hidden,
             nextFrame:()=>new Promise(resolve=>requestAnimationFrame(resolve)),
             now:()=>performance.now(),
@@ -806,7 +842,12 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
               warmCamera.position.set(...pose.position);warmCamera.lookAt(...pose.target)
               applyViewVisibility(warmCamera,active,performance.now())
               sky.position.copy(warmCamera.position)
-              renderer.render(scene,warmCamera)
+              // Keep the same projections, materials and shader variants.
+              // Only a tiny area needs fragments for the hidden warmup.
+              renderer.setScissor(0,0,8,8)
+              renderer.setScissorTest(true)
+              try{drawView(warmCamera)}
+              finally{renderer.setScissorTest(false)}
             }
           })
         }finally{
@@ -815,14 +856,16 @@ export default function ExperienceCanvas({initialRoom,commands,onRoom,onSelect,o
             applyViewVisibility(camera,active,performance.now())
             sky.position.copy(camera.position)
             // Restore the live camera before the loader fades.
-            renderer.render(scene,camera)
+            drawView(camera)
           }
         }
       }
       const loop=time=>{
         frame=0
         if(disposed||paused||contextLost||document.hidden)return
-        if(railPreparing||teleportPreparing){frame=requestAnimationFrame(loop);return}
+        // Start compiling the first view while assets load. Loader callbacks and
+        // warmup have their own scheduling and do not need a second game loop.
+        if(warming||(rendered&&!assetsSettled&&!readySent)||railPreparing||teleportPreparing){frame=requestAnimationFrame(loop);return}
         if(lastQuality!==prefs.current.quality)size()
         if(!simulationCadence.due(time,targetFrameRate({touch,quality:prefs.current.quality}))){frame=requestAnimationFrame(loop);return}
         const elapsed=Math.max(0,(time-last)/1000),dt=Math.min(.05,elapsed);last=time

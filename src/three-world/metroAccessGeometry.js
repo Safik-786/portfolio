@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {pedestrianAccessRoutes,metroAccessRoutes} from './metroAccess.js'
 import {roadClearance} from './roadLayout.js'
 
-export function makeMetroAccessPaths(parent,heightAt){
+export function makeMetroAccessPaths(parent,heightAt,stream){
  const root=new THREE.Group();root.name='Open station pedestrian access paths';parent.add(root)
  const stone=new THREE.MeshStandardMaterial({color:0xdad1b8,roughness:.93,side:THREE.DoubleSide})
  const foundation=new THREE.MeshStandardMaterial({color:0x686d70,roughness:.82,side:THREE.DoubleSide})
@@ -16,6 +16,13 @@ export function makeMetroAccessPaths(parent,heightAt){
  // The station approach is a broad continuous terrain-conforming slab with
  // real thin metallic tile geometry and visible side faces. Roads stay clear.
  for(const route of pedestrianAccessRoutes){
+  if(!stream){buildRoute(route);continue}
+  const bounds=new THREE.Box3()
+  for(const [x,z] of route.points)bounds.expandByPoint(new THREE.Vector3(x,0,z))
+  bounds.expandByVector(new THREE.Vector3(4,100,4))
+  stream.defer(bounds,()=>buildRoute(route))
+ }
+ function buildRoute(route){
   const isStation=stationIds.has(route.station),base=buffer(),tileA=buffer(),tileB=buffer()
   for(let i=1;i<route.points.length;i++){
    const a=route.points[i-1],b=route.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
