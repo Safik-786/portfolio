@@ -44,14 +44,14 @@ export function makeBbiAirportScene(parent){
  const materials=[white,glass,steel,roof,tile,asphalt,leaf,gold,wood,dark,light],cube=new THREE.BoxGeometry(),batches=new Map(),textures=[]
  function box(m,x,y,z,w,h,d,angle=0){const g=cube.clone();g.scale(w,h,d);g.rotateY(angle);g.translate(x-origin.x,y,z-origin.z);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g)}
  function segment(m,a,b,y,h,d){const dx=b.x-a.x,dz=b.z-a.z;box(m,(a.x+b.x)/2,y,(a.z+b.z)/2,Math.hypot(dx,dz)+.025,h,d,Math.atan2(-dz,dx))}
- function surface(r,y,m,name){const g=new THREE.ShapeGeometry(new THREE.Shape(r.map(q=>new THREE.Vector2(q.x-origin.x,-(q.z-origin.z))))),o=new THREE.Mesh(g,m);o.name=name;o.rotation.x=-Math.PI/2;o.position.y=y;root.add(o)}
+ function surface(r,y,m,name,thickness=0){const shape=new THREE.Shape(r.map(q=>new THREE.Vector2(q.x-origin.x,-(q.z-origin.z)))),g=thickness?new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:1}):new THREE.ShapeGeometry(shape);if(thickness)g.translate(0,0,-thickness);const o=new THREE.Mesh(g,m);o.name=name;o.rotation.x=-Math.PI/2;o.position.y=y;root.add(o)}
  function sign(text,p,y,w,h,angle){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=1024;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#173e39';ctx.fillRect(0,0,1024,128);ctx.fillStyle='#f8e7c9';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 42px Arial';ctx.fillText(text,512,64,980);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(p.x-origin.x,y,p.z-origin.z);o.rotation.y=angle;o.name=text;root.add(o)}
  const all=[...BBI_AIRPORT_POINTS,...BBI_AIRPORT_RETURN_POINTS],x0=Math.min(...all.map(p=>p.x))-150,x1=Math.max(...all.map(p=>p.x))+150,z0=Math.min(...all.map(p=>p.z))-150,z1=Math.max(...all.map(p=>p.z))+150
  surface([{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}],-.04,leaf,'City district ground')
  for(const p of PARKING)surface(p.footprint,-.008,asphalt,'Mapped surface parking')
  for(const l of BBI_PUBLIC_LOBBIES){
   const {ring,e,u,f,n,door,world,terminal:t,depth,width}=l,dom=l.id==='biju-patnaik-airport',h=dom?23:18,angle=Math.atan2(-f.z,f.x),face=Math.atan2(-n.x,-n.z)
-  surface(ring,.08,tile,l.name+' floor');surface(ring,h,roof,l.name+' airport roof')
+  surface(ring,.08,tile,l.name+' floor');surface(ring,h,roof,l.name+' airport roof',.28)
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,ll=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx)
    const wall=(p,q,m,y,hh)=>{if(q<=p)return;box(m,a.x+dx*(p+q)/2,y,a.z+dz*(p+q)/2,ll*(q-p),hh,.23,ang)}
    if(i===e.i){wall(0,u-2.7/ll,glass,2.8,5.6);wall(u+2.7/ll,1,glass,2.8,5.6)}else wall(0,1,glass,2.8,5.6)
@@ -67,7 +67,13 @@ export function makeBbiAirportScene(parent){
   const canopyY=(x,z)=>rise+1.65*Math.cos(x/frontSpan*Math.PI*2)+1.7*Math.cos((z+2.4)/6.6*Math.PI/2)
   const v=[],ix=[],nx=Math.ceil(frontSpan/2),nz=8
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const x=-frontSpan/2+i*frontSpan/nx,z=-9+j*9/nz,q=world(x,z);v.push(q.x-origin.x,canopyY(x,z),q.z-origin.z);if(i<nx&&j<nz){const k=i*(nz+1)+j;ix.push(k,k+nz+1,k+1,k+1,k+nz+1,k+nz+2)}}
-  const canopy=new THREE.BufferGeometry();canopy.setAttribute('position',new THREE.Float32BufferAttribute(v,3));canopy.setIndex(ix);canopy.computeVertexNormals();const canopyMesh=new THREE.Mesh(canopy,roof);canopyMesh.name='Departure terminal sweeping silver canopy';root.add(canopyMesh);roof.side=THREE.DoubleSide
+  // Preserve the exact authored wave top, add an underside and closed edge fascia.
+  const count=v.length/3,base=v.slice(),shell=[],edges=new Map(),a0=ix[0]*3,b0=ix[1]*3,c0=ix[2]*3;
+  const upward=(base[b0+2]-base[a0+2])*(base[c0]-base[a0])-(base[b0]-base[a0])*(base[c0+2]-base[a0+2])>0
+  for(let i=0;i<count;i++)v.push(base[i*3],base[i*3+1]-.22,base[i*3+2])
+  for(let i=0;i<ix.length;i+=3){const a=ix[i],b=ix[i+(upward?1:2)],c=ix[i+(upward?2:1)];shell.push(a,b,c,c+count,b+count,a+count);for(const [u,w] of [[a,b],[b,c],[c,a]]){const key=Math.min(u,w)+':'+Math.max(u,w);if(edges.has(key))edges.delete(key);else edges.set(key,[u,w])}}
+  for(const [u,w] of edges.values())shell.push(w,u,u+count,w,u+count,w+count)
+  const canopy=new THREE.BufferGeometry();canopy.setAttribute('position',new THREE.Float32BufferAttribute(v,3));canopy.setIndex(shell);canopy.computeVertexNormals();const canopyMesh=new THREE.Mesh(canopy,roof);canopyMesh.name='Departure terminal sweeping silver canopy';root.add(canopyMesh)
   function rib(m,a,ay,b,by,t){const A=new THREE.Vector3(a.x-origin.x,ay,a.z-origin.z),B=new THREE.Vector3(b.x-origin.x,by,b.z-origin.z),g=cube.clone(),d=B.clone().sub(A);g.scale(t,d.length(),t);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g)}
   for(let k=-frontSpan/2+2;k<frontSpan/2;k+=7.2){
    if(Math.abs(k)<3.2)continue
@@ -88,7 +94,7 @@ export function makeBbiAirportScene(parent){
   for(let x=-width/2+.7;x<=width/2-.7;x+=1.4){const p=world(x,depth-.5);box(dark,p.x,1.55,p.z,.55,.95,.10,angle)} // simple Odisha-style geometric exhibition panels
   const p=world(0,depth*.50);box(light,p.x,h-2,p.z,width-.65,.12,.25,angle)
  }
- surface(LINK.footprint,12,roof,'Mapped link building roof')
+ surface(LINK.footprint,12,roof,'Mapped link building roof',.28)
  for(let i=1;i<LINK.footprint.length;i++)segment(glass,LINK.footprint[i-1],LINK.footprint[i],6,12,.26)
  const q=SQUARE.center;box(leaf,q.x,.18,q.z,12,.36,12);box(steel,q.x,1.4,q.z,4.5,2.7,4.5);sign('AIRPORT SQUARE',q,3.2,6.5,.8,0)
  const blocked=(x,z,r)=>[T1.footprint,T2.footprint,LINK.footprint,...PARKING.map(p=>p.footprint)].some(p=>pointInRing(x,z,p)||ringDistance(x,z,p)<r+10)||dist({x,z},OLD_TOWN_BBS.center)<80+r||dist({x,z},SQUARE.center)<30+r
